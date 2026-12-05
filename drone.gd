@@ -113,7 +113,7 @@ func load_save(save_file):
 func get_throttle():
 	#inventory init this really should not be here
 	if "throttle_zero_centered" not in inventory:
-		inventory["throttle_zero_centered"] = false
+		inventory["throttle_zero_centered"] = true
 	
 	
 	if inventory["throttle_zero_centered"]:

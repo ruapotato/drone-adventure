@@ -78,7 +78,7 @@ func _process(delta):
 					$throttle_zero_at_center.button_pressed = false
 			else:
 				
-				$throttle_zero_at_center.button_pressed = false
+				$throttle_zero_at_center.button_pressed = true
 
 
 

@@ -1,0 +1,89 @@
+[gd_scene load_steps=3 format=3 uid="uid://bce251ilfs4i7"]
+
+[ext_resource type="Script" path="res://settings.gd" id="1_n2bou"]
+[ext_resource type="Texture2D" uid="uid://cer8ofc6rtlo1" path="res://Hero.png" id="2_vlfvv"]
+
+[node name="SettingsScreen" type="Node2D"]
+script = ExtResource("1_n2bou")
+
+[node name="Sprite2D3" type="Sprite2D" parent="."]
+position = Vector2(870, 568)
+scale = Vector2(0.761198, 0.975807)
+texture = ExtResource("2_vlfvv")
+
+[node name="Button" type="Button" parent="."]
+offset_left = 16.0
+offset_top = 711.0
+offset_right = 61.0
+offset_bottom = 742.0
+scale = Vector2(4.57518, 2.69552)
+text = "Back"
+
+[node name="lable" type="Label" parent="."]
+offset_left = 839.0
+offset_top = 165.0
+offset_right = 901.0
+offset_bottom = 191.0
+scale = Vector2(4.881, 3.728)
+text = "Settings"
+
+[node name="lable2" type="Label" parent="."]
+offset_left = 746.0
+offset_top = 902.0
+offset_right = 886.0
+offset_bottom = 928.0
+scale = Vector2(3.88099, 2.72751)
+text = "Control sensitivity"
+
+[node name="lable3" type="Label" parent="."]
+visible = false
+offset_left = 398.0
+offset_top = 595.0
+offset_right = 731.0
+offset_bottom = 647.0
+scale = Vector2(3.88099, 2.72751)
+text = "Effects
+(Turn down if your computer is slow)"
+horizontal_alignment = 1
+
+[node name="fullscreen" type="CheckBox" parent="."]
+offset_left = 6.10352e-05
+offset_top = 562.0
+offset_right = 107.0
+offset_bottom = 593.0
+scale = Vector2(2.82358, 2.12204)
+button_pressed = true
+text = "Fullscreen"
+
+[node name="throttle_zero_at_center" type="CheckBox" parent="."]
+offset_top = 628.0
+offset_right = 378.0
+offset_bottom = 659.0
+scale = Vector2(2.82358, 2.12204)
+text = "Set Throttle to Zero when joystick is centered"
+
+[node name="ControlSensitivity" type="HSlider" parent="."]
+offset_left = 602.0
+offset_top = 981.0
+offset_right = 1446.0
+offset_bottom = 1019.0
+min_value = -4.0
+max_value = 4.0
+step = 0.1
+tick_count = 11
+
+[node name="Effects" type="HSlider" parent="."]
+visible = false
+offset_left = 622.0
+offset_top = 647.0
+offset_right = 1466.0
+offset_bottom = 685.0
+max_value = 1.0
+step = 0.1
+value = 1.0
+tick_count = 11
+
+[connection signal="pressed" from="Button" to="." method="_on_button_pressed"]
+[connection signal="toggled" from="fullscreen" to="." method="_on_fullscreen_toggled"]
+[connection signal="toggled" from="throttle_zero_at_center" to="." method="_on_throttle_zero_at_center_toggled"]
+[connection signal="changed" from="ControlSensitivity" to="." method="_on_control_sensitivity_changed"]

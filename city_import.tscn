@@ -1,0 +1,13 @@
+[gd_scene load_steps=3 format=3 uid="uid://bu6h1kvqv7kkj"]
+
+[ext_resource type="PackedScene" uid="uid://bypk2pnpxxsal" path="res://import/city.glb" id="1_t6qv1"]
+[ext_resource type="Script" path="res://all_static_import.gd" id="2_o3nmk"]
+
+[node name="city" instance=ExtResource("1_t6qv1")]
+script = ExtResource("2_o3nmk")
+
+[node name="pasted__pCube52" parent="." index="3"]
+visible = false
+
+[node name="Icosphere" parent="." index="17"]
+transform = Transform3D(3.02201, 0, 0, 0, 1.85785, 0, 0, 0, 1.85785, -121.21, -0.133467, -82.658)

@@ -1,0 +1,5 @@
+[gd_scene load_steps=2 format=3 uid="uid://dnm5ogkm5n6dw"]
+
+[ext_resource type="PackedScene" uid="uid://ca5juerqy0rfw" path="res://import/portal_gate.glb" id="1_p8oda"]
+
+[node name="portal_gate" instance=ExtResource("1_p8oda")]

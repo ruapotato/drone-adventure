@@ -455,6 +455,17 @@ func cooldowns(delta):
 		tp_cooldown -= delta
 	
 func update_shield():
+	# Rain on the shield: show it faintly (the full flash is for hits).
+	var wx = get_tree().get_first_node_in_group("weather")
+	var raining = wx != null and wx.get("draining") == true
+	if raining and not shield_sound.playing:
+		shield.visible = true
+		shield_cam.visible = true
+		shield.transparency = 0.8
+		shield_cam.modulate.a = 0.25
+		return
+	shield.transparency = 0.0
+	shield_cam.modulate.a = 1.0
 	if shield_sound.playing:
 		shield.visible = true
 		shield_cam.visible = true
@@ -810,7 +821,7 @@ func _place_death_marker(at: Vector3, amount: int) -> void:
 	m.set_meta("amount", amount)
 	death_marker = m
 	if world.has_method("message"):
-		world.message("You dropped %d crystals - follow the light pillar back to pick them up." % amount)
+		world.message("You dropped %d crystals - follow the orange light pillar back to pick them up." % amount)
 
 func _update_death_marker() -> void:
 	if is_instance_valid(death_marker) and not dead:

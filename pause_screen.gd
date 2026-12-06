@@ -122,6 +122,7 @@ func _build() -> void:
 	save_button = _add_button("save", "Save game", _on_save)
 	beacon_button = _add_button("beacon", "Drop relay beacon", _on_drop_beacon)
 	prop_button = _add_button("spare_prop", "Replace a prop", _on_replace_prop)
+	battery_button = _add_button("emergency_battery", "Use emergency battery", _on_use_battery)
 	_add_button("exit", "Quit to title", func(): _ask("title"))
 	_add_button("quit", "Quit game", func(): _ask("quit"))
 	var spacer = Control.new()
@@ -238,6 +239,19 @@ func _on_visibility_changed() -> void:
 
 var beacon_button: Button
 var prop_button: Button
+var battery_button: Button
+
+## Swap in a spare pack: full charge, anywhere.
+func _on_use_battery() -> void:
+	var inv = drone.inventory
+	if int(inv.get("emergency_battery", 0)) <= 0 or drone.dead:
+		return
+	inv["emergency_battery"] = int(inv["emergency_battery"]) - 1
+	drone.power_cell = drone.max_power_cell
+	drone.save_game()
+	if world and world.has_method("message"):
+		world.message("Swapped in an emergency battery: full charge.")
+	_refresh_field_items()
 
 func _refresh_field_items() -> void:
 	var inv = drone.inventory if drone and drone.get("inventory") is Dictionary else {}
@@ -251,7 +265,11 @@ func _refresh_field_items() -> void:
 	var damaged = dmg != null and dmg.has_method("is_damaged") and dmg.is_damaged()
 	prop_button.text = "Replace a prop (%d spare%s)" % [spares, "" if spares == 1 else "s"]
 	prop_button.disabled = spares <= 0 or not damaged
+	var packs = int(inv.get("emergency_battery", 0))
+	battery_button.text = "Use emergency battery (%d)" % packs
+	battery_button.disabled = packs <= 0 or (drone != null and drone.power_cell >= drone.max_power_cell - 0.5)
 	var tut = _tutorial()
+	battery_button.visible = not tut
 	beacon_button.visible = not tut
 	prop_button.visible = not tut and dmg != null
 

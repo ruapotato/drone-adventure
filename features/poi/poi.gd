@@ -61,7 +61,7 @@ const Edit = preload("res://features/poi/poi_edit.gd")
 
 const SITES := [
 	{"id": "covered_bridge", "script": "res://features/poi/sites/covered_bridge.gd", "xz": Vector2(46, -158)},
-	{"id": "main_street", "script": "res://features/poi/sites/main_street.gd", "xz": Vector2(-169, 260)},
+	{"id": "main_street", "script": "res://features/poi/sites/main_street.gd", "xz": Vector2(31, 520)},
 	{"id": "vineyard", "script": "res://features/poi/sites/vineyard.gd", "xz": Vector2(384, 164)},
 	{"id": "lumber_mill", "script": "res://features/poi/sites/lumber_mill.gd", "xz": Vector2(146, -556)},
 	{"id": "trestle", "script": "res://features/poi/sites/trestle.gd", "xz": Vector2(-520, 40)},

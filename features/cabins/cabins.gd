@@ -60,7 +60,7 @@ const AVOID := [
 	Vector3(75, 20, 25),       # hive: Sinkhole shaft
 	Vector3(-300, -80, 25),    # hive: West Rift shaft
 	Vector3(42, -151, 45),     # poi: Rochester Covered Bridge
-	Vector3(-112, 264, 70),    # poi: Sutherlin Main Street
+	Vector3(31, 520, 70),      # poi: Sutherlin Main Street
 	Vector3(384, 174, 60),     # poi: Calapooya Hills Vineyard
 	Vector3(146, -556, 70),    # poi: Umpqua Lumber Co. Mill
 	Vector3(-520, 40, 80),     # poi: Cow Creek Trestle
@@ -322,7 +322,13 @@ func _eval_cell(cell: Vector2i, gen, to_gen: Transform3D) -> void:
 	_mutex.unlock()
 
 
+## Sutherlin (features/town) on the terrain's flat basin (build_umpqua_surface.gd BASIN_X/Z).
+const AVOID_RECT := Rect2(-1560, 150, 3090, 1020)
+
+
 static func _avoided(p: Vector2) -> bool:
+	if AVOID_RECT.has_point(p):
+		return true
 	for a in AVOID:
 		if p.distance_to(Vector2(a.x, a.y)) < a.z:
 			return true

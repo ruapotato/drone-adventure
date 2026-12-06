@@ -25,7 +25,7 @@ const TQ = preload("res://features/terrain/terrain_query.gd")
 const MainStreet = preload("res://features/poi/sites/main_street.gd")
 const OSM = preload("res://features/town/osm/sutherlin_osm.gd")
 
-const VERSION := 2
+const VERSION := 3
 
 # --- Streets ------------------------------------------------------------------
 const STREET_HW := 3.5          # residential asphalt half width (7 m)
@@ -357,10 +357,21 @@ static func in_town_local(uv: Vector2, pad := 0.0) -> bool:
 			if not in_town_local(uv + o):
 				return false
 		return true
-	for t in OSM.TILES:
-		if uv.x >= t[0] - pad and uv.x <= t[1] + pad and uv.y >= t[2] - pad and uv.y <= t[3] + pad:
-			return true
+	# O(1): the tiles are the 80 m grid cells (TILE) with something in them.
+	for i in range(floori((uv.x - pad) / TILE), floori((uv.x + pad) / TILE) + 1):
+		for k in range(floori((uv.y - pad) / TILE), floori((uv.y + pad) / TILE) + 1):
+			if _tile_set.has(Vector2i(i, k)):
+				return true
 	return false
+
+static var _tile_set := _make_tile_set()
+
+
+static func _make_tile_set() -> Dictionary:
+	var d = {}
+	for t in OSM.TILES:
+		d[Vector2i(roundi(t[0] / TILE), roundi(t[2] / TILE))] = true
+	return d
 
 
 ## The town's bounding rectangle (town frame).

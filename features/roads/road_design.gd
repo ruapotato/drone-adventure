@@ -178,7 +178,7 @@ static func context(pois: Dictionary, footprints: Array, cabins: Array, towers: 
 		"spawn": spawn, "pois": pois, "footprints": footprints, "hard": hard, "soft": soft, "rects": rects,
 		"ellipses": ellipses, "spurs": spurs, "cabin_reach": CABIN_REACH, "town_streets": town_streets,
 		"town_gates": town_gates,
-		"east_end": Vector2(420, 226), "east_via": [], "south_end": Vector2(-150, 505), "south_via": [],
+		"east_end": Vector2(420, 226), "east_via": [], "south_end": Vector2(-80, 1160), "south_via": [],
 	}
 
 

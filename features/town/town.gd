@@ -12,8 +12,8 @@ extends Node3D
 ## others have the backyard toys with gaps and crystals. Sutherlin
 ## Elementary with an enterable gym and a playground, a church whose bell
 ## tower you can fly up inside, a Little League park with a picnic shelter,
-## and a fire station with an open bay sit where they displace the fewest
-## real buildings (OSM's are outside the land the game terrain can take).
+## and a fire station with an open bay sit next to their real OSM spots
+## (Central Park, East Sutherlin Primary, Sutherlin Fire Department...).
 ## Streetlights, street-name blades and stop signs at the real junctions; a
 ## few townsfolk; cars on the streets (features/roads traffic).
 ##

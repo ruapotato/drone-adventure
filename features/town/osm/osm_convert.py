@@ -5,8 +5,8 @@ Map data (c) OpenStreetMap contributors, ODbL 1.0
 (https://www.openstreetmap.org/copyright).
 
 Input:  raw/sutherlin_map.osm.gz   the OSM API extract (map?bbox=-123.328,43.380,-123.298,43.402)
-        <grids>/g_height.bin, g_d_river.bin   the game's terrain surface on a 2 m grid
-                                     (terrain_dump.gd: x -768..512, z -256..1024)
+        <grids>/g2_height.bin, g2_d_river.bin  the game's terrain surface on a 2 m grid
+                                     (x -1600..1600, z 96..1248; float32, row = z)
 Output: sutherlin_osm.json           every street, building, area and named point of the
                                      extract in local metres (x east, y north) around
                                      Central Ave x State St (the cache other tools read)
@@ -15,11 +15,13 @@ Output: sutherlin_osm.json           every street, building, area and named poin
                                      Ave toward the east, v toward the north, metres)
 
 The real town is kept at 1:1. One rigid transform (a rotation and a move, no
-scaling, no mirroring) puts it on the game's west-bank valley floor: Central
-Avenue between State St and Umpqua St becomes the Main Street POI. Streets
-and buildings the game terrain can't take (within 12 m of the river, on the
-steep Coast Range toe, east of the river) are trimmed, and only the street
-network connected to downtown is kept.
+scaling, no mirroring) puts it on the terrain's Sutherlin basin
+(features/terrain/build_umpqua_surface.gd BASIN_*): all of Central Avenue from
+Taylor St to the extract's east edge, about 400 m south and 260 m north of it.
+Central Avenue between State St and Umpqua St becomes the Main Street POI.
+Streets and buildings the game terrain can't take (near water, on the
+basin's sloped rim, around the cave mouth and the vineyard) are trimmed, and
+only the street network connected to downtown is kept.
 
 Usage: python3 -I osm_convert.py <grids dir> [<preview.png>]
 """
@@ -34,13 +36,13 @@ RAW = os.path.join(HERE, "raw", "sutherlin_map.osm.gz")
 # east of the State St crossing (the middle of the State-Umpqua block), u along
 # Central Ave (east), v north. World = O + Basis(UP, YAW) * (u, 0, -v).
 U_MS = 70.65
-THETA_DEG = float(os.environ.get("OSM_THETA", "40"))    # real north -> game: turned this far clockwise
-STATE_XZ = (float(os.environ.get("OSM_TX", "-232")), float(os.environ.get("OSM_TZ", "228")))  # Central x State in the game
+THETA_DEG = float(os.environ.get("OSM_THETA", "13"))    # real north -> game: turned this far clockwise
+STATE_XZ = (float(os.environ.get("OSM_TX", "-40")), float(os.environ.get("OSM_TZ", "520")))  # Central x State in the game
 ALPHA_DEG = 12.96                 # Central Ave's bearing north of east (fitted, checked in main())
 YAW_DEG = ALPHA_DEG - THETA_DEG   # Main Street's yaw (town +u -> world (cos, -sin))
 O_XZ = (STATE_XZ[0] + U_MS * math.cos(math.radians(YAW_DEG)), STATE_XZ[1] - U_MS * math.sin(math.radians(YAW_DEG)))
 # The window kept (town frame); everything outside is dropped before the terrain test.
-WIN = (-330.0, 300.0, -230.0, 330.0)   # u0, u1, v0, v1
+WIN = (-1330.0, 1250.0, -400.0, 262.0)   # u0, u1, v0, v1 (the terrain's Sutherlin basin)
 
 # --- Terrain rules ---------------------------------------------------------------------
 STREET_WATER = 13.0               # street centreline >= this from the water's edge
@@ -50,7 +52,8 @@ BUILD_SLOPE = 0.18
 # Keep clear of other features' spots (world x, z, r): West Hollow relay tower,
 # hive shaft, the cave landmark, the trestle, spawn, the log cabin features/cabins
 # puts at (-329, 156) (its plinth is 15.2 m square).
-EXCL = [(-226, 98, 16), (-300, -80, 14), (-500, 250, 40), (-520, 40, 60), (-13.5, 43.2, 60), (-329, 156, 15)]
+EXCL = [(-226, 98, 16), (-300, -80, 14), (-500, 250, 190), (-520, 40, 60), (-13.5, 43.2, 60), (-329, 156, 15),
+        (250, 375, 16), (384, 164, 150)]   # + the radio tower (exploration landmark), the vineyard
 
 # --- Street styles ------------------------------------------------------------------------
 HW_OF = {"primary": (5.0, 2.5), "secondary": (4.0, 2.0), "tertiary": (3.5, 1.7)}
@@ -63,37 +66,37 @@ GRID = None
 
 def load_grids(d):
     import numpy as np
-    N, X0, Z0 = 640, -768, -256
-    H = np.fromfile(os.path.join(d, "g_height.bin"), dtype=np.float32).reshape(N, N)
-    DR = np.fromfile(os.path.join(d, "g_d_river.bin"), dtype=np.float32).reshape(N, N)
+    NX, NZ, X0, Z0 = 1600, 576, -1600, 96
+    H = np.fromfile(os.path.join(d, "g2_height.bin"), dtype=np.float32).reshape(NZ, NX)
+    DR = np.fromfile(os.path.join(d, "g2_d_river.bin"), dtype=np.float32).reshape(NZ, NX)
     wd = np.where(H < -47.95, 0.0, np.maximum(DR - 12.0, 0.0))
     # Slope of the ground smoothed over ~16 m (hills, not the little swells).
     p = np.pad(H, 4, mode="edge")
     acc = np.zeros_like(H)
     for dz in range(9):
         for dx in range(9):
-            acc += p[dz:dz + N, dx:dx + N]
+            acc += p[dz:dz + NZ, dx:dx + NX]
     hs = acc / 81.0
     gz, gx = np.gradient(hs, 2.0)
     slb = np.hypot(gx, gz)
     dry = H > -47.95
-    west = np.zeros((N, N), dtype=bool)
-    q = collections.deque([((250 - Z0) // 2, (-250 - X0) // 2)])
+    west = np.zeros((NZ, NX), dtype=bool)
+    q = collections.deque([(int(STATE_XZ[1] - Z0) // 2, int(STATE_XZ[0] - X0) // 2)])
     west[q[0]] = True
     while q:
         k, i = q.popleft()
         for dk, di in ((1, 0), (-1, 0), (0, 1), (0, -1)):
             a, b = k + dk, i + di
-            if 0 <= a < N and 0 <= b < N and dry[a, b] and not west[a, b]:
+            if 0 <= a < NZ and 0 <= b < NX and dry[a, b] and not west[a, b]:
                 west[a, b] = True
                 q.append((a, b))
-    return {"N": N, "X0": X0, "Z0": Z0, "H": H, "wd": wd, "slope": slb, "west": west}
+    return {"NX": NX, "NZ": NZ, "X0": X0, "Z0": Z0, "H": H, "wd": wd, "slope": slb, "west": west}
 
 
 def gsample(name, x, z):
     g = GRID
-    i = min(max(int((x - g["X0"]) / 2), 0), g["N"] - 1)
-    k = min(max(int((z - g["Z0"]) / 2), 0), g["N"] - 1)
+    i = min(max(int((x - g["X0"]) / 2), 0), g["NX"] - 1)
+    k = min(max(int((z - g["Z0"]) / 2), 0), g["NZ"] - 1)
     return float(g[name][k, i])
 
 
@@ -105,7 +108,7 @@ def world(u, v):
 
 def usable(u, v, water, slope):
     x, z = world(u, v)
-    if not GRID["west"][min(max(int((z - GRID["Z0"]) / 2), 0), GRID["N"] - 1), min(max(int((x - GRID["X0"]) / 2), 0), GRID["N"] - 1)]:
+    if not GRID["west"][min(max(int((z - GRID["Z0"]) / 2), 0), GRID["NZ"] - 1), min(max(int((x - GRID["X0"]) / 2), 0), GRID["NX"] - 1)]:
         return False
     if gsample("wd", x, z) < water or gsample("slope", x, z) > slope:
         return False
@@ -849,11 +852,14 @@ def civic_sites(cand, corr, streets, log):
     # Compound pieces in the compound frame (front toward the street = -v'; origin on the lot front line).
     specs = {
         "school": {"pieces": {"school": (0.0, 9.0, 19.6, 6.5), "gym": (9.0, 34.0, 11.7, 15.2), "playground": (-12.5, 34.5, 6.0, 12.0)},
-                   "box": (-21.0, 22.0, 0.0, 51.0), "near": (-20.0, 150.0)},
-        "church": {"pieces": {"church": (0.0, 17.0, 5.8, 13.0)}, "box": (-8.0, 8.0, 0.0, 32.0), "near": (-110.0, 60.0)},
-        "fire": {"pieces": {"fire": (0.0, 7.0, 6.6, 5.6)}, "box": (-8.0, 8.0, 0.0, 14.0), "near": (-70.0, -55.0)},
-        "park": {"pieces": {"home": (0.0, 10.0, 0.0, 0.0)}, "box": (-31.0, 31.0, 0.0, 57.0), "near": (-30.0, 200.0)},
+                   "box": (-21.0, 22.0, 0.0, 51.0), "near": (290.0, 245.0)},
+        "church": {"pieces": {"church": (0.0, 17.0, 5.8, 13.0)}, "box": (-8.0, 8.0, 0.0, 32.0), "near": (-1034.0, 42.0)},
+        "fire": {"pieces": {"fire": (0.0, 7.0, 6.6, 5.6)}, "box": (-8.0, 8.0, 0.0, 14.0), "near": (-12.0, -180.0)},
+        "park": {"pieces": {"home": (0.0, 10.0, 0.0, 0.0)}, "box": (-31.0, 31.0, 0.0, 57.0), "near": (294.0, -59.0)},
     }
+    # "near": the real OSM spot (town frame): Central Park, East Sutherlin Primary School (its
+    # grounds reach the window's north edge), the place of worship on W Central Ave, Sutherlin
+    # Fire Department. The dist weight pulls each compound onto it.
     out = {}
     taken = []
     for name in ["park", "school", "church", "fire"]:
@@ -886,7 +892,7 @@ def civic_sites(cand, corr, streets, log):
                     if any(rects_overlap(poly, t) for t in taken):
                         continue
                     lost = sum(c["area"] for c in cand if rects_overlap(poly, c["poly"]))
-                    score = lost + 0.25 * math.dist(o, sp["near"]) + 1500.0 * smax
+                    score = lost + 2.0 * math.dist(o, sp["near"]) + 1500.0 * smax
                     if best is None or score < best[0]:
                         best = (score, o, a, poly, lost)
         if best is None:
@@ -1324,10 +1330,13 @@ def emit(town, local, alpha, path):
         by_name[streets[i]["name"]].append(i)
 
     def S(name, k=0):
+        # Several chains can share a name now (the whole town): take the k-th nearest downtown.
+        def near(i):
+            return min(math.hypot(p[0], p[1]) for p in streets[i]["pts"])
         if name in by_name:
-            return streets[by_name[name][k]]
+            return streets[sorted(by_name[name], key=near)[k]]
         hits = [i for i in order if base_name(streets[i]["name"]) == base_name(name)]
-        return streets[hits[k]]
+        return streets[sorted(hits, key=near)[k]]
     out_streets = []
     stops = collections.OrderedDict()
     for i in order:
@@ -1368,8 +1377,12 @@ def emit(town, local, alpha, path):
                 d = (p[0] - q[0], p[1] - q[1])
                 L = math.hypot(*d)
                 free.append((world(*p), st["id"], end, p, (r2(d[0] / L), r2(d[1] / L))))
-    north = min(free, key=lambda f: f[0][1])
-    south = max([f for f in free if f[1] != north[1] and f[0][0] > -200], key=lambda f: f[0][1])
+    # Rochester Road leaves on N State St (north, toward the covered bridge), the road to
+    # Roseburg on S State St (south): their free ends.
+    def named(nm):
+        return [f for f in free if [st for st in out_streets if st["id"] == f[1]][0]["name"] == short_name(nm)]
+    north = min(named("North State Street") or free, key=lambda f: f[0][1])
+    south = max(named("South State Street") or [f for f in free if f[1] != north[1]], key=lambda f: f[0][1])
     gates = {"north": {"street": north[1], "end": north[2], "p": north[3], "dir": list(north[4])},
              "south": {"street": south[1], "end": south[2], "p": south[3], "dir": list(south[4])}}
     # Houses.
@@ -1387,6 +1400,31 @@ def emit(town, local, alpha, path):
                      "v0": 0.0, "v1": r2(h["v1"]), "kit": h["kit"], "seed": h["seed"] % 100000, "enter": "", "street": short_name(h["street"]),
                      "osm": 0 if h["fill"] else h["osm"], "walk": h["walk"], "w": h["w"], "d": h["d"], "bu": h["bu"], "bv": h["bv"], "setback": h["setback"],
                      "garage": {"side": g["side"], "w": g["w"], "d": g["d"], "kind": g["kind"], "u": g["u"], "v": g["v"]}})
+    # Last check: a filled-in house whose body or garage (+ porch margin) touches another
+    # house's is dropped (ids stay as they are).
+    def parts(l):
+        # As town_layout.local_footprints() (body + 0.6 m, + 1.8 m in front for the porch, garage + 0.3 m), + 0.25 m.
+        Lx = lot_xf(l["x"], l["a"])
+        out = [rect_l(Lx, l["bu"] - l["w"] / 2 - 0.85, l["bu"] + l["w"] / 2 + 0.85, l["bv"] - l["d"] / 2 - 2.05, l["bv"] + l["d"] / 2 + 0.85)]
+        g = l["garage"]
+        if g["kind"] and g["kind"] != "none":
+            out.append(rect_l(Lx, g["u"] - g["w"] / 2 - 0.55, g["u"] + g["w"] / 2 + 0.55, g["v"] - g["d"] / 2 - 0.55, g["v"] + g["d"] / 2 + 0.55))
+        return out
+    planned = [l for l in lots if "w" in l]
+    drop = set()
+    for i, la in enumerate(planned):
+        for lb in planned[i + 1:]:
+            if la["id"] in drop or lb["id"] in drop or math.dist(la["x"], lb["x"]) > 60.0:
+                continue
+            if any(rects_overlap(pa, pb) for pa in parts(la) for pb in parts(lb)):
+                def filler(l):
+                    return l["osm"] == 0 and l["id"].startswith("h")
+                victim = lb if filler(lb) else la if filler(la) else None
+                if victim is not None:
+                    drop.add(victim["id"])
+    if drop:
+        print("dropped overlapping filled-in houses:", sorted(drop))
+    lots = [l for l in lots if l["id"] not in drop]
     boxes = []
     for b in town["boxes"]:
         lv = 1
@@ -1439,9 +1477,9 @@ def emit(town, local, alpha, path):
     umpqua = S("Umpqua Street")
     cen_e = S("East Central Avenue")
     p_ue = crossing(cen_e, umpqua)
-    through_s = [[sid(umpqua), gates["south"]["p"], [r2(p_ue[0]), r2(p_ue[1])]],
-                 [sid(cen_e), [r2(p_ue[0]), r2(p_ue[1])], [46.0, 0.0]]]
-    through_n = [[sid(cen_w), [-46.0, 0.0], [r2(p_cs[0]), r2(p_cs[1])]], [sid(state), [r2(p_cs[0]), r2(p_cs[1])], gates["north"]["p"]]]
+    s_state = S("South State Street")
+    through_s = [[sid(s_state), gates["south"]["p"], [r2(p_cs[0]), r2(p_cs[1])]]]
+    through_n = [[sid(state), [r2(p_cs[0]), r2(p_cs[1])], gates["north"]["p"]]]
     e1 = S("East 1st Avenue")
     cars = [[[sid(first), [r2(p_1c[0]), r2(p_1c[1])], [r2(p_1s[0]), r2(p_1s[1])]], [sid(e1), [r2(p_1s[0]), r2(p_1s[1])], [r2(e1["pts"][-1][0]), r2(e1["pts"][-1][1])] if math.dist(e1["pts"][-1], p_1s) > math.dist(e1["pts"][0], p_1s) else [r2(e1["pts"][0][0]), r2(e1["pts"][0][1])]]],
             [[sid(cal), [r2(p_cc[0]), r2(p_cc[1])], [r2(cal["pts"][-1][0]), r2(cal["pts"][-1][1])]]]]

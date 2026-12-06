@@ -41,6 +41,17 @@ const SPAWN_Y := -45.9          # flattened ground under the spawn pad (pad top 
 
 const RIVER_CELL := 2300.0      # Voronoi cell size of the river network (m)
 
+# ---- Sutherlin basin (features/town, 1:1 OpenStreetMap town) ---------------------------
+# A flat, dry valley floor under the whole of real Sutherlin's Central Avenue (Taylor St to
+# the east end). The rivers that reach it end at its edge (no water inside). Axis-aligned
+# box with soft edges (blend in, full, full, blend out); w == 0 exactly outside, so the
+# rest of the map (spawn, the covered bridge, the hive shafts) is unchanged bit for bit.
+const BASIN_X := [-1530.0, -1330.0, 1300.0, 1500.0]
+const BASIN_Z := [170.0, 250.0, 940.0, 1140.0]
+const BASIN_Y := -45.9
+# Keep-out discs (x, z, r_zero, r_full): the cave mouth (its hive shaft) and the vineyard.
+const BASIN_KEEP := [[-500.0, 250.0, 110.0, 190.0], [384.0, 164.0, 90.0, 160.0]]
+
 # ---- Regions (features/regions) ------------------------------------------------------
 # Both live outside REGION_HOME_CLEAR of spawn: every region node sits behind a Select on
 # -Z (canyon, north) or -X (coast, west), so the home valley is unchanged bit for bit.
@@ -218,6 +229,21 @@ func build_surface(inline_into: VoxelGraphFunction = null) -> VoxelGraphFunction
 	var ch = gmix(ch_creek, ch_river, river_on)
 	var depth = gmix(0.45, 1.0, river_on)
 	var river = mul(ch, depth)
+
+	# --- Sutherlin basin: blend the land to a flat floor, drop the river channel inside
+	# (gone where w > 1/3), and push d_river far where no water can show (w > 0.2).
+	var bw = mul(_band(X, BASIN_X[0], BASIN_X[1], BASIN_X[2], BASIN_X[3]),
+		_band(Z, BASIN_Z[0], BASIN_Z[1], BASIN_Z[2], BASIN_Z[3]))
+	for kd in BASIN_KEEP:
+		bw = mul(bw, sstep(N("Distance2D", [X, Z, kd[0], kd[1]]), kd[2], kd[3]))
+	var b_h = add(BASIN_Y, mul(micro_n, 0.3))
+	h_land = add(h_land, mul(bw, sub(b_h, h_land)))
+	var b_dry = clampc(mul(bw, 3.0), 0.0, 1.0)
+	river = mul(river, one_minus(b_dry))
+	ch = mul(ch, one_minus(b_dry))
+	d_river = add(d_river, mul(sstep(b_dry, 0.6, 1.0), 3000.0))
+	_basin_w = bw
+
 	var h_river = gmix(h_land, RIVER_BED_Y, river)
 
 	# --- Regions beyond the home valley (features/regions). Each is a Select on
@@ -290,13 +316,14 @@ func build_surface(inline_into: VoxelGraphFunction = null) -> VoxelGraphFunction
 	out("canyon", canyon_m)
 	out("coast", coast_m)
 	out("clearcut", clearcut)
+	out("basin", _basin_w)
 
 	F.input_definitions = [["x", "InputX"], ["y", "InputY"], ["z", "InputZ"]]
 	F.output_definitions = [["sdf", "OutputSDF"], ["height", "CustomOutput"], ["relief", "CustomOutput"],
 		["valley_floor", "CustomOutput"], ["river", "CustomOutput"], ["bank", "CustomOutput"],
 		["forest", "CustomOutput"], ["rock", "CustomOutput"], ["draw", "CustomOutput"],
 		["entrance", "CustomOutput"], ["d_river", "CustomOutput"], ["canyon", "CustomOutput"],
-		["coast", "CustomOutput"], ["clearcut", "CustomOutput"]]
+		["coast", "CustomOutput"], ["clearcut", "CustomOutput"], ["basin", "CustomOutput"]]
 	return F
 
 
@@ -317,6 +344,7 @@ func _region_sel(home, canyon, coast):
 	return v
 
 var _region_inputs := {}
+var _basin_w = 0.0
 
 func _band(v, a: float, b: float, c: float, d: float):
 	return mul(sstep(v, a, b), one_minus(sstep(v, c, d)))
@@ -449,7 +477,7 @@ func _canyon_sdf3d(sdf, b: Dictionary, _cn: Dictionary):
 	return sdf
 
 const OUTPUT_NAMES := ["sdf", "height", "relief", "valley_floor", "river", "bank", "forest", "rock",
-	"draw", "entrance", "d_river", "canyon", "coast", "clearcut"]
+	"draw", "entrance", "d_river", "canyon", "coast", "clearcut", "basin"]
 
 # ---- Vegetation helper: (x, z) -> slope, aspect, forest/grass densities ---------------
 # Calls the surface function at 3 points (finite differences, 4 m) for slope and aspect.

@@ -24,10 +24,10 @@ const MainStreet = preload("res://features/poi/sites/main_street.gd")
 # --- Grids ------------------------------------------------------------------------
 const CELL := 8.0                # coarse routing grid (m)
 const FINE := 2.0                # fine height grid for draping (m)
-const X0 := -1024                # grid origin (multiples of 128 so tiles line up)
+const X0 := -1536                # grid origin (multiples of 128 so tiles line up)
 const Z0 := -1152
-const NX := 256                  # 2048 m: x -1024 .. 1024
-const NZ := 208                  # 1664 m: z -1152 .. 512
+const NX := 384                  # 3072 m: x -1536 .. 1536 (all of Sutherlin, features/town)
+const NZ := 304                  # 2432 m: z -1152 .. 1280
 const FX := NX * 4
 const FZ := NZ * 4
 

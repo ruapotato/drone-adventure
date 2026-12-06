@@ -29,29 +29,36 @@ func _ready() -> void:
 	mesh = pm
 	var m = ShaderMaterial.new()
 	m.shader = preload("res://features/hive/hive_water.gdshader")
-	m.set_shader_parameter("color", Color(0.05, 0.22, 0.26))
-	m.set_shader_parameter("color2", Color(0.45, 0.62, 0.66))
-	m.set_shader_parameter("metallic", 0.6)
-	m.set_shader_parameter("roughness", 0.05)
-	m.set_shader_parameter("color_deep", Color(0.02, 0.10, 0.12, 1.0))
-	m.set_shader_parameter("color_shallow", Color(0.12, 0.32, 0.30, 1.0))
-	m.set_shader_parameter("beers_law", 1.2)
-	m.set_shader_parameter("depth_offset", -0.4)
-	m.set_shader_parameter("edge_scale", 0.06)
-	m.set_shader_parameter("edge_color", Color(0.75, 0.85, 0.85))
-	var nt = NoiseTexture2D.new()
-	nt.seamless = true
-	nt.as_normal_map = true
-	nt.width = 256
-	nt.height = 256
-	var fn = FastNoiseLite.new()
-	fn.frequency = 0.02
-	nt.noise = fn
-	m.set_shader_parameter("texture_normal", nt)
-	m.set_shader_parameter("texture_normal2", nt)
+	# Look is tuned in the shader's defaults (Umpqua: clear green-brown
+	# shallows, dark teal channel). Ripple and foam textures:
+	m.set_shader_parameter("ripple_a", _noise_normal(0.035, 3))
+	m.set_shader_parameter("ripple_b", _noise_normal(0.09, 2))
+	var foam = NoiseTexture2D.new()
+	foam.seamless = true
+	foam.width = 256
+	foam.height = 256
+	var ff = FastNoiseLite.new()
+	ff.frequency = 0.05
+	ff.fractal_octaves = 3
+	foam.noise = ff
+	m.set_shader_parameter("foam_noise", foam)
 	material_override = m
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	set_holes(holes)
+
+
+static func _noise_normal(freq: float, octaves: int) -> NoiseTexture2D:
+	var nt = NoiseTexture2D.new()
+	nt.seamless = true
+	nt.as_normal_map = true
+	nt.bump_strength = 6.0
+	nt.width = 256
+	nt.height = 256
+	var fn = FastNoiseLite.new()
+	fn.frequency = freq
+	fn.fractal_octaves = octaves
+	nt.noise = fn
+	return nt
 
 
 func set_holes(list: Array) -> void:

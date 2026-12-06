@@ -175,7 +175,7 @@ func hurt(body, how_much):
 	if "crow" in body.name:
 		if body.visible:
 			body.visible = false
-			add_crystal_to_world(randi_range(3,12),body.global_position) # was 20-100: crows respawn near the pad and were the biggest farm (docs/ECONOMY.md)
+			add_crystal_to_world(randi_range(20,100),body.global_position)
 	if "crystal" in body.name:
 		body.shatter()
 	elif body.name == "top_balloon":

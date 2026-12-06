@@ -69,7 +69,7 @@ func _build() -> void:
 	add_light(Vector3(0, 4, 0), Color(0.3, 1.0, 0.4), 3.0, 18.0, 150.0)
 	add_light(Vector3(-17, 2.5, 9), Color(0.3, 1.0, 0.5), 1.5, 6.0, 80.0)
 
-	add_cache("crashed_ship_dome", Vector3(-18.0, 0.9, 9.7), 6, 50, "Pilot's Stash")
+	add_cache("crashed_ship_dome", Vector3(-18.0, 0.9, 9.7), 6, 70, "Pilot's Stash")
 	# High side of the tilted saucer (+X): the underside is ~3.4 m up at
 	# x = 11, leaving a low wedge of air between hull and ground.
 	add_part("alien_capacitor", Vector3(11.0, 0.6, -2.0))

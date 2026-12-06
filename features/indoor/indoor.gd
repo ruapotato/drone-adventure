@@ -37,11 +37,7 @@ const BUILDING_GAP := 4.0
 
 const CRYSTAL_SPAWN_RANGE := 120.0
 const SPINNER_RANGE := 45.0
-const SECRET_REWARD := 100
-## Every hidden crystal's value (house.gd / barn.gd / silo.gd tables) is
-## scaled by this when it spawns: ~440 crystals in all three buildings, a
-## strong but not runaway start right next to the pad (docs/ECONOMY.md).
-const CRYSTAL_VALUE_SCALE := 0.6
+const SECRET_REWARD := 250
 const TICK := 0.25
 ## The ground under and around each building is flattened once (VoxelTool)
 ## when it can be edited; this much flat apron in front of the door, and
@@ -324,7 +320,7 @@ func _spawn_crystals(st: Dictionary):
 		var cid = st.id + "/" + c[0]
 		if cid in found:
 			continue
-		world.add_crystal_to_world(maxi(1, roundi(c[2] * CRYSTAL_VALUE_SCALE)), node.to_global(c[1]))
+		world.add_crystal_to_world(c[2], node.to_global(c[1]))
 		var crystal = world.get_child(world.get_child_count() - 1)
 		if crystal is Area3D and "value" in crystal:
 			crystal.scale = Vector3.ONE * c[3]

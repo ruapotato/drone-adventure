@@ -138,20 +138,20 @@ stream = ExtResource("10_4nfns")
 [node name="lander_skin for 150" type="Node3D" parent="shop_ui/items"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.17306, 0, 1.30073)
 
-[node name="extra_power for 200" type="Node3D" parent="shop_ui/items"]
+[node name="extra_power for 300" type="Node3D" parent="shop_ui/items"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.38972, 0, 1.30073)
 
 [node name="land_making_gun for 600" type="Node3D" parent="shop_ui/items"]
 
 [node name="weckingball for 1000" type="Node3D" parent="shop_ui/items"]
 
-[node name="laser_gun for 1600" type="Node3D" parent="shop_ui/items"]
+[node name="laser_gun for 2000" type="Node3D" parent="shop_ui/items"]
 
-[node name="vtx_tier for 200" type="Node3D" parent="shop_ui/items"]
+[node name="vtx_tier for 250" type="Node3D" parent="shop_ui/items"]
 
-[node name="antenna_tier for 450" type="Node3D" parent="shop_ui/items"]
+[node name="antenna_tier for 400" type="Node3D" parent="shop_ui/items"]
 
-[node name="relay_beacon for 50" type="Node3D" parent="shop_ui/items"]
+[node name="relay_beacon for 60" type="Node3D" parent="shop_ui/items"]
 
 [node name="prop_repair for 0" type="Node3D" parent="shop_ui/items"]
 

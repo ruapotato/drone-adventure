@@ -12,8 +12,8 @@ var collected_animation = .5
 var shatter_range = 1
 
 ## Random ambient crystals (no value given): see _ready().
-const AMBIENT_MAX = 60
-const AMBIENT_DEPTH_MAX = 2.0
+const AMBIENT_MAX = 150  # only clips the absurd rolls (was up to 640 deep down)
+const AMBIENT_DEPTH_MAX = 3.0
 
 
 static var material_cache := {}

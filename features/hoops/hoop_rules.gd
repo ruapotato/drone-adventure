@@ -133,7 +133,7 @@ static func multiplier(d: float) -> float:
 	return snappedf(lerpf(1.0, 5.0, d), 0.1)
 
 static func completion_bonus(d: float) -> int:
-	return roundi(lerpf(5.0, 25.0, d))
+	return roundi(lerpf(5.0, 30.0, d))
 
 ## Finishing a trail you have already finished pays this instead of the
 ## completion bonus (like the race courses' small repeat base).

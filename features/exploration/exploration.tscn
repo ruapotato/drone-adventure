@@ -97,7 +97,7 @@ fallback_y = -126.0
 sink = 0.1
 cache_id = "stash_under_spawn"
 cache_label = "Forgotten Stash"
-crystal_value = 50
+crystal_value = 80
 clear_radius = 3.0
 
 [node name="city_roof_cache" type="Node3D" parent="."]
@@ -114,4 +114,4 @@ ray_to_y = 430.0
 cache_id = "city_roof_cache"
 cache_label = "Rooftop Cache"
 crystal_count = 6
-crystal_value = 80
+crystal_value = 120

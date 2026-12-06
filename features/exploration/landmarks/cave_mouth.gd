@@ -78,7 +78,7 @@ func _build() -> void:
 	add_light(Vector3(0, 2.0, 0), Color(0.3, 0.9, 1.0), 2.5, 16.0, 150.0)
 	add_light(deep + Vector3(0, 3.0, 0), Color(0.4, 0.8, 1.0), 3.0, 22.0, 120.0)
 
-	add_cache("cave_mouth_deep", deep + Vector3(0, 0.1, 0), 8, 80, "Deep Cache")
+	add_cache("cave_mouth_deep", deep + Vector3(0, 0.1, 0), 8, 120, "Deep Cache")
 	# The part sits a little way off across the cavern floor.
 	var off = Vector3(9.0, 0, -5.0)
 	var pcol = explorer.terrain_column(global_position.x + off.x, global_position.z + off.z) if explorer else {}

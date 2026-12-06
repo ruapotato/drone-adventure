@@ -137,20 +137,20 @@ const SITE_STEP = 10.0
 const TOWERS = [
 	{"id": "meadow_ridge", "name": "Meadow Ridge Relay", "pos": Vector3(148, 0, -91), "parent": "home", "range": 450.0, "cost": 20, "kind": "ground"},
 	{"id": "north_fields", "name": "North Fields Relay", "pos": Vector3(-8, 0, -266), "parent": "meadow_ridge", "range": 450.0, "cost": 60, "kind": "ground"},
-	{"id": "west_hollow", "name": "West Hollow Relay", "pos": Vector3(-226, 0, 98), "parent": "home", "range": 450.0, "cost": 90, "kind": "ground"},
-	{"id": "east_point", "name": "East Point Relay", "pos": Vector3(288, 0, 110), "parent": "meadow_ridge", "range": 500.0, "cost": 150, "kind": "ground"},
-	{"id": "cloud_mast", "name": "Cloud Mast Relay", "pos": Vector3(54, 89, 60), "parent": "home", "range": 420.0, "cost": 300, "kind": "floating"},
-	{"id": "sky_city", "name": "Sky City Relay", "pos": Vector3(-160, 450, -100), "parent": "hub", "range": 650.0, "cost": 700, "kind": "sky"},
+	{"id": "west_hollow", "name": "West Hollow Relay", "pos": Vector3(-226, 0, 98), "parent": "home", "range": 450.0, "cost": 80, "kind": "ground"},
+	{"id": "east_point", "name": "East Point Relay", "pos": Vector3(288, 0, 110), "parent": "meadow_ridge", "range": 500.0, "cost": 120, "kind": "ground"},
+	{"id": "cloud_mast", "name": "Cloud Mast Relay", "pos": Vector3(54, 89, 60), "parent": "home", "range": 420.0, "cost": 160, "kind": "floating"},
+	{"id": "sky_city", "name": "Sky City Relay", "pos": Vector3(-160, 450, -100), "parent": "hub", "range": 650.0, "cost": 200, "kind": "sky"},
 ]
 
 const OBJECTIVES = [
-	{"id": "learn", "title": "Learn to fly", "reward": 50,
+	{"id": "learn", "title": "Learn to fly", "reward": 25,
 		"desc": "Take off from the home pad, hover for 5 seconds, then land back on the pad."},
-	{"id": "meadow_relay", "title": "Restore the Meadow Ridge relay", "reward": 100,
+	{"id": "meadow_relay", "title": "Restore the Meadow Ridge relay", "reward": 75,
 		"desc": "Follow the red beam north-east, hover over the relay pad and hold [interact] for 2 seconds. The repair costs 20 crystals. Watch your signal on the way: the static is your range limit."},
 	{"id": "antenna", "title": "Upgrade your video link", "reward": 100,
 		"desc": "Visit Umpqua Hobby & Drone by the home pad (or the Sky City uplink) and buy a vtx_tier or antenna_tier upgrade. A stronger video link reaches further."},
-	{"id": "caves", "title": "Light up the caves", "reward": 150,
+	{"id": "caves", "title": "Light up the caves", "reward": 200,
 		"desc": "Ground eats video signal. Fly down below the dirt layer (under 99 m deep) and drop 2 relay beacons with [interact]. More beacons are sold at the shop."},
 	{"id": "sky_relay", "title": "Restore the Sky City relay", "reward": 300,
 		"desc": "The Sky City floats ~490 m above the valley: no video reaches it until the Cloud Mast relay (floating above the valley) is restored. Then a log-cabin portal takes you up. The Sky City relay stands on the south edge of the city - restore it to cover the open sky above the city."},

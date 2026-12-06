@@ -1,3 +1,13 @@
+> **Owner direction (2026-12-05): add content, don't slow content.**
+> The slow-down parts of the first economy pass were reverted: prices, relay
+> costs, part tier thresholds (back to 500 / 1800), rewards and crow payouts
+> are back to the original, faster pace. Kept: the anti-farm rules (hoop
+> trails and hive tunnel runs pay in full once, repeats only pay for
+> improvement) and a generous cap on absurd ambient crystal rolls (150, x3
+> at depth). Playtime should grow through new content (regions, quests,
+> POIs, wildlife), not through stretched unlocks. The milestone tables
+> below describe the reverted "slow" variant and are kept for reference.
+
 # Drone Adventure economy
 
 One currency: crystals. Carried crystals live in `drone.inventory["crystals"]`

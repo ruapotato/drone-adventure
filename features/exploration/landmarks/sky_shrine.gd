@@ -32,7 +32,7 @@ func _build() -> void:
 	add_beacon(Vector3(0, 11.5, 0), Color(0.75, 0.4, 1.0), 1.0, 0.0, 2.2, 30.0)
 	add_light(Vector3(0, 3.0, 0), Color(0.8, 0.6, 1.0), 1.5, 9.0, 120.0)
 
-	add_cache("sky_shrine_altar", Vector3(0, 1.1, 0), 5, 100, "Shrine Offering")
+	add_cache("sky_shrine_altar", Vector3(0, 1.1, 0), 6, 100, "Shrine Offering")
 	# Under the lip: radius 14.2, ~1.3 m below the slab bottom. The cone's
 	# surface is at radius ~13.1 there, so it's open air you reach from below.
 	add_part("ceramic_bearings", Vector3(14.2, -3.4, 0.0))

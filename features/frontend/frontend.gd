@@ -1,0 +1,502 @@
+extends Node
+## Front-end services (autoload "Frontend", project.godot [autoload]).
+##
+##  * Global settings in user://settings.cfg: display, graphics, audio and
+##    flight. Applied at startup and whenever the settings screen changes one.
+##  * Control bindings in user://controls.cfg (only the rebindable actions,
+##    see Controls.REBINDABLE), applied at startup on top of project.godot.
+##  * Hooks the game's drone as it spawns: copies the global flight / audio /
+##    graphics values into drone.inventory (the gameplay code still reads them
+##    from there) and sets FOV, deadzone and rates on the drone.
+##  * Play-time tracking, a crash-safe autosave every AUTOSAVE_SECONDS and a
+##    save when the window is closed (save_slots.gd write_json_atomic).
+##  * Keyboard flying: the drone only reads joypad axes, so held keys
+##    (kb_* actions) are turned into joypad-axis events. Axis inversion.
+##  * UI sounds on the "UI" bus.
+
+const SaveSlots = preload("res://features/frontend/save_slots.gd")
+const Controls = preload("res://features/frontend/controls_map.gd")
+const Graphics = preload("res://graphics.gd")
+const AudioLevels = preload("res://features/ui/audio_levels.gd")
+
+signal settings_changed(section: String, key: String)
+
+const SETTINGS_PATH := "user://settings.cfg"
+const AUTOSAVE_SECONDS := 120.0
+const SYNTH_DEVICE := 15        # device id on the keyboard-flight events
+
+const DEFAULTS := {
+	"display": {"window_mode": 1, "vsync": false, "fps_limit": 0},
+	"graphics": {"preset": 2, "render_scale": 0.0, "shadows": -1, "grass": -1,
+		"view_distance": -1, "fov": 75.0},
+	"audio": {"master": 1.0, "music": 0.8, "sfx": 0.9, "ambience": 1.0, "ui": 0.9},
+	"flight": {"acro": false, "throttle_zero_centered": true, "sensitivity": 0.0,
+		"rates": 1, "deadzone": 0.05, "invert_throttle": false, "invert_yaw": false,
+		"invert_pitch": false, "invert_roll": false},
+}
+const WINDOW_MODES := ["Windowed", "Fullscreen", "Exclusive fullscreen"]
+const FPS_LIMITS := [0, 30, 60, 90, 120, 144, 165, 240]
+const RENDER_SCALES := [0.0, 0.5, 0.59, 0.67, 0.77, 1.0]   # 0 = preset
+const SHADOW_LEVELS := ["Preset", "Low", "Medium", "High", "Ultra"]
+const SHADOW_SETTINGS := [[60.0, 0], [100.0, 1], [140.0, 1], [200.0, 2]] # [distance, mode]
+const GRASS_DISTANCES := [-1, 24, 32, 40, 48, 64]
+const VIEW_DISTANCES := [-1, 256, 320, 448, 512, 640, 768]
+## Betaflight rates presets: [rc, super, expo] for roll/pitch and for yaw.
+## "Standard" keeps the drone's own tuning (drone.gd exports).
+const RATES := ["Gentle", "Standard", "Freestyle"]
+const RATE_VALUES := {
+	0: [[0.8, 0.5, 0.45], [0.7, 0.35, 0.5]],
+	2: [[1.05, 0.74, 0.3], [1.0, 0.6, 0.3]],
+}
+const AUDIO_BUSES := {"master": ["Master", 0.0], "music": ["Music", 0.0], "sfx": ["SFX", 0.0],
+	"ambience": ["Ambience", -2.0], "ui": ["UI", -1.0]}
+
+var cfg := ConfigFile.new()
+## Resources the title screen shares with the world, held for the whole run
+## (see backdrop.gd _keep_shared).
+var keep_alive: Array = []
+var drone: Node = null          # the game's drone while a game is running
+var world: Node = null
+var graphics_target: Node = null  # title backdrop (has sun / WorldEnvironment / VoxelLodTerrain)
+var _autosave_left := AUTOSAVE_SECONDS
+var _meta_flush_left := 10.0
+var _drone_defaults := {}
+var _quiet_focus_until := 0
+var _sfx := {}
+var _players: Array = []
+# Keyboard flying
+var _kb_active := false
+var _kb_throttle := 0.0
+var _kb_axes := {"yaw": 0.0, "pitch": 0.0, "roll": 0.0}
+var _kb_sent := {}
+
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	AudioLevels.ensure_buses()
+	_load_settings()
+	Controls.load_bindings()
+	apply_display()
+	apply_audio()
+	_build_sfx()
+	get_tree().node_added.connect(_on_node_added)
+	get_viewport().gui_focus_changed.connect(_on_focus_changed)
+
+
+# =============================================================================
+# Settings storage
+# =============================================================================
+
+func _load_settings() -> void:
+	var fresh = cfg.load(SETTINGS_PATH) != OK
+	if fresh:
+		_migrate_from_save()
+		cfg.save(SETTINGS_PATH)
+
+
+## First run with the new front end: adopt the per-save values of the most
+## recently played save so nobody loses their tuning.
+func _migrate_from_save() -> void:
+	var slot = SaveSlots.latest_slot()
+	if slot < 0:
+		return
+	var d = SaveSlots.read(slot)
+	if d == null:
+		return
+	if d.has("graphics_quality"):
+		cfg.set_value("graphics", "preset", int(d["graphics_quality"]))
+	if d.has("volume_music"):
+		cfg.set_value("audio", "music", float(d["volume_music"]))
+	if d.has("volume_sfx"):
+		cfg.set_value("audio", "sfx", float(d["volume_sfx"]))
+	if d.has("acro_mode"):
+		cfg.set_value("flight", "acro", bool(d["acro_mode"]))
+	if d.has("throttle_zero_centered"):
+		cfg.set_value("flight", "throttle_zero_centered", bool(d["throttle_zero_centered"]))
+	if d.has("control_sensitivity"):
+		cfg.set_value("flight", "sensitivity", float(d["control_sensitivity"]))
+	cfg.set_value("meta", "migrated_from_slot", slot)
+
+
+func get_setting(section: String, key: String):
+	return cfg.get_value(section, key, DEFAULTS.get(section, {}).get(key))
+
+
+func set_setting(section: String, key: String, value) -> void:
+	if get_setting(section, key) == value and cfg.has_section_key(section, key):
+		return
+	cfg.set_value(section, key, value)
+	cfg.save(SETTINGS_PATH)
+	match section:
+		"display":
+			apply_display()
+		"audio":
+			apply_audio()
+		"graphics":
+			apply_graphics()
+		"flight":
+			if drone:
+				apply_flight(drone)
+	settings_changed.emit(section, key)
+
+
+func reset_section(section: String) -> void:
+	if cfg.has_section(section):
+		cfg.erase_section(section)
+	cfg.save(SETTINGS_PATH)
+	match section:
+		"display":
+			apply_display()
+		"audio":
+			apply_audio()
+		"graphics":
+			apply_graphics()
+		"flight":
+			if drone:
+				apply_flight(drone)
+	settings_changed.emit(section, "")
+
+
+# =============================================================================
+# Applying settings
+# =============================================================================
+
+func apply_display() -> void:
+	var mode = int(get_setting("display", "window_mode"))
+	var want = [DisplayServer.WINDOW_MODE_WINDOWED, DisplayServer.WINDOW_MODE_FULLSCREEN,
+		DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN][clampi(mode, 0, 2)]
+	if DisplayServer.get_name() != "headless" and DisplayServer.window_get_mode() != want:
+		DisplayServer.window_set_mode(want)
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if get_setting("display", "vsync") else DisplayServer.VSYNC_DISABLED)
+	Engine.max_fps = int(get_setting("display", "fps_limit"))
+
+
+func apply_audio() -> void:
+	AudioLevels.ensure_buses()
+	for key in AUDIO_BUSES:
+		var bus = AUDIO_BUSES[key][0]
+		var i = AudioServer.get_bus_index(bus)
+		if i < 0:
+			continue
+		var v = clampf(float(get_setting("audio", key)), 0.0, 1.0)
+		AudioServer.set_bus_volume_db(i, AUDIO_BUSES[key][1] + AudioLevels.slider_to_db(v))
+		AudioServer.set_bus_mute(i, v <= 0.001)
+	# The in-game audio router re-applies drone.inventory's Music / SFX once
+	# per game; keep those keys in step so it applies the same values.
+	if drone and drone.get("inventory") is Dictionary:
+		drone.inventory["volume_music"] = snappedf(float(get_setting("audio", "music")), 0.01)
+		drone.inventory["volume_sfx"] = snappedf(float(get_setting("audio", "sfx")), 0.01)
+
+
+## The graphics preset (res://graphics.gd) plus the individual overrides, on
+## the running world, or on the title backdrop.
+func apply_graphics(target: Node = null) -> void:
+	if target == null:
+		target = world if is_instance_valid(world) else graphics_target
+	if target == null or not is_instance_valid(target) or not target.is_inside_tree():
+		return
+	if not (target.has_node("WorldEnvironment") and target.has_node("sun") and target.has_node("VoxelLodTerrain")):
+		return
+	var level = clampi(int(get_setting("graphics", "preset")), 0, Graphics.LEVELS.size() - 1)
+	if drone and drone.get("inventory") is Dictionary:
+		drone.inventory["graphics_quality"] = level
+	Graphics.apply(target, level)
+	var vp = target.get_viewport()
+	var sun: DirectionalLight3D = target.get_node("sun")
+	var terrain = target.get_node("VoxelLodTerrain")
+	var rs = float(get_setting("graphics", "render_scale"))
+	if rs > 0.0:
+		if rs < 0.99:
+			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR2
+			vp.scaling_3d_scale = rs
+			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_DISABLED
+		else:
+			vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+			vp.scaling_3d_scale = 1.0
+			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA
+	var sh = int(get_setting("graphics", "shadows"))
+	if sh >= 0 and sh < SHADOW_SETTINGS.size():
+		sun.directional_shadow_max_distance = SHADOW_SETTINGS[sh][0]
+		sun.directional_shadow_mode = [DirectionalLight3D.SHADOW_ORTHOGONAL,
+			DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS, DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS][SHADOW_SETTINGS[sh][1]]
+	var grass = int(get_setting("graphics", "grass"))
+	if grass > 0:
+		var gm = load("res://features/grass/grass_material.tres")
+		if gm:
+			gm.set_shader_parameter("fade_start", grass * 0.55)
+			gm.set_shader_parameter("fade_end", float(grass))
+	var vd = int(get_setting("graphics", "view_distance"))
+	if vd > 0:
+		terrain.view_distance = vd
+	if target.has_method("on_graphics_applied"):
+		target.on_graphics_applied()
+	if drone:
+		_apply_fov(drone)
+
+
+func _apply_fov(d: Node) -> void:
+	var cam = d.get("camera")
+	if cam is Camera3D:
+		cam.fov = clampf(float(get_setting("graphics", "fov")), 60.0, 120.0)
+
+
+func apply_flight(d: Node) -> void:
+	var inv = d.get("inventory")
+	var tutorial = bool(d.get("tutorial_mode"))
+	if inv is Dictionary:
+		if not tutorial:
+			inv["acro_mode"] = bool(get_setting("flight", "acro"))
+		inv["throttle_zero_centered"] = bool(get_setting("flight", "throttle_zero_centered"))
+		inv["control_sensitivity"] = float(get_setting("flight", "sensitivity"))
+	var w = d.get("world")
+	if w and "control_sensitivity_effector" in w:
+		w.control_sensitivity_effector = float(get_setting("flight", "sensitivity"))
+	if "stick_deadzone" in d:
+		d.stick_deadzone = clampf(float(get_setting("flight", "deadzone")), 0.0, 0.3)
+	if _drone_defaults.is_empty() and "roll_pitch_rc_rate" in d:
+		for k in ["roll_pitch_rc_rate", "roll_pitch_super_rate", "roll_pitch_expo", "yaw_rc_rate", "yaw_super_rate", "yaw_expo"]:
+			_drone_defaults[k] = d.get(k)
+	var r = int(get_setting("flight", "rates"))
+	if not _drone_defaults.is_empty():
+		var rp = [_drone_defaults.roll_pitch_rc_rate, _drone_defaults.roll_pitch_super_rate, _drone_defaults.roll_pitch_expo]
+		var yw = [_drone_defaults.yaw_rc_rate, _drone_defaults.yaw_super_rate, _drone_defaults.yaw_expo]
+		if RATE_VALUES.has(r):
+			rp = RATE_VALUES[r][0]
+			yw = RATE_VALUES[r][1]
+		d.roll_pitch_rc_rate = rp[0]
+		d.roll_pitch_super_rate = rp[1]
+		d.roll_pitch_expo = rp[2]
+		d.yaw_rc_rate = yw[0]
+		d.yaw_super_rate = yw[1]
+		d.yaw_expo = yw[2]
+
+
+# =============================================================================
+# Game hooks
+# =============================================================================
+
+func _on_node_added(n: Node) -> void:
+	if n.name != &"drone" or not (n is RigidBody3D):
+		return
+	var p = n.get_parent()
+	if p == null or p.name != &"world":
+		return
+	# drone._ready() loads the save; world._ready() (after it) applies the
+	# graphics preset from drone.inventory. Sync in between.
+	n.ready.connect(_on_drone_ready.bind(n), CONNECT_ONE_SHOT)
+	p.ready.connect(_on_world_ready.bind(p), CONNECT_ONE_SHOT)
+
+
+func _on_drone_ready(d: Node) -> void:
+	drone = d
+	world = d.get_parent()
+	_drone_defaults.clear()
+	_autosave_left = AUTOSAVE_SECONDS
+	_kb_active = false
+	_kb_throttle = 0.0
+	var inv = d.get("inventory")
+	if inv is Dictionary:
+		inv["graphics_quality"] = clampi(int(get_setting("graphics", "preset")), 0, 3)
+	apply_flight(d)
+	apply_audio()
+	d.tree_exiting.connect(_on_drone_exiting.bind(d), CONNECT_ONE_SHOT)
+
+
+func _on_world_ready(w: Node) -> void:
+	if w == world:
+		apply_graphics(w)
+		if drone:
+			_apply_fov(drone)
+
+
+func _on_drone_exiting(d: Node) -> void:
+	if d == drone:
+		save_now()
+		drone = null
+		world = null
+
+
+func in_game() -> bool:
+	return drone != null and is_instance_valid(drone) and drone.is_inside_tree()
+
+
+func current_slot() -> int:
+	if not in_game():
+		return -1
+	var f = drone.get("save_file")
+	return SaveSlots.slot_from_path(f) if f is String else -1
+
+
+## Crash-safe save of the running game (also stores play time).
+func save_now() -> bool:
+	if not in_game() or bool(drone.get("tutorial_mode")):
+		return false
+	var ok = SaveSlots.save_drone(drone)
+	SaveSlots.flush_meta()
+	return ok
+
+
+func quit_game() -> void:
+	save_now()
+	get_tree().quit()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		save_now()
+
+
+func _process(delta: float) -> void:
+	if not in_game():
+		return
+	var tutorial = bool(drone.get("tutorial_mode"))
+	if get_tree().paused or tutorial:
+		return
+	var slot = current_slot()
+	if slot >= 0:
+		SaveSlots.add_play_time(slot, delta)
+	_meta_flush_left -= delta
+	if _meta_flush_left <= 0.0:
+		_meta_flush_left = 10.0
+		SaveSlots.flush_meta()
+	_autosave_left -= delta
+	if _autosave_left <= 0.0 and not bool(drone.get("dead")):
+		_autosave_left = AUTOSAVE_SECONDS
+		save_now()
+
+
+# =============================================================================
+# Input: inversion and keyboard flying
+# =============================================================================
+
+func _flying() -> bool:
+	return in_game() and not get_tree().paused and not bool(drone.get("dead"))
+
+
+func _input(event: InputEvent) -> void:
+	if not (event is InputEventJoypadMotion) or not _flying():
+		return
+	if event.device != SYNTH_DEVICE and _kb_active:
+		for a in Controls.AXES:
+			if event.is_action(a) and absf(event.axis_value) > 0.3:
+				_kb_active = false # a real stick took over
+				break
+	for a in Controls.AXES:
+		if get_setting("flight", "invert_" + a) and event.is_action(a):
+			event.axis_value = -event.axis_value
+			break
+
+
+func _physics_process(delta: float) -> void:
+	if not _flying():
+		if in_game() and bool(drone.get("dead")):
+			_kb_throttle = 0.0
+		return
+	var any = false
+	for a in ["kb_throttle_up", "kb_throttle_down", "kb_yaw_left", "kb_yaw_right",
+			"kb_pitch_forward", "kb_pitch_back", "kb_roll_left", "kb_roll_right"]:
+		if InputMap.has_action(a) and Input.is_action_pressed(a):
+			any = true
+			break
+	if any and not _kb_active:
+		_kb_active = true
+		_kb_sent.clear()
+	if not _kb_active:
+		return
+	var zero_centre = bool(get_setting("flight", "throttle_zero_centered"))
+	var up = _pressed("kb_throttle_up") - _pressed("kb_throttle_down")
+	_kb_throttle = clampf(_kb_throttle + up * delta * (0.55 if up > 0 else 0.8), 0.0, 1.0)
+	var targets = {
+		"yaw": (_pressed("kb_yaw_right") - _pressed("kb_yaw_left")) * 0.85,
+		"pitch": (_pressed("kb_pitch_back") - _pressed("kb_pitch_forward")) * 0.8,
+		"roll": (_pressed("kb_roll_right") - _pressed("kb_roll_left")) * 0.8,
+	}
+	for k in targets:
+		_kb_axes[k] = move_toward(_kb_axes[k], targets[k], delta * 5.0)
+	_send_axis("throttle", -_kb_throttle if zero_centre else 1.0 - 2.0 * _kb_throttle)
+	for k in _kb_axes:
+		_send_axis(k, _kb_axes[k])
+
+
+func _pressed(a: String) -> float:
+	return 1.0 if InputMap.has_action(a) and Input.is_action_pressed(a) else 0.0
+
+
+func _send_axis(action: String, value: float) -> void:
+	if _kb_sent.has(action) and absf(_kb_sent[action] - value) < 0.002:
+		return
+	var axis = Controls.joy_axis_of(action)
+	if axis < 0:
+		return
+	_kb_sent[action] = value
+	var ev = InputEventJoypadMotion.new()
+	ev.device = SYNTH_DEVICE
+	ev.axis = axis
+	ev.axis_value = value
+	Input.parse_input_event(ev)
+
+
+## Keyboard throttle level 0..1 (for the HUD / tests).
+func keyboard_throttle() -> float:
+	return _kb_throttle if _kb_active else -1.0
+
+
+# =============================================================================
+# UI sounds (UI bus)
+# =============================================================================
+
+func _build_sfx() -> void:
+	_sfx["move"] = _tone([[1320.0, 0.022]], 0.16)
+	_sfx["select"] = _tone([[880.0, 0.045], [1320.0, 0.07]], 0.22)
+	_sfx["back"] = _tone([[990.0, 0.04], [660.0, 0.06]], 0.2)
+	_sfx["toggle"] = _tone([[1100.0, 0.03]], 0.2)
+	_sfx["error"] = _tone([[220.0, 0.09], [196.0, 0.12]], 0.25)
+	_sfx["start"] = _tone([[660.0, 0.06], [880.0, 0.06], [1320.0, 0.16]], 0.24)
+	for i in 4:
+		var p = AudioStreamPlayer.new()
+		p.bus = &"UI" if AudioServer.get_bus_index("UI") >= 0 else &"Master"
+		p.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(p)
+		_players.append(p)
+
+
+func _tone(notes: Array, vol: float) -> AudioStreamWAV:
+	const RATE := 22050
+	var data = PackedByteArray()
+	for n in notes:
+		var count = int(n[1] * RATE)
+		for i in count:
+			var t = float(i) / RATE
+			var env = minf(1.0, i / 60.0) * pow(1.0 - float(i) / count, 2.2)
+			var s = (sin(TAU * n[0] * t) + 0.25 * sin(TAU * n[0] * 2.0 * t)) * env * vol
+			var v = int(clampf(s, -1.0, 1.0) * 32767.0)
+			data.append(v & 0xff)
+			data.append((v >> 8) & 0xff)
+	var w = AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = RATE
+	w.stereo = false
+	w.data = data
+	return w
+
+
+func sfx(kind: String) -> void:
+	if not _sfx.has(kind):
+		return
+	for p in _players:
+		if not p.playing:
+			p.stream = _sfx[kind]
+			p.play()
+			return
+	_players[0].stream = _sfx[kind]
+	_players[0].play()
+
+
+## Call before grabbing focus from code so it doesn't click.
+func quiet_focus() -> void:
+	_quiet_focus_until = Time.get_ticks_msec() + 80
+
+
+func _on_focus_changed(_c: Control) -> void:
+	if Time.get_ticks_msec() > _quiet_focus_until:
+		sfx("move")

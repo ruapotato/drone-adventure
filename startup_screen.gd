@@ -1,219 +1,208 @@
-extends Node2D
+extends Node
+## Game session host. The title menu (main_menu.gd) makes one of these the
+## current scene with begin_game(slot) or begin_tutorial(). It:
+##  1. shows the loading screen (features/frontend/loading_screen.gd),
+##  2. loads world.tscn (or tutorial_mode.tscn) on a background thread,
+##  3. adds it as its child with world.game_index = slot (drone.gd reads the
+##     save from user://savegame_<slot>.json),
+##  4. keeps the loading screen up, with the drone frozen on its pad, until
+##     the ground around the pad has streamed in (wait_for_ground), so the
+##     first seconds of play don't stutter,
+##  5. reset_game(): back to the title (pause menu "Quit to title").
+##
+## The node stays named "startup_screen": world.get_parent() is this node.
 
-@onready var game = preload("res://world.tscn")
-@onready var tutorial_mode = preload("res://tutorial_mode.tscn")
-@onready var hardness_menu = $hardness
-@onready var setting_screen = get_parent().find_child("SettingsScreen")
-#@onready var control_sensitivity_effector
-@onready var effects_effector
+const LoadingScreen = preload("res://features/frontend/loading_screen.gd")
+const SaveSlots = preload("res://features/frontend/save_slots.gd")
 
-@onready var tutorial_button = $tutorial_mode
-@onready var save1_button = $Save1
-@onready var save2_button = $Save2
-@onready var save3_button = $Save3
+const WORLD_SCENE := "res://world.tscn"
+const TUTORIAL_SCENE := "res://tutorial_mode.tscn"
+## Ground readiness: VoxelEngine work below this many tasks for QUIET_TIME s,
+## terrain under the probe points, then SETTLE_TIME s more. Never longer than
+## MAX_WAIT s, never shorter than MIN_SHOW s.
+const QUIET_TASKS := 6
+const QUIET_TIME := 1.0
+const SETTLE_TIME := 1.2
+const MAX_WAIT := 45.0
+const MIN_SHOW := 2.5
+const PROBE_OFFSETS := [Vector3(16, 0, 0), Vector3(-16, 0, 0), Vector3(0, 0, 16), Vector3(0, 0, -16)]
 
-@onready var delete1_button = $Delete1
-@onready var delete2_button = $Delete2
-@onready var delete3_button = $Delete3
-
-@onready var button_order = [tutorial_button,save1_button,save2_button,save3_button,delete1_button,delete2_button,delete3_button]
-var button_index = 1
-var control_sensitivity_effector
-
-var saved_games = {}
-
-var new_game = null
-var game_started = false
-var game_save_index = null
-# Called when the node enters the scene tree for the first time.
-
-func load_save(save_file):
-	var save_game = FileAccess.open(save_file, FileAccess.READ)
-	var json_string = save_game.get_line()
-	var json = JSON.new()
-	var parse_result = json.parse(json_string)
-	print(parse_result)
-	if parse_result == 0:
-		var save_data = json.get_data()
-		return(save_data)
-
-func show_selected():
-	var selected = button_order[button_index]
-	selected.add_theme_color_override("font_color", Color(1,0,0))
-	
-	for i in range(0, len(button_order)):
-		if i != button_index:
-			var not_selected = button_order[i]
-			not_selected.add_theme_color_override("font_color", Color(1,1,1))
-
-func _ready():
-	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-	show()
-	if FileAccess.file_exists("user://savegame_1.json"):
-		saved_games[1] = load_save("user://savegame_1.json")
-		$Save1.text = "File 1: " + str(saved_games[1]["name"])
-	else:
-		$Save1.text = "File 1: New"
-	
-	
-	if FileAccess.file_exists("user://savegame_2.json"):
-		saved_games[2] = load_save("user://savegame_2.json")
-		$Save2.text = "File 2: " + str(saved_games[2]["name"])
-	else:
-		$Save2.text = "File 2: New"
-	
-	if FileAccess.file_exists("user://savegame_3.json"):
-		saved_games[3] = load_save("user://savegame_3.json")
-		$Save3.text = "File 3: " + str(saved_games[3]["name"])
-	else:
-		$Save3.text = "File 3: New"
-	
-	#print(mouse_sensitivity_effector)
-
-	#control_sensitivity_effector =  setting_screen.find_child("ControlSensitivity").Value
-
-func _unhandled_input(event):
-	var in_sub_menu = $setup.visible
-	if event.is_action_pressed("menu_select") and not in_sub_menu:
-		if visible:
-			button_order[button_index].emit_signal("button_down")
-			button_order[button_index].emit_signal("pressed")
-	if not in_sub_menu:
-		if Input.is_action_just_pressed("menu_down"):
-			button_index += 1
-		if Input.is_action_just_pressed("menu_up"):
-			button_index -= 1
-	
-	if Input.is_action_just_pressed("menu_close"):
-		if not $setup.visible and visible:
-			#for body in get_parent().get_children():
-			#	body.queue_free()
-			#Reset
-			get_tree().reload_current_scene()
-			queue_free()
-		else:
-			$setup.visible = false
-	
-	#Start new file
-	if in_sub_menu and event.is_action_pressed("menu_select"):
-		$setup/Button.emit_signal("pressed")
-	
-	if button_index > len(button_order) - 1:
-		button_index =  len(button_order) -1
-	if button_index < 0:
-		button_index = 0
-# Called every frame. 'delta' is the elapsed time since the previous frame.
-func _process(delta):
-	show_selected()
-#	print(hardness_menu.value)
+var game_index = null          # kept for old callers
+var slot := -1
+var tutorial := false
+var new_game = null            # the world node (old name)
+var loading
+var _phase := "idle"           # loading -> instancing -> ground -> playing
+var _scene_path := ""
+var _t := 0.0
+var _quiet_t := 0.0
+var _settle_t := 0.0
+var _ground_t := 0.0
+var _peak_tasks := 1
+var _frozen_drone = null
+var _frames := 0
+## For tests/diagnostics: seconds spent in each phase.
+var timings := {}
 
 
-func start_game():
-	if not game_started:
-		if new_game != null:
-			new_game.queue_free()
-
-		new_game = game.instantiate()
-		#new_game.hardness = hardness_menu.value/100
-		#new_game.control_sensitivity_effector = control_sensitivity_effector
-		new_game.game_index = game_save_index
-		#call_deferred("hide")
-		hide()
-
-		add_child(new_game)
-		game_started = true
-		print("started....")
-		print(game_save_index)
+func begin_game(p_slot: int) -> void:
+	slot = p_slot
+	game_index = p_slot
+	tutorial = false
+	_scene_path = WORLD_SCENE
 
 
-func reset_game():
+func begin_tutorial() -> void:
+	tutorial = true
+	_scene_path = TUTORIAL_SCENE
+
+
+func _ready() -> void:
+	name = "startup_screen"
+	process_mode = Node.PROCESS_MODE_ALWAYS
 	Engine.time_scale = 1.0
 	get_tree().paused = false
-	if new_game != null:
-		new_game.queue_free()
-		new_game = null
-	get_tree().reload_current_scene()
-	queue_free()
-	#game_started = false
-	#if new_game != null:
-	#	new_game.queue_free()
-	#	new_game = null
-	#show()
-
-func _on_save_1_button_down():
-	game_save_index = 1
-	if 1 in saved_games:
-		print("We have a save...")
-		start_game()
+	if _scene_path == "":
+		# Opened directly (old flow / editor): fall back to the title.
+		get_tree().change_scene_to_file.call_deferred("res://main_menu.tscn")
+		return
+	loading = LoadingScreen.new()
+	loading.name = "loading_screen"
+	add_child(loading)
+	if tutorial:
+		loading.set_title("FLIGHT SCHOOL")
 	else:
-		print("Setup new game...")
-		$setup.visible = true
+		var s = SaveSlots.summary(slot)
+		loading.set_title(str(s.get("name", "Tiny Drone")).to_upper())
+	loading.set_status("Loading the valley", 0.02)
+	_phase = "wait_frames"
+	_t = 0.0
 
 
-func _on_save_2_button_down():
-	game_save_index = 2
-	if 2 in saved_games:
-		print("We have a save...")
-		start_game()
-	else:
-		print("Setup new game...")
-		$setup.visible = true
-
-func _on_save_3_button_down():
-	game_save_index = 3
-	if 3 in saved_games:
-		print("We have a save...")
-		start_game()
-	else:
-		print("Setup new game...")
-		$setup.visible = true
-
-func setup_init_save(p_name, index):
-	var _save_file = "user://savegame_" + str(index) + ".json"
-	var save_game = FileAccess.open(_save_file, FileAccess.WRITE)
-	var empty_items = [[{},{},{},{},{}],
-	[{},{},{},{},{},{},{},{},{},{}],
-	[{},{},{},{},{},{},{},{},{},{}],
-	[{},{},{},{},{},{},{},{},{},{}],
-	[{},{},{},{},{},{},{},{},{},{}],
-	[{},{},{},{},{},{},{},{},{},{}]]
-	var init_inventory = {"crystals": 0}
-	init_inventory["name"] = p_name
-	var save_data = JSON.stringify(init_inventory)
-	saved_games[index] = init_inventory
-	save_game.store_line(save_data)
-
-func _on_button_pressed():
-	var new_player_name = $setup/name_picked.text
-	if new_player_name == "":
-		new_player_name = "Tiny Drone"
-	setup_init_save(new_player_name, game_save_index)
-	$setup.visible = false
-	start_game()
+## Starts the background load a few frames after the title scene is gone, so
+## nothing it shared with the world (scripts, terrain resources) is being
+## freed while the loader thread is using it.
+func _start_load() -> void:
+	# No sub-threads: with them, the imported .glb scenes (crystal_1_import
+	# and friends) fail to parse under Vulkan and the load never finishes.
+	ResourceLoader.load_threaded_request(_scene_path, "PackedScene", false)
+	_phase = "loading"
+	_t = 0.0
 
 
-func _on_delete_1_pressed():
-	var dir = DirAccess.open("user://")
-	dir.remove_absolute("user://savegame_1.json")
-	saved_games.erase(1)
-	$Save1.text = "File 1: New"
+func _process(delta: float) -> void:
+	_t += delta
+	match _phase:
+		"wait_frames":
+			_frames += 1
+			if _frames >= 3:
+				_start_load()
+		"loading":
+			var prog = []
+			var st = ResourceLoader.load_threaded_get_status(_scene_path, prog)
+			if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+				loading.set_status("Loading the valley", 0.05 + 0.45 * (prog[0] if prog.size() else 0.0))
+			elif st == ResourceLoader.THREAD_LOAD_LOADED:
+				timings["load"] = _t
+				loading.set_status("Building the world", 0.5)
+				_phase = "instancing"
+				_t = 0.0
+			else:
+				push_error("startup_screen: failed to load " + _scene_path)
+				_phase = "failed"
+				get_tree().change_scene_to_file("res://main_menu.tscn")
+		"instancing":
+			# One frame later so "Building the world" gets drawn first.
+			_instance_world()
+		"ground":
+			_wait_for_ground(delta)
 
 
-func _on_delete_2_pressed():
-	var dir = DirAccess.open("user://")
-	dir.remove_absolute("user://savegame_2.json")
-	saved_games.erase(2)
-	$Save2.text = "File 2: New"
-
-func _on_delete_3_pressed():
-	var dir = DirAccess.open("user://")
-	dir.remove_absolute("user://savegame_3.json")
-	saved_games.erase(3)
-	$Save3.text = "File 3: New"
-
-
-func _on_tutorial_mode_pressed():
-	var new_game = tutorial_mode.instantiate()
-	#new_game.control_sensitivity_effector = control_sensitivity_effector
+func _instance_world() -> void:
+	var packed: PackedScene = ResourceLoader.load_threaded_get(_scene_path)
+	new_game = packed.instantiate()
+	if not tutorial:
+		new_game.game_index = slot
 	add_child(new_game)
-	self.hide()
+	timings["instance"] = _t
+	_t = 0.0
+	var d = new_game.get_node_or_null("drone")
+	if d is RigidBody3D:
+		d.freeze = true
+		_frozen_drone = d
+	_phase = "ground"
+	loading.set_status("Streaming terrain", 0.55)
+
+
+func _total_tasks() -> int:
+	var st = VoxelEngine.get_stats()
+	var t = st.get("tasks", {})
+	return int(t.get("streaming", 0)) + int(t.get("generation", 0)) + int(t.get("meshing", 0)) + int(t.get("main_thread", 0))
+
+
+func _ground_under_pad() -> bool:
+	var d = _frozen_drone
+	if d == null or not is_instance_valid(d):
+		return true
+	var space = d.get_world_3d().direct_space_state
+	var hits = 0
+	for off in PROBE_OFFSETS:
+		var from = d.global_position + off + Vector3(0, 30, 0)
+		var q = PhysicsRayQueryParameters3D.create(from, from + Vector3(0, -90, 0))
+		q.exclude = [d.get_rid()]
+		if not space.intersect_ray(q).is_empty():
+			hits += 1
+	return hits >= PROBE_OFFSETS.size() - 1
+
+
+func _wait_for_ground(delta: float) -> void:
+	if tutorial:
+		# The tutorial is a small static level: nothing to stream.
+		_ground_t += delta
+		if _ground_t > 0.6 and _t > MIN_SHOW * 0.5:
+			_reveal()
+		return
+	var tasks = _total_tasks()
+	_peak_tasks = maxi(_peak_tasks, tasks)
+	var ground = _ground_under_pad()
+	if tasks <= QUIET_TASKS and ground:
+		_quiet_t += delta
+	else:
+		_quiet_t = 0.0
+	var stream_frac = 1.0 - clampf(float(tasks) / float(_peak_tasks), 0.0, 1.0)
+	if _quiet_t >= QUIET_TIME:
+		_settle_t += delta
+		loading.set_status("Getting ready", 0.9 + 0.1 * clampf(_settle_t / SETTLE_TIME, 0.0, 1.0))
+	else:
+		loading.set_status("Streaming terrain", 0.55 + 0.35 * stream_frac * (1.0 if ground else 0.6))
+	if (_settle_t >= SETTLE_TIME and _t + timings.get("load", 0.0) >= MIN_SHOW) or _t >= MAX_WAIT:
+		timings["ground"] = _t
+		timings["ground_timed_out"] = _t >= MAX_WAIT
+		_reveal()
+
+
+func _reveal() -> void:
+	_phase = "playing"
+	if _frozen_drone and is_instance_valid(_frozen_drone):
+		_frozen_drone.freeze = false
+		_frozen_drone.linear_velocity = Vector3.ZERO
+		_frozen_drone.angular_velocity = Vector3.ZERO
+	var fe = get_node_or_null("/root/Frontend")
+	if fe:
+		fe.sfx("start")
+	loading.close()
+	print("startup_screen: ready ", timings)
+
+
+func is_ready() -> bool:
+	return _phase == "playing"
+
+
+## Back to the title screen (pause menu "Quit to title").
+func reset_game() -> void:
+	var fe = get_node_or_null("/root/Frontend")
+	if fe:
+		fe.save_now()
+	Engine.time_scale = 1.0
+	get_tree().paused = false
+	get_tree().change_scene_to_file("res://main_menu.tscn")

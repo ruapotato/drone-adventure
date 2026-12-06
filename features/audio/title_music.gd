@@ -1,14 +1,14 @@
 extends AudioStreamPlayer
 ## Title music (title.ogg, music by David Hamner) for the menus. main_menu.gd
-## adds one to the scene root; it plays while the main menu or the save-slot
-## screen (startup_screen) is visible and fades out once a game or the
-## tutorial takes over. Loudness-matched with the in-game music (-23 dBFS RMS).
+## adds one to the scene root; it plays while the title screen is up and on
+## through the loading screen until the world exists (the world's own music
+## director takes over from there), then fades out. Loudness-matched with
+## the in-game music (-23 dBFS RMS).
 
 const TRACK := "res://audio/music/tux/title.ogg"
 const TRACK_RMS := -22.6
 const TARGET_RMS := -23.0
 const FADE := 2.0
-const MENUS := ["main_menu", "startup_screen"]
 
 var _k := 0.0
 
@@ -33,15 +33,20 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
-func _menu_visible() -> bool:
-	for c in get_tree().root.get_children():
-		if String(c.name) in MENUS and c is CanvasItem and c.visible and c.is_inside_tree():
-			return true
+func _wanted() -> bool:
+	var scene = get_tree().current_scene
+	if scene == null:
+		return _k > 0.0 # between scenes: hold
+	if scene.name == &"main_menu":
+		return true
+	# The game session (startup_screen.gd): keep playing until a world exists.
+	if scene.name == &"startup_screen":
+		return scene.get("new_game") == null
 	return false
 
 
 func _process(delta: float) -> void:
-	var want = _menu_visible()
+	var want = _wanted()
 	_k = move_toward(_k, 1.0 if want else 0.0, delta / FADE)
 	if _k > 0.0 and not playing:
 		play()

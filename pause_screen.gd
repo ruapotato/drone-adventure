@@ -1,94 +1,393 @@
-extends Node2D
+extends CanvasLayer
+## Pause menu (instanced as "pause_screen" under world.tscn, tutorial_mode.tscn
+## and the old test worlds).
+##
+## Kept contracts:
+##  * this node's `visible` IS the paused flag: drone.is_paused(), the hoop /
+##    mission HUDs and world.pause() / tutorial pause() all read or toggle it.
+##  * pausing is a real pause: get_tree().paused (this node and the music run
+##    with PROCESS_MODE_ALWAYS, so the music keeps playing).
+##  * a Button named "resume" (the tutorial renames it "Next").
 
-@onready var reuseme_button = $resume
-@onready var settings_button = $settings
-@onready var exit_button = $exit
-
-@onready var button_order = [reuseme_button,settings_button,exit_button]
-var button_index = 0
+const UiTheme = preload("res://features/frontend/ui_theme.gd")
+const SaveSlots = preload("res://features/frontend/save_slots.gd")
 
 var drone
 var world
 var startup_screen
 
-# Called when the node enters the scene tree for the first time.
-func _ready():
-	drone = get_drone()
-	world = drone.world
-	startup_screen = world.get_parent()
-
-func get_drone():
-	var root_i_hope = get_parent()
-	while root_i_hope.name != "world":
-		root_i_hope = root_i_hope.get_parent()
-	return(root_i_hope.find_child("drone"))
-	
-func show_selected():
-	var selected = button_order[button_index]
-	selected.add_theme_color_override("font_color", Color(1,0,0))
-	
-	for i in range(0, len(button_order)):
-		if i != button_index:
-			var not_selected = button_order[i]
-			not_selected.add_theme_color_override("font_color", Color(1,1,1))
+var root: Control
+var panel: PanelContainer
+var menu: VBoxContainer
+var info_label: Label
+var toast_label: Label
+var buttons: Array = []
+var resume_button: Button
+var journal_button: Button
+var save_button: Button
+var settings_screen
+var confirm: Control
+var confirm_label: Label
+var confirm_yes: Button
+var confirm_no: Button
+var _confirm_action := ""
+var _journal_open := false
+var _toast_left := 0.0
+var _was_visible := false
 
 
-func _unhandled_input(event):
-	var in_sub_menu = $SettingsScreen.visible
-	if event.is_action_pressed("pause"):
-		visible = !visible
-		Engine.time_scale = 1.0
-		get_tree().paused = visible
-	if visible and not in_sub_menu:
-		if event.is_action_pressed("menu_select"):
-			button_order[button_index].emit_signal("button_down")
-			button_order[button_index].emit_signal("pressed")
-		
-		if Input.is_action_just_pressed("menu_down"):
-			button_index += 1
-		if Input.is_action_just_pressed("menu_up"):
-			button_index -= 1
-		
-		if button_index == 1 and not $settings.visible:
-			if Input.is_action_just_pressed("menu_down"):
-				button_index = 2
-			if Input.is_action_just_pressed("menu_up"):
-				button_index = 0
-		if button_index > len(button_order) - 1:
-			button_index =  len(button_order) -1
-		if button_index < 0:
-			button_index = 0
-# Called every frame. 'delta' is the elapsed time since the previous frame.
-func _process(delta):
+func _ready() -> void:
+	layer = 50
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	world = _find_world()
+	drone = world.find_child("drone", false) if world else null
+	startup_screen = world.get_parent() if world else null
+	_build()
+	_was_visible = visible
+	visibility_changed.connect(_on_visibility_changed)
 	if visible:
-		show_selected()
-		if drone.tutorial_mode:
-			if $contols.visible:
-				$contols.visible = false
-		#if "lander_skin" in drone.inventory:
-		#	if not $settings.visible:
-		#		$settings.visible = true
+		_on_visibility_changed()
 
 
-func _on_reuseme_pressed():
+func _find_world() -> Node:
+	var n = get_parent()
+	while n != null and n.name != "world":
+		n = n.get_parent()
+	return n
+
+
+func _fe():
+	return get_node_or_null("/root/Frontend")
+
+
+func _tutorial() -> bool:
+	return drone != null and bool(drone.get("tutorial_mode"))
+
+
+# =============================================================================
+# Layout
+# =============================================================================
+
+func _build() -> void:
+	root = Control.new()
+	root.set_anchors_preset(Control.PRESET_FULL_RECT)
+	root.theme = UiTheme.get_theme()
+	add_child(root)
+	var scrim = UiTheme.scrim(0.0)
+	scrim.color = Color(0, 0, 0, 0)
+	root.add_child(scrim)
+	# Darken toward the left where the menu sits; the paused world stays visible.
+	var grad_rect = TextureRect.new()
+	var g = Gradient.new()
+	g.set_color(0, Color(0.0, 0.01, 0.02, 0.86))
+	g.set_color(1, Color(0.0, 0.01, 0.02, 0.25))
+	var gt = GradientTexture2D.new()
+	gt.gradient = g
+	gt.width = 64
+	gt.height = 4
+	grad_rect.texture = gt
+	grad_rect.stretch_mode = TextureRect.STRETCH_SCALE
+	grad_rect.set_anchors_preset(Control.PRESET_FULL_RECT)
+	grad_rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(grad_rect)
+
+	panel = PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", UiTheme.panel_box(UiTheme.PANEL_BG, 14, 40))
+	panel.anchor_top = 0.5
+	panel.anchor_bottom = 0.5
+	panel.offset_left = 140
+	panel.offset_right = 640
+	panel.offset_top = -380
+	panel.offset_bottom = 380
+	root.add_child(panel)
+	var col = VBoxContainer.new()
+	col.add_theme_constant_override("separation", 6)
+	panel.add_child(col)
+	var title = UiTheme.heading("PAUSED")
+	title.add_theme_font_size_override("font_size", 56)
+	col.add_child(title)
+	info_label = UiTheme.label("", UiTheme.FONT_SMALL, UiTheme.FAINT)
+	info_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(info_label)
+	var gap = Control.new()
+	gap.custom_minimum_size.y = 18
+	col.add_child(gap)
+	menu = VBoxContainer.new()
+	menu.add_theme_constant_override("separation", 4)
+	col.add_child(menu)
+	resume_button = _add_button("resume", "Resume", _on_resume)
+	_add_button("settings", "Settings", func(): _open_settings(0))
+	_add_button("controls", "Controls", func(): _open_settings(3))
+	journal_button = _add_button("journal", "Journal", _open_journal)
+	save_button = _add_button("save", "Save game", _on_save)
+	_add_button("exit", "Quit to title", func(): _ask("title"))
+	_add_button("quit", "Quit game", func(): _ask("quit"))
+	var spacer = Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(spacer)
+	toast_label = UiTheme.label("", UiTheme.FONT_SMALL, UiTheme.GREEN)
+	col.add_child(toast_label)
+	col.add_child(UiTheme.hint_bar([["A / Enter", "Select"], ["B / Esc", "Resume"]]))
+
+	_build_confirm()
+	settings_screen = load("res://settings.tscn").instantiate()
+	settings_screen.name = "SettingsScreen"
+	root.add_child(settings_screen)
+	settings_screen.closed.connect(_on_settings_closed)
+	# find_child() only walks owned nodes: own the menu path so
+	# tutorial_mode.gd's find_child("resume") finds the button.
+	for n in [root, panel, panel.get_child(0), menu] + buttons:
+		n.owner = self
+
+
+func _add_button(node_name: String, text: String, cb: Callable) -> Button:
+	var b = UiTheme.button(text)
+	b.name = node_name
+	b.custom_minimum_size.y = 64
+	b.pressed.connect(func():
+		_sfx("select")
+		cb.call())
+	b.mouse_entered.connect(func():
+		if b.is_visible_in_tree() and not b.disabled:
+			b.grab_focus())
+	menu.add_child(b)
+	buttons.append(b)
+	return b
+
+
+func _build_confirm() -> void:
+	confirm = Control.new()
+	confirm.set_anchors_preset(Control.PRESET_FULL_RECT)
+	confirm.add_child(UiTheme.scrim(0.55))
+	var p = PanelContainer.new()
+	p.add_theme_stylebox_override("panel", UiTheme.panel_box(UiTheme.PANEL_SOLID, 14, 40))
+	p.anchor_left = 0.5
+	p.anchor_right = 0.5
+	p.anchor_top = 0.5
+	p.anchor_bottom = 0.5
+	p.offset_left = -400
+	p.offset_right = 400
+	p.offset_top = -140
+	p.offset_bottom = 140
+	confirm.add_child(p)
+	var v = VBoxContainer.new()
+	v.add_theme_constant_override("separation", 22)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	p.add_child(v)
+	confirm_label = UiTheme.label("", 30, UiTheme.WHITE, true)
+	confirm_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	confirm_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(confirm_label)
+	var h = HBoxContainer.new()
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 24)
+	v.add_child(h)
+	confirm_yes = UiTheme.button("Yes")
+	confirm_no = UiTheme.button("Cancel")
+	for b in [confirm_yes, confirm_no]:
+		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.custom_minimum_size = Vector2(220, 60)
+		h.add_child(b)
+		b.mouse_entered.connect(func(): b.grab_focus())
+	confirm_yes.focus_neighbor_right = confirm_yes.get_path_to(confirm_no)
+	confirm_no.focus_neighbor_left = confirm_no.get_path_to(confirm_yes)
+	confirm_yes.pressed.connect(func():
+		_sfx("select")
+		var a = _confirm_action
+		_close_confirm()
+		_do(a))
+	confirm_no.pressed.connect(_close_confirm)
+	confirm.visible = false
+	root.add_child(confirm)
+
+
+# =============================================================================
+# Behaviour
+# =============================================================================
+
+func set_paused(on: bool) -> void:
+	visible = on
 	Engine.time_scale = 1.0
-	get_tree().paused = false
-	hide()
+	get_tree().paused = on
 
 
-#func _on_settings_pressed():
-#	if "lander_skin" in drone.inventory:
-#		drone.inventory["lander_skin"] = !drone.inventory["lander_skin"]
-#		world.pause()
+func _loading() -> bool:
+	var ls = get_tree().get_first_node_in_group("loading_screen")
+	return ls != null and ls.visible
 
 
-func _on_exit_pressed():
-	startup_screen.reset_game()
-	#get_tree().quit()
-	#for body in get_parent().get_children():
-	#	body.queue_free()
-	#get_tree().reload_current_scene()
+func _on_visibility_changed() -> void:
+	if visible == _was_visible:
+		return
+	_was_visible = visible
+	if visible:
+		_journal_open = false
+		root.visible = true
+		confirm.visible = false
+		settings_screen.visible = false
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		_refresh()
+		_focus.call_deferred(resume_button)
+	else:
+		if _journal_open:
+			_close_journal()
+		settings_screen.visible = false
+		confirm.visible = false
 
 
-func _on_settings_pressed():
-	$SettingsScreen.visible = true
+func _refresh() -> void:
+	var tut = _tutorial()
+	var has_campaign = world != null and world.get_node_or_null("campaign") != null and world.get_node("campaign").has_method("toggle_journal")
+	journal_button.visible = has_campaign and not tut
+	save_button.visible = not tut and drone != null and drone.get("save_file") != null
+	var lines = []
+	if tut:
+		lines.append("Flight school")
+	elif drone and drone.get("inventory") is Dictionary:
+		var inv = drone.inventory
+		lines.append(str(inv.get("name", "Tiny Drone")))
+		var slot = SaveSlots.slot_from_path(str(drone.get("save_file")))
+		var bits = ["%d crystals" % int(float(inv.get("crystals", 0)))]
+		if slot >= 0:
+			bits.append(SaveSlots.fmt_play_time(SaveSlots.play_time(slot)) + " played")
+		lines.append("   ·   ".join(bits))
+	info_label.text = "\n".join(lines)
+	var vis = []
+	for b in buttons:
+		if b.visible:
+			vis.append(b)
+	UiTheme.chain_focus(vis)
+
+
+func _focus(c: Control) -> void:
+	var fe = _fe()
+	if fe:
+		fe.quiet_focus()
+	if c and c.is_visible_in_tree():
+		c.grab_focus()
+
+
+func _on_resume() -> void:
+	set_paused(false)
+
+
+func _open_settings(tab: int) -> void:
+	settings_screen.open(tab, buttons[2] if tab == 3 else buttons[1])
+	panel.visible = false
+
+
+func _on_settings_closed() -> void:
+	panel.visible = true
+	_refresh()
+
+
+func _open_journal() -> void:
+	var camp = world.get_node_or_null("campaign") if world else null
+	if camp == null:
+		return
+	camp.toggle_journal()
+	_journal_open = true
+	root.visible = false
+
+
+func _close_journal() -> void:
+	var camp = world.get_node_or_null("campaign") if world else null
+	if camp and _journal_open and camp.get("hud") and camp.hud.journal_open:
+		camp.toggle_journal()
+	_journal_open = false
+	root.visible = true
+	_focus(journal_button)
+
+
+func _on_save() -> void:
+	var fe = _fe()
+	var ok = fe.save_now() if fe else false
+	_toast("Game saved" if ok else "Couldn't save", ok)
+
+
+func _toast(text: String, ok := true) -> void:
+	toast_label.text = text
+	toast_label.add_theme_color_override("font_color", UiTheme.GREEN if ok else UiTheme.RED)
+	_toast_left = 2.5
+
+
+func _ask(action: String) -> void:
+	if _tutorial() or action == "":
+		_do(action)
+		return
+	_confirm_action = action
+	confirm_label.text = "Return to the title screen?" if action == "title" else "Quit Drone Adventure?"
+	confirm_label.text += "\nYour progress will be saved."
+	confirm.visible = true
+	_focus(confirm_no)
+
+
+func _close_confirm() -> void:
+	var was = _confirm_action
+	confirm.visible = false
+	_confirm_action = ""
+	_focus(buttons[5] if was == "title" else buttons[6])
+
+
+func _do(action: String) -> void:
+	var fe = _fe()
+	match action:
+		"title":
+			if fe:
+				fe.save_now()
+			if startup_screen and startup_screen.has_method("reset_game"):
+				startup_screen.reset_game()
+			else:
+				set_paused(false)
+				get_tree().change_scene_to_file("res://main_menu.tscn")
+		"quit":
+			if fe:
+				fe.quit_game()
+			else:
+				get_tree().quit()
+
+
+func _process(delta: float) -> void:
+	if _toast_left > 0.0:
+		_toast_left -= delta
+		if _toast_left <= 0.0:
+			toast_label.text = ""
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if _loading():
+		return
+	if not visible:
+		if event.is_action_pressed("pause") and not event.is_echo():
+			set_paused(true)
+			get_viewport().set_input_as_handled()
+		return
+	# Paused
+	if _journal_open:
+		var close_journal = event.is_action_pressed("ui_cancel") or event.is_action_pressed("menu_close") \
+			or event.is_action_pressed("pause") \
+			or (event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_J) \
+			or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_RIGHT_STICK)
+		if close_journal:
+			_sfx("back")
+			_close_journal()
+			get_viewport().set_input_as_handled()
+		return
+	if settings_screen.visible:
+		return
+	if confirm.visible:
+		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("menu_close"):
+			_sfx("back")
+			_close_confirm()
+			get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("menu_close"):
+		_sfx("back")
+		set_paused(false)
+		get_viewport().set_input_as_handled()
+
+
+func _sfx(kind: String) -> void:
+	var fe = _fe()
+	if fe:
+		fe.sfx(kind)

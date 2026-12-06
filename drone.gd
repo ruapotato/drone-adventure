@@ -1,4 +1,5 @@
 extends RigidBody3D
+const SaveSlots = preload("res://features/frontend/save_slots.gd")
 
 @onready var bullet = preload("res://bullet.tscn")
 @onready var laser = preload("res://laser.tscn")
@@ -239,21 +240,16 @@ func _ready():
 func save_game():
 	if not save_file:
 		return
-	var save_game = FileAccess.open(save_file, FileAccess.WRITE)
-	#var save_data = JSON.stringify({"crystals":gender,
-	#"name":player_picked_name})
-	save_game.store_line(JSON.stringify(inventory))
+	# Crash-safe: write .tmp, keep the previous file as .bak, then rename.
+	SaveSlots.write_json_atomic(save_file, inventory)
 
 func load_save(save_file):
-	var save_game = FileAccess.open(save_file, FileAccess.READ)
-	var json_string = save_game.get_line()
-	var json = JSON.new()
-	var parse_result = json.parse(json_string)
-	#print(parse_result)
-	if parse_result == 0:
-		var save_data = json.get_data()
-		save_data["using"] = "gun"
-		return(save_data)
+	# Falls back to the .bak copy if the main file is missing or corrupt.
+	var save_data = SaveSlots.read(save_index)
+	if save_data == null:
+		save_data = {"crystals": 0, "name": "Tiny Drone"}
+	save_data["using"] = "gun"
+	return(save_data)
 
 
 # --- Stick shaping -----------------------------------------------------------

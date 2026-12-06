@@ -85,6 +85,7 @@ func _process(_delta):
 			_strip_static_imports(running_city)
 			running_city.visible = false
 			add_child(running_city)
+			_hold_bodies()
 			city_loaded = true
 			_state = "merging"
 		"merging":
@@ -120,11 +121,32 @@ func _process(_delta):
 			stat_coll_usec += Time.get_ticks_usec() - tc
 			if _coll_i >= _meshes.size() and _state == "collision":
 				_state = "done"
+				_release_bodies()
 				set_process(false)
 	var us = Time.get_ticks_usec() - t0
 	stat_max_frame_usec = maxi(stat_max_frame_usec, us)
 	if us > stat_state_max.get(_state, 0):
 		stat_state_max[_state] = us
+
+
+## The city's rigid bodies (city.gd's NPCs, spawned in its _ready) exist
+## before the deck has any collision - the trimesh colliders are built a few
+## per frame over the next seconds - so they fell straight through the city
+## and out of the sky. Hold them frozen in place until the colliders exist.
+var _held: Array = []
+
+func _hold_bodies() -> void:
+	for b in running_city.find_children("*", "RigidBody3D", true, false):
+		if not b.freeze:
+			b.freeze = true
+			_held.append(b)
+
+
+func _release_bodies() -> void:
+	for b in _held:
+		if is_instance_valid(b):
+			b.freeze = false
+	_held.clear()
 
 
 func _strip_static_imports(n: Node) -> void:

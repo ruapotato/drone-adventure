@@ -15,6 +15,11 @@ func _ready():
 		add_collision_exception_with(fellow_truck)
 
 func set_target_pickup():
+	if not is_instance_valid(tow_target):
+		# The wreck is gone already: just head back.
+		towing_mesh.visible = false
+		todo = "dropoff"
+		return
 	if tow_target.global_position.y < -5:
 		tow_target.queue_free()
 		queue_free()
@@ -35,7 +40,7 @@ func set_target_dropoff():
 func _physics_process(delta):
 	if todo == "pickup":
 		set_target_pickup()
-		if global_position.distance_to(nav.target_position) < 10:
+		if todo == "pickup" and is_instance_valid(tow_target) and global_position.distance_to(nav.target_position) < 10:
 			#print("Drop off")
 			tow_target.queue_free()
 			towing_mesh.visible = true

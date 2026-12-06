@@ -61,10 +61,39 @@ func get_drone():
 	return(root_i_hope.find_child("drone"))
 
 
+## Feet on something solid. This was FloorArea3D overlapping a body AND an
+## area at the same time, which on the city deck (a static trimesh, no area)
+## was never true, so NPCs never knew they were standing and kept adding
+## their own gravity on top of the body's. A short ray from just above the
+## feet doesn't depend on what else happens to be overlapping.
 func is_on_floor():
-	var floor = floorArea.has_overlapping_bodies()
-	floor = floor and floorArea.has_overlapping_areas()
-	return(floor)
+	var space = get_world_3d().direct_space_state
+	var q = PhysicsRayQueryParameters3D.create(global_position + Vector3(0, 0.35, 0), global_position + Vector3(0, -0.2, 0))
+	q.exclude = [get_rid()]
+	return not space.intersect_ray(q).is_empty()
+
+
+## Something knee-high right in front (a kerb, a step, a low wall): hop it.
+## BlockedArea's body_shape_entered handler is no longer connected in
+## npc.tscn, so static obstacles never triggered a hop.
+var _hop_cooldown := 0.0
+func _hop_if_blocked(delta):
+	_hop_cooldown -= delta
+	if _hop_cooldown > 0.0 or collision_shape.disabled:
+		return
+	var fwd = -global_transform.basis.z
+	fwd.y = 0.0
+	if fwd.length() < 0.1 or Vector2(linear_velocity.x, linear_velocity.z).length() < 0.3:
+		return
+	fwd = fwd.normalized()
+	var space = get_world_3d().direct_space_state
+	var from = global_position + Vector3(0, 0.35, 0)
+	var q = PhysicsRayQueryParameters3D.create(from, from + fwd * 0.9)
+	q.exclude = [get_rid()]
+	var hit = space.intersect_ray(q)
+	if not hit.is_empty() and hit.normal.y < 0.6 and is_on_floor():
+		linear_velocity.y = JUMP_linear_velocity
+		_hop_cooldown = 0.8
 
 func goto(where, delta):
 	if npc_type == "fighter":
@@ -81,7 +110,13 @@ func goto(where, delta):
 		#head.look_at(nav.target_position)
 		linear_velocity.y = lerp(linear_velocity.y, 0.0, delta)
 		
-		linear_velocity = global_position.direction_to(nav.get_next_path_position()) * WALK_SPEED
+		# Walk along the path; keep the body's own vertical speed (gravity, a
+		# hop) instead of flying straight at the next path point.
+		var dir = global_position.direction_to(nav.get_next_path_position())
+		var vy = linear_velocity.y
+		linear_velocity = dir * WALK_SPEED
+		if not is_on_floor() or vy > 0.5:
+			linear_velocity.y = vy
 		#linear_velocity = linear_velocity.move_toward(nav.get_next_path_position(),delta * SPEED)
 		#var direction = nav.get_next_path_position() - global_position
 		#direction = direction.normalized()
@@ -145,10 +180,9 @@ func show_npc():
 
 func _physics_process(delta):
 	#print(active_task)
-	# Add the gravity.
-	if not is_on_floor():
-		linear_velocity.y -= gravity * delta
-		#print("Down")
+	# Gravity comes from the RigidBody itself (gravity_scale 1); the extra
+	# linear_velocity.y -= gravity * delta that used to be here doubled it.
+	_hop_if_blocked(delta)
 	
 	if npc_type == "fighter":
 		if bad_core:

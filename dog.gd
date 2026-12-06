@@ -21,6 +21,9 @@ func _ready():
 	world = drone.world
 	bark_sound.pitch_scale = randf_range(.7,1.4)
 	mesh.scale = Vector3(1,1,1) * (((1-(bark_sound.pitch_scale-.7)+1)*5)-4)
+	# The box is a sub-resource shared by every dog: give each its own copy
+	# before sizing it, or every dog ends up with the last one's box.
+	$dog.shape = $dog.shape.duplicate()
 	$dog.shape.size = mesh.scale * Vector3(.5,.5,.5)
 	$dog.position.y = $dog.shape.size.y/2
 	speed *= mesh.scale.x

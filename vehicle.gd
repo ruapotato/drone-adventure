@@ -10,8 +10,22 @@ func _ready():
 	pass
 
 
+## city.gd spawns cars with set_deferred() position/rotation, so until the
+## deferred calls run a car sits at the world origin (y = 0 would read as
+## "fell off the map"). Its first _process happens to come after that today,
+## but don't rely on it: the checks below only start once the car has had a
+## physics tick, by which time it is where city.gd put it.
+var placed = false
+
+func _physics_process(_delta):
+	if not placed:
+		placed = true
+		init_angle = global_basis.get_rotation_quaternion()
+
 # Called every frame. 'delta' is the elapsed time since the previous frame.
 func _process(delta):
+	if not placed:
+		return
 	if crashed and not $expload_effect.emitting:
 		$eng_sounds.stream = load("res://import/Audio/spaceEngineLarge_000.ogg")
 		$eng_sounds.play()
@@ -27,15 +41,15 @@ func _process(delta):
 	start_time -= delta
 	if start_time < 0 and linear_velocity.length() < .1:
 		crashed = true
-	# Setup init anlge, can't be done in _ready as it's set with deffered
-	if not init_angle:
-		init_angle = global_rotation
 	#steering = 1.0
 	if not crashed:
 		engine_force = 100.0
 	if crashed:
 		engine_force = 0
-	if (init_angle - global_rotation).length() > .5 and not crashed:
+	# Turned or tipped more than ~30 degrees from how it was placed. (This was
+	# a difference of Euler angles, which reads ~2 pi for a car facing south
+	# that wobbles across the +-180 degree wrap.)
+	if init_angle.angle_to(global_basis.get_rotation_quaternion()) > .5 and not crashed:
 		crashed = true
 
 		#print("CRASH!!!")

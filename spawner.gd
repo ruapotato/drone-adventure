@@ -66,11 +66,7 @@ func spawn_something():
 
 	elif global_position.y > 200 and day_spawn:
 		spawn_counter = spawn_every
-		var new_thing = balloon.instantiate()
-		#new_thing.name = "balloon_" + str(spawn_index)
-		spawn_index += 1
-		new_thing.set_deferred("global_position", spawn_point.global_position)
-		get_parent().add_child(new_thing)
+		spawn_balloon()
 		return
 	
 	# Under ground
@@ -96,6 +92,34 @@ func spawn_something():
 		new_thing.set_deferred("global_position", at)
 		get_parent().add_child(new_thing)
 		return
+
+
+## Hot-air balloons (balloon.gd) drift through the sky by day. Capped, kept
+## out of the Sky City, and placed upwind so the wind carries them past you.
+## The transform is set BEFORE add_child: the old set_deferred position left
+## the rigid body at the world origin for its first tick (and its _ready).
+const MAX_BALLOONS = 5
+const BALLOON_DIST = 90.0
+const CITY_KEEP_OUT = 330.0
+
+func spawn_balloon():
+	if get_tree().get_nodes_in_group("balloons").size() >= MAX_BALLOONS:
+		return null
+	var city = world.get_node_or_null("city_loader")
+	if city and Vector2(drone.global_position.x - city.global_position.x, drone.global_position.z - city.global_position.z).length() < CITY_KEEP_OUT and absf(drone.global_position.y - city.global_position.y) < 120.0:
+		return null
+	var dir = (spawn_point.global_position - global_position).normalized()
+	var wx = get_tree().get_first_node_in_group("weather")
+	if wx and wx.has_method("world_wind"):
+		var w = wx.world_wind()
+		if w.length() > 0.5:
+			dir = (-w.normalized()).rotated(Vector3.UP, randf_range(-0.6, 0.6))
+	var at = drone.global_position + dir * BALLOON_DIST + Vector3(0, randf_range(-10.0, 15.0), 0)
+	var new_thing = balloon.instantiate()
+	spawn_index += 1
+	new_thing.transform = Transform3D(Basis(Vector3.UP, randf() * TAU), get_parent().to_local(at))
+	get_parent().add_child(new_thing)
+	return new_thing
 
 
 # Called every frame. 'delta' is the elapsed time since the previous frame.

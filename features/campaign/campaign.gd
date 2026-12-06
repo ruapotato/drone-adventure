@@ -7,8 +7,15 @@ extends Node3D
 ##     height above a ground antenna (dipoles have a null overhead) and terrain
 ##     in the way all eat into it. A weak link shows as analog static; a lost
 ##     link for FAILSAFE_DELAY seconds failsafes the drone: motors cut, it
-##     drops, and it is recovered at the last relay it had a good link to,
-##     crystals kept.
+##     drops, and it is recovered on the GROUND at the last ground relay it
+##     had a good link to (home, a surface tower or a beacon), crystals kept.
+##     Never in the Sky City or on a floating relay.
+##  1b. Sky City access. The city (y ~450) is only reachable through the relay
+##     chain: the cabin portals stay dormant (tp_city.gd asks
+##     city_portal_open()) and the city shop uplink stays dark until the
+##     Cloud Mast (or the Sky City relay itself) is restored. Flying straight
+##     up runs out of video the same way: the home antenna has a null
+##     overhead (UP_PENALTY) and nothing else covers the climb.
 ##  2. Relays. Broken towers on the surface and in the sky are restored by
 ##     hovering in their repair zone holding [interact] (some also cost
 ##     crystals). Relay beacons (bought at the shop) are dropped underground
@@ -62,6 +69,11 @@ const UNDERGROUND_Y = -99.0    # the cave layer
 const FULL_SIGNAL_FRACTION = 0.55  # full bars out to 55% of a relay's range, fading to 0 at 100%
 const UP_PENALTY = 2.2         # ground relays: each metre above the antenna counts 2.2 m
 const HUB_VERTICAL_PENALTY = 2.5  # the city shop uplink only covers the city deck
+## The city shop uplink is fed by the relay chain: it only carries video once
+## one of these is restored (it used to be always on, so a portal jump gave a
+## free link up there and failsafes recovered you in the city).
+const CITY_LINK_RELAYS = ["cloud_mast", "sky_city"]
+const PORTAL_LOCKED_MSG = "No video link up there. Restore the Cloud Mast relay to fly the portal."
 const OCCLUDED_RANGE = 0.7     # terrain between drone and relay: range x0.7
 const OCCLUSION_INTERVAL = 0.25
 const OCCLUSION_MAX_RAY = 400.0
@@ -86,9 +98,15 @@ const ANTENNA_TIERS = [
 ]
 
 const HOME_RANGE = 400.0
-const HUB_RANGE = 220.0
+const HUB_RANGE = 300.0
 ## The shop in city.tscn: city_loader (0, 450, 0) + city root (-43.8, -13.06, 70.82) + shop_ui (-98.45, 0, -65.59).
+## (Kept for features/ui/goals.gd, which points at the shop.)
 const HUB_POS = Vector3(-142.25, 437.5, 5.23)
+## The city uplink antenna stands over the portal landing (tp_city.gd drops
+## you at about (0, 450, -12)). It used to sit at the shop, 145 m away with
+## buildings in between: a drone stepping out of the portal had ~2 % video and
+## failsafed within seconds - the playtest's "lose signal, respawn in the city".
+const UPLINK_POS = Vector3(0, 456, -12)
 const BEACON_RANGE = 70.0
 const BEACON_MIN_SPACING = 20.0
 const BEACON_MAX = 16
@@ -131,11 +149,11 @@ const OBJECTIVES = [
 	{"id": "meadow_relay", "title": "Restore the Meadow Ridge relay", "reward": 75,
 		"desc": "Follow the red beam north-east, hover over the relay pad and hold [interact] for 2 seconds. The repair costs 20 crystals. Watch your signal on the way: the static is your range limit."},
 	{"id": "antenna", "title": "Upgrade your video link", "reward": 100,
-		"desc": "Fly into a rainbow-fog portal house in the meadow to reach the Sky City shop, then buy a vtx_tier or antenna_tier upgrade."},
+		"desc": "Visit the shop and buy a vtx_tier or antenna_tier upgrade. A stronger video link reaches further."},
 	{"id": "caves", "title": "Light up the caves", "reward": 200,
 		"desc": "Ground eats video signal. Fly down below the dirt layer (under 99 m deep) and drop 2 relay beacons with [interact]. More beacons are sold at the shop."},
 	{"id": "sky_relay", "title": "Restore the Sky City relay", "reward": 300,
-		"desc": "The Sky City relay stands on the south edge of the city, about 100 m from the shop. Restore it to cover the open sky above the city."},
+		"desc": "The Sky City floats ~490 m above the valley: no video reaches it until the Cloud Mast relay (floating above the valley) is restored. Then a log-cabin portal takes you up. The Sky City relay stands on the south edge of the city - restore it to cover the open sky above the city."},
 	{"id": "mothership", "title": "Defeat the Mothership", "reward": 1000,
 		"desc": "Climb above 750 m with the sky covered and bring down the UFO mothership."},
 ]
@@ -157,6 +175,8 @@ var signal_raw = 1.0
 var signal_value = 1.0
 var best_relay = null
 var last_relay = null
+var last_ground_relay = null   # failsafe recovery point: always on the ground
+var hub_relay = null
 var occl_relay = null
 var occl_factor = 1.0
 var occl_target = 1.0
@@ -169,6 +189,7 @@ var lost_time = 0.0
 var fs_state = 0               # 0 flying, 1 dropping, 2 settling after respawn
 var fs_timer = 0.0
 var fs_target_name = ""
+var fs_target = null           # relay dict the failsafe recovers at (a ground one)
 
 var repair_tower = null
 var repair_hold = 0.0           # seconds of progress on repair_tower (also kept per tower)
@@ -217,16 +238,19 @@ func try_start():
 	home_relay = _make_relay("home", "Home Base", "home", world.spawn.global_position, HOME_RANGE)
 	home_relay.respawn = world.spawn.global_position
 	home_relay.up_k = UP_PENALTY
-	var hub = _make_relay("hub", "Sky City Shop", "hub", HUB_POS, HUB_RANGE)
+	var hub = _make_relay("hub", "Sky City Uplink", "hub", UPLINK_POS, HUB_RANGE)
 	hub.up_k = HUB_VERTICAL_PENALTY
 	hub.down_k = HUB_VERTICAL_PENALTY
-	hub.respawn = HUB_POS + Vector3(0, 0.5, 0)
+	hub.respawn = UPLINK_POS     # never used: failsafes recover on the ground
+	hub_relay = hub
 	for t in TOWERS:
 		_make_tower(t)
+	_update_city_link()
 	for p in drone.inventory["relay_beacons_placed"]:
 		if p is Array and p.size() == 3:
 			_spawn_beacon(Vector3(p[0], p[1], p[2]))
 	last_relay = home_relay
+	last_ground_relay = home_relay
 	_connect_boss_signal(world)
 	hud.visible = true
 	_refresh_ui()
@@ -510,9 +534,8 @@ func _start_failsafe():
 	print("[campaign] FAILSAFE at ", drone.global_position)
 	fs_state = 1
 	fs_timer = FAILSAFE_DROP_TIME
-	if last_relay == null or not last_relay.active:
-		last_relay = home_relay
-	fs_target_name = last_relay.name
+	fs_target = recovery_relay()
+	fs_target_name = fs_target.name
 	# Motors cut: the drone's own physics (motors, drag, damage) is paused
 	# and the body just falls under gravity.
 	drone.motor_thrust = 0.0
@@ -521,9 +544,70 @@ func _start_failsafe():
 	world.message("FAILSAFE - video lost. Recovering at " + fs_target_name)
 
 
+## True for relays on the ground: home, surface towers, dropped beacons.
+## The city uplink, the floating Cloud Mast and the Sky City relay are not.
+static func is_ground_relay(r) -> bool:
+	if r == null:
+		return false
+	match r.kind:
+		"home", "beacon":
+			return true
+		"tower":
+			return r.get("tower_kind", "") == "ground"
+	return false
+
+
+## Where a failsafe recovers the drone: the last ground relay it had a good
+## link through, else the nearest restored surface tower, else home. Always on
+## the ground, so a lost link in (or on the way to) the Sky City never drops
+## you back up there.
+func recovery_relay() -> Dictionary:
+	if last_ground_relay != null and last_ground_relay.active and is_ground_relay(last_ground_relay):
+		return last_ground_relay
+	var p = drone.global_position
+	var best = home_relay
+	var best_d = Vector2(p.x - home_relay.respawn.x, p.z - home_relay.respawn.z).length()
+	for r in relays:
+		if r.active and r.kind == "tower" and is_ground_relay(r) and r.placed:
+			var d = Vector2(p.x - r.respawn.x, p.z - r.respawn.z).length()
+			if d < best_d:
+				best = r
+				best_d = d
+	return best
+
+
+## The city link: true once the relay chain reaches the Sky City.
+func city_linked() -> bool:
+	for id in CITY_LINK_RELAYS:
+		if towers.has(id) and towers[id].active:
+			return true
+	return false
+
+
+## For tp_city.gd: may a cabin portal send the drone up to the Sky City?
+## Outside the campaign (tutorial, other scenes) portals always work.
+func city_portal_open() -> bool:
+	if disabled:
+		return true
+	if not started:
+		return false
+	return city_linked()
+
+
+func city_portal_locked_message() -> String:
+	return PORTAL_LOCKED_MSG
+
+
+func _update_city_link():
+	if hub_relay != null:
+		hub_relay.active = city_linked()
+
+
 func _respawn():
-	var at = last_relay.respawn
-	print("[campaign] respawn at ", last_relay.name, " ", at)
+	if fs_target == null or not fs_target.active:
+		fs_target = recovery_relay()
+	var at = fs_target.respawn
+	print("[campaign] respawn at ", fs_target.name, " ", at)
 	drone.global_position = at
 	drone.rotation = Vector3(0.0, drone.rotation.y, 0.0)
 	drone.linear_velocity = Vector3.ZERO
@@ -675,6 +759,7 @@ func restore_relay(r):
 	if r.cost > 0:
 		world.message("%s restored for %d crystals." % [r.name, r.cost])
 	r.node.set_restored(true)
+	_update_city_link()
 	if not (r.id in drone.inventory["relays_restored"]):
 		drone.inventory["relays_restored"].append(r.id)
 	drone.add_power(100)
@@ -708,7 +793,7 @@ func try_drop_beacon():
 		return # on the surface [interact] belongs to other things (NPCs, ducks)
 	var inv = drone.inventory
 	if int(inv["relay_beacon"]) <= 0:
-		world.message("No relay beacons. Buy relay_beacon at the Sky City shop.")
+		world.message("No relay beacons. Buy relay_beacon at the shop.")
 		return
 	if inv["relay_beacons_placed"].size() >= BEACON_MAX:
 		world.message("Beacon network full (%d)." % BEACON_MAX)
@@ -732,6 +817,7 @@ func place_beacon(at: Vector3):
 	inv["relay_beacons_placed"].append([snappedf(at.x, 0.01), snappedf(at.y, 0.01), snappedf(at.z, 0.01)])
 	var r = _spawn_beacon(at)
 	last_relay = r
+	last_ground_relay = r
 	drone.save_game()
 	print("[campaign] beacon placed at ", at)
 	world.message("Relay beacon placed (%d left)." % int(inv["relay_beacon"]))
@@ -899,6 +985,8 @@ func _physics_process(delta):
 	update_occlusion(delta)
 	if signal_raw >= GOOD_LINK and best_relay != null and fs_state == 0:
 		last_relay = best_relay
+		if is_ground_relay(best_relay):
+			last_ground_relay = best_relay
 	if fs_state == 0:
 		signal_value = lerp(signal_value, signal_raw, 1.0 - exp(-delta * SIGNAL_SMOOTH))
 	else:
@@ -978,18 +1066,19 @@ func _refresh_ui():
 				target = towers["meadow_ridge"].node.global_position
 				detail = "%s - hold [interact] on its pad" % _dist_text(target)
 			"antenna":
-				detail = "Find a rainbow-fog portal house, then the shop"
-				if drone.global_position.y > 300.0:
-					target = HUB_POS
-					detail = "Shop: %s - buy vtx_tier or antenna_tier" % _dist_text(target)
+				detail = "Visit the shop - buy vtx_tier or antenna_tier"
 			"caves":
 				detail = "Beacons underground: %d / 2   (carrying %d)" % [underground_beacons(), int(drone.inventory["relay_beacon"])]
 			"sky_relay":
 				target = towers["sky_city"].node.global_position
 				detail = _dist_text(target) + " - south edge of the city"
 				if drone.global_position.y < 300.0:
-					detail = "Take a portal house up to the Sky City"
-					target = null
+					if city_linked():
+						detail = "Take a log-cabin portal up to the Sky City"
+						target = null
+					else:
+						target = towers["cloud_mast"].node.global_position
+						detail = "Restore the Cloud Mast first: %s" % _dist_text(target)
 			"mothership":
 				detail = "Climb above 750 m and destroy it"
 				if world.get("boss_max_life") != null and world.get("boss_life") != null:
@@ -1057,7 +1146,8 @@ func journal_bbcode() -> String:
 	lines.append("[b]Video link[/b]")
 	lines.append("  VTX: %s (tier %d/3)    Antenna: %s (tier %d/2)" % [VTX_TIERS[vt].name, vt, ANTENNA_TIERS[at].name, at])
 	lines.append("  Home base range: %d m   (halved %d m below the surface)" % [int(HOME_RANGE * mult), int(depth_scale())])
-	lines.append("  Upgrades: vtx_tier and antenna_tier at the Sky City shop.")
+	lines.append("  Upgrades: vtx_tier and antenna_tier at the shop.")
+	lines.append("  Sky City link: %s" % ("[color=#66ff88]ONLINE[/color]" if city_linked() else "[color=#ff6655]OFFLINE[/color] - restore the Cloud Mast relay"))
 	lines.append("")
 	lines.append("[b]Relays[/b]")
 	for t in TOWERS:
@@ -1072,5 +1162,5 @@ func journal_bbcode() -> String:
 		parts.append("%s: %d%s" % [tl[0], tl[1], ("/%d" % tl[2]) if tl[2] > 0 else ""])
 	lines.append("  " + "    ".join(parts))
 	lines.append("")
-	lines.append("[color=#889999][font_size=16]Lose video for %.1f s and the drone failsafes: it drops and is recovered at the last relay you had a good link to. You keep your crystals.  [J] / R3 closes.[/font_size][/color]" % FAILSAFE_DELAY)
+	lines.append("[color=#889999][font_size=16]Lose video for %.1f s and the drone failsafes: it drops and is recovered on the ground at the last ground relay you had a good link to. You keep your crystals.  [J] / R3 closes.[/font_size][/color]" % FAILSAFE_DELAY)
 	return "\n".join(lines)

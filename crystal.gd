@@ -13,6 +13,32 @@ var shatter_range = 1
 
 
 static var material_cache := {}
+static var convex_cache := {}
+
+## crystal.tscn's pickup volume is a ConcavePolygonShape3D (the raw crystal
+## mesh). A concave shape is only a skin of triangles: under Jolt a 9 cm
+## whoop that ends up inside the cluster without touching a triangle is not
+## "in" the area (tested: a 5 cm probe at the crystal's centre never
+## triggers body_entered), and concave-vs-concave pairs (terrain, city
+## trimeshes) are not checked at all. Swap in one shared convex hull of the
+## same mesh: a solid, slightly fuller pickup volume.
+func _use_convex_shape():
+	var cs = get_node_or_null("CollisionShape3D")
+	if cs == null or not (cs.shape is ConcavePolygonShape3D):
+		return
+	var key = cs.shape.get_instance_id()
+	if not convex_cache.has(key):
+		var seen = {}
+		var pts = PackedVector3Array()
+		for v in cs.shape.get_faces():
+			var k = v.snapped(Vector3.ONE * 0.001)
+			if not seen.has(k):
+				seen[k] = true
+				pts.append(v)
+		var convex = ConvexPolygonShape3D.new()
+		convex.points = pts
+		convex_cache[key] = convex
+	cs.shape = convex_cache[key]
 
 static func get_shared_material(color: Color, glow_step: int) -> StandardMaterial3D:
 	var key = color.to_html() + str(glow_step)
@@ -47,6 +73,7 @@ func get_drone():
 # Called when the node enters the scene tree for the first time.
 func _ready():
 	name += "_crystal"
+	_use_convex_shape()
 	set_process(false) # only needed while the pickup animation plays
 	drone = get_drone()
 	world = drone.get_parent()

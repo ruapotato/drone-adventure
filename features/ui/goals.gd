@@ -79,6 +79,7 @@ func update() -> void:
 		return
 	var c: Array = []
 	_boss(c)
+	_wanted(c)
 	for src in ui.activities:
 		c.append(ui.activities[src])
 	var hs = _hoops_status()
@@ -112,6 +113,34 @@ func update() -> void:
 			continue
 		seen[k.key] = true
 		secondary.append(k)
+
+
+# --- Wanted (features/wanted: node in group "wanted") ----------------------------
+# A chase outranks everything but the boss fight; being an activity-tier goal
+# it also puts the card in focus mode, so nearby hoop trails, landmarks and
+# hints stop competing for attention until the heat is gone.
+
+func _wanted(c: Array) -> void:
+	var w = get_tree().get_first_node_in_group("wanted")
+	if w == null or not w.has_method("get_status"):
+		return
+	var s = w.get_status()
+	if not (s is Dictionary):
+		return
+	var stars = int(s.get("stars", 0))
+	if stars <= 0:
+		return
+	var state = str(s.get("state", "chase"))
+	var head = "WANTED  " + "★".repeat(stars)
+	var title = "Lose the sheriff!"
+	var detail = "Break line of sight: get under a roof, inside a barn, under the covered bridge, or low in the forest."
+	if state == "searching":
+		title = "They lost you - stay hidden"
+		detail = "Keep out of sight until the stars stop blinking."
+	elif state == "cooling":
+		title = "Heat is dying down"
+		detail = "Lie low a little longer."
+	c.append(_cand(TIER_BOSS - 1, "wanted", head, title, detail, null, ""))
 
 
 # --- Boss ----------------------------------------------------------------------

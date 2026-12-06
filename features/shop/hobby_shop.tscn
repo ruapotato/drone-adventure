@@ -21,6 +21,8 @@ stream = ExtResource("2_sell")
 
 [node name="relay_beacon for 60" type="Node3D" parent="items"]
 
+[node name="spare_prop for 15" type="Node3D" parent="items"]
+
 [node name="lander_skin for 150" type="Node3D" parent="items"]
 
 [node name="land_making_gun for 600" type="Node3D" parent="items"]

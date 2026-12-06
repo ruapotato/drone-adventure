@@ -153,6 +153,8 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.38972, 0, 1.30073)
 
 [node name="relay_beacon for 60" type="Node3D" parent="shop_ui/items"]
 
+[node name="spare_prop for 15" type="Node3D" parent="shop_ui/items"]
+
 [node name="prop_repair for 0" type="Node3D" parent="shop_ui/items"]
 
 [node name="landing" type="MeshInstance3D" parent="shop_ui"]

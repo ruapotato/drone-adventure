@@ -120,7 +120,8 @@ func _build() -> void:
 	_add_button("controls", "Controls", func(): _open_settings(3))
 	journal_button = _add_button("journal", "Journal", _open_journal)
 	save_button = _add_button("save", "Save game", _on_save)
-	_add_button("beacon", "Drop relay beacon", _on_drop_beacon)
+	beacon_button = _add_button("beacon", "Drop relay beacon", _on_drop_beacon)
+	prop_button = _add_button("spare_prop", "Replace a prop", _on_replace_prop)
 	_add_button("exit", "Quit to title", func(): _ask("title"))
 	_add_button("quit", "Quit game", func(): _ask("quit"))
 	var spacer = Control.new()
@@ -235,7 +236,40 @@ func _on_visibility_changed() -> void:
 		confirm.visible = false
 
 
+var beacon_button: Button
+var prop_button: Button
+
+func _refresh_field_items() -> void:
+	var inv = drone.inventory if drone and drone.get("inventory") is Dictionary else {}
+	var beacons = int(inv.get("relay_beacon", 0))
+	beacon_button.text = "Drop relay beacon (%d)" % beacons
+	beacon_button.disabled = beacons <= 0
+	var spares = int(inv.get("spare_prop", 0))
+	var dmg = world.get_node_or_null("damage/prop_damage") if world else null
+	if dmg == null:
+		dmg = get_tree().get_first_node_in_group("prop_damage")
+	var damaged = dmg != null and dmg.has_method("is_damaged") and dmg.is_damaged()
+	prop_button.text = "Replace a prop (%d spare%s)" % [spares, "" if spares == 1 else "s"]
+	prop_button.disabled = spares <= 0 or not damaged
+	var tut = _tutorial()
+	beacon_button.visible = not tut
+	prop_button.visible = not tut and dmg != null
+
+
+## Swap the most damaged prop for a spare from the pack.
+func _on_replace_prop() -> void:
+	var dmg = get_tree().get_first_node_in_group("prop_damage")
+	var inv = drone.inventory
+	if dmg == null or int(inv.get("spare_prop", 0)) <= 0 or not dmg.has_method("replace_worst_prop"):
+		return
+	if dmg.replace_worst_prop():
+		inv["spare_prop"] = int(inv["spare_prop"]) - 1
+		drone.save_game()
+	_refresh_field_items()
+
+
 func _refresh() -> void:
+	_refresh_field_items()
 	var tut = _tutorial()
 	var has_campaign = world != null and world.get_node_or_null("campaign") != null and world.get_node("campaign").has_method("toggle_journal")
 	journal_button.visible = has_campaign and not tut

@@ -459,6 +459,20 @@ func get_status() -> Dictionary:
 
 # --- Repairs -----------------------------------------------------------------------
 
+## Fit a spare to the worst prop (pause menu "Replace a prop"). False if
+## nothing is damaged.
+func replace_worst_prop() -> bool:
+	var worst = 0
+	for i in 4:
+		if health[i] < health[worst]:
+			worst = i
+	if health[worst] >= 0.999:
+		return false
+	health[worst] = 1.0
+	_changed(true)
+	_message("Fitted a spare prop.")
+	return true
+
 func repair_all() -> void:
 	health = [1.0, 1.0, 1.0, 1.0]
 	_changed(true)

@@ -16,7 +16,7 @@ const Parts = preload("res://features/parts/parts_data.gd")
 
 const EXTRA_POWER_MAX := 10
 const CAMPAIGN_LEVELLED := {"vtx_tier": 3, "antenna_tier": 2}
-const CAMPAIGN_STACKED := ["relay_beacon"]
+const CAMPAIGN_STACKED := ["relay_beacon", "spare_prop"]
 
 const INFO := {
 	"extra_power": ["Extra Power Cell", "A reserve cell that drains first and refills last: +%d charge per level."],
@@ -26,6 +26,7 @@ const INFO := {
 	"laser_gun": ["Laser Gun", "Hold fire for a continuous beam. Select: D-pad right or B."],
 	"vtx_tier": ["Video Transmitter", "More transmit power = more DISTANCE. Your video reaches further from each relay in the open."],
 	"antenna_tier": ["Antenna Upgrade", "Better antennas PUNCH THROUGH: far less static behind hills and buildings (e.g. low in town) and much deeper underground, plus a little extra range."],
+	"spare_prop": ["Spare Prop", "Carry a spare: swap out your worst prop anywhere from the pause menu."],
 	"relay_beacon": ["Relay Beacon", "Drop it underground with Interact to carry your video link down."],
 	"prop_repair": ["Prop Repair", "Fix chipped props so it flies straight again."],
 	"chihuahua_restitution": ["Chihuahua Restitution", "Pay off the angry chihuahuas."],
@@ -150,6 +151,8 @@ func buy(key: String) -> String:
 		drone.inventory[key] = _level(key) + 1
 		if key == "relay_beacon":
 			msg = "Bought a relay beacon (carrying %d)." % _level(key)
+		elif key == "spare_prop":
+			msg = "Bought a spare prop (carrying %d)." % _level(key)
 		else:
 			msg = "%s upgraded to level %d." % [e.name, _level(key)]
 	elif key == "chihuahua_restitution":

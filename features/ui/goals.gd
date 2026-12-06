@@ -467,9 +467,14 @@ func _main(c: Array, hs: Dictionary) -> void:
 			if y > 300.0:
 				cand.target = _tower_pos(camp, "sky_city")
 				cand.label = "Relay"
+			elif camp.has_method("city_linked") and not camp.city_linked():
+				# The portals stay locked until the relay chain reaches the city.
+				cand.target = _tower_pos(camp, "cloud_mast")
+				cand.detail = "First restore the Cloud Mast relay floating above the valley: hover on its pad and hold Interact. That opens the log-cabin portals."
+				cand.label = "Cloud Mast"
 			else:
 				cand.target = _nearest_cabin()
-				cand.detail = "Take a log cabin's portal up to the Sky City."
+				cand.detail = "Cloud Mast is up: fly into a log cabin's portal to reach the Sky City."
 				cand.label = "Portal cabin"
 		"mothership":
 			if world.get("boss_max_life") == null:

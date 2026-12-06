@@ -39,6 +39,20 @@ const EY := 4.6          # eave height above the deck
 const RY := 6.7          # ridge
 const TIE_Y := 4.3
 
+## Set by features/roads when the road network brings its own approaches:
+## the gravel ramps and the stub roads below are then left out.
+static var external_roads := false
+
+
+## Deck ends in world space, for roads lining up with the deck:
+## {"west": Vector3, "east": Vector3 (local -x / +x portal, at deck top),
+##  "axis": Vector2 (xz, west -> east), "width": portal opening}.
+static func deck_ends(site: Dictionary) -> Dictionary:
+	var o: Vector3 = site.origin
+	var ax = Basis(Vector3.UP, float(site.yaw)) * Vector3.RIGHT
+	var hl = float(site.length) * 0.5
+	return {"west": o - ax * hl, "east": o + ax * hl, "axis": Vector2(ax.x, ax.z), "width": 4.3}
+
 
 static func find_site(xz: Vector2, _mgr) -> Dictionary:
 	var c = U.nearest_channel(xz, 90.0)
@@ -213,6 +227,7 @@ static func build(b, site: Dictionary) -> Dictionary:
 
 	# --- Abutments, wing walls, approach ramps ----------------------------------------------
 	var foot = wl - 3.0
+	var own_road = not external_roads
 	for s in [-1.0, 1.0]:
 		var xa = s * hl
 		b.cube(minf(xa - s * 3.5, xa + s * 1.0), maxf(xa - s * 3.5, xa + s * 1.0), foot, -0.7, -zo - 0.5, zo + 0.5, STONE)
@@ -220,6 +235,8 @@ static func build(b, site: Dictionary) -> Dictionary:
 		for sz in [-1.0, 1.0]:
 			b.cube(minf(xa + s * 1.0, xa + s * 6.0), maxf(xa + s * 1.0, xa + s * 6.0), foot, -0.2,
 				sz * (zo + 0.5) - 0.4, sz * (zo + 0.5) + 0.4, STONE)
+		if not own_road:
+			continue
 		var g: float = site.ground_l if s < 0.0 else site.ground_r
 		var drop = clampf(-g, 0.0, 2.5)
 		var run = 6.0
@@ -228,7 +245,7 @@ static func build(b, site: Dictionary) -> Dictionary:
 		b.box(Vector3(2.0, 0.6, 4.6), Vector3(xa + s * (run + 1.0), -drop - 0.3, 0.0), GRAVEL, Vector3.ZERO)
 
 	# Gravel road running off into the fields on both sides.
-	for pts in site.road:
+	for pts in (site.road if own_road else []):
 		for k in range(pts.size() - 1):
 			var p0: Vector3 = pts[k]
 			var p1: Vector3 = pts[k + 1]

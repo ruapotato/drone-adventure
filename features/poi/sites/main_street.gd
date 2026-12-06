@@ -64,6 +64,15 @@ const TOWER := Vector3(24.0, 0.0, 17.0)
 const ELEV_C := Vector3(27.0, 0.0, -22.0)
 
 
+## The street in world space, for roads that continue it (features/roads):
+## {"a": Vector3 (local -x end), "b": Vector3 (local +x end), at street
+## level; "half_width": asphalt half width}.
+static func street_line(site: Dictionary) -> Dictionary:
+	var o: Vector3 = site.origin
+	var ax = Basis(Vector3.UP, float(site.yaw)) * Vector3.RIGHT
+	return {"a": o - ax * HALF.x, "b": o + ax * HALF.x, "half_width": 5.0}
+
+
 static func find_site(xz: Vector2, mgr) -> Dictionary:
 	var best = {}
 	var best_score = INF

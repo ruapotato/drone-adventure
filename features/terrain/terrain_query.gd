@@ -249,3 +249,35 @@ static func segment_hits_building(a: Vector3, b: Vector3, fps: Array, r := 0.0, 
 		if point_in_building(a.lerp(b, float(s) / n), fps, r + 1.0):
 			return true
 	return false
+
+
+# --- Roads (features/roads) --------------------------------------------------------
+
+## The road network node under `world` (features/roads/roads.tscn), or null.
+static func _roads(world: Node) -> Node:
+	if world == null:
+		return null
+	var r = world.get_node_or_null("roads")
+	if r == null and world.is_inside_tree():
+		r = world.get_tree().get_first_node_in_group("roads")
+	return r if r != null and r.has_method("road_distance") else null
+
+
+## Metres from (x, z) to the nearest road's travelled way (0 on a road).
+## INF if there is no road network (yet) or no road within `radius`.
+static func road_distance(world: Node, x: float, z: float, radius := 64.0) -> float:
+	var r = _roads(world)
+	return r.road_distance(Vector2(x, z), radius) if r != null else INF
+
+
+## True if (x, z) is within `margin` metres of a road's travelled way.
+static func near_road(world: Node, x: float, z: float, margin: float) -> bool:
+	return road_distance(world, x, z, maxf(margin + 16.0, 32.0)) < margin
+
+
+## Road rectangles in building_footprints() format ("top" = road surface
+## + 0.5 m), so point_in_building() / segment_hits_building() work on them.
+## Empty until the network exists.
+static func road_footprints(world: Node) -> Array:
+	var r = _roads(world)
+	return r.road_footprints() if r != null else []

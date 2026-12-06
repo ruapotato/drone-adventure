@@ -854,12 +854,14 @@ func charge_crystals(n):
 	drone.inventory["bank"] = int(drone.inventory.get("bank", 0)) - (n - carried)
 
 
-func try_drop_beacon():
+## from_menu: dropped from the pause menu, which also works on the surface
+## (there [interact] belongs to NPCs/ducks, so the key only works underground).
+func try_drop_beacon(from_menu := false):
 	var p = drone.global_position
 	if repair_tower != null or fs_state != 0 or drone.dead or drone.is_paused():
 		return
-	if p.y >= SURFACE_Y:
-		return # on the surface [interact] belongs to other things (NPCs, ducks)
+	if p.y >= SURFACE_Y and not from_menu:
+		return
 	var inv = drone.inventory
 	if int(inv["relay_beacon"]) <= 0:
 		world.message("No relay beacons. Buy relay_beacon at the shop.")
@@ -1243,7 +1245,7 @@ func _refresh_ui():
 			hud.set_prompt("Hold [interact] to restore %s - costs %d crystals (you have %d)" % [repair_tower.name, repair_tower.cost, crystals_have()], repair_hold / REPAIR_HOLD)
 		else:
 			hud.set_prompt("%s: repair costs %d crystals - you have %d. Come back with more!" % [repair_tower.name, repair_tower.cost, crystals_have()])
-	elif drone.global_position.y < SURFACE_Y and int(drone.inventory["relay_beacon"]) > 0 and signal_value < 0.6 and fs_state == 0:
+	elif drone.global_position.y < SURFACE_Y and int(drone.inventory["relay_beacon"]) > 0 and fs_state == 0:
 		hud.set_prompt("Press [interact] to drop a relay beacon (%d)" % int(drone.inventory["relay_beacon"]))
 	else:
 		hud.set_prompt("")

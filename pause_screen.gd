@@ -120,6 +120,7 @@ func _build() -> void:
 	_add_button("controls", "Controls", func(): _open_settings(3))
 	journal_button = _add_button("journal", "Journal", _open_journal)
 	save_button = _add_button("save", "Save game", _on_save)
+	_add_button("beacon", "Drop relay beacon", _on_drop_beacon)
 	_add_button("exit", "Quit to title", func(): _ask("title"))
 	_add_button("quit", "Quit game", func(): _ask("quit"))
 	var spacer = Control.new()
@@ -268,6 +269,15 @@ func _focus(c: Control) -> void:
 
 func _on_resume() -> void:
 	set_paused(false)
+
+
+## Unpause, then drop a relay beacon where the drone is (campaign checks
+## stock, spacing and the network limit and says why if it can't).
+func _on_drop_beacon() -> void:
+	set_paused(false)
+	var c = get_node_or_null("../campaign")  # pause_screen and campaign are both children of world
+	if c and c.has_method("try_drop_beacon"):
+		c.call_deferred("try_drop_beacon", true)
 
 
 func _open_settings(tab: int) -> void:

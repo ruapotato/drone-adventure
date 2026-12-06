@@ -52,11 +52,15 @@ static func get_shared_material(color: Color, glow_step: int) -> StandardMateria
 	outline_material.grow_amount = .005
 	var m = StandardMaterial3D.new()
 	m.albedo_color = color
-	m.metallic = .75
-	m.roughness = .2
+	# Mostly dielectric so the colour reads in shade (0.75 metallic made the
+	# dark low-value crystals look black).
+	m.metallic = .15
+	m.roughness = .25
 	m.emission_enabled = true
 	m.emission = color
-	m.emission_energy_multiplier = glow_step * 0.25
+	# Every crystal glows a little so its colour is always visible; higher
+	# values glow much brighter.
+	m.emission_energy_multiplier = 0.55 + glow_step * 0.3
 	m.cull_mode = BaseMaterial3D.CULL_FRONT
 	m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
 	m.specular_mode = BaseMaterial3D.SPECULAR_TOON
@@ -106,9 +110,9 @@ func _ready():
 	elif value >= 20:
 		color = Color("#3366ff")
 	elif value >= 10:
-		color = Color("#006699")
+		color = Color("#19b3e6")  # was #006699 (too dark to read)
 	else:
-		color = Color("#003300")
+		color = Color("#2fd655")  # was #003300 (read as black)
 	
 	# Shared, opaque materials (one per colour/glow step) so hundreds of
 	# crystals batch instead of each costing two transparent draw calls.

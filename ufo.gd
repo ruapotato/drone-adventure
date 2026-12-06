@@ -188,6 +188,12 @@ var cone_mat: StandardMaterial3D
 var sfx := {}
 var hum: AudioStreamPlayer3D
 var own_rids := []
+## Landing deck on top of the hull: a solid AnimatableBody3D (synced to
+## physics) that moves with the boss, so the drone's down-ray finds it
+## (counts as landed, landed recharge rate) and a resting drone rides along.
+var deck: AnimatableBody3D
+const DECK_TOP := 8.35
+const DECK_RADIUS := 3.0
 var beam_spark: CPUParticles3D
 var beam_spark_light: OmniLight3D
 var _cone_depth := TRACTOR_DEPTH
@@ -199,6 +205,7 @@ func _ready():
 	hull.part_kind = "hull"
 	hull.sync_to_physics = false
 	_build_parts()
+	_build_deck()
 	_build_effects()
 	_build_sounds()
 	for b in [hull, core] + pods:
@@ -206,6 +213,7 @@ func _ready():
 		b.add_collision_exception_with(drone)
 		drone.add_collision_exception_with(b)
 	own_rids.append(drone.get_rid())
+	own_rids.append(deck.get_rid())  # boss beams pass the deck (telegraphed hits still land)
 	# Come down in front of the camera, so you see it arrive.
 	var fwd = -drone.global_transform.basis.z
 	fwd.y = 0.0
@@ -220,6 +228,71 @@ func _ready():
 	flash_light.light_color = COLOR_IDLE
 	flash_light.light_energy = 20.0
 	_set_state("intro")
+
+func _build_deck():
+	deck = AnimatableBody3D.new()
+	deck.name = "landing_deck"
+	deck.sync_to_physics = true
+	deck.collision_layer = 1
+	deck.collision_mask = 0
+	var cs = CollisionShape3D.new()
+	var sh = CylinderShape3D.new()
+	sh.radius = DECK_RADIUS
+	sh.height = 0.2
+	cs.shape = sh
+	deck.add_child(cs)
+	var mi = MeshInstance3D.new()
+	var cm = CylinderMesh.new()
+	cm.top_radius = DECK_RADIUS
+	cm.bottom_radius = DECK_RADIUS * 1.05
+	cm.height = 0.2
+	cm.radial_segments = 24
+	mi.mesh = cm
+	var m = StandardMaterial3D.new()
+	m.albedo_color = Color(0.22, 0.24, 0.27)
+	m.metallic = 0.6
+	m.roughness = 0.45
+	mi.material_override = m
+	deck.add_child(mi)
+	# Glowing landing ring and an "H".
+	var ring = MeshInstance3D.new()
+	var tm = TorusMesh.new()
+	tm.inner_radius = DECK_RADIUS * 0.72
+	tm.outer_radius = DECK_RADIUS * 0.8
+	ring.mesh = tm
+	ring.scale = Vector3(1, 0.15, 1)
+	ring.position.y = 0.1
+	ring.material_override = _emissive(Color(0.3, 1.0, 0.5), 2.5)
+	deck.add_child(ring)
+	for b in [[Vector3(-0.55, 0.11, 0), Vector3(0.18, 0.02, 1.4)], [Vector3(0.55, 0.11, 0), Vector3(0.18, 0.02, 1.4)], [Vector3(0, 0.11, 0), Vector3(1.1, 0.02, 0.18)]]:
+		var bar = MeshInstance3D.new()
+		var bm = BoxMesh.new()
+		bm.size = b[1]
+		bar.mesh = bm
+		bar.position = b[0]
+		bar.material_override = _emissive(Color(0.3, 1.0, 0.5), 2.5)
+		deck.add_child(bar)
+	# top_level, moved explicitly every physics frame (_sync_deck): with
+	# sync_to_physics an AnimatableBody only follows its OWN (local)
+	# transform changes, so as a plain child of the moving boss its collider
+	# stayed where it was spawned.
+	deck.top_level = true
+	add_child(deck)
+	_sync_deck()
+
+
+func _sync_deck():
+	if deck:
+		deck.global_transform = global_transform * Transform3D(Basis(), Vector3(0, DECK_TOP - 0.1, 0))
+
+
+## The drone is sitting (or hovering just above) the landing deck.
+func on_deck() -> bool:
+	if deck == null or not is_instance_valid(drone) or deck.collision_layer == 0:
+		return false
+	var rel = deck.global_transform.affine_inverse() * drone.global_position
+	return Vector2(rel.x, rel.z).length() < DECK_RADIUS + 0.2 and rel.y > 0.0 and rel.y < 0.8
+
 
 func get_drone():
 	var root_i_hope = get_parent()
@@ -491,6 +564,9 @@ func _log(text: String):
 func hurt_drone(power: float, knock: Vector3, source := ""):
 	if hit_grace > 0.0 or drone.dead:
 		return
+	# Safe on the landing deck, except from a telegraphed attack in progress.
+	if on_deck() and not state in ["sweep", "tractor"]:
+		return
 	hit_grace = HIT_GRACE
 	var flat = Vector3(knock.x, 0.0, knock.z)
 	var min_up = 0.7 if drone.has_method("touching_ground") and drone.touching_ground() else 0.25
@@ -614,6 +690,7 @@ func _physics_process(delta):
 			_state_leaving(delta)
 	_update_core(delta)
 	_update_visuals(delta)
+	_sync_deck()
 	_push_drone_out_of_hull(delta)
 	if not dead and state != "leaving":
 		_set_bar(max(life, 0.0), BOSS_LIFE)
@@ -705,7 +782,7 @@ func _orbit(delta):
 # The hull has no physical contact with the drone; if you fly into it you
 # are eased out sideways (or up, over the top) instead of rammed.
 func _push_drone_out_of_hull(delta):
-	if dead:
+	if dead or on_deck():
 		return
 	var rel = drone.global_position - global_position
 	if rel.y < -0.5 or rel.y > 8.5:
@@ -1004,6 +1081,7 @@ func _start_dying():
 		return
 	dead = true
 	_log("DYING")
+	_drop_deck()
 	_end_attack()
 	_set_state("dying")
 	hatch_hold = 0.0
@@ -1070,8 +1148,15 @@ func _payout():
 	_message("Mothership destroyed! %d crystals below where it fell." % total)
 	_log("payout %d crystals" % total)
 
+func _drop_deck():
+	if deck:
+		deck.collision_layer = 0
+		deck.visible = false
+
+
 func _start_leaving():
 	_end_attack()
+	_drop_deck()
 	hatch_hold = 0.0
 	_set_state("leaving")
 	if "boss_life" in world:

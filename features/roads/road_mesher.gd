@@ -16,11 +16,14 @@ extends RefCounted
 ## Thread-safe: builds plain arrays; roads.gd turns them into nodes.
 
 const CHUNK := 128.0
-const LIFT := 0.07             # ribbon above the sampled terrain (m)
-const CHILD_LIFT := 0.085      # spurs a touch higher, so they sit on the parent's shoulder
+## (0.07 / 0.025 left the voxel surface up to ~10 cm above the ribbon in
+## places: sub-2 m bumps the planner's height grid can't see, e.g. the town
+## floor's micro relief.)
+const LIFT := 0.12             # ribbon above the sampled terrain (m)
+const CHILD_LIFT := 0.135      # spurs a touch higher, so they sit on the parent's shoulder
 const FAR_LIFT := 0.16
 const SHOULDER := 0.7
-const MIN_ABOVE := 0.025       # never closer to the terrain than this
+const MIN_ABOVE := 0.08        # never closer to the terrain than this
 const SKIRT_SLOPE := 1.6       # embankment run per metre of fill
 const CLEAR_STEP := 12.0       # spheres along the road: fewer, bigger calls (each call rebuilds instancer blocks)
 const NEAR_END := 560.0
@@ -168,7 +171,7 @@ static func _road(r: Dictionary, plan: Dictionary, P, chunks: Dictionary, lift_b
 			if o * kap > 0.0:
 				o = signf(o) * minf(absf(o), inner)
 			var q = pts[i] + nm * o
-			var tv = P.height_at(q.x, q.y)
+			var tv = P.height_at_smooth(q.x, q.y)
 			var y = lerpf(tv + fill, prof, k) + lift
 			if not bflag[i]:
 				y = maxf(y, tv + MIN_ABOVE)
@@ -202,10 +205,10 @@ static func _road(r: Dictionary, plan: Dictionary, P, chunks: Dictionary, lift_b
 				var q2 = pts[i] + nm * side * o2
 				var q3 = pts[i] + nm * side * o3
 				var up = CURB_H if walk_on else 0.0
-				var t2 = P.height_at(q2.x, q2.y)
+				var t2 = P.height_at_smooth(q2.x, q2.y)
 				var y1 = e.y + up
 				var y2 = maxf(e.y + up, t2 + MIN_ABOVE + (up * 0.5))
-				var y3 = minf(P.height_at(q3.x, q3.y) - 0.06, y2 - 0.08)
+				var y3 = minf(P.height_at_smooth(q3.x, q3.y) - 0.06, y2 - 0.08)
 				var add = [[Vector3(q1.x, y1, q1.y), o1], [Vector3(q2.x, y2, q2.y), o2], [Vector3(q3.x, y3, q3.y), o3]]
 				if side > 0.0:
 					cols[cols.size() - 1] = ca
@@ -320,7 +323,7 @@ static func _shoulder(P, c: Vector2, nm: Vector2, side: float, hw: float, edge: 
 	var w = SHOULDER + clampf((edge_above - 0.1) * SKIRT_SLOPE, 0.0, 12.0)
 	var o = minf(hw + w, maxf(lim * 1.05, minf(hw, lim) + 0.15))
 	var q = c + nm * side * o
-	var tv = P.height_at(q.x, q.y)
+	var tv = P.height_at_smooth(q.x, q.y)
 	# Sink the outer edge a little so the terrain swallows it irregularly.
 	var y = minf(tv - 0.06, edge.y - 0.05)
 	return [Vector3(q.x, y, q.y), o]
@@ -388,7 +391,7 @@ static func _emit_pad(surf: Dictionary, sc: Dictionary, P) -> void:
 	var c: Vector2 = sc.p
 	var segs = 14
 	var lift = float(sc.lift) + 0.012
-	var cy = P.height_at(c.x, c.y)
+	var cy = P.height_at_smooth(c.x, c.y)
 	var fill = float(sc.prof) - float(sc.tc)
 	surf.v.append(Vector3(c.x, maxf(cy + fill, cy) + lift, c.y))
 	surf.uv.append(Vector2(0.0, 0.0))
@@ -397,7 +400,7 @@ static func _emit_pad(surf: Dictionary, sc: Dictionary, P) -> void:
 	for k in segs:
 		var a = k * TAU / segs
 		var q = c + Vector2(cos(a), sin(a)) * r
-		var ty = P.height_at(q.x, q.y)
+		var ty = P.height_at_smooth(q.x, q.y)
 		surf.v.append(Vector3(q.x, maxf(ty + fill, ty) + lift - 0.04, q.y))
 		surf.uv.append(Vector2(r * 0.97, a * r))
 		surf.c.append(sc.col)
@@ -415,7 +418,7 @@ static func _emit_far(surf: Dictionary, secs: Array, run: Array, P) -> void:
 		var hw: float = sc.hw + 0.25 + (1.7 if sc.get("town", false) else 0.0)
 		for side in [-1.0, 1.0]:
 			var q: Vector2 = sc.p + sc.nm * side * hw
-			var tv = P.height_at(q.x, q.y)
+			var tv = P.height_at_smooth(q.x, q.y)
 			var y = lerpf(tv + (sc.prof - sc.tc), sc.prof, sc.k) + FAR_LIFT
 			y = maxf(y, tv + FAR_LIFT)
 			surf.v.append(Vector3(q.x, y, q.y))

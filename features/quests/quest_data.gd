@@ -101,10 +101,15 @@ const IDLE := {
 
 # --- Set pieces placed in the world ----------------------------------------------
 # kind: built by quest_props.gd. "at": world [x, z]. "yaw" in degrees.
+## Milo's plane on the oak's long branch, oak-local: 0.7 m in from the tip,
+## still below the bare branch and clear of the crown balls. Keep the
+## milo_plane hold step's "off" equal to this.
+const PLANE_POS := Vector3(5.4, 5.8, 0.84)
+
 const PROPS := {
 	"oak": {"kind": "oak", "at": [72.0, 30.0]},
 	"trailer": {"kind": "trailer", "at": [106.0, 172.0], "yaw": -30.0},
-	"crop": {"kind": "crop_circle", "at": [138.0, 206.0], "show_after": ["marge_truth", 1]},
+	"crop": {"kind": "crop_circle", "at": [138.0, 206.0], "flatten": true, "show_after": ["marge_truth", 1]},
 	"fair": {"kind": "fairground", "at": [96.0, 44.0]},
 	"hay_gap": {"kind": "hay_gap", "at": [50.0, 18.0], "yaw": 0.0},
 	"bale": {"kind": "target_bale", "at": [-24.0, 22.0]},
@@ -352,7 +357,7 @@ const CHAINS := [
 			{"type": "talk", "npc": "milo", "title": "Talk to Milo",
 				"lines": [["milo", "My plane's stuck in the big oak! Grandpa says it's a 'tomorrow problem'."],
 					["milo", "It's been tomorrow for three days. Can you bump it loose?"]]},
-			{"type": "hold", "title": "Nudge the plane out of the oak", "at": {"prop": "oak", "off": [6.1, 5.9, 0.9]},
+			{"type": "hold", "title": "Nudge the plane out of the oak", "at": {"prop": "oak", "off": [5.4, 5.8, 0.84], "rigid": true},  # == PLANE_POS
 				"radius": 1.3, "seconds": 0.05, "max_speed": 99.0, "reward": 30, "fx": "plane",
 				"detail": "It's dangling off the end of the long branch - just fly into it to knock it loose.",
 				"done": [["milo", "It's falling! Oh no. Oh no, it's in pieces."]]},

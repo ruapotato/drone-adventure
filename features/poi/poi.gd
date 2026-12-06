@@ -89,7 +89,7 @@ const DISCOVER_BONUS := 10
 const KEEP_OUT := [                 # (x, z, radius): other features' sites
 	Vector3(-13.5, 43.2, 150.0),    # spawn pad + farm buildings
 	Vector3(75, 20, 40), Vector3(-300, -80, 40),   # hive shafts
-	Vector3(250, 375, 80), Vector3(375, -125, 80), Vector3(-500, 250, 70),
+	Vector3(-215, -275, 80), Vector3(375, -125, 80), Vector3(-500, 250, 70),
 	Vector3(-750, -375, 80), Vector3(750, -875, 70), # exploration landmarks
 ]
 

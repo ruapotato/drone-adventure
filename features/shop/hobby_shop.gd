@@ -241,7 +241,9 @@ func footprint() -> Dictionary:
 	if not placed:
 		return {}
 	return {"id": "hobby_shop", "xz": Vector2(_lot_center.x, _lot_center.z), "half": LOT_HALF, "yaw": _yaw,
-		"top": _lot_center.y + 6.5}
+		"top": _lot_center.y + 6.5,
+		# The pad _process levels with Ground.flatten (features/roads re-creates it).
+		"flat": {"center": building.global_position, "half": BUILDING_HALF, "yaw": _yaw, "margin": BLEND_MARGIN, "front": FRONT_APRON}}
 
 
 # --- Placement ---------------------------------------------------------------------------

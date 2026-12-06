@@ -246,6 +246,7 @@ func attach():
 	last_pkg_vel = package.linear_velocity
 	missions.hud.play("gate")
 	missions.hud.toast("Package hooked! Fly it to %s.\n(Interact drops it.)" % dest[0], 4.0)
+	_carry_hud(str(kind.get("title", "Package")))
 
 func release():
 	if state != "carrying":
@@ -253,6 +254,7 @@ func release():
 	state = "loose"
 	grab_armed = false
 	rope.visible = false
+	_carry_hud("")
 	missions.hud.toast("Package dropped. Fly close to it to hook it again.", 3.0)
 
 func apply_rope(delta):
@@ -417,5 +419,19 @@ func cancel():
 
 func finish_job():
 	state = "done"
+	_carry_hud("")
 	missions.delivery_ended(self)
 	queue_free()
+
+
+## "Carrying: <item>" on the unified HUD (features/ui/ui.gd).
+func _carry_hud(item: String) -> void:
+	if not is_inside_tree():
+		return
+	var ui = get_tree().get_first_node_in_group("ui_hud")
+	if ui and ui.has_method("set_carrying"):
+		ui.set_carrying("delivery", item)
+
+
+func _exit_tree() -> void:
+	_carry_hud("")

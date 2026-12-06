@@ -209,6 +209,7 @@ func _sample_terrain() -> void:
 				var src = k * 64
 				for i in 64:
 					hf[row + i] = a[src + i]
+	_stamp_flats()
 	hc.resize(NX * NZ)
 	hmin.resize(NX * NZ)
 	for k in NZ:
@@ -226,6 +227,39 @@ func _sample_terrain() -> void:
 			hmin[k * NX + i] = m
 	forest = _coarse_output("forest")
 	valley = _coarse_output("valley_floor")
+
+
+## Buildings that level their yard at runtime (features/indoor, the hobby
+## shop: Ground.flatten, floor - 5 cm over the footprint + front apron,
+## smoothstep back to the land over `margin`): apply the same edit to the
+## height grid, so drives that cross a levelled yard sit on it instead of up
+## to a metre under it.
+func _stamp_flats() -> void:
+	for f in ctx.get("footprints", []):
+		var fl = f.get("flat")
+		if not (fl is Dictionary) or not is_finite(float(fl.center.y)):
+			continue
+		var c: Vector3 = fl.center
+		var half: Vector2 = fl.half
+		var margin = float(fl.margin)
+		var front = float(fl.front)
+		var inv = Basis(Vector3.UP, float(fl.yaw)).inverse()
+		var floor_y = c.y - 0.05
+		var r = Vector2(half.x, half.y + front).length() + margin + 2.0
+		var i0 = maxi(int((c.x - r - X0) / FINE), 0)
+		var i1 = mini(int((c.x + r - X0) / FINE) + 1, FX - 1)
+		var k0 = maxi(int((c.z - r - Z0) / FINE), 0)
+		var k1 = mini(int((c.z + r - Z0) / FINE) + 1, FZ - 1)
+		for k in range(k0, k1 + 1):
+			for i in range(i0, i1 + 1):
+				var l = inv * Vector3(X0 + i * FINE - c.x, 0, Z0 + k * FINE - c.z)
+				var dx = maxf(absf(l.x) - half.x, 0.0)
+				var dz = maxf(maxf(l.z - (half.y + front), -half.y - l.z), 0.0)
+				var d_out = Vector2(dx, dz).length()
+				if d_out >= margin:
+					continue
+				var o = k * FX + i
+				hf[o] = lerpf(floor_y, hf[o], smoothstep(0.0, margin, d_out))
 
 
 func _coarse_output(name: String) -> PackedFloat32Array:
@@ -266,6 +300,31 @@ func height_at(x: float, z: float) -> float:
 	var a = lerpf(hf[o], hf[o + 1], tx)
 	var c = lerpf(hf[o + FX], hf[o + FX + 1], tx)
 	return lerpf(a, c, tz)
+
+
+## Drape height for road meshes: the higher of bilinear and Catmull-Rom
+## bicubic on the fine grid. Bilinear alone cuts under convex ground (crowns,
+## banks, the basin rim) by up to ~15 cm between 2 m samples, and the voxel
+## surface poked through the road there; bicubic follows the curvature.
+func height_at_smooth(x: float, z: float) -> float:
+	var fx = (x - X0) / FINE
+	var fz = (z - Z0) / FINE
+	var bl = height_at(x, z)
+	if fx < 1.0 or fz < 1.0 or fx >= FX - 2 or fz >= FZ - 2:
+		return bl
+	var i = int(fx)
+	var k = int(fz)
+	var tx = fx - i
+	var tz = fz - k
+	var col = PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+	for r in 4:
+		var o = (k - 1 + r) * FX + i - 1
+		col[r] = _cr(hf[o], hf[o + 1], hf[o + 2], hf[o + 3], tx)
+	return maxf(bl, _cr(col[0], col[1], col[2], col[3], tz))
+
+
+static func _cr(p0: float, p1: float, p2: float, p3: float, t: float) -> float:
+	return p1 + 0.5 * t * (p2 - p0 + t * (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3 + t * (3.0 * (p1 - p2) + p3 - p0)))
 
 
 func in_grid(x: float, z: float) -> bool:
@@ -842,6 +901,7 @@ func _add_route(id: String, name: String, kind: String, a: Dictionary, b: Dictio
 func _add_spur(sp: Dictionary) -> void:
 	var kind: String = sp.get("kind", "gravel")
 	var gmax = PAVED_GRADE if kind == "paved" else GRAVEL_GRADE
+	gmax = float(sp.get("grade", gmax))  # e.g. the lookout's steeper switchbacks
 	if not in_grid(sp.end.x, sp.end.y):
 		return
 	if sp.get("cabin", false):
@@ -1104,6 +1164,7 @@ func _project(road: Dictionary, q: Vector2) -> Dictionary:
 
 func _commit(id: String, name: String, kind: String, raw: PackedVector2Array, a: Dictionary, b: Dictionary, dest: String, parent: int, spec := {}) -> void:
 	var gmax = PAVED_GRADE if kind == "paved" else GRAVEL_GRADE
+	gmax = float(spec.get("grade", gmax))
 	var base_w = PAVED_W if kind == "paved" else GRAVEL_W
 	# Fixed (unsmoothed) lengths at each end: the anchor approach.
 	# Only the first stretch of an approach stays dead straight; the rest

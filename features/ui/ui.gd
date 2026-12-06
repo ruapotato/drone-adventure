@@ -63,6 +63,9 @@ var activities := {}
 var suggestions := {}
 var prompts := {}          # source -> [text, progress, serial]
 var warnings := {}
+## What the drone carries, per source (set_carrying): "Carrying: <item>".
+var carrying := {}
+var carry_label: Label
 var campaign_obj := {"head": "", "title": "", "detail": ""}
 var signal_state = null    # [value, link, lost, failsafe]
 var discovery_node = null
@@ -560,6 +563,9 @@ func _build() -> void:
 	bottom_stack.add_theme_constant_override("separation", 6)
 	bottom_stack.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(bottom_stack)
+	carry_label = _label(20, Color(0.75, 0.95, 1.0), 5)
+	carry_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	bottom_stack.add_child(carry_label)
 	warn_label = _label(22, AMBER, 6)
 	warn_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	bottom_stack.add_child(warn_label)
@@ -698,6 +704,22 @@ func set_prompt(source: String, text: String, progress := -1.0) -> void:
 		prompts[source] = [text, progress, _prompt_serial]
 	else:
 		prompts[source][1] = progress
+
+
+## Shows "Carrying: <item>" while `source` carries something; "" clears it.
+## (features/missions delivery packages, features/quests deliver items.)
+func set_carrying(source: String, item: String) -> void:
+	if item == "":
+		carrying.erase(source)
+	else:
+		carrying[source] = item
+
+
+func carrying_text() -> String:
+	var items = []
+	for k in carrying:
+		items.append(carrying[k])
+	return "" if items.is_empty() else "Carrying: " + ", ".join(items)
 
 
 func set_warning(key: String, text: String) -> void:
@@ -1059,6 +1081,7 @@ func _update_bottom(dialog: bool) -> void:
 	for k in warnings:
 		wt = warnings[k] if wt == "" else wt + "    " + warnings[k]
 	_set_text(warn_label, "" if dialog else wt)
+	_set_text(carry_label, "" if dialog else carrying_text())
 	if wt != "":
 		warn_label.modulate.a = 1.0 if fmod(_t, 1.2) < 0.9 else 0.55
 	var best = null

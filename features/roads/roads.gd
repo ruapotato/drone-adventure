@@ -41,7 +41,7 @@ const RoadShader = preload("res://features/roads/road.gdshader")
 const TownLayout = preload("res://features/town/town_layout.gd")
 
 const BAKED := "res://features/roads/road_plan.res"
-const PLAN_VERSION := 9
+const PLAN_VERSION := 10
 const PLACE_WAIT := 12.0
 const TICK := 0.25
 const BODY_IN := 200.0            # chunk collision attached inside this (from the chunk centre)

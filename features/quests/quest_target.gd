@@ -17,6 +17,10 @@ var t := 0.0
 var model: Node3D
 var _last_life := 6.0
 var _flash := 0.0
+var _ang := 0.0
+var _target_r := 7.0
+var _dodge := Vector3.ZERO
+var _dodge_v := Vector3.ZERO
 
 
 func setup(at: Vector3, hp: float, orbit: float) -> void:
@@ -25,6 +29,7 @@ func setup(at: Vector3, hp: float, orbit: float) -> void:
 	max_life = hp
 	_last_life = hp
 	radius = orbit
+	_target_r = orbit
 	name = "q_probe"
 
 
@@ -57,12 +62,25 @@ func _physics_process(delta: float) -> void:
 			visible = false
 			collision_layer = 0
 		return
+	# Angle and radius are integrated (the angle used to be t * speed, so a
+	# hit that sped it up jumped it across the orbit: a "teleport"). On a hit
+	# it jinks: a sideways/vertical dodge impulse that eases out, and it
+	# keeps circling faster and tighter until it's shot down.
 	if life < _last_life:
 		_flash = 0.15
-		radius = max(3.0, radius - 0.4)
+		_target_r = max(3.0, _target_r - 0.4)
+		var side = 1.0 if randf() < 0.5 else -1.0
+		_dodge_v += Vector3(0, randf_range(-1.0, 1.5), 0) + Vector3(cos(_ang), 0, sin(_ang)) * side * 3.0
 	_last_life = life
-	var a = t * (0.55 + 0.4 * (1.0 - life / max_life))
-	var p = center + Vector3(cos(a) * radius, sin(t * 1.7) * 1.2, sin(a) * radius)
+	radius = lerpf(radius, _target_r, min(1.0, delta * 1.5))
+	_ang += delta * (0.55 + 0.4 * (1.0 - life / max_life))
+	_dodge_v = _dodge_v.lerp(Vector3.ZERO, min(1.0, delta * 2.0))
+	_dodge += _dodge_v * delta
+	_dodge = _dodge.lerp(Vector3.ZERO, min(1.0, delta * 0.8))
+	# Evasive weave: in/out and up/down wobble on top of the orbit.
+	var weave = sin(t * 2.3) * 1.3
+	var dir = Vector3(cos(_ang), 0, sin(_ang))
+	var p = center + dir * (radius + weave) + Vector3(0, sin(t * 1.7) * 1.2 + sin(t * 3.1) * 0.5, 0) + _dodge
 	global_position = p
 	model.rotation.y += delta * 3.0
 	for k in 6:

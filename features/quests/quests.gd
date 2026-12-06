@@ -79,7 +79,7 @@ const NEAR_HINT := 260.0
 ## Where things are if their feature isn't in this world (world x/z).
 const FALLBACK_XZ := {
 	"house": Vector2(28, 62), "barn": Vector2(30, -12), "silo": Vector2(2, -24),
-	"radio_tower": Vector2(250, 375), "crashed_ship": Vector2(375, -125),
+	"radio_tower": Vector2(-215, -275), "crashed_ship": Vector2(375, -125),
 	"meadow_ridge": Vector2(148, -91), "cabin": Vector2(170, -120),
 }
 
@@ -186,7 +186,7 @@ func _try_start() -> void:
 			"xz": Vector2(pinfo.at[0], pinfo.at[1])}
 	var plane = Props.rc_plane()
 	plane.name = "plane"
-	plane.position = Vector3(6.1, 5.9, 0.9)  # hanging off the long branch's tip, outside the crown
+	plane.position = Data.PLANE_POS  # hanging off the long branch, outside the crown
 	plane.rotation_degrees = Vector3(20, 35, -25)
 	props.oak.node.add_child(plane)
 	started = true
@@ -317,15 +317,18 @@ func _tour_active() -> bool:
 # --- Target specs (see quest_data.gd) ------------------------------------------------------
 
 func ground_y(x: float, z: float, hint := NAN) -> float:
-	if drone and Vector2(x - drone.global_position.x, z - drone.global_position.z).length() < Ground.NEAR_RANGE - 10.0:
-		var top = (hint + 40.0) if not is_nan(hint) else 200.0
-		var bottom = (hint - 40.0) if not is_nan(hint) else -100.0
-		var y = Ground.ray_terrain(get_world_3d().direct_space_state, x, z, top, bottom)
-		if not is_nan(y):
-			return y
+	# Generator first (also the far answer), then a terrain-only ray (skips
+	# our own props/bodies) once the spot is inside collision range.
 	var g = TQ.surface_height(x, z) if TQ.available() else NAN
 	if is_nan(g) and world:
 		g = Ground.gen_height(world, x, z)
+	if drone and Vector2(x - drone.global_position.x, z - drone.global_position.z).length() < Ground.NEAR_RANGE:
+		var h = g if not is_nan(g) else hint
+		var top = (h + 60.0) if not is_nan(h) else 400.0
+		var bottom = (h - 60.0) if not is_nan(h) else -100.0
+		var y = Ground.ray_terrain(get_world_3d().direct_space_state, x, z, top, bottom)
+		if not is_nan(y):
+			return y
 	return g
 
 
@@ -339,6 +342,24 @@ func _ground_at(x: float, z: float, h: float):
 func _off(spec: Dictionary) -> Vector3:
 	var o = spec.get("off", [0.0, 0.0, 0.0])
 	return Vector3(o[0], o[1], o[2]) + Vector3(0, float(spec.get("h", 0.0)), 0)
+
+
+## base + the spec's offset, with the height re-resolved on the ground at the
+## final x/z (generator when far, terrain ray near the drone): low offsets
+## (collectibles, pickups, shards) ride the local ground, high ones are kept
+## at least their height above it. Offsets straight above the base, and
+## "rigid" specs (Milo's plane in the oak), stay relative to the thing.
+func _reground(base: Vector3, spec: Dictionary) -> Vector3:
+	var o = _off(spec)
+	var p = base + o
+	if spec.get("rigid", false) or Vector2(o.x, o.z).length() < 1.0:
+		return p
+	var g = ground_y(p.x, p.z, base.y)
+	if is_nan(g):
+		return p
+	if o.y <= 3.0:
+		return Vector3(p.x, g + o.y, p.z)
+	return Vector3(p.x, maxf(p.y, g + o.y), p.z)
 
 
 func _structure(id: String):
@@ -416,21 +437,21 @@ func resolve(spec):
 		var npc = npcs.get(spec.npc)
 		if npc == null or not npc.ready_to_talk():
 			return null
-		return npc.pos() + _off(spec)
+		return _reground(npc.pos(), spec)
 	if spec.has("structure"):
 		var node = _structure(spec.structure)
 		if node:
-			return node.global_position + _off(spec)
+			return _reground(node.global_position, spec)
 		var f = FALLBACK_XZ.get(spec.structure)
 		if f != null and world.get_node_or_null("indoor") == null:
 			var g = _ground_at(f.x, f.y, 0.0)
-			return g + _off(spec) if g != null else null
+			return _reground(g, spec) if g != null else null
 		return null
 	if spec.has("prop"):
 		var p = props.get(spec.prop)
 		if p == null or not p.placed:
 			return null
-		return p.node.global_position + _off(spec)
+		return _reground(p.node.global_position, spec)
 	if spec.has("landmark"):
 		var lm = _landmark(spec.landmark)
 		if lm:
@@ -549,6 +570,17 @@ func _place_props() -> void:
 			p.xz = xz
 			p.node.global_position = Vector3(xz.x, y, xz.y)
 			p.placed = true
+		elif not p.snapped and info.get("flatten", false) and Vector2(p.xz.x - drone.global_position.x, p.xz.y - drone.global_position.z).length() < Ground.NEAR_RANGE - 20.0:
+			# Big flat set pieces (the crop circle): level the ground under
+			# them once with the voxel tool, then sit on the levelled floor.
+			var half_f: Vector2 = CLEAR_HALF.get(str(info.kind), Vector2(2, 2))
+			var space_f = get_world_3d().direct_space_state
+			var f = Ground.footprint_heights(world, space_f, p.xz, half_f, p.node.rotation.y, 5, true, p.node.global_position.y)
+			if not f.is_empty():
+				var c = Vector3(p.xz.x, f.median, p.xz.y)
+				if Ground.flatten(world, c, half_f, p.node.rotation.y, 10.0, 0.0, 0.0, 20):
+					p.node.global_position.y = f.median
+					p.snapped = true
 		elif not p.snapped and Vector2(p.xz.x - drone.global_position.x, p.xz.y - drone.global_position.z).length() < Ground.NEAR_RANGE - 20.0:
 			# Lowest of a few samples, so nothing floats on a slope.
 			var space = get_world_3d().direct_space_state
@@ -861,6 +893,7 @@ func _finish_chain(id: String) -> void:
 		S().led = rw.led
 		bits.append("LED kit: " + Data.COSMETICS[rw.led].name)
 		_apply_led()
+		_toast("New LED kit: %s. Press L to switch LEDs." % Data.COSMETICS[rw.led].name, 5.0)
 	if rw.has("title") and not (rw.title in S().titles):
 		S().titles.append(rw.title)
 		S().title = rw.title
@@ -1314,7 +1347,10 @@ func _drop_plane() -> void:
 	fall.global_transform = plane.global_transform
 	plane.visible = false
 	var tw = create_tween()
-	tw.tween_property(fall, "global_position", props.oak.node.global_position + Vector3(4.0, 0.2, 1.0), 1.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	var land = props.oak.node.global_position + Vector3(4.0, 0.0, 1.0)
+	var gy = ground_y(land.x, land.z, land.y)
+	land.y = (gy if not is_nan(gy) else land.y) + 0.2
+	tw.tween_property(fall, "global_position", land, 1.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.parallel().tween_property(fall, "rotation", Vector3(1.2, 4.0, 2.4), 1.4)
 	tw.tween_callback(fall.queue_free)
 
@@ -1590,6 +1626,14 @@ func _update_hud() -> void:
 	var ui = _ui()
 	if ui == null:
 		return
+	# "Carrying: <item>" while a deliver step's item hangs under the drone.
+	if ui.has_method("set_carrying"):
+		var carried = ""
+		if str(rt.get("phase", "")) == "carry" and is_instance_valid(rt.get("item")) and rt.item.visible:
+			var cur = current_step(str(S().tracked)) if chains.has(str(S().tracked)) else null
+			if cur is Dictionary:
+				carried = str(cur.get("item", "Package"))
+		ui.set_carrying("quests", carried)
 	# Dialogue / talk prompt
 	if line != null:
 		ui.set_prompt("quests_talk", _line_text(line) + "    [Interact ▸]")

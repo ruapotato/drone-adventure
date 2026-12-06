@@ -34,7 +34,7 @@ const CABIN_REACH := 320.0        # cabins this close to a road get a driveway
 
 ## Exploration landmarks (x, z, keep-out radius).
 const LANDMARKS := [
-	Vector3(250, 375, 30), Vector3(375, -125, 40), Vector3(-500, 250, 34),
+	Vector3(-215, -275, 30), Vector3(375, -125, 40), Vector3(-500, 250, 34),
 	Vector3(-750, -375, 40), Vector3(750, -875, 30),
 ]
 
@@ -131,7 +131,10 @@ static func context(pois: Dictionary, footprints: Array, cabins: Array, towers: 
 		hard.append([Vector2(l.origin.x, l.origin.z), 6.0])
 		spurs.append({"id": "lookout", "name": "Lookout Road", "kind": "gravel", "dest": "Illahee Rock Lookout",
 			"end": _local(l.origin, l.yaw, 0.0, -10.0), "y": l.origin.y, "anchor_kind": "summit", "w0": 5.0,
-			"order": 80, "max_nodes": 400000})
+			"order": 80, "max_nodes": 400000,
+			# Since the Sutherlin basin, the ridge falls to the floor too
+			# steeply for 12% gravel on every side: 16% switchbacks.
+			"grade": 0.16})
 	# Toward the Coast Range: west from the west-bank road past the West Hollow
 	# relay (the first hop of the coast relay chain) to the foot of the hills.
 	spurs.append({"id": "coast_road", "name": "Coast Range Road", "kind": "gravel", "dest": "Coast Range",
@@ -155,6 +158,13 @@ static func context(pois: Dictionary, footprints: Array, cabins: Array, towers: 
 		spurs.append({"id": id, "name": "Henderson Farm", "kind": "gravel", "dest": "Henderson Farm" if id != "silo" else "",
 			"end": _local(o, f.yaw, 0.0, front), "approach": _local(o, f.yaw, 0.0, front + 8.0),
 			"order": {"barn": 20, "silo": 21, "house": 22}[id], "mailbox": id == "house"})
+		# features/indoor flattens the yard in front of the building to its
+		# floor (minus 5 cm): end the drive at that height, or it ran up to a
+		# metre under the levelled apron.
+		if f.has("floor") and is_finite(float(f.floor)):
+			spurs[spurs.size() - 1]["y"] = float(f.floor) - 0.05
+			spurs[spurs.size() - 1]["anchor_kind"] = "pad"
+			spurs[spurs.size() - 1]["w0"] = 4.2
 	if prop_xz.has("fair"):
 		var c: Vector2 = prop_xz.fair
 		spurs.append({"id": "fair", "name": "Fairground Road", "kind": "gravel", "dest": "Douglas County Fair",

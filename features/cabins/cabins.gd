@@ -52,7 +52,7 @@ const AVOID := [
 	Vector3(143, -28, 70),     # missions: Treeline Slalom on the east slope
 	Vector3(215, 20, 25),      # missions: Bramble Hill drop-off
 	Vector3(170, -120, 25),    # missions: north ridge hut drop-off
-	Vector3(250, 375, 70),     # exploration: radio tower
+	Vector3(-215, -275, 70),     # exploration: radio tower
 	Vector3(375, -125, 70),    # crashed saucer
 	Vector3(-500, 250, 60),    # cave mouth
 	Vector3(-750, -375, 70),   # elder tree

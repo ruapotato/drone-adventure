@@ -203,6 +203,16 @@ static func win_x(x, xw: float, nx: float, cz: float, y0: float, y1: float, wdt:
 	win_z(w, 0.0, 1.0, -nx * cz, y0, y1, wdt, st, lit, collide)
 
 
+## A window in the gable end at x = sx * w/2: the gable wall gets a real
+## hole there (exterior and interior faces; it collides on enterable houses)
+## and the breakable pane is the glass, solid until broken, then open.
+static func _gable_win(x, sx: float, w: float, d: float, eave: float, ridge: float, cz: float, y0: float, y1: float,
+		wdt: float, st: Dictionary, lit: bool, enter: bool) -> void:
+	var holes = [[cz - wdt * 0.5, cz + wdt * 0.5, y0, y1]]
+	x.gable_end_x(sx * (w * 0.5 - 0.1), 0.0, d * 0.5, eave, ridge, 0.2, st.wall, true if enter else false, holes)
+	win_x(x, sx * (w * 0.5 - 0.1), sx, cz, y0, y1, wdt, st, lit, true)
+
+
 ## Corner boards and an eave fascia around a w x d box with eaves at `eave`.
 static func trim_box(x, w: float, d: float, eave: float, st: Dictionary) -> void:
 	for cx in [-w * 0.5 - 0.06, w * 0.5 + 0.06]:
@@ -262,7 +272,9 @@ static func _ranch(x, h: Dictionary, st: Dictionary, found: float, out: Dictiona
 	if not enter:
 		_walls_closed(x, w, d, eave, st)
 	if st.wainscot:
-		x.cube(-w * 0.5 - 0.04, w * 0.5 + 0.04, 0.0, 1.0, d * 0.5 - 0.02, d * 0.5 + 0.06, st.brick, false)
+		# Below the lowest front window sill (0.8 m): it used to cover the
+		# bottom of the enterable picture-window hole.
+		x.cube(-w * 0.5 - 0.04, w * 0.5 + 0.04, 0.0, 0.7, d * 0.5 - 0.02, d * 0.5 + 0.06, st.brick, false)
 	trim_box(x, w, d, eave, st)
 	# Roof: low gable along the house, with fascia boards and a hip-ish look
 	# from the deep overhang.
@@ -318,12 +330,10 @@ static func _farm(x, h: Dictionary, st: Dictionary, found: float, out: Dictionar
 	x.cube(-w * 0.5 - 0.06, w * 0.5 + 0.06, 2.75, 2.9, d * 0.5, d * 0.5 + 0.08, st.trim, false)
 	x.cube(-w * 0.5 - 0.06, w * 0.5 + 0.06, 2.75, 2.9, -d * 0.5 - 0.08, -d * 0.5, st.trim, false)
 	x.gable_x(-w * 0.5, w * 0.5, 0.0, d * 0.5, eave, ridge, 0.35, 0.45, 0.14, st.roof, true)
-	x.gable_end_x(-w * 0.5 + 0.1, 0.0, d * 0.5, eave, ridge, 0.2, st.wall, false)
-	x.gable_end_x(w * 0.5 - 0.1, 0.0, d * 0.5, eave, ridge, 0.2, st.wall, false)
-	x.cube(-w * 0.5 - 0.35, w * 0.5 + 0.35, ridge + 0.02, ridge + 0.14, -0.12, 0.12, st.roof, false)
-	# Attic window in each gable.
+	# Attic window in each gable: a real hole in the gable wall (both faces),
+	# the breakable pane is the glass (see _gable_win).
 	for sx in [-1.0, 1.0]:
-		win_x(x, sx * w * 0.5, sx, 0.0, eave + 0.7, eave + 1.7, 0.8, st, false)
+		_gable_win(x, sx, w, d, eave, ridge, 0.0, eave + 0.7, eave + 1.7, 0.8, st, false, enter)
 	# Wraparound-ish front porch: deck, posts, railing, shed roof.
 	var zf = d * 0.5
 	var pd = 2.5
@@ -373,10 +383,11 @@ static func _bungalow(x, h: Dictionary, st: Dictionary, found: float, out: Dicti
 	trim_box(x, w, d, eave, st)
 	# Front-facing gable (ridge runs front to back), deep eaves with brackets.
 	x.gable_z(-d * 0.5, d * 0.5, 0.0, w * 0.5, eave, ridge, 0.5, 0.65, 0.14, st.roof, true)
-	x.gable_end_z(d * 0.5 - 0.1, 0.0, w * 0.5, eave, ridge, 0.2, st.wall, false)
-	x.gable_end_z(-d * 0.5 + 0.1, 0.0, w * 0.5, eave, ridge, 0.2, st.wall, false)
+	var gh = [[-0.6, 0.6, eave + 0.5, eave + 1.2]]
+	x.gable_end_z(d * 0.5 - 0.1, 0.0, w * 0.5, eave, ridge, 0.2, st.wall, true if enter else false, gh)
+	x.gable_end_z(-d * 0.5 + 0.1, 0.0, w * 0.5, eave, ridge, 0.2, st.wall, true if enter else false)
 	x.cube(-0.12, 0.12, ridge + 0.02, ridge + 0.14, -d * 0.5 - 0.5, d * 0.5 + 0.5, st.roof, false)
-	win_z(x, d * 0.5, 1.0, 0.0, eave + 0.5, eave + 1.2, 1.2, st, false)
+	win_z(x, d * 0.5 - 0.1, 1.0, 0.0, eave + 0.5, eave + 1.2, 1.2, st, false, true)
 	for sx in [-1.0, 1.0]:
 		for bz in [-d * 0.3, 0.0, d * 0.3]:
 			x.cube(sx * (w * 0.5 + 0.05), sx * (w * 0.5 + 0.55), eave - 0.35, eave - 0.2, bz - 0.06, bz + 0.06, st.trim, false)
@@ -419,11 +430,9 @@ static func _cape(x, h: Dictionary, st: Dictionary, found: float, out: Dictionar
 	_walls_closed(x, w, d, eave, st)
 	trim_box(x, w, d, eave, st)
 	x.gable_x(-w * 0.5, w * 0.5, 0.0, d * 0.5, eave, ridge, 0.3, 0.35, 0.14, st.roof, true)
-	x.gable_end_x(-w * 0.5 + 0.1, 0.0, d * 0.5, eave, ridge, 0.2, st.wall, false)
-	x.gable_end_x(w * 0.5 - 0.1, 0.0, d * 0.5, eave, ridge, 0.2, st.wall, false)
 	x.cube(-w * 0.5 - 0.3, w * 0.5 + 0.3, ridge + 0.02, ridge + 0.14, -0.12, 0.12, st.roof, false)
 	for sx in [-1.0, 1.0]:
-		win_x(x, sx * w * 0.5, sx, 0.0, eave + 0.5, eave + 1.6, 0.9, st, st.lit > 0.6)
+		_gable_win(x, sx, w, d, eave, ridge, 0.0, eave + 0.5, eave + 1.6, 0.9, st, st.lit > 0.6, false)
 	# Two dormers on the front slope.
 	var slope = (ridge - eave) / (d * 0.5)
 	for sx in [-1.0, 1.0]:
@@ -431,10 +440,15 @@ static func _cape(x, h: Dictionary, st: Dictionary, found: float, out: Dictionar
 		var z0 = d * 0.5 - 1.0
 		var yb = eave + slope * 1.0
 		var dh = 1.5
-		x.cube(cx - 0.75, cx + 0.75, yb - 0.4, yb + dh, z0 - 1.6, z0, st.wall, false)
+		# Hollow dormer: front wall with a real window hole, two cheeks.
+		var dw = [[cx - 0.375, cx + 0.375, yb + 0.15, yb + dh - 0.15]]
+		x.wall_x(z0 - 0.1, cx - 0.75, cx + 0.75, yb - 0.4, yb + dh, 0.2, dw, st.wall, false)
+		for ex in [cx - 0.7, cx + 0.7]:
+			x.cube(ex - 0.05, ex + 0.05, yb - 0.4, yb + dh, z0 - 1.6, z0 - 0.2, st.wall, false)
+		x.cube(cx - 0.65, cx + 0.65, yb - 0.42, yb - 0.38, z0 - 1.6, z0 - 0.2, WOOD_D, false)
 		x.gable_z(z0 - 1.6, z0 + 0.15, cx, 0.75, yb + dh, yb + dh + 0.6, 0.0, 0.15, 0.1, st.roof, false)
 		x.gable_end_z(z0, cx, 0.75, yb + dh, yb + dh + 0.6, 0.1, st.wall, false)
-		win_z(x, z0, 1.0, cx, yb + 0.15, yb + dh - 0.15, 0.75, st, st.lit > 0.5)
+		win_z(x, z0 - 0.1, 1.0, cx, yb + 0.15, yb + dh - 0.15, 0.75, st, st.lit > 0.5, true)
 	# Centre door with a little portico, windows each side.
 	var zf = d * 0.5
 	door_z(x, zf, 0.0, st)

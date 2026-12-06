@@ -136,7 +136,7 @@ static func oak() -> Node3D:
 	cyl(n, 0.16, 0.28, 3.6, Vector3(-1.2, 6.6, -0.4), BARK, Vector3(10, 0, 48))
 	cyl(n, 0.15, 0.25, 3.2, Vector3(0.2, 6.8, -1.3), BARK, Vector3(-45, 0, 0))
 	# A long bare branch reaching out past the crown: Milo's plane hangs off
-	# its tip (quests.gd PLANE_POS), out in the open where you can reach it.
+	# its outer end (quest_data.gd PLANE_POS), out in the open where you can reach it.
 	cyl(n, 0.07, 0.14, 4.0, Vector3(4.2, 6.35, 0.75), BARK, Vector3(0, -5, -82))
 	_solid_rot_box(n, Vector3(0.18, 4.0, 0.18), Vector3(4.2, 6.35, 0.75), Vector3(0, -5, -82))
 	var lumps = [[0, 9.0, 0, 3.6], [2.8, 8.0, 0.8, 2.8], [-2.7, 8.2, -0.6, 2.9], [0.4, 8.0, 2.8, 2.6],

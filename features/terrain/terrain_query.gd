@@ -215,7 +215,12 @@ static func building_footprints(world: Node) -> Array:
 			if st != null and is_instance_valid(st.node):
 				var n: Node3D = st.node
 				out.append({"id": site.id, "xz": Vector2(n.global_position.x, n.global_position.z), "half": half,
-					"yaw": n.global_transform.basis.get_euler().y, "top": n.global_position.y + height})
+					"yaw": n.global_transform.basis.get_euler().y, "top": n.global_position.y + height,
+					"floor": n.global_position.y,
+					# The yard features/indoor levels with Ground.flatten (roads re-create it).
+					"flat": {"center": n.global_position, "half": half, "yaw": n.global_transform.basis.get_euler().y,
+						"margin": float(indoor.get("BLEND_MARGIN")) if "BLEND_MARGIN" in indoor else 7.0,
+						"front": float(indoor.get("FRONT_APRON")) if "FRONT_APRON" in indoor else 4.0}})
 			else:
 				var r = half.length() + float(site.get("search", 0.0))
 				out.append({"id": site.id, "xz": site.xz, "half": Vector2(r, r), "yaw": 0.0, "top": INF})

@@ -11,6 +11,7 @@ extends CanvasLayer
 
 const UiTheme = preload("res://features/frontend/ui_theme.gd")
 const SaveSlots = preload("res://features/frontend/save_slots.gd")
+const FastTravel = preload("res://features/fasttravel/fast_travel.gd")
 
 var drone
 var world
@@ -34,6 +35,8 @@ var _confirm_action := ""
 var _journal_open := false
 var _toast_left := 0.0
 var _was_visible := false
+var travel_button: Button
+var fast_travel: Control
 
 
 func _ready() -> void:
@@ -119,6 +122,7 @@ func _build() -> void:
 	_add_button("settings", "Settings", func(): _open_settings(0))
 	_add_button("controls", "Controls", func(): _open_settings(3))
 	journal_button = _add_button("journal", "Journal", _open_journal)
+	travel_button = _add_button("fast_travel", "Fast travel (map)", _open_fast_travel)
 	save_button = _add_button("save", "Save game", _on_save)
 	beacon_button = _add_button("beacon", "Drop relay beacon", _on_drop_beacon)
 	prop_button = _add_button("spare_prop", "Replace a prop", _on_replace_prop)
@@ -133,6 +137,13 @@ func _build() -> void:
 	col.add_child(UiTheme.hint_bar([["A / Enter", "Select"], ["B / Esc", "Resume"]]))
 
 	_build_confirm()
+	fast_travel = FastTravel.new()
+	fast_travel.name = "FastTravel"
+	fast_travel.setup(world, drone, self)
+	# Child of this layer, not of `root`: it has to keep running (fade and
+	# autopilot) after the pause closes and root is hidden.
+	add_child(fast_travel)
+	fast_travel.closed.connect(_close_fast_travel)
 	settings_screen = load("res://settings.tscn").instantiate()
 	settings_screen.name = "SettingsScreen"
 	root.add_child(settings_screen)
@@ -235,6 +246,21 @@ func _on_visibility_changed() -> void:
 			_close_journal()
 		settings_screen.visible = false
 		confirm.visible = false
+		if fast_travel.visible:
+			fast_travel.visible = false
+			root.visible = true
+
+
+func _open_fast_travel() -> void:
+	root.visible = false
+	fast_travel.open()
+
+
+func _close_fast_travel() -> void:
+	_sfx("back")
+	if visible:
+		root.visible = true
+		_focus.call_deferred(travel_button)
 
 
 var beacon_button: Button
@@ -291,6 +317,7 @@ func _refresh() -> void:
 	var tut = _tutorial()
 	var has_campaign = world != null and world.get_node_or_null("campaign") != null and world.get_node("campaign").has_method("toggle_journal")
 	journal_button.visible = has_campaign and not tut
+	travel_button.visible = not tut and drone != null and drone.get("inventory") is Dictionary
 	save_button.visible = not tut and drone != null and drone.get("save_file") != null
 	var lines = []
 	if tut:
@@ -434,8 +461,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			_close_journal()
 			get_viewport().set_input_as_handled()
 		return
-	if settings_screen.visible:
-		return
+	if settings_screen.visible or fast_travel.visible:
+		return  # (the map handles its own ui_cancel)
 	# Nothing focused (mouse click on empty space): a gamepad press puts
 	# focus back instead of doing nothing.
 	if UiTheme.is_nav_event(event):

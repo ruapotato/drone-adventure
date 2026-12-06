@@ -55,6 +55,22 @@ scale = Vector2(2.82358, 2.12204)
 button_pressed = true
 text = "Fullscreen"
 
+[node name="graphics_quality" type="Button" parent="."]
+offset_top = 430.0
+offset_right = 260.0
+offset_bottom = 461.0
+scale = Vector2(2.82358, 2.12204)
+text = "Graphics: High"
+alignment = 0
+
+[node name="acro_mode" type="CheckBox" parent="."]
+offset_top = 496.0
+offset_right = 378.0
+offset_bottom = 527.0
+scale = Vector2(2.82358, 2.12204)
+button_pressed = false
+text = "Acro mode (outdoor style: holds its angle, no self-levelling)"
+
 [node name="throttle_zero_at_center" type="CheckBox" parent="."]
 offset_top = 628.0
 offset_right = 378.0
@@ -83,7 +99,49 @@ step = 0.1
 value = 1.0
 tick_count = 11
 
+[node name="music_label" type="Label" parent="."]
+offset_left = 240.0
+offset_top = 722.0
+offset_right = 590.0
+offset_bottom = 770.0
+theme_override_font_sizes/font_size = 34
+text = "Music volume"
+horizontal_alignment = 2
+
+[node name="MusicVolume" type="HSlider" parent="."]
+offset_left = 602.0
+offset_top = 730.0
+offset_right = 1446.0
+offset_bottom = 768.0
+max_value = 1.0
+step = 0.05
+value = 0.8
+tick_count = 11
+
+[node name="sfx_label" type="Label" parent="."]
+offset_left = 240.0
+offset_top = 802.0
+offset_right = 590.0
+offset_bottom = 850.0
+theme_override_font_sizes/font_size = 34
+text = "Effects volume"
+horizontal_alignment = 2
+
+[node name="SfxVolume" type="HSlider" parent="."]
+offset_left = 602.0
+offset_top = 810.0
+offset_right = 1446.0
+offset_bottom = 848.0
+max_value = 1.0
+step = 0.05
+value = 0.9
+tick_count = 11
+
 [connection signal="pressed" from="Button" to="." method="_on_button_pressed"]
 [connection signal="toggled" from="fullscreen" to="." method="_on_fullscreen_toggled"]
 [connection signal="toggled" from="throttle_zero_at_center" to="." method="_on_throttle_zero_at_center_toggled"]
-[connection signal="changed" from="ControlSensitivity" to="." method="_on_control_sensitivity_changed"]
+[connection signal="pressed" from="graphics_quality" to="." method="_on_graphics_quality_pressed"]
+[connection signal="toggled" from="acro_mode" to="." method="_on_acro_mode_toggled"]
+[connection signal="value_changed" from="ControlSensitivity" to="." method="_on_control_sensitivity_changed"]
+[connection signal="value_changed" from="MusicVolume" to="." method="_on_music_volume_changed"]
+[connection signal="value_changed" from="SfxVolume" to="." method="_on_sfx_volume_changed"]

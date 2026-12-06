@@ -1,4 +1,4 @@
-[gd_scene load_steps=58 format=3 uid="uid://gqqkstfosimv"]
+[gd_scene load_steps=73 format=3 uid="uid://gqqkstfosimv"]
 
 [ext_resource type="Script" path="res://world.gd" id="1_5aupy"]
 [ext_resource type="Material" uid="uid://c0sjqoeoujhgw" path="res://addons/terrain-shader/example/land.tres" id="3_d7hwk"]
@@ -10,17 +10,34 @@
 [ext_resource type="PackedScene" uid="uid://bibobxeap6w7f" path="res://crystal.tscn" id="7_nra1c"]
 [ext_resource type="PackedScene" uid="uid://dm2rvwhsfq2gy" path="res://spawn_dog.tscn" id="8_llciq"]
 [ext_resource type="PackedScene" uid="uid://buj1mwfjegmts" path="res://spawn_crow.tscn" id="9_tneuc"]
-[ext_resource type="PackedScene" uid="uid://mvj4g88703n2" path="res://spawn_city.tscn" id="10_6yd58"]
 [ext_resource type="PackedScene" uid="uid://lwg2gntsbop8" path="res://black_light.tscn" id="11_obd2p"]
 [ext_resource type="PackedScene" uid="uid://cbgvjgg45bjww" path="res://spawner.tscn" id="17_1oplg"]
 [ext_resource type="PackedScene" uid="uid://5ti8gwrj7tha" path="res://drone.tscn" id="18_thmgp"]
 [ext_resource type="PackedScene" uid="uid://djnakq8bjlyxs" path="res://gui.tscn" id="19_nndpx"]
 [ext_resource type="PackedScene" uid="uid://cornhcpsobmu1" path="res://pause_screen.tscn" id="21_sj0x7"]
-[ext_resource type="Script" path="res://city_loader.gd" id="22_lo355"]
+[ext_resource type="Script" path="res://features/cabins/sky_city_loader.gd" id="feat_sky_city"]
+[ext_resource type="PackedScene" path="res://features/animals/animals.tscn" id="feat_animals"]
+[ext_resource type="PackedScene" path="res://features/indoor/indoor.tscn" id="feat_indoor"]
+[ext_resource type="PackedScene" path="res://features/exploration/exploration.tscn" id="feat_exploration"]
+[ext_resource type="PackedScene" path="res://features/missions/missions.tscn" id="feat_missions"]
+[ext_resource type="PackedScene" path="res://features/campaign/campaign.tscn" id="feat_campaign"]
+[ext_resource type="PackedScene" path="res://features/cabins/cabins.tscn" id="feat_cabins"]
+[ext_resource type="VoxelInstanceLibraryMultiMeshItem" path="res://features/grass/grass_item.tres" id="grass_item"]
+[ext_resource type="Script" path="res://features/grass/grass_driver.gd" id="grass_driver"]
+[ext_resource type="VoxelGeneratorGraph" path="res://features/hive/hive_terrain_generator.tres" id="hive_gen"]
+[ext_resource type="VoxelMesherTransvoxel" path="res://features/hive/hive_mesher.tres" id="hive_mesher"]
+[ext_resource type="ShaderMaterial" path="res://features/hive/hive_terrain_material.tres" id="hive_mat"]
+[ext_resource type="VoxelFormat" path="res://features/hive/hive_voxel_format.tres" id="hive_format"]
+[ext_resource type="VoxelInstanceLibrary" path="res://features/hive/hive_instancer_library.tres" id="hive_lib"]
+[ext_resource type="PackedScene" path="res://features/hive/hive.tscn" id="feat_hive"]
+[ext_resource type="PackedScene" path="res://features/hoops/hoops.tscn" id="feat_hoops"]
+[ext_resource type="PackedScene" path="res://features/ui/ui.tscn" id="feat_ui"]
+[ext_resource type="PackedScene" path="res://features/damage/damage.tscn" id="feat_damage"]
+[ext_resource type="PackedScene" path="res://features/weather/weather.tscn" id="feat_weather"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_bi3jv"]
-sky_top_color = Color(0.00784314, 0.454902, 1, 1)
-sky_horizon_color = Color(0.607355, 0, 0.128986, 1)
+sky_top_color = Color(0.25, 0.47, 0.82, 1)
+sky_horizon_color = Color(0.7, 0.77, 0.86, 1)
 sky_curve = 0.0284198
 sky_energy_multiplier = 0.15
 ground_horizon_color = Color(0.64625, 0.65575, 0.67075, 1)
@@ -33,9 +50,16 @@ sky_material = SubResource("ProceduralSkyMaterial_bi3jv")
 background_mode = 2
 sky = SubResource("Sky_d5qqc")
 ambient_light_source = 3
+ambient_light_color = Color(0.66, 0.68, 0.7, 1)
+ambient_light_sky_contribution = 0.45
 tonemap_mode = 3
 glow_enabled = true
-volumetric_fog_enabled = true
+fog_enabled = true
+fog_light_color = Color(0.78, 0.84, 0.9, 1)
+fog_density = 0.0009
+fog_aerial_perspective = 0.4
+fog_sky_affect = 0.6
+volumetric_fog_enabled = false
 volumetric_fog_density = 0.002
 volumetric_fog_emission = Color(0.629675, 0.629675, 0.629675, 1)
 volumetric_fog_emission_energy = 0.0
@@ -450,16 +474,17 @@ graph_data = {
 }
 
 [sub_resource type="VoxelInstanceGenerator" id="VoxelInstanceGenerator_yvf4h"]
-density = 0.05
+density = 0.12
 min_height = -20.0
 max_height = 9.22337e+18
 min_scale = 0.5
 max_scale = 5.0
 
-[sub_resource type="VoxelInstanceLibrarySceneItem" id="VoxelInstanceLibrarySceneItem_tebet"]
+[sub_resource type="VoxelInstanceLibraryMultiMeshItem" id="VoxelInstanceLibrarySceneItem_tebet"]
 lod_index = 3
 generator = SubResource("VoxelInstanceGenerator_yvf4h")
 scene = ExtResource("6_gu3gs")
+collision_distance = 96.0
 
 [sub_resource type="VoxelInstanceGenerator" id="VoxelInstanceGenerator_i8o4l"]
 density = 0.005
@@ -487,16 +512,6 @@ lod_index = 2
 generator = SubResource("VoxelInstanceGenerator_vsorh")
 scene = ExtResource("9_tneuc")
 
-[sub_resource type="VoxelInstanceGenerator" id="VoxelInstanceGenerator_kffu3"]
-density = 0.001
-min_slope_degrees = 0.1
-max_slope_degrees = 6.0
-
-[sub_resource type="VoxelInstanceLibrarySceneItem" id="VoxelInstanceLibrarySceneItem_yda4a"]
-lod_index = 3
-generator = SubResource("VoxelInstanceGenerator_kffu3")
-scene = ExtResource("10_6yd58")
-
 [sub_resource type="VoxelInstanceGenerator" id="VoxelInstanceGenerator_8b1l5"]
 density = 0.12
 min_height = -56.77
@@ -515,8 +530,8 @@ item_1 = SubResource("VoxelInstanceLibrarySceneItem_tebet")
 item_2 = SubResource("VoxelInstanceLibrarySceneItem_hyfih")
 item_3 = SubResource("VoxelInstanceLibrarySceneItem_k0r71")
 item_4 = SubResource("VoxelInstanceLibrarySceneItem_u3tnu")
-item_5 = SubResource("VoxelInstanceLibrarySceneItem_yda4a")
 item_6 = SubResource("VoxelInstanceLibraryMultiMeshItem_cfjk7")
+item_7 = ExtResource("grass_item")
 
 [sub_resource type="FogMaterial" id="FogMaterial_ma4x8"]
 density = 5.0
@@ -554,27 +569,22 @@ volume_db = -5.0
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 environment = SubResource("Environment_n6mvx")
 
-[node name="VoxelLodTerrain2" type="VoxelLodTerrain" parent="."]
-stream = SubResource("VoxelStreamMemory_cqetg")
-generator = SubResource("VoxelGeneratorGraph_krbl7")
-mesher = SubResource("VoxelMesherTransvoxel_p2qw1")
-lod_distance = 24.0
-material = ExtResource("3_if6mc")
-script = ExtResource("4_b1y88")
-
-[node name="VoxelInstancer" type="VoxelInstancer" parent="VoxelLodTerrain2"]
-library = SubResource("VoxelInstanceLibrary_tfk6y")
-
 [node name="VoxelLodTerrain" type="VoxelLodTerrain" parent="."]
 stream = SubResource("VoxelStreamMemory_k8g8w")
-generator = SubResource("VoxelGeneratorGraph_rspfa")
-mesher = SubResource("VoxelMesherTransvoxel_p2qw1")
-lod_distance = 24.0
-material = ExtResource("3_d7hwk")
+format = ExtResource("hive_format")
+generator = ExtResource("hive_gen")
+mesher = ExtResource("hive_mesher")
+lod_distance = 48.0
+lod_fade_duration = 0.4
+collision_lod_count = 2
+mesh_block_size = 32
+threaded_update_enabled = true
+material = ExtResource("hive_mat")
 script = ExtResource("4_b1y88")
 
 [node name="VoxelInstancer" type="VoxelInstancer" parent="VoxelLodTerrain"]
-library = SubResource("VoxelInstanceLibrary_tvas7")
+library = ExtResource("hive_lib")
+fading_enabled = true
 
 [node name="spawner" parent="." instance=ExtResource("17_1oplg")]
 
@@ -594,6 +604,9 @@ light_color = Color(1, 1, 0.85098, 1)
 light_energy = 0.91
 light_angular_distance = 3.86
 shadow_enabled = true
+directional_shadow_mode = 1
+directional_shadow_max_distance = 140.0
+directional_shadow_fade_start = 0.85
 
 [node name="ufos" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -126.113, 22.7489, -98.5438)
@@ -603,7 +616,7 @@ visible = false
 
 [node name="city_loader" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 450, 0)
-script = ExtResource("22_lo355")
+script = ExtResource("feat_sky_city")
 
 [node name="FogVolume" type="FogVolume" parent="city_loader"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -120.31, -60.0645, -98.254)
@@ -626,8 +639,32 @@ mesh = SubResource("PlaneMesh_qxhjv")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="spawn/MeshInstance3D/StaticBody3D"]
 shape = SubResource("ConcavePolygonShape3D_2rcxr")
 
+[node name="animals" parent="." instance=ExtResource("feat_animals")]
+
+[node name="indoor" parent="." instance=ExtResource("feat_indoor")]
+
+[node name="exploration" parent="." instance=ExtResource("feat_exploration")]
+
+[node name="missions" parent="." instance=ExtResource("feat_missions")]
+
+[node name="campaign" parent="." instance=ExtResource("feat_campaign")]
+
+[node name="cabins" parent="." instance=ExtResource("feat_cabins")]
+
+[node name="hive" parent="." instance=ExtResource("feat_hive")]
+
+[node name="grass_driver" type="Node" parent="."]
+script = ExtResource("grass_driver")
+
+[node name="hoops" parent="." instance=ExtResource("feat_hoops")]
+
+[node name="ui" parent="." instance=ExtResource("feat_ui")]
+
+[node name="damage" parent="." instance=ExtResource("feat_damage")]
+
+[node name="weather" parent="." instance=ExtResource("feat_weather")]
+
 [connection signal="finished" from="music" to="." method="_on_music_finished"]
-[connection signal="body_entered" from="VoxelLodTerrain2/VoxelInstancer/value_crystal" to="VoxelLodTerrain2/VoxelInstancer/value_crystal" method="_on_body_entered"]
 [connection signal="body_entered" from="VoxelLodTerrain/VoxelInstancer/value_crystal" to="VoxelLodTerrain/VoxelInstancer/value_crystal" method="_on_body_entered"]
 [connection signal="body_entered" from="VoxelLodTerrain/VoxelInstancer/@Area3D@263248" to="VoxelLodTerrain/VoxelInstancer/@Area3D@263248" method="_on_body_entered"]
 [connection signal="body_entered" from="VoxelLodTerrain/VoxelInstancer/@Area3D@263285" to="VoxelLodTerrain/VoxelInstancer/@Area3D@263285" method="_on_body_entered"]

@@ -1,0 +1,117 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://features/exploration/exploration.gd" id="1_expl"]
+[ext_resource type="Script" path="res://features/exploration/hud.gd" id="2_hud"]
+[ext_resource type="Script" path="res://features/exploration/landmarks/radio_tower.gd" id="3_tower"]
+[ext_resource type="Script" path="res://features/exploration/landmarks/crashed_ship.gd" id="4_ship"]
+[ext_resource type="Script" path="res://features/exploration/landmarks/cave_mouth.gd" id="5_cave"]
+[ext_resource type="Script" path="res://features/exploration/landmarks/elder_tree.gd" id="6_tree"]
+[ext_resource type="Script" path="res://features/exploration/landmarks/lighthouse.gd" id="7_light"]
+[ext_resource type="Script" path="res://features/exploration/landmarks/sky_shrine.gd" id="8_shrine"]
+[ext_resource type="Script" path="res://features/exploration/landmarks/secret_spot.gd" id="9_secret"]
+
+[node name="exploration" type="Node3D"]
+script = ExtResource("1_expl")
+
+[node name="hud" type="CanvasLayer" parent="."]
+script = ExtResource("2_hud")
+
+[node name="radio_tower" type="Node3D" parent="."]
+transform = Transform3D(0.866025, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866025, 250, 32, 375)
+script = ExtResource("3_tower")
+landmark_id = "radio_tower"
+display_name = "Old Radio Tower"
+hint = "Something still sits on the service platform, and the radio shack door hangs open."
+discover_radius = 45.0
+fallback_y = 32.0
+marker_offset = Vector3(0, 76, 0)
+clear_radius = 16.0
+
+[node name="crashed_ship" type="Node3D" parent="."]
+transform = Transform3D(0.707107, 0, -0.707107, 0, 1, 0, 0.707107, 0, 0.707107, 375, -14, -125)
+script = ExtResource("4_ship")
+landmark_id = "crashed_ship"
+display_name = "Crashed Saucer"
+hint = "The cockpit dome was thrown clear. Check under the raised rim, too."
+discover_radius = 45.0
+fallback_y = -14.0
+sink = 1.2
+marker_offset = Vector3(0, 6, 0)
+clear_radius = 24.0
+
+[node name="cave_mouth" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -500, -4, 250)
+script = ExtResource("5_cave")
+landmark_id = "cave_mouth"
+display_name = "Glowing Cave Mouth"
+hint = "The shaft drops into the alien depths. Follow the light down."
+discover_radius = 40.0
+fallback_y = -4.0
+sink = 0.3
+marker_offset = Vector3(0, 3, 0)
+clear_radius = 12.0
+
+[node name="elder_tree" type="Node3D" parent="."]
+transform = Transform3D(1.35, 0, 0, 0, 1.35, 0, 0, 0, 1.35, -750, 48, -375)
+script = ExtResource("6_tree")
+landmark_id = "elder_tree"
+display_name = "The Elder Tree"
+hint = "Its crown is the highest perch for miles. Something glints under the roots."
+discover_radius = 60.0
+fallback_y = 48.0
+sink = 1.5
+marker_offset = Vector3(2.7, 100, 1.1)
+clear_radius = 22.0
+
+[node name="lighthouse" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 750, 53, -875)
+script = ExtResource("7_light")
+landmark_id = "lighthouse"
+display_name = "Lonely Lighthouse"
+hint = "The keeper left something on the gallery. The lantern room is open to the wind."
+discover_radius = 50.0
+fallback_y = 53.0
+sink = 1.0
+marker_offset = Vector3(0, 34, 0)
+clear_radius = 12.0
+
+[node name="sky_shrine" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -200, 310, 280)
+script = ExtResource("8_shrine")
+landmark_id = "sky_shrine"
+display_name = "Sky Shrine"
+hint = "An offering waits in the temple. Mind the underside of the island."
+discover_radius = 40.0
+placement = "fixed"
+fallback_y = 310.0
+marker_offset = Vector3(0, 11.5, 0)
+
+[node name="stash_under_spawn" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, -126, 43)
+script = ExtResource("9_secret")
+landmark_id = "stash_under_spawn"
+display_name = "Forgotten Stash"
+is_landmark = false
+placement = "cavern_floor"
+fallback_y = -126.0
+sink = 0.1
+cache_id = "stash_under_spawn"
+cache_label = "Forgotten Stash"
+crystal_value = 80
+clear_radius = 3.0
+
+[node name="city_roof_cache" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -211.5, 454, -0.5)
+script = ExtResource("9_secret")
+landmark_id = "city_roof_cache"
+display_name = "Rooftop Cache"
+is_landmark = false
+placement = "raycast"
+fallback_y = 454.0
+sink = 0.0
+ray_from_y = 520.0
+ray_to_y = 430.0
+cache_id = "city_roof_cache"
+cache_label = "Rooftop Cache"
+crystal_count = 6
+crystal_value = 120

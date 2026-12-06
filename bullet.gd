@@ -1,122 +1,248 @@
-extends RigidBody3D
+extends Node3D
+const HiveDig = preload("res://features/hive/hive_dig.gd")
+## One gun round: a fast, ray-stepped projectile (no physics body).
+##
+## Every physics tick it sweeps a ray from where it was to where it will be,
+## plus a small sphere sweep that only counts "targets" (UFOs, crows, balloons,
+## dogs, boss parts...), so small fast things are hittable without the round
+## snagging on the ground it skims over. The drone that fired it (and anything
+## parented to it) is excluded from both, so a round can never hit its shooter.
+##
+## Normal rounds damage through world.hurt() and dig terrain; add_mode rounds
+## (the land-making gun) lob under gravity and add crystal terrain where they land.
 
-@onready var crystal = preload("res://crystal.tscn")
-@onready var shape = $CollisionShape3D
+const ImpactFx = preload("res://features/combat/impact_fx.gd")
 
-@onready var area = $Area3D
+var add_mode := false
+## Set by the gun before add_child().
+var drone: Node3D
+var world: Node
+var velocity := Vector3.ZERO
+var damage := 1.2
+var dig_radius := 1.2
+var add_radius := 1.5
+var hit_radius := 0.25
+var gravity := 0.0
+var max_range := 160.0
+## Shooter's collision objects (RIDs) - never hit.
+var exclude: Array[RID] = []
+## Visual only: the tracer starts at the gun's muzzle and converges onto the
+## true (camera-centred) path over the first few metres.
+var muzzle_offset := Vector3.ZERO
+const CONVERGE_DIST := 6.0
+const TRACER_LEN := 3.5
+## Called on a hit with (body, point, killed).
+var on_hit: Callable
 
-@onready var normal_trail = $normal_trail
-@onready var add_trail =$add_trail
+var travelled := 0.0
+var true_pos := Vector3.ZERO
+var done := false
+var tracer: MeshInstance3D
+var head: MeshInstance3D
 
-var mesh
-var ttk = .1
-var dead = false
-var going_to_kill = null
-var add_mode = false
+static var _tracer_mesh: Mesh
+static var _head_mesh: Mesh
+static var _mat_normal: StandardMaterial3D
+static var _mat_add: StandardMaterial3D
 
-var boom_color
-var drone
-var world
-var vt
-var damage = 2.0
+static func _make_mat(c: Color, energy: float) -> StandardMaterial3D:
+	var m = StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	m.albedo_color = c
+	m.emission_enabled = true
+	m.emission = c
+	m.emission_energy_multiplier = energy
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return m
 
-# Called when the node enters the scene tree for the first time.
+static func _init_shared():
+	if _tracer_mesh:
+		return
+	var cyl = CylinderMesh.new()
+	cyl.top_radius = 0.004
+	cyl.bottom_radius = 0.02
+	cyl.height = 1.0
+	cyl.radial_segments = 6
+	cyl.rings = 1
+	_tracer_mesh = cyl
+	var s = SphereMesh.new()
+	s.radius = 0.035
+	s.height = 0.07
+	s.radial_segments = 8
+	s.rings = 4
+	_head_mesh = s
+	_mat_normal = _make_mat(Color(1.0, 0.7, 0.25, 1.0), 10.0)
+	_mat_add = _make_mat(Color(0.3, 1.0, 0.35, 0.9), 6.0)
+
 func _ready():
-	
-	boom_color = StandardMaterial3D.new()
-	boom_color.albedo_color = Color(1,0,0)
-	boom_color.metallic = .75
-	boom_color.roughness = .07
-	boom_color.emission_enabled = true
-	boom_color.emission = Color(1,0,0)
-	boom_color.emission_energy_multiplier = 50
-	#add_collision_exception_with(area)
-	drone = get_drone()
-	#for child in get_drone().get_children():
-	#	add_collision_exception_with(child)
-	world = drone.world
-	#if not drone.tutorial_mode:
-		#vt = world.dirt_vt
-	if not add_mode:
-		normal_trail.emitting = true
-		#vt.mode = VoxelTool.MODE_REMOVE
-		visible
-		$add_trail/MeshInstance3D.visible = false
-		mesh = $normal_trail/MeshInstance3D
+	_init_shared()
+	top_level = true
+	true_pos = global_position
+	var mat = _mat_add if add_mode else _mat_normal
+	tracer = MeshInstance3D.new()
+	tracer.mesh = _tracer_mesh
+	tracer.material_override = mat
+	tracer.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	tracer.visible = false
+	add_child(tracer)
+	head = MeshInstance3D.new()
+	head.mesh = _head_mesh
+	head.material_override = mat
+	head.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if add_mode:
+		head.scale = Vector3.ONE * 2.5
+	add_child(head)
+	_place_visuals()
+
+func _physics_process(delta):
+	if done:
+		return
+	velocity.y -= gravity * delta
+	var from = true_pos
+	var to = from + velocity * delta
+	var hit = _sweep(from, to)
+	if not hit.is_empty():
+		true_pos = hit.position
+		travelled += from.distance_to(true_pos)
+		_place_visuals()
+		_impact(hit)
+		return
+	true_pos = to
+	travelled += from.distance_to(to)
+	_place_visuals()
+	if travelled > max_range:
+		queue_free()
+
+func _place_visuals():
+	var k = clamp(1.0 - travelled / CONVERGE_DIST, 0.0, 1.0)
+	var p = true_pos + muzzle_offset * k
+	global_position = p
+	var dir = velocity.normalized()
+	if dir.length() < 0.5:
+		return
+	# Keep the tail (and the glowing head) out of the lens for the first
+	# half metre, or it smears across the whole FPV view.
+	head.visible = travelled > 0.8
+	var length = min(TRACER_LEN, travelled - 0.6)
+	if length < 0.05:
+		tracer.visible = false
+		return
+	tracer.visible = true
+	# Cylinder runs along local Y: point it back along the path.
+	var up = -dir
+	var side = up.cross(Vector3.UP)
+	if side.length() < 0.01:
+		side = up.cross(Vector3.RIGHT)
+	side = side.normalized()
+	var fwd = side.cross(up).normalized()
+	# Grow with distance from the viewer so a far tracer stays a couple of
+	# pixels wide instead of vanishing.
+	var w = 1.0
+	var cam = get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam:
+		w = clamp(cam.global_position.distance_to(p) / 6.0, 1.0, 12.0)
+		if not add_mode:
+			head.scale = Vector3.ONE * w
+	tracer.global_transform = Transform3D(Basis(side * w, up * length, fwd * w), p - dir * length * 0.5)
+
+func _query_ray(from: Vector3, to: Vector3) -> Dictionary:
+	var q = PhysicsRayQueryParameters3D.create(from, to, 1, exclude)
+	q.collide_with_areas = false
+	q.hit_from_inside = false
+	return get_world_3d().direct_space_state.intersect_ray(q)
+
+# Sphere sweep that only reports targets. Non-target blockers (the ground it
+# is skimming) get excluded and the sweep retried.
+func _query_target(from: Vector3, to: Vector3) -> Dictionary:
+	var space = get_world_3d().direct_space_state
+	var sphere = SphereShape3D.new()
+	sphere.radius = hit_radius
+	var q = PhysicsShapeQueryParameters3D.new()
+	q.shape = sphere
+	q.collision_mask = 1
+	q.collide_with_areas = false
+	q.motion = to - from
+	var ex: Array[RID] = exclude.duplicate()
+	for attempt in 4:
+		q.exclude = ex
+		q.transform = Transform3D(Basis.IDENTITY, from)
+		var frac = space.cast_motion(q)
+		if frac.is_empty() or frac[1] >= 1.0:
+			return {}
+		q.transform = Transform3D(Basis.IDENTITY, from + q.motion * frac[1])
+		var info = space.get_rest_info(q)
+		if info.is_empty():
+			return {}
+		var body = instance_from_id(info.collider_id)
+		if body and is_target(body):
+			return {"position": info.point, "normal": info.normal, "collider": body, "fraction": frac[1]}
+		ex.append(info.rid)
+	return {}
+
+func _sweep(from: Vector3, to: Vector3) -> Dictionary:
+	var hit = _query_ray(from, to)
+	if add_mode:
+		return hit
+	var t = _query_target(from, to)
+	if t.is_empty():
+		return hit
+	if hit.is_empty() or from.distance_to(hit.position) > from.distance_to(from.lerp(to, t.fraction)):
+		return t
+	return hit
+
+static func is_target(body: Object) -> bool:
+	if not (body is Node):
+		return false
+	var n = String(body.name)
+	if "ufo" in n or "crow" in n or "weak_point" in n or "crystal" in n:
+		return true
+	if n == "top_balloon" or n == "dog":
+		return true
+	return "life" in body
+
+static func is_terrain(body: Object) -> bool:
+	return body is Node and String(body.name).begins_with("VoxelLodTerrain")
+
+func _impact(hit: Dictionary):
+	done = true
+	var body = hit.collider
+	var point: Vector3 = hit.position
+	var normal: Vector3 = hit.get("normal", -velocity.normalized())
+	if normal.length() < 0.5:
+		normal = -velocity.normalized()
+	var tutorial = drone == null or drone.tutorial_mode
+	var killed = false
+	var target = false
+	var dug = false
+	if add_mode:
+		if not tutorial and "dirt_vt" in world:
+			HiveDig.add(world, point, add_radius)
+		ImpactFx.spawn(world, point, normal, "add", velocity.normalized())
 	else:
-		add_trail.emitting = true
-		$normal_trail/MeshInstance3D.visible = false
-		mesh = $add_trail/MeshInstance3D
+		target = is_target(body)
+		if body and is_instance_valid(body) and world.has_method("hurt"):
+			world.hurt(body, damage)
+			killed = _is_dead(body)
+		if is_terrain(body) and not tutorial and "dirt_vt" in world:
+			# Carves the merged terrain; digging into a crystal vein knocks a crystal out.
+			HiveDig.dig(world, point, dig_radius)
+			dug = true
+		var kind = "target" if target else ("dig" if dug else "solid")
+		ImpactFx.spawn(world, point, normal, kind, velocity.normalized())
+	if on_hit.is_valid():
+		on_hit.call(body, point, target, killed)
+	queue_free()
 
-func get_player():
-	var root_i_hope = get_parent()
-	while root_i_hope.name != "world":
-		root_i_hope = root_i_hope.get_parent()
-	return(root_i_hope.find_child("player"))
-
-
-func get_drone():
-	var root_i_hope = get_parent()
-	while root_i_hope.name != "world":
-		root_i_hope = root_i_hope.get_parent()
-	return(root_i_hope.find_child("drone"))
-
-# Called every frame. 'delta' is the elapsed time since the previous frame.
-func _process(delta):
-	if going_to_kill:
-		mass = 1000
-		linear_velocity = Vector3(0,0,0)
-		ttk -= delta
-		if ttk > 0:
-			mesh.set_surface_override_material(0, boom_color)
-			shape.shape.radius += delta * 10
-			mesh.mesh.radius += delta * 10
-			mesh.mesh.height += delta * 20
-		if ttk < 0 and not dead:
-			#var new_decal = Decal.new()
-			if not drone.tutorial_mode:
-				if not add_mode:
-					world.dirt_vt.mode = VoxelTool.MODE_REMOVE
-					world.dirt_vt.do_sphere(global_position, 1.5 * 2)
-					world.crystal_vt.mode = VoxelTool.MODE_REMOVE
-					world.crystal_vt.do_sphere(global_position, 1.5 * 2)
-				else:
-					world.crystal_vt.mode = VoxelTool.MODE_ADD
-					world.crystal_vt.do_sphere(global_position, 1.5)
-			#new_decal.texture_albedo = load("res://import/damage.png")
-			#new_decal.texture_normal = load("res://import/damage.png")
-			#new_decal.set_deferred("global_position",global_position)
-			#get_parent().add_child(new_decal)
-			dead = true
-			queue_free()
-			#shape.queue_free()
-			#mesh.queue_free()
-		
-		
-
-
-
-func _on_area_3d_body_entered(body):
-	if "crow" in body.name:
-		body.visible = false
-		world.add_crystal_to_world(randi_range(20,100),body.global_position)
-		$boom.play()
-		return
-	
-	if global_position.distance_to(drone.global_position) < 1.7:
-		return
-	if "ufo" in body.name:
-		world.hurt(body, damage)
-		if not "mini_ufo" in body.name:
-			damage = 0
-		going_to_kill = body
-		$boom.play()
-		
-	if global_position.distance_to(drone.global_position) < 1.7:
-		return
-	
-	if body.name != "drone" and body.name != "bullet" and body != self:
-		world.hurt(body, damage)
-		damage = 0
-		going_to_kill = body
-		$boom.play()
+static func _is_dead(body: Object) -> bool:
+	if not is_instance_valid(body):
+		return true
+	if String(body.name) == "mini_ufo" and body.get_parent() and "life" in body.get_parent():
+		return body.get_parent().life <= 0
+	if "crow" in String(body.name):
+		return not body.visible
+	if "life" in body and not ("part_kind" in body):
+		var l = body.get("life")
+		return (l is float or l is int) and l <= 0
+	return false

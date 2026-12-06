@@ -1,0 +1,7 @@
+[gd_resource type="StandardMaterial3D" format=3]
+
+[resource]
+albedo_color = Color(0.27, 0.42, 0.14, 1)
+roughness = 0.85
+backlight_enabled = true
+backlight = Color(0.15, 0.2, 0.05, 1)

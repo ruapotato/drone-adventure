@@ -1,0 +1,68 @@
+[gd_resource type="VoxelInstanceLibrary" format=3]
+
+[ext_resource type="PackedScene" path="res://crystal.tscn" id="2_mk2gh"]
+[ext_resource type="PackedScene" path="res://spawn_dog.tscn" id="3_u0l4b"]
+[ext_resource type="PackedScene" path="res://spawn_crow.tscn" id="4_a27gl"]
+[ext_resource type="VoxelInstanceLibraryMultiMeshItem" path="res://features/grass/grass_item.tres" id="5_05rcp"]
+[ext_resource type="PackedScene" path="res://wall_mush_import.tscn" id="6_45prq"]
+[ext_resource type="VoxelInstanceLibraryMultiMeshItem" path="res://features/vegetation/oak_item.tres" id="veg_oak"]
+[ext_resource type="VoxelInstanceLibraryMultiMeshItem" path="res://features/grass/grass_far_item.tres" id="veg_grass_far"]
+[ext_resource type="VoxelInstanceLibraryMultiMeshItem" path="res://features/vegetation/fir_a_item.tres" id="veg_fir_a"]
+[ext_resource type="VoxelInstanceLibraryMultiMeshItem" path="res://features/vegetation/fir_b_item.tres" id="veg_fir_b"]
+[ext_resource type="VoxelInstanceLibraryMultiMeshItem" path="res://features/vegetation/fir_c_item.tres" id="veg_fir_c"]
+
+[sub_resource type="VoxelInstanceGenerator" id="VoxelInstanceGenerator_ipp85"]
+density = 0.005
+
+[sub_resource type="VoxelInstanceLibrarySceneItem" id="VoxelInstanceLibrarySceneItem_2fhnt"]
+lod_index = 3
+generator = SubResource("VoxelInstanceGenerator_ipp85")
+scene = ExtResource("2_mk2gh")
+
+[sub_resource type="VoxelInstanceGenerator" id="VoxelInstanceGenerator_d61bf"]
+density = 0.001
+min_height = 1.0
+max_height = 6000.0
+
+[sub_resource type="VoxelInstanceLibrarySceneItem" id="VoxelInstanceLibrarySceneItem_ns7ql"]
+lod_index = 2
+generator = SubResource("VoxelInstanceGenerator_d61bf")
+scene = ExtResource("3_u0l4b")
+
+[sub_resource type="VoxelInstanceGenerator" id="VoxelInstanceGenerator_rlvwo"]
+density = 0.001
+
+[sub_resource type="VoxelInstanceLibrarySceneItem" id="VoxelInstanceLibrarySceneItem_myytv"]
+lod_index = 2
+generator = SubResource("VoxelInstanceGenerator_rlvwo")
+scene = ExtResource("4_a27gl")
+
+[sub_resource type="VoxelInstanceGenerator" id="VoxelInstanceGenerator_u2bc6"]
+density = 0.001
+min_slope_degrees = 1.0
+max_slope_degrees = 57.931
+max_height = -100.0
+voxel_texture_filter_enabled = true
+voxel_texture_filter_array = PackedInt32Array(6)
+
+[sub_resource type="VoxelInstanceLibrarySceneItem" id="VoxelInstanceLibrarySceneItem_fktue"]
+lod_index = 2
+generator = SubResource("VoxelInstanceGenerator_u2bc6")
+scene = ExtResource("2_mk2gh")
+
+[sub_resource type="VoxelInstanceGenerator" id="VoxelInstanceGenerator_ryf27"]
+density = 0.002
+min_scale = 0.5
+max_scale = 2.0
+min_height = -320.0
+max_height = -100.0
+voxel_texture_filter_enabled = true
+voxel_texture_filter_array = PackedInt32Array(5)
+
+[sub_resource type="VoxelInstanceLibrarySceneItem" id="VoxelInstanceLibrarySceneItem_j28bl"]
+lod_index = 2
+generator = SubResource("VoxelInstanceGenerator_ryf27")
+scene = ExtResource("6_45prq")
+
+[resource]
+_data = [0, 1, ExtResource("veg_oak"), 2, SubResource("VoxelInstanceLibrarySceneItem_2fhnt"), 3, SubResource("VoxelInstanceLibrarySceneItem_ns7ql"), 4, SubResource("VoxelInstanceLibrarySceneItem_myytv"), 5, ExtResource("5_05rcp"), 6, SubResource("VoxelInstanceLibrarySceneItem_fktue"), 7, SubResource("VoxelInstanceLibrarySceneItem_j28bl"), 8, ExtResource("veg_grass_far"), 9, ExtResource("veg_fir_a"), 10, ExtResource("veg_fir_b"), 11, ExtResource("veg_fir_c")]

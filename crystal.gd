@@ -12,6 +12,32 @@ var collected_animation = .5
 var shatter_range = 1
 
 
+static var material_cache := {}
+
+static func get_shared_material(color: Color, glow_step: int) -> StandardMaterial3D:
+	var key = color.to_html() + str(glow_step)
+	if material_cache.has(key):
+		return material_cache[key]
+	var outline_material = StandardMaterial3D.new()
+	outline_material.albedo_color = Color(0,0,0)
+	outline_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	outline_material.cull_mode = BaseMaterial3D.CULL_FRONT
+	outline_material.grow = true
+	outline_material.grow_amount = .005
+	var m = StandardMaterial3D.new()
+	m.albedo_color = color
+	m.metallic = .75
+	m.roughness = .2
+	m.emission_enabled = true
+	m.emission = color
+	m.emission_energy_multiplier = glow_step * 0.25
+	m.cull_mode = BaseMaterial3D.CULL_FRONT
+	m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+	m.specular_mode = BaseMaterial3D.SPECULAR_TOON
+	m.next_pass = outline_material
+	material_cache[key] = m
+	return m
+
 func get_drone():
 	var root_i_hope = get_parent()
 	while root_i_hope.name != "world":
@@ -21,6 +47,7 @@ func get_drone():
 # Called when the node enters the scene tree for the first time.
 func _ready():
 	name += "_crystal"
+	set_process(false) # only needed while the pickup animation plays
 	drone = get_drone()
 	world = drone.get_parent()
 	#value = int(name.split("_")[0])
@@ -56,35 +83,9 @@ func _ready():
 	else:
 		color = Color("#003300")
 	
-	var color_material = StandardMaterial3D.new()
-	color_material.albedo_color = color
-	color_material.metallic = .75
-	color_material.roughness = .07
-	color_material.emission_enabled = true
-	color_material.emission = color
-	color_material.emission_energy_multiplier = value /100
-	color_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
-	color_material.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
-	color_material.cull_mode = BaseMaterial3D.CULL_FRONT
-	#color_material.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_ALWAYS
-	#color_material.no_depth_test = true
-	
-	var outline_material = StandardMaterial3D.new()
-	outline_material.albedo_color = Color(0,0,0)
-	outline_material.metallic = .75
-	outline_material.roughness = .07
-	outline_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	#outline_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_DEPTH_PRE_PASS
-	#outline_material.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
-	outline_material.cull_mode = BaseMaterial3D.CULL_FRONT
-	outline_material.grow = true
-	outline_material.grow_amount = .005
-	
-	color_material.next_pass = outline_material
-	color_material.roughness = .2
-	color_material.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
-	color_material.specular_mode = BaseMaterial3D.SPECULAR_TOON
-	
+	# Shared, opaque materials (one per colour/glow step) so hundreds of
+	# crystals batch instead of each costing two transparent draw calls.
+	var color_material = get_shared_material(color, clamp(int(value / 25), 0, 8))
 	find_child("Upright_crystal").set_surface_override_material(0, color_material)
 	
 	#print(color)
@@ -114,8 +115,14 @@ func _process(delta):
 		rotate_y(-delta * 5)
 		global_position.y += 1.3 + abs(collected_animation - 1)
 		if collected_animation < 0:
-			#queue_free()
+			# Collected crystals used to stay in the tree forever, hidden
+			# but still processing every frame.
 			visible = false
+			set_process(false)
+			if not $collected_sound.playing:
+				queue_free()
+			else:
+				$collected_sound.finished.connect(queue_free)
 	
 	#if global_position.distance_to(player.global_position) < message_range:
 	#	if message:
@@ -134,6 +141,7 @@ func shatter():
 		offset.z = randi_range(-shatter_range,shatter_range)
 		world.add_crystal_to_world(int(value/number_to_spit_into),global_position + offset)
 	collected = true
+	set_process(true)
 func _on_body_entered(body):
 	if body == drone:
 		#print("I'm colleded")
@@ -142,6 +150,7 @@ func _on_body_entered(body):
 		drone.save_game()
 		#print(player.inventory["crystals"])
 		collected = true
+		set_process(true)
 	#else:
 	#	if body.name != "wall":
 	#		shatter()

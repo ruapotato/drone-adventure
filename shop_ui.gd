@@ -11,6 +11,11 @@ var message_options = []
 var exta_power_max = 10
 var exta_power_cost = 300
 
+# Campaign (features/campaign): video-link upgrades bought in levels (price x
+# next level, hidden at max level) and relay beacons bought as a stack.
+const CAMPAIGN_LEVELLED = {"vtx_tier": 3, "antenna_tier": 2}
+const CAMPAIGN_STACKED = ["relay_beacon"]
+
 var drone
 
 
@@ -134,7 +139,20 @@ func _process(delta):
 			var buy_text = this_msg.split(" for ")[0]
 			
 			
-			if buy_text == "extra_power":
+			if buy_text in CAMPAIGN_LEVELLED or buy_text in CAMPAIGN_STACKED:
+				var level = int(drone.inventory.get(buy_text, 0))
+				if buy_text in CAMPAIGN_STACKED:
+					gui.message.text = "Buy: " + buy_text + " for " + str(price) + " (carrying " + str(level) + ")"
+				elif level >= CAMPAIGN_LEVELLED[buy_text]:
+					message_index += 1
+					if message_index >= len(message):
+						message_index = -1
+					gui.message.text = message_ui[message_index]
+					return
+				else:
+					price *= level + 1
+					gui.message.text = "Upgrade: " + buy_text + " for " + str(price) + " (Level " + str(level + 1) + ")"
+			elif buy_text == "extra_power":
 				if "extra_power" in drone.inventory:
 					price *= drone.inventory["extra_power"] + 1
 					gui.message.text = "Upgrade: " + buy_text + " for " + str(price) + " (Level " + str(drone.inventory["extra_power"] + 1) + ")"
@@ -146,6 +164,17 @@ func _process(delta):
 				else:
 					drone.inventory["extra_power"] = 1
 				"""
+			elif buy_text == "prop_repair":
+				# features/damage: priced by damage, hidden when the props are fine.
+				var props = get_tree().get_first_node_in_group("prop_damage")
+				if props == null or props.shop_price() <= 0:
+					message_index += 1
+					if message_index >= len(message):
+						message_index = -1
+					gui.message.text = message_ui[message_index]
+					return
+				price = props.shop_price()
+				gui.message.text = props.shop_label() + " for " + str(price)
 			elif buy_text == "chihuahua_restitution":
 				if not world.dogs_pissed:
 					message_index += 1
@@ -175,13 +204,19 @@ func _process(delta):
 						$sell.play()
 						charge_crystals(price)
 						#drone.inventory["crystals"] -= price
-						if buy_text == "extra_power":
+						if buy_text in CAMPAIGN_LEVELLED or buy_text in CAMPAIGN_STACKED:
+							drone.inventory[buy_text] = int(drone.inventory.get(buy_text, 0)) + 1
+						elif buy_text == "extra_power":
 							if "extra_power" in drone.inventory:
 								drone.inventory["extra_power"] += 1
 							else:
 								drone.inventory["extra_power"] = 1
 						elif buy_text == "chihuahua_restitution":
 							drone.world.dogs_pissed = false
+						elif buy_text == "prop_repair":
+							var props = get_tree().get_first_node_in_group("prop_damage")
+							if props:
+								props.shop_buy()
 						else:
 							drone.inventory[buy_text] = true
 							world.pause()

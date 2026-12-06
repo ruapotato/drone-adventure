@@ -1,0 +1,7 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://features/ui/ui.gd" id="1_ui"]
+
+[node name="ui" type="CanvasLayer"]
+layer = 6
+script = ExtResource("1_ui")

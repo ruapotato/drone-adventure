@@ -1,0 +1,9 @@
+[gd_resource type="ShaderMaterial" load_steps=3 format=3]
+
+[ext_resource type="Shader" path="res://features/vegetation/fir.gdshader" id="1_fir"]
+[ext_resource type="Texture2D" path="res://import/tree_1_pine_stylized_Albedo.png" id="2_atlas"]
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_fir")
+shader_parameter/atlas = ExtResource("2_atlas")

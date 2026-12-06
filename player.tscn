@@ -1,6 +1,7 @@
-[gd_scene load_steps=5 format=3 uid="uid://c6sueha11ti5r"]
+[gd_scene load_steps=6 format=3 uid="uid://c6sueha11ti5r"]
 
 [ext_resource type="Script" path="res://player.gd" id="1_4lciq"]
+[ext_resource type="PackedScene" path="res://features/people/person.tscn" id="2_person"]
 
 [sub_resource type="CapsuleMesh" id="CapsuleMesh_ej8ic"]
 radius = 0.335
@@ -16,6 +17,7 @@ height = 0.5
 script = ExtResource("1_4lciq")
 
 [node name="MeshInstance3D" type="MeshInstance3D" parent="."]
+visible = false
 mesh = SubResource("CapsuleMesh_ej8ic")
 
 [node name="StaticBody3D" type="StaticBody3D" parent="MeshInstance3D"]
@@ -25,8 +27,15 @@ shape = SubResource("CapsuleShape3D_cmlvi")
 
 [node name="MeshInstance3D2" type="MeshInstance3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.266888, 0.644869, -0.35985)
+visible = false
 mesh = SubResource("SphereMesh_kujap")
 
 [node name="MeshInstance3D3" type="MeshInstance3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.27037, 0.644869, -0.371263)
+visible = false
 mesh = SubResource("SphereMesh_kujap")
+
+[node name="person" parent="." instance=ExtResource("2_person")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, -0.835, 0)
+seed = 5
+look_range = 400.0

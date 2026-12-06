@@ -50,6 +50,7 @@ func _on_body_entered(body):
 				
 				var offset = global_position - body.global_position
 				body.global_position = TP4.global_position + offset
+				body.reset_physics_interpolation()
 				
 			if name == "TP4":
 				body.tp_cooldown = 1
@@ -60,6 +61,7 @@ func _on_body_entered(body):
 				#body.global_position.z = tmp_left
 				var offset = global_position - body.global_position
 				body.global_position = TP3.global_position + offset
+				body.reset_physics_interpolation()
 
 				#body.rotate_y(PI/2)
 				

@@ -1,0 +1,37 @@
+[gd_resource type="VoxelGraphFunction" format=3]
+
+[ext_resource type="VoxelGraphFunction" path="res://features/terrain/umpqua_vegetation_2d.tres" id="1_lkbei"]
+
+[resource]
+graph_data = {
+"connections": [[3, 1, 4, 0], [2, 0, 3, 1], [1, 0, 3, 0]],
+"nodes": {
+"1": {
+"auto_connect": false,
+"gui_position": Vector2(0, 0),
+"type": "InputX"
+},
+"2": {
+"auto_connect": false,
+"gui_position": Vector2(160, 0),
+"type": "InputZ"
+},
+"3": {
+"_function": ExtResource("1_lkbei"),
+"auto_connect": false,
+"gui_position": Vector2(300, 0),
+"type": "Function",
+"x": 0.0,
+"z": 0.0
+},
+"4": {
+"auto_connect": false,
+"gui_position": Vector2(320, 0),
+"name": &"oak",
+"type": "CustomOutput"
+}
+},
+"version": 2
+}
+input_definitions = [["x", "InputX", 0], ["z", "InputZ", 0]]
+output_definitions = [["oak", "CustomOutput", 0]]

@@ -9,7 +9,7 @@ metadata={
 "vram_texture": true
 }
 generator_parameters={
-"md5": "fee0360c4f3dd2e3251d428c4e6f7825"
+"md5": "037d9a57799d82638e21c67ace215e95"
 }
 
 [deps]
@@ -22,6 +22,8 @@ dest_files=["res://.godot/imported/ingenuity_chopper_sp_n2.jpg-9b9e5df4a7086e76e
 compress/mode=2
 compress/high_quality=false
 compress/lossy_quality=0.7
+compress/uastc_level=0
+compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=1
 compress/channel_pack=0
@@ -29,6 +31,10 @@ mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=1
 roughness/src_normal="res://import/ingenuity_chopper_sp_n2.jpg"
+process/channel_remap/red=0
+process/channel_remap/green=1
+process/channel_remap/blue=2
+process/channel_remap/alpha=3
 process/fix_alpha_border=true
 process/premult_alpha=false
 process/normal_map_invert_y=false

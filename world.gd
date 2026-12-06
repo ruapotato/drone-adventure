@@ -1,4 +1,5 @@
 extends Node3D
+const Graphics = preload("res://graphics.gd")
 
 @onready var crystal = preload("res://crystal.tscn")
 @onready var env = $WorldEnvironment
@@ -12,7 +13,7 @@ extends Node3D
 @onready var UFO = preload("res://ufo.tscn")
 #@onready var point_of_view = $pov
 @onready var dirt_voxels = $VoxelLodTerrain
-@onready var crystal_voxels = $VoxelLodTerrain2
+@onready var crystal_voxels = $VoxelLodTerrain # one merged terrain now (veins are a material)
 @onready var gui = $gui
 @onready var spawn = $spawn
 @onready var pause_screen = $pause_screen
@@ -26,13 +27,8 @@ const day_workflow =  {5.0:"day_spawn",
 					23.0: "get_foggy",
 					2.0:  "UFO"}
 
-@onready var music_list = {"underground":preload("res://import/CC0_by_mrpoly_awesomeness.wav"),
-							"ufo":preload("res://import/CC0_ruskerdax_-_the_creep.mp3"),
-							"shop":preload("res://import/CC_BY_3.0_Varon_Kein_The Three Princesses of Lilac Meadow.ogg"),
-							"meadow":preload("res://import/CC_by_4_migfus20_asdf_2.mp3"),
-							"city":preload("res://import/CC-BY_Spring_Spring_Title_field 2_Master.ogg"),
-							"heighup":preload("res://import/CC_by_3.0_Matthew Pablo_Desolate Collection/Desolate.mp3"),
-							"dogs":preload("res://import/CC0_by_celestialghost8_Inevitable Doom.wav")}
+const MusicDirector = preload("res://features/audio/music_director.gd")
+var music_director = null
 var hour_index
 var dirt_vt
 var crystal_vt
@@ -62,15 +58,20 @@ var last_mouse_move = 0
 func _ready():
 	#terrain_chop = city.find_child("terrain_cutout").get_children()
 	dirt_vt = dirt_voxels.get_voxel_tool()
+	Graphics.apply(self, Graphics.get_level(drone))
 	crystal_vt = crystal_voxels.get_voxel_tool()
+	music_director = MusicDirector.new()
+	music_director.name = "music_director"
+	add_child(music_director)
+	music_director.setup(self)
 	
 	
 
 func run_active_tasks(delta):
 	if active_task == "clear_fog":
-		env.environment.volumetric_fog_density = lerp(env.environment.volumetric_fog_density ,0.002, delta / (day_len/8))
+		set_fog(lerp(get_fog(), 0.002, delta / (day_len/8)))
 	if active_task == "get_foggy":
-		env.environment.volumetric_fog_density = lerp(env.environment.volumetric_fog_density, fog_density, delta / (day_len/4))
+		set_fog(lerp(get_fog(), fog_density, delta / (day_len/4)))
 	if active_task == "day_spawn":
 		spawner.day_spawn = true
 		spawner.night_spawn = false
@@ -103,6 +104,12 @@ func update_workflow():
 
 
 func message(this_message):
+	# The unified HUD (features/ui) queues messages so they don't overwrite
+	# each other. Without it, the old single line in gui.tscn.
+	var ui = get_tree().get_first_node_in_group("ui_hud")
+	if ui:
+		ui.toast(str(this_message))
+		return
 	gui.system_messages.text = this_message
 	gui.system_messages.show()
 	gui.system_messages_counter = 10
@@ -195,44 +202,41 @@ func update_sky_energy(delta):
 	else:
 		env.environment.sky.sky_material.sky_energy_multiplier = lerp(env.environment.sky.sky_material.sky_energy_multiplier, 1.0, delta)
 
+# Fog: cheap depth fog by default. Volumetric fog (the old look) cost 2-3 ms
+# of GPU per frame and is now only used when the volumetric_fog quality
+# setting turns it on. Densities are in the old volumetric units.
+const DEPTH_FOG_SCALE = 0.45
+func get_fog():
+	if env.environment.volumetric_fog_enabled:
+		return env.environment.volumetric_fog_density
+	return env.environment.fog_density / DEPTH_FOG_SCALE
+
+func set_fog(v):
+	env.environment.volumetric_fog_density = v
+	env.environment.fog_density = v * DEPTH_FOG_SCALE
+
+func set_fog_color(c):
+	env.environment.volumetric_fog_albedo = c
+	env.environment.fog_light_color = c
+
 func update_env(delta):
+	# Underground the sun can't reach you anyway, and its shadow pass was
+	# re-drawing millions of cave triangles every frame (~17 ms GPU).
+	sun.shadow_enabled = drone.global_position.y > -90.0
 	#print(drone.global_position.y)
 	if drone.global_position.y > 200:
-		env.environment.volumetric_fog_density = lerp(env.environment.volumetric_fog_density ,0.0, delta / (day_len/15))
+		set_fog(lerp(get_fog(), 0.0, delta / (day_len/15)))
 	if drone.global_position.y < -50:
-		env.environment.volumetric_fog_albedo = Color("#9e0174")
+		set_fog_color(Color("#9e0174"))
 	else:
-		env.environment.volumetric_fog_albedo = Color(1,1,1)
+		set_fog_color(Color(0.78, 0.84, 0.9))
 
+## Music: features/audio/music_director.gd picks a playlist for the
+## situation and crossfades between two players (this "music" node and a
+## second one it adds). The boss still sets music.pitch_scale directly.
 func update_music():
-	#print( drone.global_position.y)
-	var music_pick = ""
-	if drone.global_position.y > 750:
-		music_pick = "heighup"
-		music.volume_db = 0
-	elif drone.global_position.y > 430:
-		music_pick = "city"
-		music.volume_db = -5
-	elif drone.global_position.y > -50:
-		music_pick = "meadow"
-		music.volume_db = 0
-	else:
-		music_pick = "underground"
-		music.volume_db = -10
-	if gui.message_box.visible:
-		music_pick = "shop"
-		music.volume_db = -15
-	
-	if len(ufos.get_children()) > 0:
-		music_pick = "ufo"
-		music.volume_db = -10
-	
-	if dogs_pissed:
-		music_pick = "dogs"
-	
-	if music_list[music_pick] != music.stream:
-		music.stream = music_list[music_pick]
-		music.play()
+	if music_director:
+		music_director.update(get_process_delta_time())
 
 func update_mouse(delta):
 	last_mouse_move += delta
@@ -261,4 +265,7 @@ func _process(delta):
 
 
 func _on_music_finished():
-	music.play()
+	if music_director:
+		music_director.on_finished(music)
+	else:
+		music.play()

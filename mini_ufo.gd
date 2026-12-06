@@ -1,18 +1,62 @@
 extends Node3D
+## Mini UFO. It used to home in at 25 m/s and swat you over and over, which
+## at whoop speeds (~10 m/s) could not be dodged. Now it stalks you at a
+## distance, telegraphs every attack (it stops, glows red and whines), then
+## lunges in a straight line it cannot steer. Dodge sideways and it sails past.
+## Only one mini attacks at a time; the rest circle and wait their turn.
+
 @onready var body = $mini_ufo
 var drone
-var speed = 25
 
-var dead_counter = 3.0 
+## Cruise speed while circling you (m/s).
+const STALK_SPEED = 7.0
+## How far away it circles before it is allowed to attack (m).
+const STALK_RANGE = 8.0
+## Wind-up before a lunge: long enough to see and react to (s).
+const WINDUP_TIME = 0.8
+## Lunge speed. The drone tops out near 10 m/s, so it can be outrun briefly
+## but not forever - side-step instead (m/s).
+const LUNGE_SPEED = 13.0
+const LUNGE_TIME = 1.1
+## Time spent backing off after a lunge before it can line up again (s).
+const RECOVER_TIME = 2.5
+## A hit is a controlled knock (m/s added to the drone), not a 10 kg body
+## ramming a 0.22 kg one. That used to drive the drone through the ground.
+const HIT_KNOCK = 6.0
+const HIT_RANGE = 0.7
+
+# One attacker at a time across every mini in the world.
+static var attacker: Node = null
+# Breathing room between one mini's attack and the next one's (s).
+const ATTACK_GAP = 1.5
+static var next_attack_at := 0.0
+
+var dead_counter = 3.0
 var dead = false
 var life = 1.1
 
-var mode = "swing"
+var mode = "stalk"
+var mode_time = 0.0
+var lunge_dir = Vector3.ZERO
+var orbit_angle = randf() * TAU
+var orbit_dir = 1.0 if randf() < 0.5 else -1.0
+var warn_light: OmniLight3D
 
-# Called when the node enters the scene tree for the first time.
 func _ready():
+	add_to_group("mini_ufos")
 	drone = get_drone()
-
+	warn_light = OmniLight3D.new()
+	warn_light.light_color = Color(1.0, 0.15, 0.1)
+	warn_light.omni_range = 4.0
+	warn_light.light_energy = 0.0
+	body.add_child(warn_light)
+	body.contact_monitor = true
+	body.max_contacts_reported = 2
+	body.body_entered.connect(_on_body_entered)
+	# No physical contact with the drone at all; hits are scripted below.
+	if drone:
+		body.add_collision_exception_with(drone)
+		drone.add_collision_exception_with(body)
 
 func get_drone():
 	var root_i_hope = get_parent()
@@ -20,19 +64,73 @@ func get_drone():
 		root_i_hope = root_i_hope.get_parent()
 	return(root_i_hope.find_child("drone"))
 
-func _physics_process(delta):
-	if mode == "swing":
-		var wanted_speed = body.global_position.direction_to(drone.global_position) * speed
-		body.linear_velocity = body.linear_velocity.lerp(wanted_speed,delta)
-		if drone.global_position.distance_to(body.global_position) < 1:
-			mode = "run"
-	if mode == "run":
-		var wanted_speed = body.global_position.direction_to(drone.global_position) * speed * -.5
-		body.linear_velocity = body.linear_velocity.lerp(wanted_speed,delta)
-		if drone.global_position.distance_to(body.global_position) > 10:
-			mode = "swing"
+func set_mode(m):
+	mode = m
+	mode_time = 0.0
+	if m != "windup" and m != "lunge" and attacker == self:
+		attacker = null
+		next_attack_at = Time.get_ticks_msec() / 1000.0 + ATTACK_GAP
 
-# Called every frame. 'delta' is the elapsed time since the previous frame.
+func steer(wanted: Vector3, delta: float, response: float):
+	body.linear_velocity = body.linear_velocity.lerp(wanted, 1.0 - exp(-delta * response))
+
+func _physics_process(delta):
+	if dead or drone == null:
+		return
+	mode_time += delta
+	var to_drone = drone.global_position - body.global_position
+	var dist = to_drone.length()
+
+	match mode:
+		"stalk":
+			# Circle the drone at a distance, a little above it.
+			orbit_angle += orbit_dir * delta * 0.6
+			var ring = Vector3(cos(orbit_angle), 0.0, sin(orbit_angle)) * STALK_RANGE
+			var target = drone.global_position + ring + Vector3(0, 2.0, 0)
+			var wanted = (target - body.global_position).limit_length(STALK_SPEED)
+			steer(wanted, delta, 2.0)
+			if mode_time > 1.5 and dist < STALK_RANGE * 1.6 and attacker == null \
+					and Time.get_ticks_msec() / 1000.0 > next_attack_at:
+				attacker = self
+				set_mode("windup")
+		"windup":
+			# Stop, glow and whine: this is your warning.
+			steer(Vector3.ZERO, delta, 6.0)
+			warn_light.light_energy = 2.0 + 6.0 * abs(sin(mode_time * 18.0))
+			$mini_ufo/AudioStreamPlayer3D.pitch_scale = 1.0 + mode_time
+			if mode_time > WINDUP_TIME:
+				# Aim where the drone is NOW; the lunge cannot turn.
+				lunge_dir = to_drone.normalized()
+				set_mode("lunge")
+		"lunge":
+			warn_light.light_energy = 8.0
+			steer(lunge_dir * LUNGE_SPEED, delta, 10.0)
+			if dist < HIT_RANGE:
+				hit_drone()
+				set_mode("recover")
+				return
+			if mode_time > LUNGE_TIME or to_drone.dot(lunge_dir) < -2.0:
+				set_mode("recover")
+		"recover":
+			warn_light.light_energy = lerp(warn_light.light_energy, 0.0, delta * 5.0)
+			$mini_ufo/AudioStreamPlayer3D.pitch_scale = 1.0
+			var away = -to_drone.normalized() * STALK_SPEED * 0.6
+			steer(away, delta, 2.0)
+			if mode_time > RECOVER_TIME:
+				set_mode("stalk")
+
+func hit_drone():
+	# Knock it away and a little upward - never down into the ground.
+	var dir = lunge_dir
+	var min_up = 0.7 if drone.has_method("touching_ground") and drone.touching_ground() else 0.35
+	dir.y = max(dir.y, min_up)
+	drone.linear_velocity += dir.normalized() * HIT_KNOCK  # figure_damage() turns this into power loss
+
+func _on_body_entered(other):
+	# Hit (or got hit): back off rather than grinding against you.
+	if mode == "lunge" and other == drone:
+		set_mode("recover")
+
 func _process(delta):
 	if dead:
 		if dead_counter > 0:
@@ -42,16 +140,17 @@ func _process(delta):
 		return
 	if life <= 0:
 		print("mini down")
+		set_mode("dead")
+		warn_light.light_energy = 0.0
 		drone.world.add_crystal_to_world(randi_range(1,3),body.global_position)
 		$mini_ufo/expload.play()
 		$mini_ufo/ufo2.visible = false
 		$mini_ufo/expload_effect.emitting = true
 		dead = true
-		#queue_free()
-	#var wanted_speed = body.global_position.direction_to(drone.global_position) * speed
-	#body.linear_velocity = wanted_speed
-	#body.apply_impulse()
 
+func _exit_tree():
+	if attacker == self:
+		attacker = null
 
 func _on_audio_stream_player_3d_finished():
 	$mini_ufo/AudioStreamPlayer3D.play()

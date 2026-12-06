@@ -1,0 +1,50 @@
+[gd_resource type="ShaderMaterial" format=3]
+
+[ext_resource type="Shader" path="res://features/hive/hive_terrain.gdshader" id="1_ph4dd"]
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_ak513"]
+noise_type = 4
+frequency = 0.303
+fractal_type = 3
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_f3ywo"]
+noise = SubResource("FastNoiseLite_ak513")
+seamless = true
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_8mxv3"]
+noise_type = 3
+fractal_type = 2
+fractal_octaves = 2
+
+[sub_resource type="NoiseTexture2D" id="NoiseTexture2D_el5u3"]
+noise = SubResource("FastNoiseLite_8mxv3")
+seamless = true
+
+[resource]
+render_priority = 0
+shader = ExtResource("1_ph4dd")
+shader_parameter/u_transition_mask = null
+shader_parameter/u_lod_fade = null
+shader_parameter/WallTexScale = 1.725
+shader_parameter/WallTex = SubResource("NoiseTexture2D_el5u3")
+shader_parameter/WallColor = Color(0.21, 0.20657, 0.1806, 1)
+shader_parameter/TopTexScale = -0.265
+shader_parameter/TopTex = SubResource("NoiseTexture2D_f3ywo")
+shader_parameter/TopColor = Color(0.36, 0.6, 0.2, 1)
+shader_parameter/BlendValues = Vector4(2, 0, 0, 1)
+shader_parameter/ForestColor = null
+shader_parameter/RockColor = null
+shader_parameter/RiverColor = null
+shader_parameter/DryColor = null
+shader_parameter/DryColor2 = null
+shader_parameter/CrustColor = null
+shader_parameter/ChitinColor = null
+shader_parameter/ChitinColor2 = null
+shader_parameter/VeinColor = null
+shader_parameter/VeinColor2 = null
+shader_parameter/vein_energy = null
+shader_parameter/chitin_glow = null
+shader_parameter/beacons = null
+shader_parameter/beacon_count = null
+shader_parameter/beacon_boost = null
+shader_parameter/ambient_underground = null

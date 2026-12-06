@@ -14,6 +14,8 @@ var new_game = null
 func _ready():
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	self.show()
+	# Title music (features/audio/title_music.gd) plays while a menu is up.
+	load("res://features/audio/title_music.gd").ensure(get_tree())
 	pass # Replace with function body.
 
 

@@ -68,7 +68,8 @@ func do_stage(delta):
 			pause()
 	
 	if act == "end":
-		if (drone.linear_velocity * Vector3(1,0,1)).length() > 13:
+		# Was 13, back when the drone could do 50 m/s. A whoop tops out near 20.
+		if (drone.linear_velocity * Vector3(1,0,1)).length() > 9:
 			gui.find_child("message_box").visible = false
 			act = null
 	

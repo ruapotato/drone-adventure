@@ -1,0 +1,40 @@
+[gd_resource type="VoxelGeneratorGraph" format=3]
+
+[ext_resource type="VoxelGraphFunction" path="res://features/terrain/umpqua_surface.tres" id="1_klany"]
+
+[resource]
+graph_data = {
+"connections": [[4, 0, 1, 2], [3, 0, 1, 1], [2, 0, 1, 0], [1, 0, 5, 0]],
+"nodes": {
+"1": {
+"_function": ExtResource("1_klany"),
+"auto_connect": false,
+"gui_position": Vector2(200, 0),
+"type": "Function",
+"x": 0.0,
+"y": 0.0,
+"z": 0.0
+},
+"2": {
+"auto_connect": false,
+"gui_position": Vector2(0, 0),
+"type": "InputX"
+},
+"3": {
+"auto_connect": false,
+"gui_position": Vector2(0, 80),
+"type": "InputY"
+},
+"4": {
+"auto_connect": false,
+"gui_position": Vector2(0, 160),
+"type": "InputZ"
+},
+"5": {
+"auto_connect": true,
+"gui_position": Vector2(500, 0),
+"type": "OutputSDF"
+}
+},
+"version": 2
+}

@@ -1,0 +1,49 @@
+[gd_resource type="VoxelInstanceLibraryMultiMeshItem" format=3]
+
+[ext_resource type="ArrayMesh" path="res://features/vegetation/fir_c_lod0.res" id="1_d6qbs"]
+[ext_resource type="ArrayMesh" path="res://features/vegetation/fir_c_lod1.res" id="2_3bg0w"]
+[ext_resource type="ArrayMesh" path="res://features/vegetation/fir_c_lod2.res" id="3_7qjmb"]
+[ext_resource type="ArrayMesh" path="res://features/vegetation/fir_c_lod3.res" id="4_o82ys"]
+
+[sub_resource type="CylinderShape3D" id="CylinderShape3D_v05yv"]
+height = 40.0
+radius = 0.72
+
+[sub_resource type="FastNoiseLite" id="FastNoiseLite_75wwf"]
+seed = 1907
+frequency = 0.0028
+fractal_octaves = 3
+
+[sub_resource type="VoxelInstanceGenerator" id="VoxelInstanceGenerator_7pc2m"]
+emit_mode = 1
+density = 0.25
+min_scale = 0.7
+max_scale = 1.25
+max_slope_degrees = 38.0
+max_slope_falloff_degrees = 10.0
+min_height = -42.0
+max_height = 100000.0
+min_height_falloff = 8.0
+noise = SubResource("FastNoiseLite_75wwf")
+noise_falloff = 0.3
+noise_threshold = 0.15
+noise_dimension = 0
+noise_on_scale = 0.25
+snap_to_generator_sdf_enabled = true
+snap_to_generator_sdf_search_distance = 10.0
+snap_to_generator_sdf_sample_count = 6
+
+[resource]
+resource_name = "fir_c"
+name = "fir_c"
+lod_index = 3
+generator = SubResource("VoxelInstanceGenerator_7pc2m")
+collision_distance = 80.0
+mesh = ExtResource("1_d6qbs")
+mesh_lod1 = ExtResource("2_3bg0w")
+mesh_lod2 = ExtResource("3_7qjmb")
+mesh_lod3 = ExtResource("4_o82ys")
+gi_mode = 0
+collision_mask = 0
+collision_shapes = [SubResource("CylinderShape3D_v05yv"), Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 18.8, 0)]
+_mesh_lod_distance_ratios = PackedFloat32Array(0.12, 0.35, 1, 1)

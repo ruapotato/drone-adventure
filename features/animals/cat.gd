@@ -1,0 +1,282 @@
+extends Node3D
+## The mischievous cat. It sits around until a drone flies low nearby, then
+## crouches and stalks it. Before every pounce there is a clear tell:
+## butt wiggle, fast tail swish, a red "!" and a "mrrrow" (WINDUP seconds).
+## The pounce is aimed where you were heading at launch - change direction or
+## climb above ~2.5 m and it misses. A hit bats the drone a little (no power
+## loss) and knocks some carried crystals loose onto the ground, where you can
+## pick them up again. Shoot near it to scare it off. After two hits it gets
+## bored and wanders away.
+
+const Kit = preload("res://features/animals/animal_mesh.gd")
+
+const DETECT := 14.0
+const MAX_HEIGHT := 3.0      # drone higher than this above the cat: just watch
+const POUNCE_RANGE := 3.8
+const POUNCE_HEIGHT := 2.2
+const WINDUP := 1.1
+const LEAP_TIME := 0.42
+const REACH := 5.0
+const MAX_LEAP_Y := 2.5
+const HIT_RADIUS := 0.4
+const KNOCK_SPEED := 2.5     # m/s change; drone.gd only hurts above 4
+
+var manager = null
+var state := "idle"
+var state_t := 0.0
+var cooldown := 3.0
+var hits := 0
+var target_y := 0.0
+var dir := Vector3.FORWARD
+var speed := 0.0
+var model: Node3D
+var head: Node3D
+var tail: Node3D
+var tell: Label3D
+var meow: AudioStreamPlayer3D
+var _leap_from := Vector3.ZERO
+var _leap_to := Vector3.ZERO
+var _fall_v := Vector3.ZERO
+var _hit_done := false
+var _probe_t := 0.0
+var _sleep_t := 0.0
+var _t := 0.0
+
+
+func place(p: Vector3) -> void:
+	global_position = p
+	target_y = p.y
+	rotation.y = randf() * TAU
+
+
+func keep_alive() -> bool:
+	return state == "pounce" or state == "fall"
+
+
+func _ready() -> void:
+	var fur := [Color(0.85, 0.5, 0.2), Color(0.12, 0.12, 0.13), Color(0.5, 0.5, 0.52)].pick_random() as Color
+	var key := "cat_" + fur.to_html()
+	var white := Color(0.95, 0.95, 0.92)
+	model = Node3D.new()
+	add_child(model)
+	model.add_child(Kit.instance(key, func():
+		var parts := [
+			[Kit.sphere(0.11), Kit.xf(Vector3(0, 0.2, 0), Vector3.ZERO, Vector3(0.75, 0.8, 2.1)), fur],
+			[Kit.sphere(0.07), Kit.xf(Vector3(0, 0.17, -0.12), Vector3.ZERO, Vector3(0.8, 0.8, 1.0)), white],
+		]
+		for x in [-0.045, 0.045]:
+			for z in [-0.14, 0.14]:
+				parts.append([Kit.cyl(0.022, 0.02, 0.18), Kit.xf(Vector3(x, 0.09, z)), fur])
+				parts.append([Kit.sphere(0.024), Kit.xf(Vector3(x, 0.012, z - 0.01)), white])
+		return parts))
+	head = Node3D.new()
+	head.position = Vector3(0, 0.29, -0.2)
+	model.add_child(head)
+	head.add_child(Kit.instance(key + "_head", func():
+		return [
+			[Kit.sphere(0.07), Kit.xf(Vector3.ZERO, Vector3.ZERO, Vector3(1.1, 0.95, 1.0)), fur],
+			[Kit.cyl(0.0, 0.03, 0.06), Kit.xf(Vector3(0.04, 0.07, 0.0), Vector3(0, 0, -15)), fur],
+			[Kit.cyl(0.0, 0.03, 0.06), Kit.xf(Vector3(-0.04, 0.07, 0.0), Vector3(0, 0, 15)), fur],
+			[Kit.sphere(0.013), Kit.xf(Vector3(0.028, 0.01, -0.062)), Color(0.75, 0.9, 0.2)],
+			[Kit.sphere(0.013), Kit.xf(Vector3(-0.028, 0.01, -0.062)), Color(0.75, 0.9, 0.2)],
+			[Kit.sphere(0.01), Kit.xf(Vector3(0, -0.015, -0.07)), Color(0.9, 0.5, 0.55)],
+		]))
+	tail = Node3D.new()
+	tail.position = Vector3(0, 0.24, 0.21)
+	model.add_child(tail)
+	tail.add_child(Kit.instance(key + "_tail", func():
+		return [[Kit.cyl(0.012, 0.02, 0.3), Kit.xf(Vector3(0, 0.12, 0.08), Vector3(35, 0, 0)), fur]]))
+	tell = Kit.marker("!", Color(1, 0.2, 0.15))
+	tell.position = Vector3(0, 0.6, 0)
+	add_child(tell)
+	meow = Kit.player(Kit.chirp("mrrrow", 520, 330, 0.5, 0.05, 14.0), -2.0, 30.0)
+	meow.position = Vector3(0, 0.3, 0)
+	add_child(meow)
+
+
+func hear_noise(from: Vector3) -> void:
+	if state == "pounce" or state == "fall":
+		return
+	if global_position.distance_to(from) < 10.0:
+		var away := global_position - from
+		away.y = 0
+		if away.length() > 0.1:
+			dir = away.normalized()
+		tell.visible = false
+		_go("startled", 2.5)
+		cooldown = 8.0
+
+
+func _go(s: String, t: float) -> bool:
+	state = s
+	state_t = t
+	return true
+
+
+func _physics_process(delta: float) -> void:
+	if manager == null or not manager.drone_ok():
+		tell.visible = false
+		return
+	var drone: Node3D = manager.drone
+	var dp: Vector3 = drone.global_position
+	var to_d := dp - global_position
+	var flat := Vector3(to_d.x, 0, to_d.z)
+	var hdist := flat.length()
+	if hdist > 60.0 and state != "pounce" and state != "fall":
+		_sleep_t -= delta
+		if _sleep_t > 0.0:
+			return
+		_sleep_t = 0.5
+		state = "idle"
+		return
+	_t += delta
+	state_t -= delta
+	cooldown -= delta
+	var height := to_d.y
+	var low := height < MAX_HEIGHT and height > -1.0
+	var want_speed := 0.0
+	var crouch := 1.0
+
+	match state:
+		"idle":
+			if hits < 2 and cooldown <= 0.0 and low and hdist < DETECT:
+				_go("stalk", 12.0)
+			elif hits >= 2 and state_t <= 0.0:
+				# bored: wander off
+				dir = dir.rotated(Vector3.UP, randf_range(-1, 1))
+				_go("idle", randf_range(2, 4))
+			if hits >= 2:
+				want_speed = 0.6
+			_face(flat, delta, 2.0)
+		"stalk":
+			crouch = 0.72
+			if not low or hdist > DETECT * 1.4 or state_t <= 0.0:
+				_go("idle", 2.0)
+				cooldown = 2.0
+			elif hdist < POUNCE_RANGE and height < POUNCE_HEIGHT:
+				_go("windup", WINDUP)
+				tell.visible = true
+				meow.pitch_scale = randf_range(0.9, 1.15)
+				meow.play()
+				manager.intro("cat", "A cat is wiggling at you - it's about to pounce! Climb or dodge!")
+			else:
+				want_speed = 1.3 if hdist > 6.0 else 0.6
+				_face(flat, delta, 4.0)
+		"windup":
+			crouch = 0.62
+			_face(flat, delta, 6.0)
+			tell.scale = Vector3.ONE * (1.0 + 0.25 * sin(_t * 20.0))
+			model.position.x = sin(_t * 32.0) * 0.012
+			if state_t <= 0.0:
+				tell.visible = false
+				model.position.x = 0.0
+				_launch(dp + manager.drone_velocity() * 0.2)
+		"pounce":
+			var u := clampf(1.0 - state_t / LEAP_TIME, 0.0, 1.0)
+			global_position = _leap_from.lerp(_leap_to, u) + Vector3(0, sin(u * PI) * 0.35, 0)
+			model.rotation.x = lerp(0.6, -0.4, u)
+			_check_hit(dp)
+			if u >= 1.0:
+				_fall_v = (_leap_to - _leap_from) / LEAP_TIME * 0.3
+				_fall_v.y = 0.0
+				_go("fall", 3.0)
+		"fall":
+			_fall_v.y -= 9.8 * delta
+			global_position += _fall_v * delta
+			_check_hit(dp)
+			var gy: float = manager.ground_y(global_position, 0.5, 3.0)
+			if not is_nan(gy) and global_position.y <= gy + 0.02:
+				global_position.y = gy
+				target_y = gy
+				model.rotation.x = 0.0
+				_go("recover", 2.5)
+			elif state_t <= 0.0:
+				# never found ground (unloaded terrain) - give up gracefully
+				_go("recover", 2.5)
+		"recover":
+			crouch = 0.9
+			if state_t <= 0.0:
+				_go("idle", 3.0)
+				cooldown = 4.0
+		"startled":
+			want_speed = 4.0
+			if state_t <= 0.0:
+				_go("idle", 3.0)
+
+	if state != "pounce" and state != "fall":
+		speed = move_toward(speed, want_speed, delta * 8.0)
+		if speed > 0.01:
+			_move(delta)
+		global_position.y = move_toward(global_position.y, target_y, delta * 2.0)
+		model.rotation.x = move_toward(model.rotation.x, 0.0, delta * 2.0)
+		if dir.length() > 0.1:
+			rotation.y = lerp_angle(rotation.y, atan2(-dir.x, -dir.z), minf(delta * 6.0, 1.0))
+	model.scale.y = move_toward(model.scale.y, crouch, delta * 2.0)
+	model.position.y = absf(sin(_t * 9.0)) * 0.02 if speed > 2.0 else 0.0
+	# tail: lazy wave, fast swish in windup
+	var swish := 14.0 if state == "windup" else 2.0
+	tail.rotation.z = sin(_t * swish) * (0.6 if state == "windup" else 0.3)
+	# head tracks the drone when it is near
+	if hdist < DETECT * 1.5:
+		var up_ang := atan2(height - 0.3, maxf(hdist, 0.1))
+		head.rotation.x = lerp(head.rotation.x, clampf(up_ang, -0.4, 1.0), minf(delta * 5.0, 1.0))
+
+
+func _face(flat: Vector3, delta: float, rate: float) -> void:
+	if flat.length() > 0.1:
+		dir = dir.slerp(flat.normalized(), minf(delta * rate, 1.0)).normalized()
+
+
+func _launch(aim: Vector3) -> void:
+	_leap_from = global_position
+	var off := aim - _leap_from
+	var h := Vector3(off.x, 0, off.z)
+	if h.length() > REACH:
+		h = h.normalized() * REACH
+	var y := clampf(off.y - 0.2, 0.0, MAX_LEAP_Y)
+	# Aim the body so the paws (front, ~0.2 m up) meet the target.
+	_leap_to = _leap_from + h + Vector3(0, y, 0)
+	_hit_done = false
+	_go("pounce", LEAP_TIME)
+
+
+func _check_hit(dp: Vector3) -> void:
+	if _hit_done:
+		return
+	var paws := global_position + Vector3(0, 0.22, 0) - global_transform.basis.z * 0.2
+	if paws.distance_to(dp) > HIT_RADIUS:
+		return
+	_hit_done = true
+	hits += 1
+	var drone = manager.drone
+	var push := (dp - global_position)
+	push.y = 0
+	push = (push.normalized() + Vector3(0, 0.6, 0)).normalized()
+	if drone is RigidBody3D:
+		drone.apply_central_impulse(push * drone.mass * KNOCK_SPEED)
+	if "shake" in drone:
+		drone.shake = 0.4
+	var lost := 0
+	var inv = drone.get("inventory")
+	if inv is Dictionary and int(inv.get("crystals", 0)) > 0:
+		var c := int(inv["crystals"])
+		lost = clampi(int(c * 0.15), 1, 40)
+		inv["crystals"] = c - lost
+		var drop := global_position + Vector3(randf_range(-0.6, 0.6), 0.4, randf_range(-0.6, 0.6))
+		manager.reward(0.0, lost, drop)
+	if lost > 0:
+		manager.say("The cat batted you! %d crystals knocked loose - grab them back!" % lost, true)
+	else:
+		manager.say("The cat batted you out of the air!", true)
+
+
+func _move(delta: float) -> void:
+	_probe_t -= delta
+	if _probe_t <= 0.0:
+		_probe_t = 0.1
+		var gy: float = manager.ground_y(global_position + dir * 0.3, 1.0, 2.5)
+		if is_nan(gy):
+			dir = -dir
+			return
+		target_y = gy
+	global_position += dir * speed * delta

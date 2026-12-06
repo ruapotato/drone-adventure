@@ -3,8 +3,6 @@
 [sub_resource type="NoiseTexture2D" id="NoiseTexture2D_0x1sg"]
 
 [resource]
-transparency = 1
-depth_draw_mode = 1
 albedo_color = Color(0.369949, 0.0218319, 0.666408, 0.980392)
 metallic = 0.4
 metallic_specular = 0.45

@@ -18,6 +18,7 @@ offset_right = 943.0
 offset_bottom = 1500.0
 scale = Vector2(2.37438, 1.69083)
 text = "By David Hamner
+Music by David Hamner (tracks from The Legend of Tux)
 Code is GPL3
 Assets I made are also gpl3, all other assets are open and are listed here:
 Eng Based on: https://github.com/Zylann/godot_voxel under: https://github.com/Zylann/godot_voxel/blob/master/LICENSE.md

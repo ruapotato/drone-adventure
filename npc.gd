@@ -5,7 +5,8 @@ extends RigidBody3D
 @onready var head = $head
 @onready var floorArea = $FloorArea3D
 
-const SPEED = 5.0
+const SPEED = 5.0          # fighters / chasing the drone (a run)
+const WALK_SPEED = 1.4     # workers on their commute (a calm walk)
 const JUMP_linear_velocity = 4.5
 
 # Get the gravity from the project settings to be synced with RigidBody nodes.
@@ -80,7 +81,7 @@ func goto(where, delta):
 		#head.look_at(nav.target_position)
 		linear_velocity.y = lerp(linear_velocity.y, 0.0, delta)
 		
-		linear_velocity = global_position.direction_to(nav.get_next_path_position()) * SPEED
+		linear_velocity = global_position.direction_to(nav.get_next_path_position()) * WALK_SPEED
 		#linear_velocity = linear_velocity.move_toward(nav.get_next_path_position(),delta * SPEED)
 		#var direction = nav.get_next_path_position() - global_position
 		#direction = direction.normalized()

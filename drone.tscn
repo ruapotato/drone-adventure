@@ -1,4 +1,4 @@
-[gd_scene load_steps=33 format=3 uid="uid://5ti8gwrj7tha"]
+[gd_scene load_steps=31 format=3 uid="uid://5ti8gwrj7tha"]
 
 [ext_resource type="Script" path="res://drone.gd" id="1_qapsr"]
 [ext_resource type="PackedScene" uid="uid://be4q3x2kcbrn0" path="res://drone_import.tscn" id="2_ns1cx"]
@@ -34,16 +34,9 @@ height = 0.16
 dof_blur_far_distance = 300.0
 dof_blur_far_transition = 120.0
 
-[sub_resource type="BoxShape3D" id="BoxShape3D_n3w36"]
-margin = 0.0
-size = Vector3(0.12, 0.07, 0.12)
-
-[sub_resource type="CylinderShape3D" id="CylinderShape3D_vpqhs"]
-height = 0.07
-radius = 0.068
-
-[sub_resource type="SphereShape3D" id="SphereShape3D_xm54y"]
-radius = 0.078
+[sub_resource type="ConvexPolygonShape3D" id="ConvexPolygonShape3D_frame"]
+margin = 0.004
+points = PackedVector3Array(0.04800, -0.03500, 0.01988, 0.01988, -0.03500, 0.04800, -0.01988, -0.03500, 0.04800, -0.04800, -0.03500, 0.01988, -0.04800, -0.03500, -0.01988, -0.01988, -0.03500, -0.04800, 0.01988, -0.03500, -0.04800, 0.04800, -0.03500, -0.01988, 0.06000, -0.02300, 0.02485, 0.02485, -0.02300, 0.06000, -0.02485, -0.02300, 0.06000, -0.06000, -0.02300, 0.02485, -0.06000, -0.02300, -0.02485, -0.02485, -0.02300, -0.06000, 0.02485, -0.02300, -0.06000, 0.06000, -0.02300, -0.02485, 0.06000, 0.02300, 0.02485, 0.02485, 0.02300, 0.06000, -0.02485, 0.02300, 0.06000, -0.06000, 0.02300, 0.02485, -0.06000, 0.02300, -0.02485, -0.02485, 0.02300, -0.06000, 0.02485, 0.02300, -0.06000, 0.06000, 0.02300, -0.02485, 0.04800, 0.03500, 0.01988, 0.01988, 0.03500, 0.04800, -0.01988, 0.03500, 0.04800, -0.04800, 0.03500, 0.01988, -0.04800, 0.03500, -0.01988, -0.01988, 0.03500, -0.04800, 0.01988, 0.03500, -0.04800, 0.04800, 0.03500, -0.01988)
 
 [sub_resource type="Gradient" id="Gradient_mn40e"]
 offsets = PackedFloat32Array(0.349206, 0.801587)
@@ -124,6 +117,8 @@ size = Vector3(0.09, 0.035, 0.09)
 
 [node name="drone" type="RigidBody3D"]
 mass = 0.22
+center_of_mass_mode = 1
+center_of_mass = Vector3(0, -0.015, 0)
 angular_damp = 100.0
 script = ExtResource("1_qapsr")
 
@@ -144,8 +139,6 @@ transform = Transform3D(1, 0, 0, 0, -1, -8.74228e-08, 0, 8.74228e-08, -1, 0, 0, 
 
 [node name="VoxelViewer" type="VoxelViewer" parent="Camera3D"]
 
-[node name="CollisionShape3D2" type="CollisionShape3D" parent="."]
-shape = SubResource("BoxShape3D_n3w36")
 
 [node name="shoot_from" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.0717006, -0.193481)
@@ -154,11 +147,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.0717006, -0.193481)
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.0227404, 0.231466)
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
-transform = Transform3D(0.954543, 0, 0.298075, 0, 1, 0, -0.298075, 0, 0.954543, 0, 0, 0)
-shape = SubResource("CylinderShape3D_vpqhs")
-
-[node name="speedCollision" type="CollisionShape3D" parent="."]
-shape = SubResource("SphereShape3D_xm54y")
+shape = SubResource("ConvexPolygonShape3D_frame")
 
 [node name="mesh" parent="." instance=ExtResource("2_ns1cx")]
 transform = Transform3D(0.0314283, 0, 0.999506, 0, 1, 0, -0.999506, 0, 0.0314283, 0.000589579, -0.00212165, 0.00135947)

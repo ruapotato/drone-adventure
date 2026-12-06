@@ -1,0 +1,6 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://features/animals/animals.gd" id="1_animals"]
+
+[node name="animals" type="Node3D"]
+script = ExtResource("1_animals")

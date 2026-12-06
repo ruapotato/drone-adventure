@@ -147,6 +147,14 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.38972, 0, 1.30073)
 
 [node name="laser_gun for 2000" type="Node3D" parent="shop_ui/items"]
 
+[node name="vtx_tier for 250" type="Node3D" parent="shop_ui/items"]
+
+[node name="antenna_tier for 400" type="Node3D" parent="shop_ui/items"]
+
+[node name="relay_beacon for 60" type="Node3D" parent="shop_ui/items"]
+
+[node name="prop_repair for 0" type="Node3D" parent="shop_ui/items"]
+
 [node name="landing" type="MeshInstance3D" parent="shop_ui"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.256244, -0.048645)
 mesh = SubResource("PlaneMesh_eguea")

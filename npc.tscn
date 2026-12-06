@@ -1,7 +1,7 @@
 [gd_scene load_steps=10 format=3 uid="uid://bompn6iaxi1hd"]
 
 [ext_resource type="Script" path="res://npc.gd" id="1_wldse"]
-[ext_resource type="PackedScene" uid="uid://lfmmk3jdrg6f" path="res://native/blue_import.tscn" id="2_1qmdk"]
+[ext_resource type="PackedScene" path="res://features/people/person.tscn" id="2_1qmdk"]
 
 [sub_resource type="PhysicsMaterial" id="PhysicsMaterial_qit12"]
 friction = 0.44
@@ -64,8 +64,8 @@ shape = SubResource("BoxShape3D_mbgjw")
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.00753725, 0)
 shape = SubResource("BoxShape3D_dk53e")
 
-[node name="blue" parent="." instance=ExtResource("2_1qmdk")]
-transform = Transform3D(-7.86805e-09, 0, 0.18, 0, 0.18, 0, -0.18, 0, -7.86805e-09, 0, -0.0411984, 0.846947)
+[node name="person" parent="." instance=ExtResource("2_1qmdk")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 0, 0.02, 0)
 
 [connection signal="area_entered" from="BlockedArea" to="." method="_on_blocked_area_area_entered"]
 [connection signal="body_shape_entered" from="BlockedArea" to="." method="_on_blocked_area_body_shape_entered"]

@@ -1,0 +1,4 @@
+[gd_resource type="VoxelFormat" format=3]
+
+[resource]
+_data = [0, 1, 1, 0, 0, 1, 0, 0, 0]

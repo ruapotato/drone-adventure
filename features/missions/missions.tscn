@@ -1,0 +1,11 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://features/missions/missions.gd" id="1_missions"]
+[ext_resource type="Script" path="res://features/missions/mission_hud.gd" id="2_hud"]
+
+[node name="missions" type="Node3D"]
+script = ExtResource("1_missions")
+
+[node name="hud" type="CanvasLayer" parent="."]
+layer = 2
+script = ExtResource("2_hud")

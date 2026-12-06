@@ -37,11 +37,12 @@ func hurt(whatev, man):
 
 
 func pause():
-	if pause_screen.visible:
-		Engine.time_scale = 1.0
-	else:
-		Engine.time_scale = 0.01
+	# A real pause: the scene tree stops (it used to run at 1% speed, so the
+	# drone kept drifting). The pause menu and music keep processing.
+	pause_screen.process_mode = Node.PROCESS_MODE_ALWAYS
 	pause_screen.visible = not pause_screen.visible
+	Engine.time_scale = 1.0
+	get_tree().paused = pause_screen.visible
 
 func show_image(image_name):
 	for kid in contol_images.get_children():

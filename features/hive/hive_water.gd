@@ -15,7 +15,15 @@ const HIDE_BELOW := -51.5     # the deepest river bed is -50.8
 var holes: Array = []         # Vector3(x, z, radius)
 
 
+## True if (x, z) is inside one of the shaft openings cut through the water.
+func in_hole(x: float, z: float) -> bool:
+	for h in holes:
+		if Vector2(x - h.x, z - h.y).length() < h.z:
+			return true
+	return false
+
 func _ready() -> void:
+	add_to_group("river_water")
 	var pm = PlaneMesh.new()
 	pm.size = Vector2(SIZE, SIZE)
 	mesh = pm

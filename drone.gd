@@ -384,6 +384,25 @@ func _unhandled_input(event):
 ## drone drops onto the pad when it spawns, which used to flash the shield.
 var spawn_grace := 2.0
 
+## Rivers are deadly: a whoop that goes under is gone (instant kill).
+func check_water():
+	if dead or tutorial_mode:
+		return
+	var water = get_tree().get_first_node_in_group("river_water")
+	if water == null:
+		return
+	var y = global_position.y
+	# Only the band just under the river surface: hive tunnels deeper down
+	# cross this height only inside the shafts, which have holes cut.
+	if y < water.WATER_Y - 0.02 and y > water.WATER_Y - 6.0 and not water.in_hole(global_position.x, global_position.z):
+		if world and world.has_method("message"):
+			world.message("Splash! Your whoop drowned in the river.")
+		power_cell = -1.0
+		expload_sound.play()
+		expload_effect.emitting = true
+		dead_reset_counter = 2
+		dead = true
+
 func figure_damage():
 	if spawn_grace > 0.0:
 		spawn_grace -= get_physics_process_delta_time()
@@ -790,6 +809,7 @@ func _physics_process(delta):
 		return
 	if not tutorial_mode:
 		cooldowns(delta)
+		check_water()
 		figure_damage()
 		update_shield()
 	

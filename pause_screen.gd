@@ -36,11 +36,9 @@ func show_selected():
 func _unhandled_input(event):
 	var in_sub_menu = $SettingsScreen.visible
 	if event.is_action_pressed("pause"):
-		if visible:
-			Engine.time_scale = 1.0
-		else:
-			Engine.time_scale = 0.01
 		visible = !visible
+		Engine.time_scale = 1.0
+		get_tree().paused = visible
 	if visible and not in_sub_menu:
 		if event.is_action_pressed("menu_select"):
 			button_order[button_index].emit_signal("button_down")
@@ -74,6 +72,7 @@ func _process(delta):
 
 func _on_reuseme_pressed():
 	Engine.time_scale = 1.0
+	get_tree().paused = false
 	hide()
 
 

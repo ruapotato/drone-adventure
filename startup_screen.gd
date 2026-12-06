@@ -128,6 +128,7 @@ func start_game():
 
 func reset_game():
 	Engine.time_scale = 1.0
+	get_tree().paused = false
 	if new_game != null:
 		new_game.queue_free()
 		new_game = null

@@ -41,6 +41,26 @@ const SPAWN_Y := -45.9          # flattened ground under the spawn pad (pad top 
 
 const RIVER_CELL := 2300.0      # Voronoi cell size of the river network (m)
 
+# ---- Regions (features/regions) ------------------------------------------------------
+# Both live outside REGION_HOME_CLEAR of spawn: every region node sits behind a Select on
+# -Z (canyon, north) or -X (coast, west), so the home valley is unchanged bit for bit.
+const REGION_HOME_CLEAR := 1250.0
+# North Umpqua Canyon: the valley river north of spawn runs through a basalt plateau.
+const CANYON_SEL := 1440.0            # Select threshold on -Z (canyon nodes only run north of this)
+const CANYON_Z := [1450.0, 1900.0, 3000.0, 3400.0]   # -Z: blend in, full, full, blend out
+const CANYON_XC := -80.0
+const CANYON_HALF := [650.0, 1050.0]  # |x - XC|: full, out
+const CANYON_PLATEAU := 140.0         # plateau height above the valley floor (+-30 noise)
+const CANYON_SLOT_Z := [2300.0, 2380.0, 2560.0, 2640.0]   # -Z: The Narrows (slot section)
+const COLUMN_PERIOD := 5.0            # basalt column size (cellular cells)
+const COLUMN_AMP := 2.6               # how far a column stands proud / recessed (m)
+# Coast Range ridges, west.
+const COAST_SEL := 1880.0             # Select threshold on -X
+const COAST_X := [1900.0, 2500.0, 4200.0, 4700.0]   # -X: blend in, full, full, blend out
+const COAST_ZC := 150.0
+const COAST_HALF := [1300.0, 1800.0]
+const COAST_CREST_X := -3050.0        # main crest line
+
 var F: VoxelGraphFunction
 var TYPES := {}
 var _gx := 0.0
@@ -200,19 +220,36 @@ func build_surface(inline_into: VoxelGraphFunction = null) -> VoxelGraphFunction
 	var river = mul(ch, depth)
 	var h_river = gmix(h_land, RIVER_BED_Y, river)
 
+	# --- Regions beyond the home valley (features/regions). Each is a Select on
+	# a plain coordinate, so blocks outside a region's box never evaluate its
+	# nodes (range analysis picks one branch per block) and the home valley is
+	# bit-for-bit the old terrain. See _canyon_branch / _coast_branch.
+	var base = {"X": X, "Y": Y, "Z": Z, "tx": tx, "tz": tz, "d_river": d_river, "relief": relief,
+		"h_land": h_land, "river_on": river_on, "ch_creek": ch_creek, "micro": micro, "river": river,
+		"ch": ch, "h_river": h_river}
+	var cn = _canyon_branch(base)
+	var cw = _coast_branch(base)
+	h_river = _region_sel(h_river, cn.height, cw.height)
+	var ch_sel = _region_sel(ch, cn.ch, ch)
+
 	# --- Spawn pad: flatten a 22 m disc, blend out by 60 m.
 	# (Clamp to SPAWN_Y +- k rather than Mix: Mix with t == 1 trips an interval-rounding
 	# error in the range analysis.)
 	var k = mul(sstep(d_spawn, 22.0, 60.0), 300.0)
+	# (The 300 m cap used to clip every peak at y = 254; beyond 200 m it is lifted.
+	# Below 60 m the extra term is exactly 0, so the pad blend is unchanged.)
+	k = add(k, mul(sstep(d_spawn, 60.0, 200.0), 2000.0))
 	var height = N("Clamp", [h_river, sub(SPAWN_Y, k), add(SPAWN_Y, k)])
 
 	var sdf = sub(Y, height)
+	# Canyon 3D rock (natural arch, Narrows roof, undercut grotto): Selects by distance.
+	sdf = _region_sel(sdf, _canyon_sdf3d(sdf, base, cn), sdf)
 	var o_sdf = N("OutputSDF", [sdf])
 
 	# ---- Masks ---------------------------------------------------------------------
 	var relief_out = sub(height, FLOOR_Y)
 	# Valley floor / farmland: flat ground close to the floor level, not in the water.
-	var valley_floor = mul(one_minus(sstep(relief_out, 1.8, 7.0)), one_minus(ch))
+	var valley_floor = mul(one_minus(sstep(relief_out, 1.8, 7.0)), one_minus(ch_sel))
 	# Riparian strip along rivers (alders, cottonwoods, gravel bars).
 	var bank = mul(one_minus(sstep(d_river, 14.0, 45.0)), one_minus(ch))
 	bank = mul(bank, gmix(0.4, 1.0, river_on))
@@ -230,6 +267,13 @@ func build_surface(inline_into: VoxelGraphFunction = null) -> VoxelGraphFunction
 	var rock = mul(mul(sstep(ridge_n, 0.45, 0.8), ridge_w), sstep(relief_out, 60.0, 140.0))
 	# Hive entrance candidates: draw bottoms on hill flanks, 8..70 m above the floor.
 	var entrance = mul(draw, one_minus(sstep(relief_out, 60.0, 80.0)))
+	# Regions: gravel canyon floors, rock walls / summits, clear-cut patches.
+	bank = _region_sel(bank, mx(bank, cn.bank), bank)
+	rock = _region_sel(rock, mx(rock, cn.rock), mx(rock, cw.rock))
+	forest = _region_sel(forest, mul(forest, one_minus(cn.bank)), mul(forest, one_minus(cw.clearcut)))
+	var clearcut = _region_sel(0.0, 0.0, cw.clearcut)
+	var canyon_m = _region_sel(0.0, cn.mask, 0.0)
+	var coast_m = _region_sel(0.0, 0.0, cw.mask)
 
 	if inline_into != null:
 		return F
@@ -243,16 +287,169 @@ func build_surface(inline_into: VoxelGraphFunction = null) -> VoxelGraphFunction
 	out("draw", draw)
 	out("entrance", entrance)
 	out("d_river", d_river)
+	out("canyon", canyon_m)
+	out("coast", coast_m)
+	out("clearcut", clearcut)
 
 	F.input_definitions = [["x", "InputX"], ["y", "InputY"], ["z", "InputZ"]]
 	F.output_definitions = [["sdf", "OutputSDF"], ["height", "CustomOutput"], ["relief", "CustomOutput"],
 		["valley_floor", "CustomOutput"], ["river", "CustomOutput"], ["bank", "CustomOutput"],
 		["forest", "CustomOutput"], ["rock", "CustomOutput"], ["draw", "CustomOutput"],
-		["entrance", "CustomOutput"], ["d_river", "CustomOutput"]]
+		["entrance", "CustomOutput"], ["d_river", "CustomOutput"], ["canyon", "CustomOutput"],
+		["coast", "CustomOutput"], ["clearcut", "CustomOutput"]]
 	return F
 
+
+# ---- Regions ----------------------------------------------------------------------------
+## Picks the home value, the canyon value or the coast value by plain coordinates.
+## (Select: a when t < threshold.) Outside the canyon box cn == home exactly anyway,
+## the Select just means those blocks never run the canyon nodes.
+func _region_sel(home, canyon, coast):
+	var Z = _region_inputs.Z
+	var X = _region_inputs.X
+	var nz = mul(Z, -1.0)
+	var nx = mul(X, -1.0)
+	var v = home
+	if not (canyon is float and home is float and canyon == home):
+		v = N("Select", [home, canyon, nz], {"threshold": CANYON_SEL})
+	if not (coast is float and home is float and coast == home):
+		v = N("Select", [v, coast, nx], {"threshold": COAST_SEL})
+	return v
+
+var _region_inputs := {}
+
+func _band(v, a: float, b: float, c: float, d: float):
+	return mul(sstep(v, a, b), one_minus(sstep(v, c, d)))
+
+## North Umpqua Canyon. Returns {height, ch, bank, rock, mask} (nodes).
+func _canyon_branch(b: Dictionary) -> Dictionary:
+	_region_inputs = b
+	var X = b.X
+	var Z = b.Z
+	var nz = mul(Z, -1.0)
+	var mask = mul(_band(nz, CANYON_Z[0], CANYON_Z[1], CANYON_Z[2], CANYON_Z[3]),
+		one_minus(sstep(absn(add(X, -CANYON_XC)), CANYON_HALF[0], CANYON_HALF[1])))
+	var slot = mul(_band(nz, CANYON_SLOT_Z[0], CANYON_SLOT_Z[1], CANYON_SLOT_Z[2], CANYON_SLOT_Z[3]), mask)
+	# Plateau of stacked basalt flows: noisy height, partly terraced into 12 m steps.
+	var pn = noise2(b.tx, b.tz, simplex(700.0, 61, 2))
+	var pn01 = clampc(gremap(pn, -0.7, 0.7, 0.0, 1.0), 0.0, 1.0)
+	var plat = add(CANYON_PLATEAU - 30.0, mul(pn01, 60.0))
+	plat = gmix(plat, N("Stepify", [plat, 12.0]), 0.65)
+	# Columnar jointing: each hex-ish cell moves the wall in or out a little,
+	# so the cliffs break into vertical columns.
+	var colnoise = FastNoise2.new()
+	colnoise.noise_type = FastNoise2.TYPE_CELLULAR_VALUE
+	colnoise.period = COLUMN_PERIOD
+	colnoise.seed = 5150
+	colnoise.fractal_type = FastNoise2.FRACTAL_NONE
+	colnoise.cellular_distance_function = FastNoise2.CELLULAR_DISTANCE_EUCLIDEAN
+	colnoise.cellular_jitter = 0.35
+	var colv = noise2(X, Z, colnoise)
+	var wn = noise2(b.tx, b.tz, simplex(340.0, 67))
+	var wn01 = clampc(gremap(wn, -0.6, 0.6, 0.0, 1.0), 0.0, 1.0)
+	var w0 = gmix(add(26.0, mul(wn01, 14.0)), 9.0, slot)              # floor half-width
+	var dd = sub(add(b.d_river, mul(colv, COLUMN_AMP)), w0)             # metres from the wall foot
+	var bench_rel = mul(plat, gmix(gmix(0.35, 0.55, pn01), 1.0, slot))
+	var bench_w = gmix(add(6.0, mul(one_minus(wn01), 22.0)), 0.0, slot)
+	var lower = mul(sstep(dd, 0.0, 6.0), bench_rel)
+	var upper = mul(sstep(sub(dd, bench_w), 6.0, 14.0), sub(plat, bench_rel))
+	var talus = mul(clampc(N("Divide", [sub(dd, 6.0), add(bench_w, 0.5)]), 0.0, 1.0), 3.0)   # scree ramp on the bench
+	var c_rel = add(add(0.6, lower), add(upper, mul(talus, sstep(dd, 6.0, 7.0))))
+	c_rel = add(c_rel, mul(b.micro, sstep(dd, 10.0, 30.0)))
+	var h_c = add(c_rel, FLOOR_Y)
+	var h_mix = gmix(b.h_land, h_c, mask)
+	# Always a full river in the canyon, narrower in the slot.
+	var ron = gmix(b.river_on, 1.0, mask)
+	var k = gmix(1.0, 0.45, slot)
+	var dk = N("Divide", [b.d_river, k])
+	var ch_r = one_minus(sstep(dk, 6.0, 16.0))
+	var ch = gmix(b.ch_creek, ch_r, ron)
+	var river = mul(ch, gmix(0.45, 1.0, ron))
+	var height = gmix(h_mix, RIVER_BED_Y, river)
+	var on_floor = mul(one_minus(sstep(dd, 0.0, 1.5)), mask)
+	var bank = mul(on_floor, one_minus(ch))
+	var rock = mul(mask, mul(sstep(dd, 1.0, 3.0), one_minus(sstep(sub(dd, bench_w), 14.0, 22.0))))
+	return {"height": height, "ch": ch, "bank": bank, "rock": rock, "mask": mask, "slot": slot, "dd": dd,
+		"plat": plat}
+
+## Coast Range ridges. Returns {height, rock, clearcut, mask}.
+func _coast_branch(b: Dictionary) -> Dictionary:
+	var X = b.X
+	var Z = b.Z
+	var nx = mul(X, -1.0)
+	var mask = mul(_band(nx, COAST_X[0], COAST_X[1], COAST_X[2], COAST_X[3]),
+		one_minus(sstep(absn(add(Z, -COAST_ZC)), COAST_HALF[0], COAST_HALF[1])))
+	# Ridges run roughly north-south: sample the noise with z squashed. The crest
+	# is rounded (1 - sqrt(n^2 + 0.12^2), not a knife edge) and the flanks stay under ~35 degrees
+	# on average, so the slopes keep their Douglas fir (the fir items stop at 38).
+	var zs = mul(b.tz, 0.42)
+	var n_r = noise2(b.tx, zs, simplex(1450.0, 71, 3, 0.42))
+	var ridge = one_minus(N("Sqrt", [add(mul(n_r, n_r), 0.0144)]))   # ~1 - |n|, rounded over the crest
+	var r2 = mul(ridge, ridge)
+	var crest_env = one_minus(sstep(absn(add(X, -COAST_CREST_X)), 250.0, 1400.0))
+	# Saddles: low gaps along the crest (vary slowly along it).
+	var sad = sstep(noise2(mul(b.tx, 0.3), b.tz, simplex(800.0, 73)), -0.05, 0.85)
+	var main = mul(add(150.0, mul(r2, 230.0)), one_minus(mul(sad, 0.36)))
+	var shoulders = add(45.0, mul(r2, 120.0))
+	var mtn = gmix(shoulders, main, crest_env)
+	# Rib lines and gullies on the flanks.
+	var rib = one_minus(absn(noise2(b.tx, b.tz, simplex(300.0, 79))))
+	mtn = add(mtn, mul(mul(rib, rib), 10.0))
+	# Rivers keep their valleys through the range.
+	mtn = mul(mtn, sstep(b.d_river, 45.0, 380.0))
+	var rel_w = mx(b.relief, add(mtn, b.micro))
+	var h_w = gmix(b.h_land, add(rel_w, FLOOR_Y), mask)
+	var height = gmix(h_w, RIVER_BED_Y, b.river)
+	# Clear-cuts: square ownership sections (cellular value, no jitter = a grid).
+	var cc = FastNoise2.new()
+	cc.noise_type = FastNoise2.TYPE_CELLULAR_VALUE
+	cc.period = 260.0
+	cc.seed = 8181
+	cc.fractal_type = FastNoise2.FRACTAL_NONE
+	cc.cellular_distance_function = FastNoise2.CELLULAR_DISTANCE_EUCLIDEAN
+	cc.cellular_jitter = 0.0
+	var cv = noise2(X, Z, cc)
+	var rel_m = mul(rel_w, mask)
+	var clearcut = mul(mul(sstep(cv, 0.3, 0.36), mask), _band(rel_m, 45.0, 70.0, 330.0, 370.0))
+	var rock = mul(mask, sstep(rel_m, 330.0, 385.0))
+	return {"height": height, "rock": rock, "clearcut": clearcut, "mask": mask}
+
+## Canyon 3D rock on top of the heightfield (positions in features/regions/region_data.gd):
+## the Rock Bridge arch, the Narrows roof slab and the grotto behind the lower fall. Each sits
+## behind a Select on the x/z distance to it, so only blocks near it pay for it.
+func _canyon_sdf3d(sdf, b: Dictionary, _cn: Dictionary):
+	var RD = load("res://features/regions/region_data.gd")
+	var X = b.X
+	var Y = b.Y
+	var Z = b.Z
+	# Arch: torus around the z axis, cut below ARCH_CUT_Y.
+	var ac: Vector3 = RD.ARCH_C
+	var px = add(X, -ac.x)
+	var py = add(Y, -ac.y)
+	var pz = mul(add(Z, -ac.z), 1.0 / RD.ARCH_ZSTRETCH)
+	var ring = add(N("Distance2D", [px, py, 0.0, 0.0]), -RD.ARCH_R)
+	var torus = add(N("Distance2D", [ring, pz, 0.0, 0.0]), -RD.ARCH_T)
+	var arch = mx(torus, sub(RD.ARCH_CUT_Y, Y))
+	var d_arch = N("Distance2D", [X, Z, ac.x, ac.z])
+	sdf = N("Select", [mn(sdf, arch), sdf, d_arch], {"threshold": RD.ARCH_R + RD.ARCH_T * RD.ARCH_ZSTRETCH + 12.0})
+	# Roof slab over the slot.
+	var rc: Vector3 = RD.ROOF_C
+	var rh: Vector3 = RD.ROOF_HALF
+	var roof = mx(mx(add(absn(add(X, -rc.x)), -rh.x), add(absn(add(Z, -rc.z)), -rh.z)), add(absn(add(Y, -rc.y)), -rh.y))
+	var d_roof = N("Distance2D", [X, Z, rc.x, rc.z])
+	sdf = N("Select", [mn(sdf, roof), sdf, d_roof], {"threshold": Vector2(rh.x, rh.z).length() + 10.0})
+	# Grotto.
+	var gc: Vector3 = RD.GROTTO_C
+	var gr: Vector3 = RD.GROTTO_R
+	var q = N("Distance3D", [mul(add(X, -gc.x), 1.0 / gr.x), mul(add(Y, -gc.y), 1.0 / gr.y), mul(add(Z, -gc.z), 1.0 / gr.z), 0.0, 0.0, 0.0])
+	var ell = mul(add(q, -1.0), min(gr.x, min(gr.y, gr.z)))
+	var cav = mx(ell, sub(RD.GROTTO_FLOOR_Y, Y))
+	var d_g = N("Distance2D", [X, Z, gc.x, gc.z])
+	sdf = N("Select", [mx(sdf, mul(cav, -1.0)), sdf, d_g], {"threshold": max(gr.x, gr.z) + 10.0})
+	return sdf
+
 const OUTPUT_NAMES := ["sdf", "height", "relief", "valley_floor", "river", "bank", "forest", "rock",
-	"draw", "entrance", "d_river"]
+	"draw", "entrance", "d_river", "canyon", "coast", "clearcut"]
 
 # ---- Vegetation helper: (x, z) -> slope, aspect, forest/grass densities ---------------
 # Calls the surface function at 3 points (finite differences, 4 m) for slope and aspect.

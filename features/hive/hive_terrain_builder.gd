@@ -122,7 +122,8 @@ func build(surface: VoxelGraphFunction) -> VoxelGeneratorGraph:
 	# Later entries win: dry grass < pasture < fir < gravel < rock.
 	var out_names = surface.output_definitions.map(func(d): return String(d[0]))
 	var surf_tex = float(TEX_DRY) if "valley_floor" in out_names else float(TEX_GRASS)
-	for m in [["valley_floor", TEX_GRASS], ["forest", TEX_FOREST], ["bank", TEX_RIVER], ["river", TEX_RIVER], ["rock", TEX_ROCK]]:
+	# (clearcut: the Coast Range logging patches, features/regions - bare soil and slash.)
+	for m in [["valley_floor", TEX_GRASS], ["forest", TEX_FOREST], ["clearcut", TEX_RIVER], ["bank", TEX_RIVER], ["river", TEX_RIVER], ["rock", TEX_ROCK]]:
 		if m[0] in out_names:
 			surf_tex = sel(surf_tex, float(m[1]), [sf, f.get_node_output_index(sf, m[0])], 0.5)
 	var upper_tex = sel(float(TEX_CRUST), surf_tex, Y, Layout.CRUST_TOP + 2.0)

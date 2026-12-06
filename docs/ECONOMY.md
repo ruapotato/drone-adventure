@@ -211,3 +211,76 @@ about 7,000. Crows are now the largest single knob.
 - **POI** (features/poi): trials already pay only against your personal best
   (the same rule as here). Gaps 15-30, hidden crystals 20-50, lookout landing
   100: about 1,100 in all, one-time. That fits the curve.
+
+## Quests (features/quests, side stories)
+
+All one-time per save except the odd job. Paid into carried crystals, step
+rewards as each step is done and the chain reward at the end. Tuned to the
+owner direction above: generous, and most chains open right after "Learn to
+fly", so there is always something to do. Data: features/quests/quest_data.gd.
+
+| Chain (giver) | Opens | Steps | Pays | Also |
+|---|---|---|---|---|
+| Kim's Special Orders (Kim) | Learn to fly | 5 | 40 + 70 + 90 + 150 = 350 | Parcel Orange LED |
+| Coach Ray's Academy (Coach Ray) | Learn to fly | 7 | 30 + 40 + 60 + 80 + 120 + 250 = 580 | Blue Ribbon LED, title "County Fair Champion" |
+| Doc Pell's House Calls (Doc Pell) | Learn to fly | 6 | 60 + 80 + 100 + 120 = 360 | perk Doc's Field Kit (+20% landed recharge) |
+| Where's Biscuit? (Hank) | Learn to fly | 6 | 20 + 20 + 20 + 150 = 210 | Corgi Gold LED |
+| Golden Hour (June) | Learn to fly | 6 | 50 + 50 + 75 + 100 + 150 = 425 | Golden Hour Pink LED; opens the odd job |
+| Gus's Prototype (Gus) | Learn to fly | 5 | 50 + 50 + 100 + 150 = 350 | Workbench Cyan LED, perk Hummingbird Bearings (-7% motor draw) |
+| Milo's Plane (Milo) | Learn to fly | 6 | 30 + 50 + 70 + 100 = 250 | Milo's Rainbow LED, title "Milo's Hero" |
+| Marge I: Rings in the Alfalfa (Aunt Marge) | Learn to fly | 5 | 60 + 80 + 60 + 150 = 350 | Probe Green LED |
+| Marge II: The Hum Below | Marge I + caves lit | 4 | 100 + 300 = 400 | story |
+| Marge III: Harvest Moon | Marge II + Sky City relay | 5 | 600 (after the Mothership and the Hive Heart) | Tinfoil Chrome LED, title "Defender of the Umpqua", perk Tinfoil-Lined Cell (+6% battery) |
+| **Total** | | 55 | **3,875** | 8 LED kits, 3 titles, 3 perks |
+
+About 2,000 of it (the seven early chains, step rewards included) is
+reachable in the first hour or two with the home relay alone (June's last
+photo wants a relay or VTX 1); Marge II and III pay as the campaign gets
+there.
+
+Repeatable: **June's Shot of the Day** (after Golden Hour), one photo of a
+landmark near the farm, 30 crystals, then a 240 s cooldown (one in-game
+day): at most 7.5 crystals/min.
+
+## Regions (features/regions)
+
+Two regions beyond the home valley, opened by relay chains from the existing
+ground relays. They are mid-to-late game: the chain hops are about 450-800 m,
+sited so a drone on each pad has a comfortable link at a x1.7 video
+multiplier for the canyon (VTX 2, or VTX 1 + Pagoda) and x2.2 for the coast
+(VTX 2 + Pagoda). That is a range requirement, not a price gate: the relay
+costs sit in the same 20-200 band as the home relays.
+Playtime comes from the places and the things to do in them.
+
+| Region | Where | Chain (cost) |
+|---|---|---|
+| North Umpqua Canyon | north, 1.5-3.4 km (basalt gorge on the valley river) | North Fields -> Little River 60 -> Canyon Mouth 90 -> Rimrock 120 -> Narrows 150 (420) |
+| Coast Range | west, 1.9-4.7 km (forested ridges, crest about y +290, 340 m above the valley) | West Hollow -> Calapooya 70 -> Elkhead 100 -> Coast Fork 140 -> Windy Summit 180 (490) |
+
+### One-time rewards per region
+
+| Source | Canyon | Coast | Rule |
+|---|---|---|---|
+| Regions-track objectives (campaign.gd `REGION_OBJECTIVES`) | 150 + 150 + 250 | 150 + 150 + 250 | relays done, run finished, nest cleared; any order |
+| Landmarks (3) | 3 x 50 | 3 x 50 | discovery banner, once |
+| Collectibles (8) + set bonus | 8 x 40 + 200 | 8 x 40 + 200 | obsidian shards / survey benchmarks |
+| Hive outpost nodes (3) | 3 x 3 x 40 = 360 | 360 | dropped as crystals |
+| Outpost warden | 6 x 100 = 600 + perk | 600 + perk | Mist Condenser (+30% in-flight recharge) / Storm Vane (coast gusts -45%, all wind -15%) |
+| Signature run, first finish | 4.0 x s under par (par 179 s) + 60 | 4.5 x s under par (par 257 s) + 70 | about 150-300 for a good pilot |
+| **Total** | **about 2,350** | **about 2,450** | net of relays: about 1,900 / 1,950 |
+
+The procedural hoop trails (features/hoops) also spawn in both regions at
+maximum difficulty (5 stars), about 40-70 more trails at 25 + 5 x seconds
+early on their first finish.
+
+### Repeatable
+
+| Source | Rule | Rate |
+|---|---|---|
+| Canyon Run / Ridgeline Run repeats | only seconds beyond your best x difficulty, plus 4 | about 1-3/min once you have a good time |
+| Everything else in the regions | once per save | 0 |
+
+So the regions add no farm. A decent pilot clears both in about 3-4 hours
+and banks about 3,800 net crystals (about 9-10 more power-cell levels, or
+the tier 3 parts and the laser). That is generous on purpose: exploring them
+should feel rewarding.

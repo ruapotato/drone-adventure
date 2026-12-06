@@ -7,77 +7,116 @@ fractal_type = 1
 fractal_octaves = 2
 
 [sub_resource type="FastNoise2" id="FastNoise2_tvktt"]
+seed = 67
+period = 340.0
+fractal_octaves = 1
+
+[sub_resource type="FastNoise2" id="FastNoise2_kptv7"]
+noise_type = 6
+seed = 5150
+period = 5.0
+cellular_jitter = 0.35
+
+[sub_resource type="FastNoise2" id="FastNoise2_hnv6k"]
+seed = 61
+period = 700.0
+fractal_type = 1
+fractal_octaves = 2
+
+[sub_resource type="FastNoise2" id="FastNoise2_awgc7"]
 noise_type = 4
 seed = 7
 period = 2300.0
 cellular_return_type = 2
 cellular_jitter = 0.72
 
-[sub_resource type="FastNoise2" id="FastNoise2_kptv7"]
+[sub_resource type="FastNoise2" id="FastNoise2_pflxq"]
 seed = 1019
 period = 380.0
 fractal_octaves = 1
 fractal_gain = 0.45
 
-[sub_resource type="FastNoise2" id="FastNoise2_hnv6k"]
+[sub_resource type="FastNoise2" id="FastNoise2_rldnf"]
 seed = 19
 period = 380.0
 fractal_octaves = 1
 fractal_gain = 0.45
 
-[sub_resource type="FastNoise2" id="FastNoise2_awgc7"]
+[sub_resource type="FastNoise2" id="FastNoise2_olw43"]
 seed = 1005
 period = 2600.0
 fractal_type = 1
 fractal_octaves = 2
 fractal_gain = 0.45
 
-[sub_resource type="FastNoise2" id="FastNoise2_pflxq"]
+[sub_resource type="FastNoise2" id="FastNoise2_cve0o"]
 seed = 11
 period = 3200.0
 fractal_octaves = 1
 
-[sub_resource type="FastNoise2" id="FastNoise2_rldnf"]
+[sub_resource type="FastNoise2" id="FastNoise2_w5h0s"]
 seed = 23
 period = 4800.0
 fractal_octaves = 1
 
-[sub_resource type="FastNoise2" id="FastNoise2_olw43"]
+[sub_resource type="FastNoise2" id="FastNoise2_srelc"]
 seed = 5
 period = 2600.0
 fractal_type = 1
 fractal_octaves = 2
 fractal_gain = 0.45
 
-[sub_resource type="FastNoise2" id="FastNoise2_cve0o"]
+[sub_resource type="FastNoise2" id="FastNoise2_xs85u"]
 seed = 43
 period = 1100.0
 fractal_octaves = 1
 
-[sub_resource type="FastNoise2" id="FastNoise2_w5h0s"]
+[sub_resource type="FastNoise2" id="FastNoise2_dgbnv"]
 seed = 3
 period = 720.0
 fractal_type = 1
 fractal_gain = 0.45
 
-[sub_resource type="FastNoise2" id="FastNoise2_srelc"]
+[sub_resource type="FastNoise2" id="FastNoise2_jfbt4"]
 seed = 41
 period = 1200.0
 fractal_type = 1
 
-[sub_resource type="FastNoise2" id="FastNoise2_xs85u"]
+[sub_resource type="FastNoise2" id="FastNoise2_j0nkp"]
 seed = 13
 period = 900.0
 fractal_octaves = 1
 
-[sub_resource type="FastNoise2" id="FastNoise2_dgbnv"]
+[sub_resource type="FastNoise2" id="FastNoise2_vi0u5"]
 seed = 17
 period = 70.0
 fractal_octaves = 1
 
+[sub_resource type="FastNoise2" id="FastNoise2_awsbo"]
+seed = 71
+period = 1450.0
+fractal_type = 1
+fractal_gain = 0.42
+
+[sub_resource type="FastNoise2" id="FastNoise2_21ugb"]
+seed = 73
+period = 800.0
+fractal_octaves = 1
+
+[sub_resource type="FastNoise2" id="FastNoise2_qqsuf"]
+seed = 79
+period = 300.0
+fractal_octaves = 1
+
+[sub_resource type="FastNoise2" id="FastNoise2_1tnxq"]
+noise_type = 6
+seed = 8181
+period = 260.0
+cellular_jitter = 0.0
+
 [resource]
 graph_data = {
-"connections": [[110, 0, 111, 1], [109, 0, 110, 1], [107, 0, 108, 1], [106, 0, 108, 0], [105, 0, 106, 0], [103, 0, 104, 0], [102, 0, 103, 1], [101, 0, 103, 0], [100, 0, 101, 1], [99, 0, 101, 0], [98, 0, 99, 1], [97, 0, 99, 0], [96, 0, 97, 1], [95, 0, 97, 0], [94, 0, 95, 0], [93, 0, 100, 0], [92, 0, 98, 0], [92, 0, 111, 0], [91, 0, 92, 1], [90, 0, 92, 0], [88, 0, 89, 1], [87, 0, 89, 0], [86, 0, 87, 1], [85, 0, 87, 0], [84, 0, 85, 1], [83, 0, 102, 1], [82, 0, 83, 1], [81, 0, 83, 0], [80, 0, 81, 1], [79, 0, 80, 0], [79, 0, 91, 0], [79, 0, 94, 0], [79, 0, 107, 0], [79, 0, 109, 0], [77, 0, 78, 0], [76, 0, 77, 1], [76, 0, 79, 0], [75, 0, 76, 2], [74, 0, 76, 1], [73, 0, 74, 1], [73, 0, 75, 1], [72, 0, 73, 0], [71, 0, 76, 0], [70, 0, 71, 2], [69, 0, 70, 1], [68, 0, 70, 0], [68, 0, 82, 1], [68, 0, 86, 1], [67, 0, 68, 0], [66, 0, 67, 1], [65, 0, 68, 1], [64, 0, 65, 1], [63, 0, 71, 0], [62, 0, 63, 0], [61, 0, 62, 1], [60, 0, 61, 0], [29, 0, 30, 0], [28, 0, 29, 0], [27, 0, 28, 1], [26, 0, 28, 0], [26, 0, 59, 0], [26, 0, 64, 0], [26, 0, 66, 0], [26, 0, 84, 0], [25, 0, 26, 0], [24, 0, 25, 1], [23, 0, 24, 1], [22, 0, 25, 0], [21, 0, 22, 1], [20, 0, 23, 0], [19, 0, 21, 0], [18, 0, 19, 1], [18, 0, 20, 1], [18, 0, 24, 0], [18, 0, 31, 1], [18, 0, 48, 1], [17, 0, 18, 1], [16, 0, 19, 0], [16, 0, 20, 0], [16, 0, 22, 0], [16, 0, 31, 0], [16, 0, 48, 0], [15, 0, 16, 1], [14, 0, 17, 0], [1, 0, 4, 0], [1, 0, 43, 0], [2, 0, 77, 0], [3, 0, 5, 0], [3, 0, 43, 1], [4, 0, 6, 0], [4, 0, 9, 0], [4, 0, 13, 0], [4, 0, 14, 0], [4, 0, 16, 0], [4, 0, 37, 0], [4, 0, 41, 0], [4, 0, 55, 0], [4, 0, 93, 0], [5, 0, 6, 1], [5, 0, 9, 1], [5, 0, 13, 1], [5, 0, 14, 1], [5, 0, 18, 0], [5, 0, 37, 1], [5, 0, 41, 1], [5, 0, 55, 1], [5, 0, 93, 1], [6, 0, 7, 0], [6, 0, 12, 0], [7, 0, 8, 0], [8, 0, 27, 0], [8, 0, 39, 0], [9, 0, 10, 0], [9, 0, 11, 0], [10, 0, 45, 0], [11, 0, 68, 2], [11, 0, 69, 2], [11, 0, 88, 2], [12, 0, 35, 2], [13, 0, 15, 0], [30, 0, 36, 0], [31, 0, 32, 0], [32, 0, 33, 0], [33, 0, 34, 2], [34, 0, 35, 1], [35, 0, 36, 1], [36, 0, 53, 1], [36, 0, 56, 0], [37, 0, 38, 0], [38, 0, 40, 1], [39, 0, 40, 0], [40, 0, 52, 0], [41, 0, 42, 0], [41, 0, 105, 0], [42, 0, 46, 0], [43, 0, 44, 0], [43, 0, 72, 0], [44, 0, 45, 1], [45, 0, 47, 1], [45, 0, 96, 0], [45, 0, 106, 1], [46, 0, 47, 0], [47, 0, 52, 1], [48, 0, 49, 0], [49, 0, 50, 0], [50, 0, 51, 2], [50, 0, 90, 1], [51, 0, 54, 1], [52, 0, 53, 0], [53, 0, 54, 0], [54, 0, 62, 0], [55, 0, 58, 0], [56, 0, 57, 1], [57, 0, 58, 1], [58, 0, 61, 1], [59, 0, 60, 0]],
+"connections": [[331, 0, 332, 2], [327, 0, 329, 2], [325, 0, 326, 2], [322, 0, 323, 0], [321, 0, 323, 2], [320, 0, 322, 2], [319, 0, 323, 1], [318, 0, 319, 1], [317, 0, 322, 1], [316, 0, 317, 1], [314, 0, 315, 0], [313, 0, 315, 2], [312, 0, 314, 2], [311, 0, 315, 1], [310, 0, 314, 1], [308, 0, 309, 0], [307, 0, 309, 2], [306, 0, 308, 2], [305, 0, 308, 1], [303, 0, 304, 1], [302, 0, 303, 1], [301, 0, 310, 0], [301, 0, 311, 0], [301, 0, 314, 0], [300, 0, 301, 1], [299, 0, 301, 0], [298, 0, 299, 0], [297, 0, 317, 0], [297, 0, 319, 0], [297, 0, 322, 0], [296, 0, 297, 0], [295, 0, 296, 1], [294, 0, 296, 0], [293, 0, 294, 1], [292, 0, 294, 0], [291, 0, 292, 1], [290, 0, 292, 0], [289, 0, 290, 1], [288, 0, 290, 0], [287, 0, 288, 0], [286, 0, 293, 0], [285, 0, 291, 0], [285, 0, 304, 0], [284, 0, 285, 1], [283, 0, 285, 0], [282, 0, 305, 0], [282, 0, 308, 0], [282, 0, 309, 1], [281, 0, 282, 1], [280, 0, 282, 0], [279, 0, 280, 1], [278, 0, 280, 0], [277, 0, 278, 1], [276, 0, 295, 1], [275, 0, 276, 1], [274, 0, 276, 0], [273, 0, 274, 1], [272, 0, 273, 0], [272, 0, 284, 0], [272, 0, 287, 0], [272, 0, 300, 0], [272, 0, 302, 0], [270, 0, 271, 0], [269, 0, 270, 0], [268, 0, 270, 2], [267, 0, 269, 2], [266, 0, 269, 1], [265, 0, 266, 0], [264, 0, 265, 1], [263, 0, 266, 2], [262, 0, 264, 0], [261, 0, 262, 1], [260, 0, 262, 0], [259, 0, 260, 0], [258, 0, 259, 0], [127, 0, 128, 1], [126, 0, 129, 0], [125, 0, 126, 1], [124, 0, 125, 1], [123, 0, 124, 1], [122, 0, 126, 0], [121, 0, 124, 0], [120, 0, 121, 0], [119, 0, 120, 0], [118, 0, 119, 1], [117, 0, 119, 0], [116, 0, 125, 0], [115, 0, 116, 1], [114, 0, 116, 0], [113, 0, 114, 0], [112, 0, 122, 1], [111, 0, 112, 0], [110, 0, 113, 1], [110, 0, 118, 0], [110, 0, 147, 1], [109, 0, 110, 0], [108, 0, 109, 1], [107, 0, 108, 0], [106, 0, 112, 1], [106, 0, 115, 1], [105, 0, 106, 1], [104, 0, 105, 0], [103, 0, 111, 0], [103, 0, 113, 0], [103, 0, 117, 0], [103, 0, 123, 0], [103, 0, 127, 0], [103, 0, 141, 0], [103, 0, 146, 0], [103, 0, 147, 0], [102, 0, 103, 0], [101, 0, 102, 1], [100, 0, 103, 1], [99, 0, 100, 0], [98, 0, 99, 1], [97, 0, 98, 0], [97, 0, 107, 1], [96, 0, 97, 0], [95, 0, 96, 0], [94, 0, 101, 0], [93, 0, 106, 0], [93, 0, 115, 0], [92, 0, 93, 1], [91, 0, 92, 0], [91, 0, 93, 0], [90, 0, 91, 1], [89, 0, 90, 0], [89, 0, 104, 2], [88, 0, 89, 0], [87, 0, 88, 0], [86, 0, 100, 2], [86, 0, 105, 2], [86, 0, 110, 2], [86, 0, 133, 2], [85, 0, 86, 0], [84, 0, 85, 1], [83, 0, 84, 1], [82, 0, 85, 0], [81, 0, 86, 1], [81, 0, 131, 2], [81, 0, 132, 2], [81, 0, 143, 1], [81, 0, 151, 0], [81, 0, 329, 1], [80, 0, 81, 1], [79, 0, 80, 1], [78, 0, 79, 0], [77, 0, 78, 0], [76, 0, 81, 0], [75, 0, 76, 1], [74, 0, 75, 1], [73, 0, 76, 0], [72, 0, 73, 0], [72, 0, 74, 0], [72, 0, 82, 0], [72, 0, 83, 0], [71, 0, 210, 0], [70, 0, 71, 2], [70, 0, 196, 2], [69, 0, 70, 1], [68, 0, 70, 0], [68, 0, 214, 0], [68, 0, 215, 1], [68, 0, 279, 1], [67, 0, 68, 0], [67, 0, 137, 0], [66, 0, 67, 1], [65, 0, 68, 1], [64, 0, 65, 1], [63, 0, 71, 0], [63, 0, 131, 0], [63, 0, 195, 0], [62, 0, 63, 0], [62, 0, 193, 0], [61, 0, 62, 1], [60, 0, 61, 0], [29, 0, 30, 0], [28, 0, 29, 0], [27, 0, 28, 1], [26, 0, 28, 0], [26, 0, 59, 0], [26, 0, 64, 0], [26, 0, 66, 0], [26, 0, 102, 0], [26, 0, 134, 0], [26, 0, 190, 0], [26, 0, 277, 0], [25, 0, 26, 0], [24, 0, 25, 1], [23, 0, 24, 1], [22, 0, 25, 0], [21, 0, 22, 1], [20, 0, 23, 0], [19, 0, 21, 0], [18, 0, 19, 1], [18, 0, 20, 1], [18, 0, 24, 0], [18, 0, 31, 1], [18, 0, 48, 1], [17, 0, 18, 1], [16, 0, 19, 0], [16, 0, 20, 0], [16, 0, 22, 0], [16, 0, 31, 0], [16, 0, 48, 0], [15, 0, 16, 1], [14, 0, 17, 0], [1, 0, 4, 0], [1, 0, 43, 0], [1, 0, 77, 0], [1, 0, 94, 0], [1, 0, 152, 0], [1, 0, 169, 0], [1, 0, 197, 0], [1, 0, 209, 0], [1, 0, 213, 0], [1, 0, 225, 0], [1, 0, 235, 0], [1, 0, 238, 0], [1, 0, 249, 0], [1, 0, 252, 0], [1, 0, 263, 0], [1, 0, 268, 0], [1, 0, 307, 0], [1, 0, 313, 0], [1, 0, 321, 0], [1, 0, 325, 0], [1, 0, 328, 0], [1, 0, 331, 0], [2, 0, 224, 0], [2, 0, 226, 0], [2, 0, 233, 1], [2, 0, 245, 0], [2, 0, 254, 0], [2, 0, 261, 1], [3, 0, 5, 0], [3, 0, 43, 1], [3, 0, 72, 0], [3, 0, 94, 1], [3, 0, 157, 0], [3, 0, 197, 1], [3, 0, 208, 0], [3, 0, 212, 0], [3, 0, 227, 0], [3, 0, 235, 1], [3, 0, 241, 0], [3, 0, 249, 1], [3, 0, 256, 0], [3, 0, 263, 1], [3, 0, 267, 0], [3, 0, 306, 0], [3, 0, 312, 0], [3, 0, 320, 0], [3, 0, 324, 0], [3, 0, 327, 0], [3, 0, 330, 0], [4, 0, 6, 0], [4, 0, 9, 0], [4, 0, 13, 0], [4, 0, 14, 0], [4, 0, 16, 0], [4, 0, 37, 0], [4, 0, 41, 0], [4, 0, 55, 0], [4, 0, 87, 0], [4, 0, 95, 0], [4, 0, 163, 0], [4, 0, 173, 0], [4, 0, 184, 0], [4, 0, 286, 0], [5, 0, 6, 1], [5, 0, 9, 1], [5, 0, 13, 1], [5, 0, 14, 1], [5, 0, 18, 0], [5, 0, 37, 1], [5, 0, 41, 1], [5, 0, 55, 1], [5, 0, 87, 1], [5, 0, 95, 1], [5, 0, 162, 0], [5, 0, 174, 1], [5, 0, 184, 1], [5, 0, 286, 1], [6, 0, 7, 0], [6, 0, 12, 0], [7, 0, 8, 0], [8, 0, 27, 0], [8, 0, 39, 0], [9, 0, 10, 0], [9, 0, 11, 0], [10, 0, 45, 0], [11, 0, 68, 2], [11, 0, 69, 2], [11, 0, 132, 0], [11, 0, 281, 2], [12, 0, 35, 2], [13, 0, 15, 0], [30, 0, 36, 0], [31, 0, 32, 0], [32, 0, 33, 0], [33, 0, 34, 2], [34, 0, 35, 1], [35, 0, 36, 1], [36, 0, 53, 1], [36, 0, 56, 0], [37, 0, 38, 0], [38, 0, 40, 1], [39, 0, 40, 0], [40, 0, 52, 0], [41, 0, 42, 0], [41, 0, 298, 0], [42, 0, 46, 0], [43, 0, 44, 0], [43, 0, 216, 0], [43, 0, 218, 0], [44, 0, 45, 1], [45, 0, 47, 1], [45, 0, 289, 0], [45, 0, 299, 1], [46, 0, 47, 0], [47, 0, 52, 1], [48, 0, 49, 0], [49, 0, 50, 0], [50, 0, 51, 2], [50, 0, 283, 1], [51, 0, 54, 1], [52, 0, 53, 0], [53, 0, 54, 0], [54, 0, 62, 0], [55, 0, 58, 0], [56, 0, 57, 1], [57, 0, 58, 1], [58, 0, 61, 1], [58, 0, 128, 0], [58, 0, 192, 1], [59, 0, 60, 0], [128, 0, 129, 1], [129, 0, 130, 0], [130, 0, 131, 1], [131, 0, 140, 0], [132, 0, 137, 2], [132, 0, 138, 2], [133, 0, 134, 1], [134, 0, 135, 0], [135, 0, 136, 1], [136, 0, 137, 1], [137, 0, 139, 0], [137, 0, 144, 1], [137, 0, 214, 1], [138, 0, 139, 1], [139, 0, 140, 2], [140, 0, 210, 1], [141, 0, 142, 1], [142, 0, 143, 0], [143, 0, 145, 0], [144, 0, 145, 1], [145, 0, 305, 1], [145, 0, 316, 1], [146, 0, 150, 0], [147, 0, 148, 0], [148, 0, 149, 1], [149, 0, 150, 1], [150, 0, 151, 1], [151, 0, 310, 1], [152, 0, 153, 0], [152, 0, 154, 0], [153, 0, 156, 0], [154, 0, 155, 1], [155, 0, 156, 1], [156, 0, 161, 0], [157, 0, 158, 0], [158, 0, 159, 0], [159, 0, 160, 1], [160, 0, 161, 1], [161, 0, 195, 2], [161, 0, 198, 1], [161, 0, 200, 1], [161, 0, 207, 0], [161, 0, 332, 1], [162, 0, 163, 1], [163, 0, 164, 0], [163, 0, 164, 1], [164, 0, 165, 0], [165, 0, 166, 0], [166, 0, 167, 1], [167, 0, 168, 0], [167, 0, 168, 1], [168, 0, 176, 0], [168, 0, 181, 0], [169, 0, 170, 0], [170, 0, 171, 0], [171, 0, 172, 1], [172, 0, 183, 2], [173, 0, 174, 0], [174, 0, 175, 0], [175, 0, 178, 0], [176, 0, 177, 1], [177, 0, 180, 0], [178, 0, 179, 1], [179, 0, 180, 1], [180, 0, 183, 1], [181, 0, 182, 1], [182, 0, 183, 0], [183, 0, 189, 0], [184, 0, 185, 0], [185, 0, 186, 1], [186, 0, 187, 0], [186, 0, 187, 1], [187, 0, 188, 0], [188, 0, 189, 1], [189, 0, 191, 0], [190, 0, 191, 1], [191, 0, 192, 0], [192, 0, 193, 1], [193, 0, 194, 0], [193, 0, 198, 0], [194, 0, 195, 1], [195, 0, 196, 0], [196, 0, 211, 1], [197, 0, 199, 0], [198, 0, 201, 0], [198, 0, 202, 0], [198, 0, 206, 0], [199, 0, 200, 0], [200, 0, 205, 0], [201, 0, 204, 0], [202, 0, 203, 1], [203, 0, 204, 1], [204, 0, 205, 1], [205, 0, 318, 1], [205, 0, 326, 1], [206, 0, 207, 1], [207, 0, 311, 1], [208, 0, 210, 2], [209, 0, 211, 2], [210, 0, 211, 0], [211, 0, 223, 0], [212, 0, 214, 2], [213, 0, 215, 2], [214, 0, 215, 0], [215, 0, 275, 1], [216, 0, 217, 0], [217, 0, 220, 0], [218, 0, 219, 0], [219, 0, 220, 1], [220, 0, 221, 1], [220, 0, 222, 1], [221, 0, 223, 1], [222, 0, 223, 2], [223, 0, 224, 1], [223, 0, 272, 0], [224, 0, 236, 0], [224, 0, 237, 1], [224, 0, 269, 0], [224, 0, 270, 1], [225, 0, 229, 0], [226, 0, 229, 1], [227, 0, 228, 0], [228, 0, 231, 1], [229, 0, 230, 0], [230, 0, 231, 0], [231, 0, 232, 0], [232, 0, 234, 0], [233, 0, 234, 1], [234, 0, 236, 1], [235, 0, 237, 2], [236, 0, 237, 0], [237, 0, 250, 0], [237, 0, 251, 1], [238, 0, 239, 0], [239, 0, 240, 0], [240, 0, 244, 0], [241, 0, 242, 0], [242, 0, 243, 0], [243, 0, 244, 1], [244, 0, 248, 0], [245, 0, 246, 0], [246, 0, 247, 0], [247, 0, 248, 1], [248, 0, 250, 1], [249, 0, 251, 2], [250, 0, 251, 0], [251, 0, 265, 0], [251, 0, 266, 1], [252, 0, 253, 0], [253, 0, 258, 0], [254, 0, 255, 0], [255, 0, 258, 1], [256, 0, 257, 0], [257, 0, 258, 2]],
 "nodes": {
 "1": {
 "auto_connect": false,
@@ -93,39 +132,38 @@ graph_data = {
 },
 "100": {
 "auto_connect": false,
-"b": 0.3,
+"b": 9.0,
 "gui_position": Vector2(15840, 0),
-"type": "Multiply"
+"type": "Mix"
 },
 "101": {
 "auto_connect": false,
+"b": 2.6,
 "gui_position": Vector2(16000, 0),
-"type": "Add"
+"type": "Multiply"
 },
 "102": {
-"a": 1.0,
 "auto_connect": false,
 "gui_position": Vector2(16160, 0),
-"type": "Subtract"
+"type": "Add"
 },
 "103": {
 "auto_connect": false,
 "gui_position": Vector2(16320, 0),
-"type": "Multiply"
+"type": "Subtract"
 },
 "104": {
+"a": 0.35,
 "auto_connect": false,
+"b": 0.55,
 "gui_position": Vector2(16480, 0),
-"max": 1.0,
-"min": 0.0,
-"type": "ClampC"
+"type": "Mix"
 },
 "105": {
 "auto_connect": false,
-"edge0": 0.45,
-"edge1": 0.8,
+"b": 1.0,
 "gui_position": Vector2(16640, 0),
-"type": "Smoothstep"
+"type": "Mix"
 },
 "106": {
 "auto_connect": false,
@@ -133,23 +171,22 @@ graph_data = {
 "type": "Multiply"
 },
 "107": {
+"a": 1.0,
 "auto_connect": false,
-"edge0": 60.0,
-"edge1": 140.0,
 "gui_position": Vector2(16960, 0),
-"type": "Smoothstep"
+"type": "Subtract"
 },
 "108": {
 "auto_connect": false,
+"b": 22.0,
 "gui_position": Vector2(17120, 0),
 "type": "Multiply"
 },
 "109": {
+"a": 6.0,
 "auto_connect": false,
-"edge0": 60.0,
-"edge1": 80.0,
 "gui_position": Vector2(17280, 0),
-"type": "Smoothstep"
+"type": "Add"
 },
 "11": {
 "auto_connect": false,
@@ -159,15 +196,61 @@ graph_data = {
 "type": "Smoothstep"
 },
 "110": {
-"a": 1.0,
 "auto_connect": false,
+"b": 0.0,
 "gui_position": Vector2(17440, 0),
-"type": "Subtract"
+"type": "Mix"
 },
 "111": {
 "auto_connect": false,
+"edge0": 0.0,
+"edge1": 6.0,
 "gui_position": Vector2(17600, 0),
+"type": "Smoothstep"
+},
+"112": {
+"auto_connect": false,
+"gui_position": Vector2(17760, 0),
 "type": "Multiply"
+},
+"113": {
+"auto_connect": false,
+"gui_position": Vector2(17920, 0),
+"type": "Subtract"
+},
+"114": {
+"auto_connect": false,
+"edge0": 6.0,
+"edge1": 14.0,
+"gui_position": Vector2(18080, 0),
+"type": "Smoothstep"
+},
+"115": {
+"auto_connect": false,
+"gui_position": Vector2(18240, 0),
+"type": "Subtract"
+},
+"116": {
+"auto_connect": false,
+"gui_position": Vector2(18400, 0),
+"type": "Multiply"
+},
+"117": {
+"auto_connect": false,
+"b": 6.0,
+"gui_position": Vector2(18560, 0),
+"type": "Subtract"
+},
+"118": {
+"auto_connect": false,
+"b": 0.5,
+"gui_position": Vector2(18720, 0),
+"type": "Add"
+},
+"119": {
+"auto_connect": false,
+"gui_position": Vector2(18880, 0),
+"type": "Divide"
 },
 "12": {
 "auto_connect": false,
@@ -176,17 +259,194 @@ graph_data = {
 "gui_position": Vector2(1760, 0),
 "type": "Smoothstep"
 },
+"120": {
+"auto_connect": false,
+"gui_position": Vector2(19040, 0),
+"max": 1.0,
+"min": 0.0,
+"type": "ClampC"
+},
+"121": {
+"auto_connect": false,
+"b": 3.0,
+"gui_position": Vector2(19200, 0),
+"type": "Multiply"
+},
+"122": {
+"a": 0.6,
+"auto_connect": false,
+"gui_position": Vector2(19360, 0),
+"type": "Add"
+},
+"123": {
+"auto_connect": false,
+"edge0": 6.0,
+"edge1": 7.0,
+"gui_position": Vector2(19520, 0),
+"type": "Smoothstep"
+},
+"124": {
+"auto_connect": false,
+"gui_position": Vector2(19680, 0),
+"type": "Multiply"
+},
+"125": {
+"auto_connect": false,
+"gui_position": Vector2(19840, 0),
+"type": "Add"
+},
+"126": {
+"auto_connect": false,
+"gui_position": Vector2(20000, 0),
+"type": "Add"
+},
+"127": {
+"auto_connect": false,
+"edge0": 10.0,
+"edge1": 30.0,
+"gui_position": Vector2(20160, 0),
+"type": "Smoothstep"
+},
+"128": {
+"auto_connect": false,
+"gui_position": Vector2(20320, 0),
+"type": "Multiply"
+},
+"129": {
+"auto_connect": false,
+"gui_position": Vector2(20480, 0),
+"type": "Add"
+},
 "13": {
 "auto_connect": false,
 "gui_position": Vector2(1920, 0),
-"noise": SubResource("FastNoise2_olw43"),
+"noise": SubResource("FastNoise2_srelc"),
 "type": "FastNoise2_2D"
+},
+"130": {
+"auto_connect": false,
+"b": -46.2,
+"gui_position": Vector2(20640, 0),
+"type": "Add"
+},
+"131": {
+"auto_connect": false,
+"gui_position": Vector2(20800, 0),
+"type": "Mix"
+},
+"132": {
+"auto_connect": false,
+"b": 1.0,
+"gui_position": Vector2(20960, 0),
+"type": "Mix"
+},
+"133": {
+"a": 1.0,
+"auto_connect": false,
+"b": 0.45,
+"gui_position": Vector2(21120, 0),
+"type": "Mix"
+},
+"134": {
+"auto_connect": false,
+"gui_position": Vector2(21280, 0),
+"type": "Divide"
+},
+"135": {
+"auto_connect": false,
+"edge0": 6.0,
+"edge1": 16.0,
+"gui_position": Vector2(21440, 0),
+"type": "Smoothstep"
+},
+"136": {
+"a": 1.0,
+"auto_connect": false,
+"gui_position": Vector2(21600, 0),
+"type": "Subtract"
+},
+"137": {
+"auto_connect": false,
+"gui_position": Vector2(21760, 0),
+"type": "Mix"
+},
+"138": {
+"a": 0.45,
+"auto_connect": false,
+"b": 1.0,
+"gui_position": Vector2(21920, 0),
+"type": "Mix"
+},
+"139": {
+"auto_connect": false,
+"gui_position": Vector2(22080, 0),
+"type": "Multiply"
 },
 "14": {
 "auto_connect": false,
 "gui_position": Vector2(2080, 0),
-"noise": SubResource("FastNoise2_awgc7"),
+"noise": SubResource("FastNoise2_olw43"),
 "type": "FastNoise2_2D"
+},
+"140": {
+"auto_connect": false,
+"b": -50.8,
+"gui_position": Vector2(22240, 0),
+"type": "Mix"
+},
+"141": {
+"auto_connect": false,
+"edge0": 0.0,
+"edge1": 1.5,
+"gui_position": Vector2(22400, 0),
+"type": "Smoothstep"
+},
+"142": {
+"a": 1.0,
+"auto_connect": false,
+"gui_position": Vector2(22560, 0),
+"type": "Subtract"
+},
+"143": {
+"auto_connect": false,
+"gui_position": Vector2(22720, 0),
+"type": "Multiply"
+},
+"144": {
+"a": 1.0,
+"auto_connect": false,
+"gui_position": Vector2(22880, 0),
+"type": "Subtract"
+},
+"145": {
+"auto_connect": false,
+"gui_position": Vector2(23040, 0),
+"type": "Multiply"
+},
+"146": {
+"auto_connect": false,
+"edge0": 1.0,
+"edge1": 3.0,
+"gui_position": Vector2(23200, 0),
+"type": "Smoothstep"
+},
+"147": {
+"auto_connect": false,
+"gui_position": Vector2(23360, 0),
+"type": "Subtract"
+},
+"148": {
+"auto_connect": false,
+"edge0": 14.0,
+"edge1": 22.0,
+"gui_position": Vector2(23520, 0),
+"type": "Smoothstep"
+},
+"149": {
+"a": 1.0,
+"auto_connect": false,
+"gui_position": Vector2(23680, 0),
+"type": "Subtract"
 },
 "15": {
 "auto_connect": false,
@@ -194,9 +454,124 @@ graph_data = {
 "gui_position": Vector2(2240, 0),
 "type": "Multiply"
 },
+"150": {
+"auto_connect": false,
+"gui_position": Vector2(23840, 0),
+"type": "Multiply"
+},
+"151": {
+"auto_connect": false,
+"gui_position": Vector2(24000, 0),
+"type": "Multiply"
+},
+"152": {
+"auto_connect": false,
+"b": -1.0,
+"gui_position": Vector2(24160, 0),
+"type": "Multiply"
+},
+"153": {
+"auto_connect": false,
+"edge0": 1900.0,
+"edge1": 2500.0,
+"gui_position": Vector2(24320, 0),
+"type": "Smoothstep"
+},
+"154": {
+"auto_connect": false,
+"edge0": 4200.0,
+"edge1": 4700.0,
+"gui_position": Vector2(24480, 0),
+"type": "Smoothstep"
+},
+"155": {
+"a": 1.0,
+"auto_connect": false,
+"gui_position": Vector2(24640, 0),
+"type": "Subtract"
+},
+"156": {
+"auto_connect": false,
+"gui_position": Vector2(24800, 0),
+"type": "Multiply"
+},
+"157": {
+"auto_connect": false,
+"b": -150.0,
+"gui_position": Vector2(24960, 0),
+"type": "Add"
+},
+"158": {
+"auto_connect": false,
+"gui_position": Vector2(25120, 0),
+"type": "Abs"
+},
+"159": {
+"auto_connect": false,
+"edge0": 1300.0,
+"edge1": 1800.0,
+"gui_position": Vector2(25280, 0),
+"type": "Smoothstep"
+},
 "16": {
 "auto_connect": false,
 "gui_position": Vector2(2400, 0),
+"type": "Add"
+},
+"160": {
+"a": 1.0,
+"auto_connect": false,
+"gui_position": Vector2(25440, 0),
+"type": "Subtract"
+},
+"161": {
+"auto_connect": false,
+"gui_position": Vector2(25600, 0),
+"type": "Multiply"
+},
+"162": {
+"auto_connect": false,
+"b": 0.42,
+"gui_position": Vector2(25760, 0),
+"type": "Multiply"
+},
+"163": {
+"auto_connect": false,
+"gui_position": Vector2(25920, 0),
+"noise": SubResource("FastNoise2_awsbo"),
+"type": "FastNoise2_2D"
+},
+"164": {
+"auto_connect": false,
+"gui_position": Vector2(26080, 0),
+"type": "Multiply"
+},
+"165": {
+"auto_connect": false,
+"b": 0.0144,
+"gui_position": Vector2(26240, 0),
+"type": "Add"
+},
+"166": {
+"auto_connect": false,
+"gui_position": Vector2(26400, 0),
+"type": "Sqrt"
+},
+"167": {
+"a": 1.0,
+"auto_connect": false,
+"gui_position": Vector2(26560, 0),
+"type": "Subtract"
+},
+"168": {
+"auto_connect": false,
+"gui_position": Vector2(26720, 0),
+"type": "Multiply"
+},
+"169": {
+"auto_connect": false,
+"b": 3050.0,
+"gui_position": Vector2(26880, 0),
 "type": "Add"
 },
 "17": {
@@ -205,16 +580,189 @@ graph_data = {
 "gui_position": Vector2(2560, 0),
 "type": "Multiply"
 },
+"170": {
+"auto_connect": false,
+"gui_position": Vector2(27040, 0),
+"type": "Abs"
+},
+"171": {
+"auto_connect": false,
+"edge0": 250.0,
+"edge1": 1400.0,
+"gui_position": Vector2(27200, 0),
+"type": "Smoothstep"
+},
+"172": {
+"a": 1.0,
+"auto_connect": false,
+"gui_position": Vector2(27360, 0),
+"type": "Subtract"
+},
+"173": {
+"auto_connect": false,
+"b": 0.3,
+"gui_position": Vector2(27520, 0),
+"type": "Multiply"
+},
+"174": {
+"auto_connect": false,
+"gui_position": Vector2(27680, 0),
+"noise": SubResource("FastNoise2_21ugb"),
+"type": "FastNoise2_2D"
+},
+"175": {
+"auto_connect": false,
+"edge0": -0.05,
+"edge1": 0.85,
+"gui_position": Vector2(27840, 0),
+"type": "Smoothstep"
+},
+"176": {
+"auto_connect": false,
+"b": 230.0,
+"gui_position": Vector2(28000, 0),
+"type": "Multiply"
+},
+"177": {
+"a": 150.0,
+"auto_connect": false,
+"gui_position": Vector2(28160, 0),
+"type": "Add"
+},
+"178": {
+"auto_connect": false,
+"b": 0.36,
+"gui_position": Vector2(28320, 0),
+"type": "Multiply"
+},
+"179": {
+"a": 1.0,
+"auto_connect": false,
+"gui_position": Vector2(28480, 0),
+"type": "Subtract"
+},
 "18": {
 "auto_connect": false,
 "gui_position": Vector2(2720, 0),
 "type": "Add"
 },
+"180": {
+"auto_connect": false,
+"gui_position": Vector2(28640, 0),
+"type": "Multiply"
+},
+"181": {
+"auto_connect": false,
+"b": 120.0,
+"gui_position": Vector2(28800, 0),
+"type": "Multiply"
+},
+"182": {
+"a": 45.0,
+"auto_connect": false,
+"gui_position": Vector2(28960, 0),
+"type": "Add"
+},
+"183": {
+"auto_connect": false,
+"gui_position": Vector2(29120, 0),
+"type": "Mix"
+},
+"184": {
+"auto_connect": false,
+"gui_position": Vector2(29280, 0),
+"noise": SubResource("FastNoise2_qqsuf"),
+"type": "FastNoise2_2D"
+},
+"185": {
+"auto_connect": false,
+"gui_position": Vector2(29440, 0),
+"type": "Abs"
+},
+"186": {
+"a": 1.0,
+"auto_connect": false,
+"gui_position": Vector2(29600, 0),
+"type": "Subtract"
+},
+"187": {
+"auto_connect": false,
+"gui_position": Vector2(29760, 0),
+"type": "Multiply"
+},
+"188": {
+"auto_connect": false,
+"b": 10.0,
+"gui_position": Vector2(29920, 0),
+"type": "Multiply"
+},
+"189": {
+"auto_connect": false,
+"gui_position": Vector2(30080, 0),
+"type": "Add"
+},
 "19": {
 "auto_connect": false,
 "gui_position": Vector2(2880, 0),
-"noise": SubResource("FastNoise2_hnv6k"),
+"noise": SubResource("FastNoise2_rldnf"),
 "type": "FastNoise2_2D"
+},
+"190": {
+"auto_connect": false,
+"edge0": 45.0,
+"edge1": 380.0,
+"gui_position": Vector2(30240, 0),
+"type": "Smoothstep"
+},
+"191": {
+"auto_connect": false,
+"gui_position": Vector2(30400, 0),
+"type": "Multiply"
+},
+"192": {
+"auto_connect": false,
+"gui_position": Vector2(30560, 0),
+"type": "Add"
+},
+"193": {
+"auto_connect": false,
+"gui_position": Vector2(30720, 0),
+"type": "Max"
+},
+"194": {
+"auto_connect": false,
+"b": -46.2,
+"gui_position": Vector2(30880, 0),
+"type": "Add"
+},
+"195": {
+"auto_connect": false,
+"gui_position": Vector2(31040, 0),
+"type": "Mix"
+},
+"196": {
+"auto_connect": false,
+"b": -50.8,
+"gui_position": Vector2(31200, 0),
+"type": "Mix"
+},
+"197": {
+"auto_connect": false,
+"gui_position": Vector2(31360, 0),
+"noise": SubResource("FastNoise2_1tnxq"),
+"type": "FastNoise2_2D"
+},
+"198": {
+"auto_connect": false,
+"gui_position": Vector2(31520, 0),
+"type": "Multiply"
+},
+"199": {
+"auto_connect": false,
+"edge0": 0.3,
+"edge1": 0.36,
+"gui_position": Vector2(31680, 0),
+"type": "Smoothstep"
 },
 "2": {
 "auto_connect": false,
@@ -224,8 +772,67 @@ graph_data = {
 "20": {
 "auto_connect": false,
 "gui_position": Vector2(3040, 0),
-"noise": SubResource("FastNoise2_kptv7"),
+"noise": SubResource("FastNoise2_pflxq"),
 "type": "FastNoise2_2D"
+},
+"200": {
+"auto_connect": false,
+"gui_position": Vector2(31840, 0),
+"type": "Multiply"
+},
+"201": {
+"auto_connect": false,
+"edge0": 45.0,
+"edge1": 70.0,
+"gui_position": Vector2(32000, 0),
+"type": "Smoothstep"
+},
+"202": {
+"auto_connect": false,
+"edge0": 330.0,
+"edge1": 370.0,
+"gui_position": Vector2(32160, 0),
+"type": "Smoothstep"
+},
+"203": {
+"a": 1.0,
+"auto_connect": false,
+"gui_position": Vector2(32320, 0),
+"type": "Subtract"
+},
+"204": {
+"auto_connect": false,
+"gui_position": Vector2(32480, 0),
+"type": "Multiply"
+},
+"205": {
+"auto_connect": false,
+"gui_position": Vector2(32640, 0),
+"type": "Multiply"
+},
+"206": {
+"auto_connect": false,
+"edge0": 330.0,
+"edge1": 385.0,
+"gui_position": Vector2(32800, 0),
+"type": "Smoothstep"
+},
+"207": {
+"auto_connect": false,
+"gui_position": Vector2(32960, 0),
+"type": "Multiply"
+},
+"208": {
+"auto_connect": false,
+"b": -1.0,
+"gui_position": Vector2(33120, 0),
+"type": "Multiply"
+},
+"209": {
+"auto_connect": false,
+"b": -1.0,
+"gui_position": Vector2(33280, 0),
+"type": "Multiply"
 },
 "21": {
 "auto_connect": false,
@@ -233,10 +840,130 @@ graph_data = {
 "gui_position": Vector2(3200, 0),
 "type": "Multiply"
 },
+"210": {
+"auto_connect": false,
+"gui_position": Vector2(33440, 0),
+"threshold": 1440.0,
+"type": "Select"
+},
+"211": {
+"auto_connect": false,
+"gui_position": Vector2(33600, 0),
+"threshold": 1880.0,
+"type": "Select"
+},
+"212": {
+"auto_connect": false,
+"b": -1.0,
+"gui_position": Vector2(33760, 0),
+"type": "Multiply"
+},
+"213": {
+"auto_connect": false,
+"b": -1.0,
+"gui_position": Vector2(33920, 0),
+"type": "Multiply"
+},
+"214": {
+"auto_connect": false,
+"gui_position": Vector2(34080, 0),
+"threshold": 1440.0,
+"type": "Select"
+},
+"215": {
+"auto_connect": false,
+"gui_position": Vector2(34240, 0),
+"threshold": 1880.0,
+"type": "Select"
+},
+"216": {
+"auto_connect": false,
+"edge0": 22.0,
+"edge1": 60.0,
+"gui_position": Vector2(34400, 0),
+"type": "Smoothstep"
+},
+"217": {
+"auto_connect": false,
+"b": 300.0,
+"gui_position": Vector2(34560, 0),
+"type": "Multiply"
+},
+"218": {
+"auto_connect": false,
+"edge0": 60.0,
+"edge1": 200.0,
+"gui_position": Vector2(34720, 0),
+"type": "Smoothstep"
+},
+"219": {
+"auto_connect": false,
+"b": 2000.0,
+"gui_position": Vector2(34880, 0),
+"type": "Multiply"
+},
 "22": {
 "auto_connect": false,
 "gui_position": Vector2(3360, 0),
 "type": "Add"
+},
+"220": {
+"auto_connect": false,
+"gui_position": Vector2(35040, 0),
+"type": "Add"
+},
+"221": {
+"a": -45.9,
+"auto_connect": false,
+"gui_position": Vector2(35200, 0),
+"type": "Subtract"
+},
+"222": {
+"a": -45.9,
+"auto_connect": false,
+"gui_position": Vector2(35360, 0),
+"type": "Add"
+},
+"223": {
+"auto_connect": false,
+"gui_position": Vector2(35520, 0),
+"type": "Clamp"
+},
+"224": {
+"auto_connect": false,
+"gui_position": Vector2(35680, 0),
+"type": "Subtract"
+},
+"225": {
+"auto_connect": false,
+"b": 186.0,
+"gui_position": Vector2(35840, 0),
+"type": "Add"
+},
+"226": {
+"auto_connect": false,
+"b": 25.0,
+"gui_position": Vector2(36000, 0),
+"type": "Add"
+},
+"227": {
+"auto_connect": false,
+"b": 2250.0,
+"gui_position": Vector2(36160, 0),
+"type": "Add"
+},
+"228": {
+"auto_connect": false,
+"b": 0.625,
+"gui_position": Vector2(36320, 0),
+"type": "Multiply"
+},
+"229": {
+"auto_connect": false,
+"gui_position": Vector2(36480, 0),
+"type": "Distance2D",
+"x1": 0.0,
+"y1": 0.0
 },
 "23": {
 "auto_connect": false,
@@ -244,22 +971,258 @@ graph_data = {
 "gui_position": Vector2(3520, 0),
 "type": "Multiply"
 },
+"230": {
+"auto_connect": false,
+"b": -30.0,
+"gui_position": Vector2(36640, 0),
+"type": "Add"
+},
+"231": {
+"auto_connect": false,
+"gui_position": Vector2(36800, 0),
+"type": "Distance2D",
+"x1": 0.0,
+"y1": 0.0
+},
+"232": {
+"auto_connect": false,
+"b": -5.0,
+"gui_position": Vector2(36960, 0),
+"type": "Add"
+},
+"233": {
+"a": -30.0,
+"auto_connect": false,
+"gui_position": Vector2(37120, 0),
+"type": "Subtract"
+},
+"234": {
+"auto_connect": false,
+"gui_position": Vector2(37280, 0),
+"type": "Max"
+},
+"235": {
+"auto_connect": false,
+"gui_position": Vector2(37440, 0),
+"type": "Distance2D",
+"x1": -186.0,
+"y1": -2250.0
+},
+"236": {
+"auto_connect": false,
+"gui_position": Vector2(37600, 0),
+"type": "Min"
+},
+"237": {
+"auto_connect": false,
+"gui_position": Vector2(37760, 0),
+"threshold": 50.0,
+"type": "Select"
+},
+"238": {
+"auto_connect": false,
+"b": 276.0,
+"gui_position": Vector2(37920, 0),
+"type": "Add"
+},
+"239": {
+"auto_connect": false,
+"gui_position": Vector2(38080, 0),
+"type": "Abs"
+},
 "24": {
 "auto_connect": false,
 "gui_position": Vector2(3680, 0),
 "type": "Add"
 },
+"240": {
+"auto_connect": false,
+"b": -30.0,
+"gui_position": Vector2(38240, 0),
+"type": "Add"
+},
+"241": {
+"auto_connect": false,
+"b": 2445.0,
+"gui_position": Vector2(38400, 0),
+"type": "Add"
+},
+"242": {
+"auto_connect": false,
+"gui_position": Vector2(38560, 0),
+"type": "Abs"
+},
+"243": {
+"auto_connect": false,
+"b": -40.0,
+"gui_position": Vector2(38720, 0),
+"type": "Add"
+},
+"244": {
+"auto_connect": false,
+"gui_position": Vector2(38880, 0),
+"type": "Max"
+},
+"245": {
+"auto_connect": false,
+"b": -10.0,
+"gui_position": Vector2(39040, 0),
+"type": "Add"
+},
+"246": {
+"auto_connect": false,
+"gui_position": Vector2(39200, 0),
+"type": "Abs"
+},
+"247": {
+"auto_connect": false,
+"b": -30.0,
+"gui_position": Vector2(39360, 0),
+"type": "Add"
+},
+"248": {
+"auto_connect": false,
+"gui_position": Vector2(39520, 0),
+"type": "Max"
+},
+"249": {
+"auto_connect": false,
+"gui_position": Vector2(39680, 0),
+"type": "Distance2D",
+"x1": -276.0,
+"y1": -2445.0
+},
 "25": {
 "auto_connect": false,
 "gui_position": Vector2(3840, 0),
-"noise": SubResource("FastNoise2_tvktt"),
+"noise": SubResource("FastNoise2_awgc7"),
 "type": "FastNoise2_2D"
+},
+"250": {
+"auto_connect": false,
+"gui_position": Vector2(39840, 0),
+"type": "Min"
+},
+"251": {
+"auto_connect": false,
+"gui_position": Vector2(40000, 0),
+"threshold": 60.0,
+"type": "Select"
+},
+"252": {
+"auto_connect": false,
+"b": 253.0,
+"gui_position": Vector2(40160, 0),
+"type": "Add"
+},
+"253": {
+"auto_connect": false,
+"b": 0.1111111111111111,
+"gui_position": Vector2(40320, 0),
+"type": "Multiply"
+},
+"254": {
+"auto_connect": false,
+"b": 38.0,
+"gui_position": Vector2(40480, 0),
+"type": "Add"
+},
+"255": {
+"auto_connect": false,
+"b": 0.125,
+"gui_position": Vector2(40640, 0),
+"type": "Multiply"
+},
+"256": {
+"auto_connect": false,
+"b": 2100.0,
+"gui_position": Vector2(40800, 0),
+"type": "Add"
+},
+"257": {
+"auto_connect": false,
+"b": 0.09090909090909091,
+"gui_position": Vector2(40960, 0),
+"type": "Multiply"
+},
+"258": {
+"auto_connect": false,
+"gui_position": Vector2(41120, 0),
+"type": "Distance3D",
+"x1": 0.0,
+"y1": 0.0,
+"z1": 0.0
+},
+"259": {
+"auto_connect": false,
+"b": -1.0,
+"gui_position": Vector2(41280, 0),
+"type": "Add"
 },
 "26": {
 "auto_connect": false,
 "b": -2300.0,
 "gui_position": Vector2(4000, 0),
 "type": "Multiply"
+},
+"260": {
+"auto_connect": false,
+"b": 8.0,
+"gui_position": Vector2(41440, 0),
+"type": "Multiply"
+},
+"261": {
+"a": -45.4,
+"auto_connect": false,
+"gui_position": Vector2(41600, 0),
+"type": "Subtract"
+},
+"262": {
+"auto_connect": false,
+"gui_position": Vector2(41760, 0),
+"type": "Max"
+},
+"263": {
+"auto_connect": false,
+"gui_position": Vector2(41920, 0),
+"type": "Distance2D",
+"x1": -253.0,
+"y1": -2100.0
+},
+"264": {
+"auto_connect": false,
+"b": -1.0,
+"gui_position": Vector2(42080, 0),
+"type": "Multiply"
+},
+"265": {
+"auto_connect": false,
+"gui_position": Vector2(42240, 0),
+"type": "Max"
+},
+"266": {
+"auto_connect": false,
+"gui_position": Vector2(42400, 0),
+"threshold": 21.0,
+"type": "Select"
+},
+"267": {
+"auto_connect": false,
+"b": -1.0,
+"gui_position": Vector2(42560, 0),
+"type": "Multiply"
+},
+"268": {
+"auto_connect": false,
+"b": -1.0,
+"gui_position": Vector2(42720, 0),
+"type": "Multiply"
+},
+"269": {
+"auto_connect": false,
+"gui_position": Vector2(42880, 0),
+"threshold": 1440.0,
+"type": "Select"
 },
 "27": {
 "auto_connect": false,
@@ -270,16 +1233,193 @@ graph_data = {
 "min1": 150.0,
 "type": "Remap"
 },
+"270": {
+"auto_connect": false,
+"gui_position": Vector2(43040, 0),
+"threshold": 1880.0,
+"type": "Select"
+},
+"271": {
+"auto_connect": false,
+"gui_position": Vector2(43200, 0),
+"type": "OutputSDF"
+},
+"272": {
+"auto_connect": false,
+"b": -46.2,
+"gui_position": Vector2(43360, 0),
+"type": "Subtract"
+},
+"273": {
+"auto_connect": false,
+"edge0": 1.8,
+"edge1": 7.0,
+"gui_position": Vector2(43520, 0),
+"type": "Smoothstep"
+},
+"274": {
+"a": 1.0,
+"auto_connect": false,
+"gui_position": Vector2(43680, 0),
+"type": "Subtract"
+},
+"275": {
+"a": 1.0,
+"auto_connect": false,
+"gui_position": Vector2(43840, 0),
+"type": "Subtract"
+},
+"276": {
+"auto_connect": false,
+"gui_position": Vector2(44000, 0),
+"type": "Multiply"
+},
+"277": {
+"auto_connect": false,
+"edge0": 14.0,
+"edge1": 45.0,
+"gui_position": Vector2(44160, 0),
+"type": "Smoothstep"
+},
+"278": {
+"a": 1.0,
+"auto_connect": false,
+"gui_position": Vector2(44320, 0),
+"type": "Subtract"
+},
+"279": {
+"a": 1.0,
+"auto_connect": false,
+"gui_position": Vector2(44480, 0),
+"type": "Subtract"
+},
 "28": {
 "auto_connect": false,
 "gui_position": Vector2(4320, 0),
 "type": "Subtract"
+},
+"280": {
+"auto_connect": false,
+"gui_position": Vector2(44640, 0),
+"type": "Multiply"
+},
+"281": {
+"a": 0.4,
+"auto_connect": false,
+"b": 1.0,
+"gui_position": Vector2(44800, 0),
+"type": "Mix"
+},
+"282": {
+"auto_connect": false,
+"gui_position": Vector2(44960, 0),
+"type": "Multiply"
+},
+"283": {
+"a": 1.0,
+"auto_connect": false,
+"gui_position": Vector2(45120, 0),
+"type": "Subtract"
+},
+"284": {
+"auto_connect": false,
+"edge0": 6.0,
+"edge1": 20.0,
+"gui_position": Vector2(45280, 0),
+"type": "Smoothstep"
+},
+"285": {
+"auto_connect": false,
+"gui_position": Vector2(45440, 0),
+"type": "Multiply"
+},
+"286": {
+"auto_connect": false,
+"gui_position": Vector2(45600, 0),
+"noise": SubResource("FastNoise2_fatbs"),
+"type": "FastNoise2_2D"
+},
+"287": {
+"auto_connect": false,
+"edge0": 6.0,
+"edge1": 55.0,
+"gui_position": Vector2(45760, 0),
+"type": "Smoothstep"
+},
+"288": {
+"auto_connect": false,
+"b": 0.7,
+"gui_position": Vector2(45920, 0),
+"type": "Multiply"
+},
+"289": {
+"auto_connect": false,
+"b": 0.35,
+"gui_position": Vector2(46080, 0),
+"type": "Multiply"
 },
 "29": {
 "auto_connect": false,
 "b": 330.0,
 "gui_position": Vector2(4480, 0),
 "type": "Divide"
+},
+"290": {
+"auto_connect": false,
+"gui_position": Vector2(46240, 0),
+"type": "Add"
+},
+"291": {
+"auto_connect": false,
+"b": 0.45,
+"gui_position": Vector2(46400, 0),
+"type": "Multiply"
+},
+"292": {
+"auto_connect": false,
+"gui_position": Vector2(46560, 0),
+"type": "Add"
+},
+"293": {
+"auto_connect": false,
+"b": 0.3,
+"gui_position": Vector2(46720, 0),
+"type": "Multiply"
+},
+"294": {
+"auto_connect": false,
+"gui_position": Vector2(46880, 0),
+"type": "Add"
+},
+"295": {
+"a": 1.0,
+"auto_connect": false,
+"gui_position": Vector2(47040, 0),
+"type": "Subtract"
+},
+"296": {
+"auto_connect": false,
+"gui_position": Vector2(47200, 0),
+"type": "Multiply"
+},
+"297": {
+"auto_connect": false,
+"gui_position": Vector2(47360, 0),
+"max": 1.0,
+"min": 0.0,
+"type": "ClampC"
+},
+"298": {
+"auto_connect": false,
+"edge0": 0.45,
+"edge1": 0.8,
+"gui_position": Vector2(47520, 0),
+"type": "Smoothstep"
+},
+"299": {
+"auto_connect": false,
+"gui_position": Vector2(47680, 0),
+"type": "Multiply"
 },
 "3": {
 "auto_connect": false,
@@ -293,16 +1433,193 @@ graph_data = {
 "gui_position": Vector2(4640, 0),
 "type": "Smoothstep"
 },
+"300": {
+"auto_connect": false,
+"edge0": 60.0,
+"edge1": 140.0,
+"gui_position": Vector2(47840, 0),
+"type": "Smoothstep"
+},
+"301": {
+"auto_connect": false,
+"gui_position": Vector2(48000, 0),
+"type": "Multiply"
+},
+"302": {
+"auto_connect": false,
+"edge0": 60.0,
+"edge1": 80.0,
+"gui_position": Vector2(48160, 0),
+"type": "Smoothstep"
+},
+"303": {
+"a": 1.0,
+"auto_connect": false,
+"gui_position": Vector2(48320, 0),
+"type": "Subtract"
+},
+"304": {
+"auto_connect": false,
+"gui_position": Vector2(48480, 0),
+"type": "Multiply"
+},
+"305": {
+"auto_connect": false,
+"gui_position": Vector2(48640, 0),
+"type": "Max"
+},
+"306": {
+"auto_connect": false,
+"b": -1.0,
+"gui_position": Vector2(48800, 0),
+"type": "Multiply"
+},
+"307": {
+"auto_connect": false,
+"b": -1.0,
+"gui_position": Vector2(48960, 0),
+"type": "Multiply"
+},
+"308": {
+"auto_connect": false,
+"gui_position": Vector2(49120, 0),
+"threshold": 1440.0,
+"type": "Select"
+},
+"309": {
+"auto_connect": false,
+"gui_position": Vector2(49280, 0),
+"threshold": 1880.0,
+"type": "Select"
+},
 "31": {
 "auto_connect": false,
 "gui_position": Vector2(4800, 0),
-"noise": SubResource("FastNoise2_cve0o"),
+"noise": SubResource("FastNoise2_xs85u"),
 "type": "FastNoise2_2D"
+},
+"310": {
+"auto_connect": false,
+"gui_position": Vector2(49440, 0),
+"type": "Max"
+},
+"311": {
+"auto_connect": false,
+"gui_position": Vector2(49600, 0),
+"type": "Max"
+},
+"312": {
+"auto_connect": false,
+"b": -1.0,
+"gui_position": Vector2(49760, 0),
+"type": "Multiply"
+},
+"313": {
+"auto_connect": false,
+"b": -1.0,
+"gui_position": Vector2(49920, 0),
+"type": "Multiply"
+},
+"314": {
+"auto_connect": false,
+"gui_position": Vector2(50080, 0),
+"threshold": 1440.0,
+"type": "Select"
+},
+"315": {
+"auto_connect": false,
+"gui_position": Vector2(50240, 0),
+"threshold": 1880.0,
+"type": "Select"
+},
+"316": {
+"a": 1.0,
+"auto_connect": false,
+"gui_position": Vector2(50400, 0),
+"type": "Subtract"
+},
+"317": {
+"auto_connect": false,
+"gui_position": Vector2(50560, 0),
+"type": "Multiply"
+},
+"318": {
+"a": 1.0,
+"auto_connect": false,
+"gui_position": Vector2(50720, 0),
+"type": "Subtract"
+},
+"319": {
+"auto_connect": false,
+"gui_position": Vector2(50880, 0),
+"type": "Multiply"
 },
 "32": {
 "auto_connect": false,
 "gui_position": Vector2(4960, 0),
 "type": "Abs"
+},
+"320": {
+"auto_connect": false,
+"b": -1.0,
+"gui_position": Vector2(51040, 0),
+"type": "Multiply"
+},
+"321": {
+"auto_connect": false,
+"b": -1.0,
+"gui_position": Vector2(51200, 0),
+"type": "Multiply"
+},
+"322": {
+"auto_connect": false,
+"gui_position": Vector2(51360, 0),
+"threshold": 1440.0,
+"type": "Select"
+},
+"323": {
+"auto_connect": false,
+"gui_position": Vector2(51520, 0),
+"threshold": 1880.0,
+"type": "Select"
+},
+"324": {
+"auto_connect": false,
+"b": -1.0,
+"gui_position": Vector2(51680, 0),
+"type": "Multiply"
+},
+"325": {
+"auto_connect": false,
+"b": -1.0,
+"gui_position": Vector2(51840, 0),
+"type": "Multiply"
+},
+"326": {
+"a": 0.0,
+"auto_connect": false,
+"gui_position": Vector2(52000, 0),
+"threshold": 1880.0,
+"type": "Select"
+},
+"327": {
+"auto_connect": false,
+"b": -1.0,
+"gui_position": Vector2(52160, 0),
+"type": "Multiply"
+},
+"328": {
+"auto_connect": false,
+"b": -1.0,
+"gui_position": Vector2(52320, 0),
+"type": "Multiply"
+},
+"329": {
+"a": 0.0,
+"auto_connect": false,
+"gui_position": Vector2(52480, 0),
+"threshold": 1440.0,
+"type": "Select"
 },
 "33": {
 "auto_connect": false,
@@ -310,6 +1627,25 @@ graph_data = {
 "edge1": 0.5,
 "gui_position": Vector2(5120, 0),
 "type": "Smoothstep"
+},
+"330": {
+"auto_connect": false,
+"b": -1.0,
+"gui_position": Vector2(52640, 0),
+"type": "Multiply"
+},
+"331": {
+"auto_connect": false,
+"b": -1.0,
+"gui_position": Vector2(52800, 0),
+"type": "Multiply"
+},
+"332": {
+"a": 0.0,
+"auto_connect": false,
+"gui_position": Vector2(52960, 0),
+"threshold": 1880.0,
+"type": "Select"
 },
 "34": {
 "a": 0.3,
@@ -332,7 +1668,7 @@ graph_data = {
 "37": {
 "auto_connect": false,
 "gui_position": Vector2(5760, 0),
-"noise": SubResource("FastNoise2_w5h0s"),
+"noise": SubResource("FastNoise2_dgbnv"),
 "type": "FastNoise2_2D"
 },
 "38": {
@@ -365,7 +1701,7 @@ graph_data = {
 "41": {
 "auto_connect": false,
 "gui_position": Vector2(6400, 0),
-"noise": SubResource("FastNoise2_srelc"),
+"noise": SubResource("FastNoise2_jfbt4"),
 "type": "FastNoise2_2D"
 },
 "42": {
@@ -408,7 +1744,7 @@ graph_data = {
 "48": {
 "auto_connect": false,
 "gui_position": Vector2(7520, 0),
-"noise": SubResource("FastNoise2_xs85u"),
+"noise": SubResource("FastNoise2_j0nkp"),
 "type": "FastNoise2_2D"
 },
 "49": {
@@ -454,7 +1790,7 @@ graph_data = {
 "55": {
 "auto_connect": false,
 "gui_position": Vector2(8640, 0),
-"noise": SubResource("FastNoise2_dgbnv"),
+"noise": SubResource("FastNoise2_vi0u5"),
 "type": "FastNoise2_2D"
 },
 "56": {
@@ -484,7 +1820,7 @@ graph_data = {
 "6": {
 "auto_connect": false,
 "gui_position": Vector2(800, 0),
-"noise": SubResource("FastNoise2_pflxq"),
+"noise": SubResource("FastNoise2_cve0o"),
 "type": "FastNoise2_2D"
 },
 "60": {
@@ -569,49 +1905,52 @@ graph_data = {
 },
 "72": {
 "auto_connect": false,
-"edge0": 22.0,
-"edge1": 60.0,
+"b": -1.0,
 "gui_position": Vector2(11360, 0),
-"type": "Smoothstep"
+"type": "Multiply"
 },
 "73": {
 "auto_connect": false,
-"b": 300.0,
+"edge0": 1450.0,
+"edge1": 1900.0,
 "gui_position": Vector2(11520, 0),
-"type": "Multiply"
+"type": "Smoothstep"
 },
 "74": {
-"a": -45.9,
 "auto_connect": false,
+"edge0": 3000.0,
+"edge1": 3400.0,
 "gui_position": Vector2(11680, 0),
-"type": "Subtract"
+"type": "Smoothstep"
 },
 "75": {
-"a": -45.9,
+"a": 1.0,
 "auto_connect": false,
 "gui_position": Vector2(11840, 0),
-"type": "Add"
+"type": "Subtract"
 },
 "76": {
 "auto_connect": false,
 "gui_position": Vector2(12000, 0),
-"type": "Clamp"
+"type": "Multiply"
 },
 "77": {
 "auto_connect": false,
+"b": 80.0,
 "gui_position": Vector2(12160, 0),
-"type": "Subtract"
+"type": "Add"
 },
 "78": {
 "auto_connect": false,
 "gui_position": Vector2(12320, 0),
-"type": "OutputSDF"
+"type": "Abs"
 },
 "79": {
 "auto_connect": false,
-"b": -46.2,
+"edge0": 650.0,
+"edge1": 1050.0,
 "gui_position": Vector2(12480, 0),
-"type": "Subtract"
+"type": "Smoothstep"
 },
 "8": {
 "auto_connect": false,
@@ -621,126 +1960,134 @@ graph_data = {
 "type": "ClampC"
 },
 "80": {
+"a": 1.0,
 "auto_connect": false,
-"edge0": 1.8,
-"edge1": 7.0,
 "gui_position": Vector2(12640, 0),
-"type": "Smoothstep"
+"type": "Subtract"
 },
 "81": {
-"a": 1.0,
 "auto_connect": false,
 "gui_position": Vector2(12800, 0),
-"type": "Subtract"
+"type": "Multiply"
 },
 "82": {
-"a": 1.0,
 "auto_connect": false,
+"edge0": 2300.0,
+"edge1": 2380.0,
 "gui_position": Vector2(12960, 0),
-"type": "Subtract"
+"type": "Smoothstep"
 },
 "83": {
 "auto_connect": false,
+"edge0": 2560.0,
+"edge1": 2640.0,
 "gui_position": Vector2(13120, 0),
-"type": "Multiply"
-},
-"84": {
-"auto_connect": false,
-"edge0": 14.0,
-"edge1": 45.0,
-"gui_position": Vector2(13280, 0),
 "type": "Smoothstep"
 },
-"85": {
+"84": {
 "a": 1.0,
 "auto_connect": false,
-"gui_position": Vector2(13440, 0),
+"gui_position": Vector2(13280, 0),
 "type": "Subtract"
 },
+"85": {
+"auto_connect": false,
+"gui_position": Vector2(13440, 0),
+"type": "Multiply"
+},
 "86": {
-"a": 1.0,
 "auto_connect": false,
 "gui_position": Vector2(13600, 0),
-"type": "Subtract"
+"type": "Multiply"
 },
 "87": {
 "auto_connect": false,
 "gui_position": Vector2(13760, 0),
-"type": "Multiply"
+"noise": SubResource("FastNoise2_hnv6k"),
+"type": "FastNoise2_2D"
 },
 "88": {
-"a": 0.4,
 "auto_connect": false,
-"b": 1.0,
 "gui_position": Vector2(13920, 0),
-"type": "Mix"
+"max0": 0.7,
+"max1": 1.0,
+"min0": -0.7,
+"min1": 0.0,
+"type": "Remap"
 },
 "89": {
 "auto_connect": false,
 "gui_position": Vector2(14080, 0),
-"type": "Multiply"
+"max": 1.0,
+"min": 0.0,
+"type": "ClampC"
 },
 "9": {
 "auto_connect": false,
 "gui_position": Vector2(1280, 0),
-"noise": SubResource("FastNoise2_rldnf"),
+"noise": SubResource("FastNoise2_w5h0s"),
 "type": "FastNoise2_2D"
 },
 "90": {
-"a": 1.0,
 "auto_connect": false,
+"b": 60.0,
 "gui_position": Vector2(14240, 0),
-"type": "Subtract"
+"type": "Multiply"
 },
 "91": {
+"a": 110.0,
 "auto_connect": false,
-"edge0": 6.0,
-"edge1": 20.0,
 "gui_position": Vector2(14400, 0),
-"type": "Smoothstep"
+"type": "Add"
 },
 "92": {
 "auto_connect": false,
 "gui_position": Vector2(14560, 0),
-"type": "Multiply"
+"step": 12.0,
+"type": "Stepify"
 },
 "93": {
 "auto_connect": false,
 "gui_position": Vector2(14720, 0),
-"noise": SubResource("FastNoise2_fatbs"),
-"type": "FastNoise2_2D"
+"ratio": 0.65,
+"type": "Mix"
 },
 "94": {
 "auto_connect": false,
-"edge0": 6.0,
-"edge1": 55.0,
 "gui_position": Vector2(14880, 0),
-"type": "Smoothstep"
+"noise": SubResource("FastNoise2_kptv7"),
+"type": "FastNoise2_2D"
 },
 "95": {
 "auto_connect": false,
-"b": 0.7,
 "gui_position": Vector2(15040, 0),
-"type": "Multiply"
+"noise": SubResource("FastNoise2_tvktt"),
+"type": "FastNoise2_2D"
 },
 "96": {
 "auto_connect": false,
-"b": 0.35,
 "gui_position": Vector2(15200, 0),
-"type": "Multiply"
+"max0": 0.6,
+"max1": 1.0,
+"min0": -0.6,
+"min1": 0.0,
+"type": "Remap"
 },
 "97": {
 "auto_connect": false,
 "gui_position": Vector2(15360, 0),
-"type": "Add"
+"max": 1.0,
+"min": 0.0,
+"type": "ClampC"
 },
 "98": {
 "auto_connect": false,
-"b": 0.45,
+"b": 14.0,
 "gui_position": Vector2(15520, 0),
 "type": "Multiply"
 },
 "99": {
+"a": 26.0,
 "auto_connect": false,
 "gui_position": Vector2(15680, 0),
 "type": "Add"

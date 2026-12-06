@@ -32,6 +32,7 @@ const RelayTower = preload("res://features/campaign/relay_tower.gd")
 const RelayBeacon = preload("res://features/campaign/relay_beacon.gd")
 const CampaignHud = preload("res://features/campaign/campaign_hud.gd")
 const Ground = preload("res://features/indoor/ground.gd")
+const TerrainQuery = preload("res://features/terrain/terrain_query.gd")
 
 ## Emitted when the drone enters or leaves an unrestored tower's repair zone
 ## (tower_name is "" on leaving). For the HUD: repair_tower / repair_hold /
@@ -141,6 +142,24 @@ const TOWERS = [
 	{"id": "east_point", "name": "East Point Relay", "pos": Vector3(288, 0, 110), "parent": "meadow_ridge", "range": 500.0, "cost": 120, "kind": "ground"},
 	{"id": "cloud_mast", "name": "Cloud Mast Relay", "pos": Vector3(54, 89, 60), "parent": "home", "range": 420.0, "cost": 160, "kind": "floating"},
 	{"id": "sky_city", "name": "Sky City Relay", "pos": Vector3(-160, 450, -100), "parent": "hub", "range": 650.0, "cost": 200, "kind": "sky"},
+	# --- Regions (features/regions): relay chains out to the far regions. ---
+	# "comfort_mult": the site search assumes this video tier multiplier
+	# instead of the base tier, so these hops are long (~600-700 m) and the
+	# chain wants a mid-game link (VTX 2, or VTX 1 + Pagoda: x1.7-2.2).
+	# "fixed": no pull-in towards the parent: the pad goes on the surface at
+	# pos (from the terrain's surface function, so it works above y 260 where
+	# the generator-ray search in features/indoor/ground.gd does not look).
+	# North Umpqua Canyon, north of North Fields.
+	{"id": "little_river", "name": "Little River Relay", "pos": Vector3(40, 0, -880), "parent": "north_fields", "range": 650.0, "cost": 60, "kind": "ground", "region": "canyon", "comfort_mult": 1.7},
+	{"id": "canyon_mouth", "name": "Canyon Mouth Relay", "pos": Vector3(40, 0, -1480), "parent": "little_river", "range": 650.0, "cost": 90, "kind": "ground", "region": "canyon", "comfort_mult": 1.7},
+	{"id": "rimrock", "name": "Rimrock Relay", "pos": Vector3(-80, 0, -2120), "parent": "canyon_mouth", "range": 650.0, "cost": 120, "kind": "ground", "region": "canyon", "comfort_mult": 1.7},
+	{"id": "narrows", "name": "Narrows Relay", "pos": Vector3(-240, 0, -2700), "parent": "rimrock", "range": 650.0, "cost": 150, "kind": "ground", "region": "canyon", "comfort_mult": 1.7},
+	# Coast Range ridges, west of West Hollow.
+	# (x2.2 = VTX 2 + Pagoda: the coast is the later of the two regions.)
+	{"id": "calapooya", "name": "Calapooya Relay", "pos": Vector3(-820, 0, 120), "parent": "west_hollow", "range": 750.0, "cost": 70, "kind": "ground", "region": "coast", "comfort_mult": 2.2},
+	{"id": "elkhead", "name": "Elkhead Relay", "pos": Vector3(-1760, 0, 150), "parent": "calapooya", "range": 750.0, "cost": 100, "kind": "ground", "region": "coast", "comfort_mult": 2.2},
+	{"id": "coast_fork", "name": "Coast Fork Relay", "pos": Vector3(-2680, 0, 210), "parent": "elkhead", "range": 750.0, "cost": 140, "kind": "ground", "region": "coast", "comfort_mult": 2.2},
+	{"id": "windy_summit", "name": "Windy Summit Relay", "pos": Vector3(-3224, 0, 4), "parent": "coast_fork", "range": 900.0, "cost": 180, "kind": "ground", "region": "coast", "fixed": true},
 ]
 
 const OBJECTIVES = [
@@ -156,6 +175,29 @@ const OBJECTIVES = [
 		"desc": "The Sky City floats ~490 m above the valley: no video reaches it until the Cloud Mast relay (floating above the valley) is restored. Then a log-cabin portal takes you up. The Sky City relay stands on the south edge of the city - restore it to cover the open sky above the city."},
 	{"id": "mothership", "title": "Defeat the Mothership", "reward": 1000,
 		"desc": "Climb above 750 m with the sky covered and bring down the UFO mothership."},
+]
+
+## Regions track (features/regions): parallel to the main chain, each step
+## completes on its own, in any order. Shown in the journal; the regions
+## node shows the next step on its own line while you are out in a region
+## (next_region_objective / region_objective_detail).
+## The regions node (group "regions") reports progress through
+## region_progress(id) -> bool; relay steps are checked here.
+const REGION_OBJECTIVES = [
+	{"id": "canyon_relays", "region": "canyon", "title": "Signal north: the canyon relays", "reward": 150,
+		"relays": ["little_river", "canyon_mouth", "rimrock", "narrows"],
+		"desc": "Four relays lead north from North Fields to the North Umpqua Canyon, a basalt gorge 1.5 km out. The hops are long: a VTX 2 (or VTX 1 + Pagoda) link makes them comfortable."},
+	{"id": "canyon_run", "region": "canyon", "title": "Fly the North Umpqua Canyon Run", "reward": 150,
+		"desc": "35 hoops down the gorge: past Toketee Falls, under the Rock Bridge and through the dark Narrows. The river below is deadly."},
+	{"id": "canyon_nest", "region": "canyon", "title": "Clear the Narrows Nest", "reward": 250,
+		"desc": "Something alien is growing in the roofed slot of the Narrows. Destroy its three nodes, then its warden."},
+	{"id": "coast_relays", "region": "coast", "title": "Signal west: up to Windy Summit", "reward": 150,
+		"relays": ["calapooya", "elkhead", "coast_fork", "windy_summit"],
+		"desc": "Four relays lead west from West Hollow into the Coast Range. The hops are the longest yet (bring a VTX 2 + Pagoda link). The last relay stands on Windy Summit, 3.2 km out and 340 m up, in strong wind."},
+	{"id": "coast_run", "region": "coast", "title": "Fly the Ridgeline Run", "reward": 150,
+		"desc": "Hoops along the crest of the Coast Range, through the fog saddles and over the summit, then a long dive off the south end. Mind the wind."},
+	{"id": "coast_nest", "region": "coast", "title": "Clear the Slash Nest", "reward": 250,
+		"desc": "An alien nest has taken root in the slash piles of a clear-cut on the ridge. Destroy its three nodes, then its warden."},
 ]
 
 const LEARN_HOVER_TIME = 5.0
@@ -260,7 +302,7 @@ func _init_inventory():
 	var inv = drone.inventory
 	for k in ["campaign_step", "relay_beacon", "vtx_tier", "antenna_tier"]:
 		inv[k] = int(inv.get(k, 0))
-	for k in ["relays_restored", "relay_beacons_placed"]:
+	for k in ["relays_restored", "relay_beacons_placed", "region_objectives"]:
 		if not (inv.get(k) is Array):
 			inv[k] = []
 	if not inv.has("campaign_boss_defeated"):
@@ -280,6 +322,9 @@ func _make_tower(t: Dictionary):
 	r.cost = t.cost
 	r.tower_kind = t.kind
 	r.parent = t.get("parent", "home")
+	r.comfort_mult = float(t.get("comfort_mult", 1.0))
+	r.fixed = bool(t.get("fixed", false))
+	r.region = t.get("region", "")
 	r.base = t.pos
 	r.active = t.id in drone.inventory["relays_restored"]
 	r.repair_progress = 0.0
@@ -317,11 +362,11 @@ func _update_tower_point(r):
 
 
 ## Link quality at the base tier from relay-like {pos, range, up_k} to p.
-func _base_quality(parent: Dictionary, p: Vector3, occluded: bool) -> float:
+func _base_quality(parent: Dictionary, p: Vector3, occluded: bool, mult := 1.0) -> float:
 	var d = p - parent.pos
 	var k = parent.up_k if d.y > 0.0 else parent.down_k
 	var dist = sqrt(d.x * d.x + d.z * d.z + d.y * d.y * k * k)
-	var rng = parent.range * (OCCLUDED_RANGE if occluded else 1.0)
+	var rng = parent.range * mult * (OCCLUDED_RANGE if occluded else 1.0)
 	return 1.0 - smoothstep(rng * FULL_SIGNAL_FRACTION, rng, dist)
 
 
@@ -352,10 +397,21 @@ func _resolve_site(r) -> bool:
 			p.y = y
 		_set_tower_at(r, p, 0.0)
 		return true
+	if r.fixed and TerrainQuery.available():
+		# Highest of the centre and corners, footing down past the lowest.
+		var hs = []
+		for o in [Vector2.ZERO, Vector2(1.9, 1.9), Vector2(-1.9, 1.9), Vector2(1.9, -1.9), Vector2(-1.9, -1.9)]:
+			hs.append(TerrainQuery.surface_height(start.x + o.x, start.y + o.y))
+		if not is_nan(hs.max()):
+			_set_tower_at(r, Vector3(start.x, hs.max() + 0.03, start.y), hs.max() - hs.min())
+			return true
 	var near = Vector2(start.x - drone.global_position.x, start.y - drone.global_position.z).length() < SNAP_NEAR
 	if not Ground.has_generator(world) and not near:
 		return false
 	var steps = int(to_parent.length() / SITE_STEP) - 2
+	if r.fixed:
+		steps = 1
+	var cm = r.comfort_mult
 	var chosen = {}
 	for i in range(0, maxi(steps, 1)):
 		var c = start + to_parent.normalized() * SITE_STEP * i
@@ -364,7 +420,7 @@ func _resolve_site(r) -> bool:
 			continue
 		chosen = spot
 		var pad = Vector3(spot.xz.x, spot.max + RelayTower.PAD_SIZE.y + 1.0, spot.xz.y)
-		if _base_quality(parent, pad, false) >= COMFORT_CLEAR and _base_quality(parent, pad, true) >= COMFORT_OCCLUDED:
+		if _base_quality(parent, pad, false, cm) >= COMFORT_CLEAR and _base_quality(parent, pad, true, cm) >= COMFORT_OCCLUDED:
 			break
 	if chosen.is_empty():
 		return false
@@ -859,6 +915,73 @@ func objective_done(id) -> bool:
 func check_objectives():
 	while step() < OBJECTIVES.size() and objective_done(OBJECTIVES[step()].id):
 		complete_objective()
+	check_region_objectives()
+
+
+# --- Regions track (parallel, any order) -------------------------------------------
+
+func regions_node():
+	return get_tree().get_first_node_in_group("regions")
+
+
+func region_objective_done(o: Dictionary) -> bool:
+	if o.has("relays"):
+		for id in o.relays:
+			if not (id in drone.inventory["relays_restored"]):
+				return false
+		return true
+	var rn = regions_node()
+	return rn != null and rn.has_method("region_progress") and rn.region_progress(o.id)
+
+
+func check_region_objectives():
+	var inv = drone.inventory
+	if not (inv.get("region_objectives") is Array):
+		inv["region_objectives"] = []
+	for o in REGION_OBJECTIVES:
+		if o.id in inv["region_objectives"] or not region_objective_done(o):
+			continue
+		inv["region_objectives"].append(o.id)
+		inv["crystals"] = int(inv.get("crystals", 0)) + o.reward
+		drone.save_game()
+		print("[campaign] REGION OBJECTIVE COMPLETE: ", o.id)
+		hud.banner("REGION OBJECTIVE COMPLETE", "%s   +%d crystals" % [o.title, o.reward])
+
+
+## The next unfinished Regions-track step (preferring `region`), or null.
+func next_region_objective(region := ""):
+	var done = drone.inventory.get("region_objectives", [])
+	var first = null
+	for o in REGION_OBJECTIVES:
+		if o.id in done:
+			continue
+		if region == "" or o.region == region:
+			return o
+		if first == null:
+			first = o
+	return first
+
+
+## Tracker line for a Regions-track step: [title, detail, target or null].
+func region_objective_detail(o: Dictionary) -> Array:
+	var target = null
+	var detail = ""
+	if o.has("relays"):
+		for id in o.relays:
+			if not (id in drone.inventory["relays_restored"]):
+				var r = towers[id]
+				target = r.node.global_position
+				detail = "%s: %s - hold [interact] on its pad (%d crystals)" % [r.name, _dist_text(target), r.cost]
+				break
+	else:
+		var rn = regions_node()
+		if rn != null and rn.has_method("objective_hint"):
+			var h = rn.objective_hint(o.id)
+			detail = h.get("text", "")
+			target = h.get("target")
+			if target != null:
+				detail += "  (%s)" % _dist_text(target)
+	return [o.title, detail, target]
 
 
 func complete_objective():
@@ -1143,6 +1266,21 @@ func journal_bbcode() -> String:
 		else:
 			lines.append("[color=#667077]  -  ???[/color]")
 	lines.append("")
+	lines.append("[b]Regions[/b]  [color=#889999](any order)[/color]")
+	var rdone = inv.get("region_objectives", [])
+	var shown_next = false
+	for o in REGION_OBJECTIVES:
+		if o.id in rdone:
+			lines.append("[color=#66ff88]  [x] %s[/color]  [color=#889999](+%d)[/color]" % [o.title, o.reward])
+		else:
+			lines.append("[color=#ffd24d]  >  %s[/color]  [color=#889999](+%d)[/color]" % [o.title, o.reward])
+			if not shown_next:
+				lines.append("[color=#c8d0d8]      %s[/color]" % o.desc)
+				shown_next = true
+	var rn = regions_node()
+	if rn != null and rn.has_method("journal_lines"):
+		lines.append_array(rn.journal_lines())
+	lines.append("")
 	var mult = tier_mult()
 	var vt = clampi(int(inv["vtx_tier"]), 0, 3)
 	var at = clampi(int(inv["antenna_tier"]), 0, 2)
@@ -1165,5 +1303,13 @@ func journal_bbcode() -> String:
 		parts.append("%s: %d%s" % [tl[0], tl[1], ("/%d" % tl[2]) if tl[2] > 0 else ""])
 	lines.append("  " + "    ".join(parts))
 	lines.append("")
+	# Hook: extra journal sections (features/quests "Side stories"). Any node in
+	# group "journal_section" with journal_bbcode() -> String adds a block here.
+	for sec in get_tree().get_nodes_in_group("journal_section"):
+		if sec != self and sec.has_method("journal_bbcode"):
+			var block = str(sec.journal_bbcode())
+			if block != "":
+				lines.append(block)
+				lines.append("")
 	lines.append("[color=#889999][font_size=16]Lose video for %.1f s and the drone failsafes: it drops and is recovered on the ground at the last ground relay you had a good link to. You keep your crystals.  [J] / R3 closes.[/font_size][/color]" % FAILSAFE_DELAY)
 	return "\n".join(lines)

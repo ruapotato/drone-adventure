@@ -1,21 +1,28 @@
 extends Node3D
-## Sutherlin: a small Oregon town around Main Street. Residential streets on
-## a loose grid off Main Street's north side (they are part of the road
-## network: features/roads plans, meshes and collides them; see
-## town_layout.gd), 26 houses from four kits (ranch, farmhouse, bungalow,
-## cape) with garages, porches, fences, trees, cars and backyard toys, four
-## of them enterable (an open garage, a doggy door, an open window, a
-## farmhouse's open front door and upstairs window), Sutherlin Elementary
-## with an enterable gym and a playground, a church whose bell tower you can
-## fly up inside, a Little League park with a picnic shelter, and a fire
-## station with an open bay. Streetlights, street signs and stop signs; a
-## few townsfolk; a car or two on the streets (features/roads traffic).
+## Sutherlin: the real town (OpenStreetMap, features/town/osm) around Main
+## Street. Its real streets (Central Ave, State St, Calapooia St, Umpqua St,
+## 1st and 2nd Ave, Everett Ave) are part of the road network:
+## features/roads plans, meshes and collides them (see town_layout.gd).
+## Houses stand on the real lots, sized and turned from their OSM footprints
+## (ranch, farmhouse, bungalow, cape kits with garages, porches, fences,
+## trees and cars); empty frontage is filled with lots; shops and offices
+## are simple boxes from their footprints. The old town's special houses
+## keep their lot ids: four of them are enterable (an open garage, a doggy
+## door, an open window, a farmhouse's open front door and upstairs window),
+## others have the backyard toys with gaps and crystals. Sutherlin
+## Elementary with an enterable gym and a playground, a church whose bell
+## tower you can fly up inside, a Little League park with a picnic shelter,
+## and a fire station with an open bay sit where they displace the fewest
+## real buildings (OSM's are outside the land the game terrain can take).
+## Streetlights, street-name blades and stop signs at the real junctions; a
+## few townsfolk; cars on the streets (features/roads traffic).
 ##
 ## Instance features/town/town.tscn once as a child of the "world" node.
 ##
 ## Pipeline (no hitch): Main Street's site (the POI's own deterministic
 ## find_site) and every mesh, MultiMesh, collision shape and label are made
-## off-tree on a WorkerThreadPool task; the main thread attaches one block
+## off-tree on a WorkerThreadPool task, in 80 m tiles (blocks: one merged
+## mesh per material per floor height); the main thread attaches one block
 ## per frame. Collision bodies are only in the tree near the drone. Each
 ## block re-snaps to the terrain collision once (features/indoor/ground.gd
 ## ray) when the drone first comes near; crystals, secrets and people spawn
@@ -26,10 +33,11 @@ extends Node3D
 ##   gaps       14 marked gaps (swing set, trampoline, garage, driveway hoop,
 ##              doggy door, church bell tower, gym hoop...): "GAP!" toast,
 ##              a reward the first time, a bonus for a new best speed
-##   crystals   9 around town + 1 hidden in each enterable house
+##   crystals   around town + 1 hidden in each enterable house
 ##   secrets    a golden whoop in each enterable house (+100, battery full)
-##   hoop line  "Sutherlin Loop": first finish pays in full, repeats pay
-##              only the improvement (features/hoops/hoop_rules.gd)
+##   hoop line  "Sutherlin Loop" round the Calapooia - 1st Ave - State block:
+##              first finish pays in full, repeats pay only the improvement
+##              (features/hoops/hoop_rules.gd)
 ##   discovery  flying into town discovers the Main Street POI ("Sutherlin")
 ##              through features/poi (no duplicate discovery)
 ## Saved in drone.inventory["town"]: {"found": [crystal ids], "secrets":
@@ -82,7 +90,7 @@ const GAP_COOLDOWN := 1.2
 const GAP_BEST_BONUS := 3
 const SECRET_REWARD := 100
 const CLEAR_SPHERE := 5.5
-const FENCE_R := 52.0             # ballfield fence radius
+const BOX_DETAIL := 260.0         # shop / office boxes: full detail inside this
 
 @export var threaded := true
 
@@ -287,8 +295,9 @@ func _worker(job: Dictionary) -> void:
 	var X = L.xform(site)
 	var oy = float(site.origin.y)
 	# Ground grid over the town's world rectangle.
-	var r = Rect2(L.w2(site, -95.0, -15.0), Vector2.ZERO)
-	for c in [[105.0, -15.0], [-95.0, 260.0], [105.0, 260.0]]:
+	var bnd = L.bounds().grow(12.0)
+	var r = Rect2(L.w2(site, bnd.position.x, bnd.position.y), Vector2.ZERO)
+	for c in [[bnd.end.x, bnd.position.y], [bnd.position.x, bnd.end.y], [bnd.end.x, bnd.end.y]]:
 		r = r.expand(L.w2(site, c[0], c[1]))
 	var tg = TownGround.new()
 	tg.build(r.grow(4.0))
@@ -299,7 +308,7 @@ func _worker(job: Dictionary) -> void:
 		"dogs": [], "clear": [], "trial": {}, "stats": {}}
 	var t1 = Time.get_ticks_usec()
 	res.stats["ground_ms"] = (t1 - t0) / 1000.0
-	# --- Houses, by block ---------------------------------------------------------------
+	# --- Houses, shops and civic buildings, by tile --------------------------------------
 	var by_block = {}
 	for lot in L.LOTS:
 		var h = L.house_plan(lot)
@@ -308,10 +317,30 @@ func _worker(job: Dictionary) -> void:
 		h["found"] = fl.found
 		if not by_block.has(h.block):
 			by_block[h.block] = []
-		by_block[h.block].append([h, lot])
-	for bl in L.BLOCKS:
-		var id: String = bl[0]
-		var blk = _new_block(id, bl, site)
+		by_block[h.block].append([h, _lot_array(lot)])
+	var boxes_by = {}
+	for bx in L.BOXES:
+		var id = L.tile_id(Vector2(float(bx.u), float(bx.v)))
+		if not boxes_by.has(id):
+			boxes_by[id] = []
+		boxes_by[id].append(bx)
+	var civic_by = {}
+	for k in L.CIVIC:
+		var c = L.CIVIC[k]
+		var at = Vector2(c.home[0], c.home[1]) if k == "park" else Vector2(float(c.u), float(c.v))
+		var id = L.tile_id(at)
+		if not civic_by.has(id):
+			civic_by[id] = []
+		civic_by[id].append(k)
+	var ids = []
+	for t in L.OSM.TILES:
+		ids.append(L.tile_id(Vector2(t[0] + 1.0, t[2] + 1.0)))
+	for id in by_block.keys() + boxes_by.keys() + civic_by.keys():
+		if not id in ids:
+			ids.append(id)
+	for id in ids:
+		var tr = L.tile_rect(id)
+		var blk = _new_block(id, [id, tr.position.x, tr.end.x, tr.position.y, tr.end.y], site)
 		var items: Array = by_block.get(id, [])
 		# Cluster houses by floor height (grime and siding laps are measured
 		# from each mesh's origin, so one origin per +-0.3 m).
@@ -326,11 +355,17 @@ func _worker(job: Dictionary) -> void:
 			for it in groups[gi]:
 				_house(res, blk, grp, it[0], it[1], gy)
 			_finish_group(blk, grp)
-		_civic(res, blk, id, gy)
+		var bxs: Array = boxes_by.get(id, [])
+		if not bxs.is_empty():
+			_boxes(res, blk, bxs, gy)
+		for k in civic_by.get(id, []):
+			_civic(res, blk, k, gy)
 		_finish_block(res, blk)
-		res.blocks.append(blk)
+		if not blk.get("empty", false):
+			res.blocks.append(blk)
 	# --- Streets: lights, signs, hydrants -------------------------------------------------
-	var sb = _new_block("streets", ["streets", -84.0, 95.0, 0.0, 250.0], site)
+	var bb = L.bounds()
+	var sb = _new_block("streets", ["streets", bb.position.x, bb.end.x, bb.position.y, bb.end.y], site)
 	var sg = _new_group(sb, "streets", 0.0)
 	var ctx = {"props": sb.props, "xb": XB.new(sg.b, Transform3D.IDENTITY), "ground": gy, "labels": sb.labels}
 	Yard.streets(ctx)
@@ -341,21 +376,31 @@ func _worker(job: Dictionary) -> void:
 	_trial(res, gy)
 	res.stats["build_ms"] = (Time.get_ticks_usec() - t1) / 1000.0
 	res.stats["total_ms"] = (Time.get_ticks_usec() - t0) / 1000.0
+	res.stats["houses"] = L.LOTS.size()
+	res.stats["boxes"] = L.BOXES.size()
 	job.result = res
+
+
+## A lot dictionary (town_layout LOTS) as the old lot array Yard.lot_yard reads:
+## [id, block, u0, u1, v0, v1, facing, kit, seed, enter] (lot frame).
+static func _lot_array(lot: Dictionary) -> Array:
+	return [lot.id, "", float(lot.u0), float(lot.u1), float(lot.v0), float(lot.v1), "s", lot.kit, int(lot.seed), str(lot.enter)]
 
 
 func _floor_for(h: Dictionary, gy: Callable) -> Dictionary:
 	var hs = []
+	var lx: Transform3D = h.lx
 	var bs = Basis(Vector3.UP, h.a)
 	for i in 4:
 		for j in 4:
 			var l = Vector3((i / 3.0 * 2.0 - 1.0) * h.w * 0.5, 0, (j / 3.0 * 2.0 - 1.0) * h.d * 0.5)
-			hs.append(gy.call(Vector3(h.u, 0, -h.v) + bs * l))
+			hs.append(gy.call(lx * (Vector3(h.u, 0, -h.v) + bs * l)))
 	var g: Dictionary = h.garage
-	for i in 3:
-		for j in 3:
-			var l = Vector3((i / 2.0 * 2.0 - 1.0) * g.w * 0.5, 0, (j / 2.0 * 2.0 - 1.0) * g.d * 0.5)
-			hs.append(gy.call(Vector3(g.u, 0, -g.v) + bs * l))
+	if g.kind != "none":
+		for i in 3:
+			for j in 3:
+				var l = Vector3((i / 2.0 * 2.0 - 1.0) * g.w * 0.5, 0, (j / 2.0 * 2.0 - 1.0) * g.d * 0.5)
+				hs.append(gy.call(lx * (Vector3(g.u, 0, -g.v) + bs * l)))
 	hs.sort()
 	var lo = hs[0]
 	var hi = hs[-1]
@@ -428,7 +473,8 @@ func _finish_group(blk: Dictionary, g: Dictionary) -> void:
 
 func _house(res: Dictionary, blk: Dictionary, grp: Dictionary, h: Dictionary, lot: Array, gy: Callable) -> void:
 	var fl: float = h.floor
-	var hx = Transform3D(Basis(Vector3.UP, h.a), Vector3(h.u, fl - grp.y, -h.v))
+	var lx: Transform3D = h.lx
+	var hx = lx * Transform3D(Basis(Vector3.UP, h.a), Vector3(h.u, fl - grp.y, -h.v))
 	var x = XB.new(grp.b, hx)
 	var g: Dictionary = h.garage
 	var gl = Basis(Vector3.UP, h.a).inverse() * (Vector3(g.u, 0, -g.v) - Vector3(h.u, 0, -h.v))
@@ -443,16 +489,18 @@ func _house(res: Dictionary, blk: Dictionary, grp: Dictionary, h: Dictionary, lo
 	if spec.secret != null:
 		blk.secrets.append({"id": h.lot, "pos": (spec.secret as Vector3) + up, "hint": spec.secret_hint})
 	if spec.interior != null:
-		var aabb: AABB = spec.interior
-		aabb.position += up
-		res.houses.append({"id": h.lot, "title": "The %s house" % _family(h.lot), "interior": aabb, "hint": spec.secret_hint, "kit": h.kit})
-		blk.probes.append(aabb)
+		# The interior box in the house's own frame (houses stand at any angle).
+		var aabb: AABB = spec.get("interior_local", spec.interior)
+		var hxf = Transform3D(hx.basis, hx.origin + up)
+		res.houses.append({"id": h.lot, "title": "The %s house" % _family(h.lot), "interior": aabb, "hint": spec.secret_hint,
+			"kit": h.kit, "block": blk.id, "xf": hxf, "inv": hxf.affine_inverse()})
+		blk.probes.append({"aabb": aabb, "xf": hxf})
 	var porch_town = hx * (spec.porch as Vector3) + up
 	if h.lot in ["a3", "c1", "d4", "g2", "s2"]:
 		blk.people.append({"pos": porch_town, "preset": ["farmer", "townsfolk", "townsfolk", "townsfolk", "townsfolk"][["a3", "c1", "d4", "g2", "s2"].find(h.lot)],
-			"seed": 50 + h.seed % 13, "yaw": h.a})
+			"seed": 50 + h.seed % 13, "yaw": h.la + h.a})
 	# Yard.
-	var gxf = Transform3D(Basis(Vector3.UP, h.a), Vector3(g.u, fl, -g.v))
+	var gxf = lx * Transform3D(Basis(Vector3.UP, h.a), Vector3(g.u, fl, -g.v))
 	var ctx = {"paint": _paint(blk, gy), "props": blk.props, "ground": gy, "xb": XB.new(grp.b, Transform3D.IDENTITY), "group_y": grp.y,
 		"out": grp.out, "porch_town": porch_town, "garage_xf": gxf}
 	Yard.lot_yard(ctx, h, lot)
@@ -461,7 +509,7 @@ func _house(res: Dictionary, blk: Dictionary, grp: Dictionary, h: Dictionary, lo
 	grp.out.dogs.clear()
 	# Far proxy: the body, a roof wedge, the garage.
 	var fb = blk.far
-	var fx = XB.new(fb, Transform3D(Basis(Vector3.UP, h.a), Vector3(h.u, fl, -h.v)))
+	var fx = XB.new(fb, lx * Transform3D(Basis(Vector3.UP, h.a), Vector3(h.u, fl, -h.v)))
 	fx.collide_default = false
 	var st = House.style(h)
 	var eave = {"farm": 5.6, "ranch": 2.75, "bungalow": 2.9, "cape": 2.7}[h.kit]
@@ -471,10 +519,16 @@ func _house(res: Dictionary, blk: Dictionary, grp: Dictionary, h: Dictionary, lo
 		fx.gable_z(-h.d * 0.5, h.d * 0.5, 0.0, h.w * 0.5, eave, eave + rise, 0.4, 0.5, 0.2, st.roof, false)
 	else:
 		fx.gable_x(-h.w * 0.5, h.w * 0.5, 0.0, h.d * 0.5, eave, eave + rise, 0.4, 0.5, 0.2, st.roof, false)
-	fx.cube(gl.x - g.w * 0.5, gl.x + g.w * 0.5, -1.0, 2.5, gl.z - g.d * 0.5, gl.z + g.d * 0.5, st.wall if g.kind != "carport" else st.roof)
+	if g.kind != "none":
+		fx.cube(gl.x - g.w * 0.5, gl.x + g.w * 0.5, -1.0, 2.5, gl.z - g.d * 0.5, gl.z + g.d * 0.5, st.wall if g.kind != "carport" else st.roof)
 	# Vegetation: clear the house and garage and a small yard round them.
-	_clear_rect(res, Vector3(h.u, fl, -h.v), Vector2(h.w * 0.5 + 3.0, h.d * 0.5 + 4.0), h.a)
-	_clear_rect(res, Vector3(g.u, fl, -g.v), Vector2(g.w * 0.5 + 2.0, g.d * 0.5 + 2.0), h.a)
+	var ta = h.la + h.a
+	_clear_rect(res, lx * Vector3(h.u, fl, -h.v), Vector2(h.w * 0.5 + 3.0, h.d * 0.5 + 4.0), ta)
+	if g.kind != "none":
+		_clear_rect(res, lx * Vector3(g.u, fl, -g.v), Vector2(g.w * 0.5 + 2.0, g.d * 0.5 + 2.0), ta)
+	var yd: Array = h.yard
+	var yc = Vector3((yd[0] + yd[1]) * 0.5, fl, -(yd[2] + yd[3]) * 0.5)
+	_clear_rect(res, lx * yc, Vector2((yd[1] - yd[0]) * 0.5, (yd[3] - yd[2]) * 0.5), h.la)
 
 
 func _family(lot_id: String) -> String:
@@ -533,48 +587,51 @@ func _take(res: Dictionary, blk: Dictionary, grp: Dictionary, spec: Dictionary) 
 		q.pos = (p.pos as Vector3) + up
 		blk.people.append(q)
 	for pr in spec.probe:
-		var aabb: AABB = pr
-		aabb.position += up
-		blk.probes.append(aabb)
+		var fx: Transform3D = pr[0]
+		blk.probes.append({"aabb": pr[1], "xf": Transform3D(fx.basis, fx.origin + up)})
 	for li in spec.lights:
 		blk.lights.append([(li[0] as Vector3) + up, li[1], li[2], li[3]])
 
 
+## One civic building (town_layout CIVIC: {u, v, a} in the town frame, the
+## front toward its street).
 func _civic(res: Dictionary, blk: Dictionary, id: String, gy: Callable) -> void:
+	var c: Dictionary = L.CIVIC[id]
+	var paint_col = Color("#a6a39b")
 	match id:
-		"F":
-			var g1 = _civic_group(blk, "school", L.SCHOOL.u, L.SCHOOL.v, 0.0, Vector2(19.0, 5.5), gy)
+		"school":
+			var a = float(c.a)
+			var g1 = _civic_group(blk, "school", c.u, c.v, a, Vector2(19.0, 5.5), gy)
 			_take(res, blk, g1, Civic.school(g1.x, g1.found))
 			_finish_group(blk, g1)
-			var g2 = _civic_group(blk, "gym", L.GYM.u, L.GYM.v, 0.0, Vector2(11.5, 15.0), gy, true)
+			_civic_trees(blk, c, gy, [[-20.0, -8.0], [20.0, -8.5], [-22.0, 4.0]], "tree_shade")
+			_clear_rect(res, Vector3(c.u, 0, -c.v), Vector2(22.0, 8.5), a)
+		"gym":
+			var g2 = _civic_group(blk, "gym", c.u, c.v, float(c.a), Vector2(11.5, 15.0), gy, true)
 			_take(res, blk, g2, Civic.gym(g2.x, g2.found))
 			_finish_group(blk, g2)
-			var g3 = _civic_group(blk, "playground", L.PLAYGROUND.u, L.PLAYGROUND.v, 0.0, Vector2(6.0, 12.0), gy)
+			_clear_rect(res, Vector3(c.u, 0, -c.v), Vector2(14.0, 17.0), float(c.a))
+		"playground":
+			var g3 = _civic_group(blk, "playground", c.u, c.v, float(c.a), Vector2(6.0, 12.0), gy)
 			var pg = _paint(blk, gy)
 			pg.offset_y = 0.0
 			_take(res, blk, g3, Civic.playground(g3.x, _shifted_paint(pg, g3)))
 			_finish_group(blk, g3)
-			for p in [[24.5, 116.0], [61.5, 116.5], [23.0, 163.0], [37.0, 132.5]]:
-				var q = Vector3(p[0], 0, -p[1])
-				q.y = gy.call(q) - 0.1
-				Yard.tree(blk.props, "tree_shade", q, _rng(p[0] * 31.0 + p[1]))
-			_clear_rect(res, Vector3(L.SCHOOL.u, 0, -L.SCHOOL.v), Vector2(22.0, 8.5), 0.0)
-			_clear_rect(res, Vector3(L.GYM.u, 0, -L.GYM.v), Vector2(14.0, 17.0), 0.0)
-			_clear_rect(res, Vector3(L.PLAYGROUND.u, 0, -L.PLAYGROUND.v), Vector2(8.0, 14.0), 0.0)
-		"E":
-			var g = _civic_group(blk, "church", L.CHURCH.u, L.CHURCH.v, 0.0, Vector2(5.0, 11.0), gy, true)
+			_clear_rect(res, Vector3(c.u, 0, -c.v), Vector2(8.0, 14.0), float(c.a))
+		"church":
+			var a = float(c.a)
+			var g = _civic_group(blk, "church", c.u, c.v, a, Vector2(5.0, 11.0), gy, true)
 			_take(res, blk, g, Civic.church(g.x, g.found))
 			_finish_group(blk, g)
+			# Front walk from the steeple door to the sidewalk.
 			var pt = _paint(blk, gy)
-			pt.rect(Transform3D(Basis(), Vector3(L.CHURCH.u, 0, -(L.CHURCH.v - 15.6))), Vector2(1.2, 1.9), Color("#a6a39b"), 0.05)
-			for p in [[-5.5, 116.5], [8.5, 117.0], [8.0, 138.0]]:
-				var q = Vector3(p[0], 0, -p[1])
-				q.y = gy.call(q) - 0.1
-				Yard.tree(blk.props, "tree_fir" if p[1] > 130.0 else "tree_shade", q, _rng(p[0] * 17.0 + p[1]))
-			_clear_rect(res, Vector3(L.CHURCH.u, 0, -(L.CHURCH.v - 2.0)), Vector2(8.0, 15.0), 0.0)
-		"H":
-			var home = L.PARK.home
-			var a = PI * 0.75
+			var walk = Transform3D(Basis(Vector3.UP, a), Vector3(c.u, 0, -c.v)) * Vector3(0, 0, 15.6)
+			pt.rect(Transform3D(Basis(Vector3.UP, a), walk), Vector2(1.2, 1.9), paint_col, 0.05)
+			_civic_trees(blk, c, gy, [[-6.5, 12.0], [7.0, 11.0], [7.5, -10.0]], "tree_shade")
+			_clear_rect(res, Transform3D(Basis(Vector3.UP, a), Vector3(c.u, 0, -c.v)) * Vector3(0, 0, 2.0), Vector2(8.0, 15.0), a)
+		"park":
+			var home = c.home
+			var a = float(c.a)
 			var hp = Vector3(home[0], 0, -home[1])
 			var g = _new_group(blk, "park", gy.call(hp))
 			g.b.visibility_end = 600.0
@@ -584,33 +641,146 @@ func _civic(res: Dictionary, blk: Dictionary, id: String, gy: Callable) -> void:
 			var park_y = g.y
 			var ground = func(p: Vector3) -> float: return gy.call(pxf * Vector3(p.x, 0, p.z)) - park_y
 			var shifted = _shifted_paint(pg, g)
-			_take(res, blk, g, Civic.ballpark(g.x, shifted, FENCE_R, ground))
+			var fr = float(c.get("fence_r", 40.0))
+			_take(res, blk, g, Civic.ballpark(g.x, shifted, fr, ground))
 			_finish_group(blk, g)
-			var g2 = _civic_group(blk, "shelter", L.SHELTER.u, L.SHELTER.v, 0.0, Vector2(4.6, 3.6), gy)
+			# Shade trees beyond the outfield fence.
+			var trng = _rng(77.0)
+			for k in 5:
+				var ang = -PI * 0.2 + PI * 0.4 * k / 4.0
+				var q = pxf * Vector3(sin(ang) * (fr + 9.0), 0, cos(ang) * (fr + 9.0))
+				var uv = Vector2(q.x, -q.z)
+				if L.in_town_local(uv):
+					q.y = gy.call(q) - 0.1
+					Yard.tree(blk.props, "tree_shade" if trng.randf() < 0.65 else "tree_fir", q, trng)
+			_clear_rect(res, pxf * Vector3(0, 0, fr * 0.55), Vector2(fr * 0.75, fr * 0.65), a)
+		"shelter":
+			var g2 = _civic_group(blk, "shelter", c.u, c.v, float(c.a), Vector2(4.6, 3.6), gy)
 			_take(res, blk, g2, Civic.shelter(g2.x))
 			_finish_group(blk, g2)
-			# Parking at the end of Calapooya, shade trees round the park.
-			pg.rect(Transform3D(Basis(), Vector3(L.CALAPOOYA_U + 9.0, 0, -238.0)), Vector2(5.5, 8.0), Color("#3b3c3e"), 0.05)
-			for k in 4:
-				pg.line(Transform3D.IDENTITY, Vector3(L.CALAPOOYA_U + 4.0, 0, -(232.0 + k * 3.0)), Vector3(L.CALAPOOYA_U + 9.0, 0, -(232.0 + k * 3.0)), 0.1, Color("#e9e6dc"), 0.06)
-			var trng = _rng(77.0)
-			for p in [[86.0, 176.0], [90.0, 196.0], [62.0, 244.0], [30.0, 244.0], [74.0, 236.0], [56.0, 247.0], [88.0, 216.0]]:
-				var q = Vector3(p[0], 0, -p[1])
-				q.y = gy.call(q) - 0.1
-				Yard.tree(blk.props, "tree_shade" if trng.randf() < 0.65 else "tree_fir", q, trng)
-			for k in 3:
-				var bp = Vector3(L.SHELTER.u - 8.0 + k * 2.5, 0, -(L.SHELTER.v - 5.5))
-				bp.y = gy.call(bp)
-				blk.props.col.append([Transform3D(Basis(), bp + Vector3(0, 0.45, 0)), Vector3(1.6, 0.9, 0.5)])
-			_clear_rect(res, Vector3(home[0] + 20.0, 0, -(home[1] + 20.0)), Vector2(24.0, 24.0), PI * 0.25)
-			_clear_rect(res, Vector3(L.SHELTER.u, 0, -L.SHELTER.v), Vector2(6.5, 5.5), 0.0)
-		"S2":
-			var g = _civic_group(blk, "fire", L.FIRE.u, L.FIRE.v, PI, Vector2(6.0, 5.0), gy, true)
+			_clear_rect(res, Vector3(c.u, 0, -c.v), Vector2(6.5, 5.5), float(c.a))
+		"fire":
+			var a = float(c.a)
+			var g = _civic_group(blk, "fire", c.u, c.v, a, Vector2(6.0, 5.0), gy, true)
 			_take(res, blk, g, Civic.fire_station(g.x, g.found))
 			_finish_group(blk, g)
 			var pf = _paint(blk, gy)
-			pf.rect(Transform3D(Basis(), Vector3(L.FIRE.u, 0, -(L.FIRE.v + 6.4))), Vector2(3.6, 1.6), Color("#a6a39b"), 0.05)
-			_clear_rect(res, Vector3(L.FIRE.u, 0, -L.FIRE.v), Vector2(8.0, 7.0), 0.0)
+			var apron = Transform3D(Basis(Vector3.UP, a), Vector3(c.u, 0, -c.v)) * Vector3(0, 0, 6.4)
+			pf.rect(Transform3D(Basis(Vector3.UP, a), apron), Vector2(3.6, 1.6), paint_col, 0.05)
+			_clear_rect(res, Vector3(c.u, 0, -c.v), Vector2(8.0, 7.0), a)
+
+
+## Trees round a civic building: offsets [x, z] in its frame (+z = front).
+func _civic_trees(blk: Dictionary, c: Dictionary, gy: Callable, offs: Array, kind: String) -> void:
+	var xf = Transform3D(Basis(Vector3.UP, float(c.a)), Vector3(float(c.u), 0, -float(c.v)))
+	for o in offs:
+		var q = xf * Vector3(o[0], 0, o[1])
+		q.y = gy.call(q) - 0.1
+		Yard.tree(blk.props, kind, q, _rng(o[0] * 31.0 + o[1]))
+
+
+## Shops, offices and warehouses (OSM footprints): flat-roofed boxes with a
+## parapet, a storefront (door, display windows, an awning on the street
+## side), windows round the sides, the business's name if OSM has one.
+## Closed shells: one collision box each.
+func _boxes(res: Dictionary, blk: Dictionary, bxs: Array, gy: Callable) -> void:
+	var walls = [Color("#c9b99a"), Color("#a7a196"), Color("#b5654a"), Color("#d8d0bf"), Color("#8f9a8c"), Color("#c4a882")]
+	for bx in bxs:
+		var a = float(bx.a)
+		var w = float(bx.w)
+		var d = float(bx.d)
+		var hgt = float(bx.h)
+		var c = Vector3(float(bx.u), 0, -float(bx.v))
+		var bs = Basis(Vector3.UP, a)
+		var hs = []
+		for i in 3:
+			for j in 3:
+				hs.append(gy.call(c + bs * Vector3((i - 1) * w * 0.45, 0, (j - 1) * d * 0.45)))
+		hs.sort()
+		var fl = hs[hs.size() / 2] + 0.1
+		var grp = _new_group(blk, str(bx.id), fl)
+		grp.b.visibility_end = BOX_DETAIL
+		var found = fl - hs[0] + 0.6
+		# Street side: the face whose normal points most toward the nearest street.
+		var front = _box_front(bx)
+		var fx = XB.new(grp.b, Transform3D(bs * Basis(Vector3.UP, front * PI * 0.5), Vector3(c.x, 0, c.z)))
+		var fw = w if front % 2 == 0 else d       # width of the front face
+		var fd = d if front % 2 == 0 else w
+		var rng = _rng(float(bx.u) * 13.0 + float(bx.v))
+		var wall = walls[rng.randi() % walls.size()]
+		var trim = Color("#efe8d8")
+		var dark = House.GLASS
+		fx.collide_default = false
+		fx.cube(-fw * 0.5, fw * 0.5, -found, 0.12, -fd * 0.5, fd * 0.5, House.FOUND)
+		fx.cube(-fw * 0.5, fw * 0.5, 0.12, hgt, -fd * 0.5, fd * 0.5, wall)
+		fx.cube(-fw * 0.5 - 0.1, fw * 0.5 + 0.1, hgt, hgt + 0.9, fd * 0.5 - 0.25, fd * 0.5 + 0.05, wall)     # parapet / false front
+		fx.cube(-fw * 0.5 - 0.15, fw * 0.5 + 0.15, hgt + 0.8, hgt + 0.95, fd * 0.5 - 0.3, fd * 0.5 + 0.12, trim)
+		fx.cube(-fw * 0.5, fw * 0.5, hgt, hgt + 0.3, -fd * 0.5, fd * 0.5 - 0.25, Color("#3f3d3b"))       # roof
+		# Storefront: a door and display windows (dark glass, lit at night).
+		var bays = maxi(1, int(fw / 6.0))
+		for k in bays:
+			var bx0 = -fw * 0.5 + fw * (k + 0.5) / bays
+			fx.cube(bx0 - 1.9, bx0 + 1.9, 0.6, 2.7, fd * 0.5, fd * 0.5 + 0.05, dark, false, "night")
+			fx.cube(bx0 - 2.0, bx0 + 2.0, 2.7, 2.85, fd * 0.5, fd * 0.5 + 0.1, trim)
+			if k == bays / 2:
+				fx.cube(bx0 - 0.55, bx0 + 0.55, 0.12, 2.3, fd * 0.5 + 0.02, fd * 0.5 + 0.08, Color("#5b3b28"))
+			if hgt > 6.0:
+				for kk in 2:
+					var wx = bx0 + (kk - 0.5) * 2.4
+					fx.cube(wx - 0.6, wx + 0.6, 4.2, 5.6, fd * 0.5, fd * 0.05 + fd * 0.45 + 0.05, dark, false, "night")
+		# Awning over the sidewalk.
+		var awn = [Color("#b8463c"), Color("#3f7a5a"), Color("#3d5f8c")][rng.randi() % 3]
+		fx.box(Vector3(fw - 0.6, 0.06, 1.6), Vector3(0, 3.1, fd * 0.5 + 0.75), awn, Vector3(-12, 0, 0), false)
+		# Side and back windows.
+		for side in [-1.0, 1.0]:
+			var n = maxi(1, int(fd / 5.0))
+			for k in n:
+				var wz = -fd * 0.5 + fd * (k + 0.5) / n
+				fx.cube(side * fw * 0.5 - 0.03, side * fw * 0.5 + 0.03, 1.2, 2.4, wz - 0.7, wz + 0.7, dark, false, "night" if rng.randf() < 0.5 else "solid")
+		# Collision: the whole box.
+		House.col_box(fx, Vector3(0, (hgt + 0.9 - found) * 0.5, 0), Vector3(fw, hgt + 0.9 + found, fd))
+		# Sign with the business's name (OSM), on the parapet.
+		var nm = str(bx.get("name", ""))
+		if nm != "":
+			blk.labels.append({"text": nm.to_upper(), "pos": grp.root.position + fx.to_parent(Vector3(0, hgt + 0.4, fd * 0.5 + 0.08)) - Vector3(0, 0, 0),
+				"rot": a + front * PI * 0.5, "pixel": 0.008, "range": 140.0})
+		_finish_group(blk, grp)
+		# Far proxy.
+		var far = XB.new(blk.far, Transform3D(bs, Vector3(c.x, fl, c.z)))
+		far.collide_default = false
+		far.cube(-w * 0.5, w * 0.5, -1.0, hgt + 0.6, -d * 0.5, d * 0.5, wall)
+		_clear_rect(res, Vector3(c.x, fl, c.z), Vector2(w * 0.5 + 2.0, d * 0.5 + 2.0), a)
+
+
+## Which face of a box (0: +z, 1: +x, 2: -z, 3: -x in its own frame) faces the
+## nearest street.
+static func _box_front(bx: Dictionary) -> int:
+	var c = Vector2(float(bx.u), float(bx.v))
+	var best = INF
+	var to = Vector2.ZERO
+	for s in L.STREETS:
+		var pts: Array = s.pts
+		for i in pts.size() - 1:
+			var q = Geometry2D.get_closest_point_to_segment(c, Vector2(pts[i][0], pts[i][1]), Vector2(pts[i + 1][0], pts[i + 1][1]))
+			if q.distance_to(c) < best:
+				best = q.distance_to(c)
+				to = q - c
+	# Main Street (a street too): its centreline is v = 0, |u| <= 46.
+	var qm = Vector2(clampf(c.x, -46.0, 46.0), 0.0)
+	if qm.distance_to(c) < best:
+		to = qm - c
+	var a = float(bx.a)
+	var bs = Basis(Vector3.UP, a)
+	var to3 = Vector3(to.x, 0, -to.y).normalized()
+	var faces = [bs * Vector3(0, 0, 1), bs * Vector3(1, 0, 0), bs * Vector3(0, 0, -1), bs * Vector3(-1, 0, 0)]
+	var bi = 0
+	var bd = -INF
+	for k in 4:
+		var dd = faces[k].dot(to3)
+		if dd > bd:
+			bd = dd
+			bi = k
+	return bi
 
 
 ## Paint shapes given in a group's frame: the paint helper works in the
@@ -737,10 +907,11 @@ func _finish_block(res: Dictionary, blk: Dictionary) -> void:
 			body.add_child(cs)
 		blk.bodies.append(body)
 	# Interior probes (warm ambient indoors instead of the blue sky).
-	for aabb in blk.probes:
+	for pb in blk.probes:
+		var aabb: AABB = pb.aabb
 		var probe = ReflectionProbe.new()
 		probe.size = aabb.size + Vector3(0.2, 0.4, 0.2)
-		probe.position = aabb.get_center()
+		probe.transform = (pb.xf as Transform3D) * Transform3D(Basis(), aabb.get_center())
 		probe.interior = true
 		probe.update_mode = ReflectionProbe.UPDATE_ONCE
 		probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
@@ -799,18 +970,11 @@ static func _multimesh(name: String, mesh: Mesh, xfs: Array, range_end: float, s
 	return mi
 
 
-## The hoop line through town (town frame: u, v, height above the street).
-const RINGS := [
-	[15.75, 12.0, 2.2], [15.75, 62.0, 3.0], [15.75, 100.0, 3.2], [6.0, 112.0, 5.0], [-31.0, 108.0, 3.0],
-	[-31.0, 150.0, 3.0], [-24.0, 168.0, 3.5], [8.0, 168.0, 3.0], [15.75, 180.0, 3.5], [37.4, 187.4, 3.0],
-]
-
-
 func _trial(res: Dictionary, gy: Callable) -> void:
 	var gates = []
 	var path = 0.0
 	var prev = null
-	for rg in RINGS:
+	for rg in L.OSM.RINGS:
 		var p = Vector3(rg[0], 0, -rg[1])
 		p.y = gy.call(p) + rg[2]
 		gates.append([p, 1.6])
@@ -818,9 +982,10 @@ func _trial(res: Dictionary, gy: Callable) -> void:
 			path += p.distance_to(prev)
 		prev = p
 	res.trial = {"name": "Sutherlin Loop", "difficulty": 2, "par": snappedf(path / 4.6 + 4.0, 0.5), "gates": gates, "rule_d": 0.3}
-	# A dog walker on Oak Ave's north sidewalk.
-	var a = Vector3(-70.0, 0, -(108.0 + 4.35))
-	var b = Vector3(6.0, 0, -(108.0 + 4.35))
+	# A dog walker on 1st Ave's sidewalk.
+	var wk = L.OSM.WALKER
+	var a = Vector3(wk[0][0], 0, -wk[0][1])
+	var b = Vector3(wk[1][0], 0, -wk[1][1])
 	a.y = gy.call(a)
 	b.y = gy.call(b)
 	res.people.append({"pos": a, "preset": "townsfolk", "seed": 61, "walk": [a, b], "block": "streets"})
@@ -899,7 +1064,8 @@ func _tick_all() -> void:
 	var lp = xform.affine_inverse() * dp
 	var luv = Vector2(lp.x, -lp.z)
 	# Far from town: nothing to do but the one-off vegetation hand-over.
-	var far = Vector2(clampf(luv.x, -84.0, 95.0), clampf(luv.y, 0.0, 250.0)).distance_to(luv) > 420.0
+	var bb = L.bounds()
+	var far = Vector2(clampf(luv.x, bb.position.x, bb.end.x), clampf(luv.y, bb.position.y, bb.end.y)).distance_to(luv) > 420.0
 	if far and _clear_handed and not _any_body_in():
 		_near_gaps.clear()
 		return
@@ -941,7 +1107,8 @@ func _tick_all() -> void:
 		trial.tick(dp)
 	# Entering an enterable house.
 	for hi in houses_info:
-		var inside = (hi.interior as AABB).grow(-0.1).has_point(lp - Vector3(0, _block_dy_for_house(hi), 0))
+		var hp = (hi.inv as Transform3D) * (lp - Vector3(0, _block_dy_for_house(hi), 0))
+		var inside = (hi.interior as AABB).grow(-0.1).has_point(hp)
 		if inside and not hi.get("inside", false):
 			_on_enter_house(hi)
 		hi["inside"] = inside
@@ -973,12 +1140,8 @@ func _any_body_in() -> bool:
 
 
 func _block_dy_for_house(hi: Dictionary) -> float:
-	var lot: String = hi.id
-	for l in L.LOTS:
-		if l[0] == lot:
-			var bl = _block(l[1])
-			return float(bl.get("dy", 0.0))
-	return 0.0
+	var bl = _block(str(hi.get("block", "")))
+	return float(bl.get("dy", 0.0))
 
 
 ## Once near: compare the terrain collision under the block's houses with
@@ -1430,7 +1593,7 @@ func sound(kind: String) -> void:
 # --- Status ---------------------------------------------------------------------------------
 
 func get_status() -> Dictionary:
-	var out = {"ready": state == "ready", "in_town": false, "houses": L.LOTS.size(), "enterable": houses_info.size(),
+	var out = {"ready": state == "ready", "in_town": false, "houses": L.LOTS.size(), "shops": L.BOXES.size(), "enterable": houses_info.size(),
 		"crystals_found": 0, "crystals_total": crystals.size(), "secrets_found": 0, "secrets_total": secrets.size(),
 		"gaps_flown": 0, "gaps_total": gaps.size(), "trial": {}, "racing": false, "nearest_hint": ""}
 	if ms.is_empty() or not is_instance_valid(drone) or not (drone.get("inventory") is Dictionary):

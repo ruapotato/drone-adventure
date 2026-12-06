@@ -2,7 +2,8 @@ extends Control
 ## Scrolling credits. Rolls on its own; up/down (stick, D-pad, arrows, mouse
 ## wheel) scrolls by hand, B / Esc / Back closes. Sources: ref.txt, LICENSE,
 ## addons/LICENSE + addons/README.md (portal system),
-## features/audio/music_director.gd (soundtrack).
+## features/audio/music_director.gd (soundtrack), features/town/osm
+## (OpenStreetMap data for Sutherlin, ODbL).
 
 const UiTheme = preload("res://features/frontend/ui_theme.gd")
 
@@ -148,6 +149,9 @@ static func credits_bbcode() -> String:
 	s += _src("Comic drone", "Sketchfab", "CC Attribution", "https://sketchfab.com/3d-models/comic-drone-f2489a3e66ee4aeb86b8d02568ffe750")
 	s += _src("Low polygon pine tree", "OpenGameArt", "CC0", "https://opengameart.org/content/low-polygon-pine-tree")
 	s += _src("UFO", "OpenGameArt", "CC0", "https://opengameart.org/content/ufo-2")
+	s += _h("Map data")
+	s += _item("Sutherlin's streets and buildings", "Map data © OpenStreetMap contributors")
+	s += "[font_size=19][color=#8f9aa5]Available under the Open Database License (ODbL)  ·  [url=https://www.openstreetmap.org/copyright]openstreetmap.org/copyright[/url][/color][/font_size]\n"
 	s += _h("Built with")
 	s += _src("Godot Engine", "Juan Linietsky, Ariel Manzur and contributors", "MIT License", "https://godotengine.org")
 	s += _src("Voxel Tools for Godot", "Marc Gilleron (Zylann) and contributors", "MIT License", "https://github.com/Zylann/godot_voxel")

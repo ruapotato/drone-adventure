@@ -751,7 +751,21 @@ func _route_network() -> void:
 		bridge_e = {"end": Vector2(de.east.x, de.east.z), "dir": ax, "y": de.east.y, "w0": PORTAL_W, "kind": "bridge"}
 	var street_ne = {}
 	var street_sw = {}
-	if not ms.is_empty():
+	var gates: Dictionary = ctx.get("town_gates", {})
+	if gates.has("north") and gates.has("south"):
+		# Sutherlin's real streets (features/town): Rochester Road starts where
+		# N State St leaves town to the north, the road to Roseburg where
+		# Umpqua St leaves it to the south. The town street ends there on the
+		# ground, so the anchor height is the ground's.
+		for k in ["north", "south"]:
+			var g = gates[k]
+			var e: Vector2 = g.end
+			var an = {"end": e, "dir": g.dir, "y": height_at(e.x, e.y), "w0": float(g.w0), "kind": "street", "gate": g.street}
+			if k == "north":
+				street_ne = an
+			else:
+				street_sw = an
+	elif not ms.is_empty():
 		var sl = MainStreet.street_line(ms)
 		var ax = Vector2(sl.b.x - sl.a.x, sl.b.z - sl.a.z).normalized()
 		var w0 = float(sl.half_width) * 2.0
@@ -763,14 +777,14 @@ func _route_network() -> void:
 			a["approach"] = a.end + a.dir * ln
 			_clear_line(a.end + a.dir * 4.0, a.approach)
 
-	# --- County road (paved): Main Street -> west bank -> covered bridge ---------
+	# --- County road (paved): Sutherlin -> west bank -> covered bridge ---------
 	if not street_ne.is_empty() and not bridge_w.is_empty():
 		_add_route("county_west", "Rochester Road", "paved", street_ne, bridge_w, [], "Sutherlin")
 	# Bridge east end -> farm -> east to the vineyard / lookout country.
 	var east_end = ctx.get("east_end", Vector2(330, 150))
 	if not bridge_e.is_empty():
 		_add_route("county_east", "Rochester Road", "paved", bridge_e, {"end": east_end}, ctx.get("east_via", []), "")
-	# Main Street SW -> south along the west bank, toward Roseburg.
+	# Sutherlin -> south along the west bank, toward Roseburg.
 	if not street_sw.is_empty():
 		_add_route("south_road", "Rochester Road", "paved", street_sw, {"end": ctx.get("south_end", Vector2(-150, 500))},
 			ctx.get("south_via", []), "Roseburg")

@@ -277,6 +277,8 @@ const CRYSTAL_TOYS := {"a4/pool": ["kiddie_pool", 15, "Floating in the kiddie po
 ## ctx: {"paint", "props", "ground" (town Vector3 -> town y), "xb" (group
 ## builder XB, town frame shifted by the group's y), "group_y", "out" (spec
 ## dict: gaps, crystals, people), "house_xf" (town frame), "garage_xf"}.
+## The lot (and h) are in the lot's own frame (town_layout.gd: u' along the
+## street, v' back from the sidewalk); h.lx takes it into the town frame.
 static func lot_yard(ctx: Dictionary, h: Dictionary, lot: Array) -> void:
 	var rng = RandomNumberGenerator.new()
 	rng.seed = int(h.rng_seed) + 991
@@ -291,22 +293,27 @@ static func lot_yard(ctx: Dictionary, h: Dictionary, lot: Array) -> void:
 	var paint = ctx.paint
 	var props: Dictionary = ctx.props
 	var ground: Callable = ctx.ground
-	var T = func(u: float, v: float) -> Vector3: return Vector3(u, 0, -v)
-	var lot_rot = L.facing_angle(facing)
+	var lx: Transform3D = h.get("lx", Transform3D.IDENTITY)
+	var T = func(u: float, v: float) -> Vector3: return lx * Vector3(u, 0, -v)
+	var lot_rot = L.facing_angle(facing) + float(h.get("la", 0.0))
 	var g: Dictionary = h.garage
+	var has_garage = g.kind != "none"
 	# --- Driveway and front walk -------------------------------------------------------
 	var dw = 5.4 if g.kind == "garage2" else 3.0
 	var dr_v0 = front_v
 	var dr_v1 = float(g.v) - sgn * float(g.d) * 0.5
-	var dmid = T.call(float(g.u), (dr_v0 + dr_v1) * 0.5)
-	paint.rect(Transform3D(Basis(Vector3.UP, lot_rot), dmid), Vector2(dw * 0.5, absf(dr_v1 - dr_v0) * 0.5 + 0.1), CONCRETE, 0.045)
-	var porch: Vector3 = ctx.porch_town
-	var walk_u = porch.x
-	var pv = -porch.z
+	if has_garage:
+		var dmid = T.call(float(g.u), (dr_v0 + dr_v1) * 0.5)
+		paint.rect(Transform3D(Basis(Vector3.UP, lot_rot), dmid), Vector2(dw * 0.5, absf(dr_v1 - dr_v0) * 0.5 + 0.1), CONCRETE, 0.045)
+	var porch_l: Vector3 = lx.affine_inverse() * (ctx.porch_town as Vector3)
+	var walk_u = porch_l.x
+	var pv = -porch_l.z
 	paint.rect(Transform3D(Basis(Vector3.UP, lot_rot), T.call(walk_u, (front_v + pv) * 0.5)), Vector2(0.6, absf(pv - front_v) * 0.5), CONCRETE, 0.05)
 	# --- Mailbox at the curb beside the driveway ------------------------------------------
 	var mb_u = float(g.u) + (dw * 0.5 + 0.8) * (1.0 if float(g.u) < walk_u else -1.0)
-	var mb = T.call(mb_u, front_v - sgn * (L.WALK + 0.35))
+	if not has_garage:
+		mb_u = walk_u + 1.6
+	var mb = T.call(mb_u, front_v - sgn * (float(h.get("walk", L.WALK)) + 0.35))
 	mb.y = ground.call(mb)
 	props.mailbox.append(Transform3D(Basis(Vector3.UP, lot_rot), mb))
 	props.col.append([Transform3D(Basis(Vector3.UP, lot_rot), mb + Vector3(0, 0.65, 0)), Vector3(0.26, 1.3, 0.56)])
@@ -350,7 +357,7 @@ static func lot_yard(ctx: Dictionary, h: Dictionary, lot: Array) -> void:
 		p.y = ground.call(p) - 0.1
 		tree(props, "tree_fir" if rng.randf() < 0.35 else "tree_shade", p, rng)
 	# --- Car in the driveway --------------------------------------------------------------
-	if rng.randf() < 0.65 and str(h.enter) != "garage":
+	if rng.randf() < 0.65 and str(h.enter) != "garage" and has_garage and float(h.get("setback", 7.0)) > 6.4:
 		var cv = front_v + sgn * 3.2
 		var cp = T.call(float(g.u), cv)
 		cp.y = ground.call(cp)
@@ -516,7 +523,7 @@ static func _garden(x) -> void:
 ## A basketball hoop on the garage's front gable, over the driveway.
 static func _hoop(ctx: Dictionary, h: Dictionary, lot: Array) -> void:
 	var g: Dictionary = h.garage
-	if g.kind == "carport":
+	if g.kind == "carport" or g.kind == "none":
 		return
 	var gxf: Transform3D = ctx.garage_xf
 	var x = XB.new(ctx.xb.b, Transform3D(gxf.basis, gxf.origin - Vector3(0, ctx.group_y, 0)))
@@ -545,37 +552,52 @@ static func _hoop(ctx: Dictionary, h: Dictionary, lot: Array) -> void:
 
 ## Street furniture along the town streets (town frame). ctx: {"props",
 ## "xb" (street builder XB, town frame), "ground", "labels" (array)}.
+## Streets are the real ones (any direction): streetlights alternate sides
+## every STREETLIGHT_SPACING m, clear of junctions; each junction has a
+## corner post with the street-name blades and a stop sign on every
+## approach that ends there.
 static func streets(ctx: Dictionary) -> void:
 	var props: Dictionary = ctx.props
 	var ground: Callable = ctx.ground
 	var x = ctx.xb
 	x.collide_default = true
 	var T = func(u: float, v: float) -> Vector3: return Vector3(u, 0, -v)
-	var off = L.STREET_HW + L.WALK + 0.35
 	var crossings = []
 	for st in L.STOPS:
 		crossings.append(Vector2(st[0], st[1]))
-	crossings.append(Vector2(L.CALAPOOYA_U, 0.0))
+	for s in L.STREETS:
+		if s.a.get("main", false):
+			crossings.append(Vector2(s.pts[0][0], s.pts[0][1]))
+	var by_id = {}
+	for s in L.STREETS:
+		by_id[s.id] = s
 	var k = 0
 	for s in L.STREETS:
+		var off = float(s.hw) + float(s.walk) + 0.35
+		if s.class in ["primary", "secondary"] and float(s.walk) > 2.2:
+			off = float(s.hw) + float(s.walk) - 0.6       # downtown: lamps at the curb side of the wide sidewalk
 		var pts: Array = s.pts
+		var acc = 0.0
+		var next_at = 10.0
 		for i in pts.size() - 1:
 			var a = Vector2(pts[i][0], pts[i][1])
 			var b = Vector2(pts[i + 1][0], pts[i + 1][1])
 			var d = b - a
 			var len = d.length()
-			if len < 10.0:
+			if len < 0.01:
 				continue
 			var dir = d / len
 			var nm = Vector2(-dir.y, dir.x)
-			var t = 10.0
-			while t < len - 6.0:
-				var q = a + dir * t
+			while next_at <= acc + len:
+				var q = a + dir * (next_at - acc)
 				var near_x = false
 				for c in crossings:
-					if q.distance_to(c) < 9.0:
+					if q.distance_to(c) < 11.0:
 						near_x = true
-				if not near_x and L.in_town_local(q):
+				if near_x:
+					next_at += 3.0
+					continue
+				if L.in_town_local(q):
 					var side = 1.0 if k % 2 == 0 else -1.0
 					var p2 = q + nm * side * off
 					var p = T.call(p2.x, p2.y)
@@ -584,72 +606,124 @@ static func streets(ctx: Dictionary) -> void:
 					props.streetlight.append(Transform3D(Basis(Vector3.UP, atan2(arm.x, arm.z)), p))
 					props.col.append([Transform3D(Basis(), p + Vector3(0, 3.8, 0)), Vector3(0.2, 7.6, 0.2)])
 					k += 1
-				t += STREETLIGHT_SPACING
+				next_at += STREETLIGHT_SPACING
+			acc += len
 	# Intersections: street-name blades and stop signs.
-	var names = {}
-	for s in L.STREETS:
-		names[s.id] = s.name
 	for st in L.STOPS:
 		var c = Vector2(st[0], st[1])
-		var ns = []
-		for s in L.STREETS:
-			var pts: Array = s.pts
-			for i in pts.size() - 1:
-				var a = Vector2(pts[i][0], pts[i][1])
-				var b = Vector2(pts[i + 1][0], pts[i + 1][1])
-				if Geometry2D.get_closest_point_to_segment(c, a, b).distance_to(c) < 0.5 and not s.name in ns:
-					ns.append(s.name)
-		# Corner post (the north-east-ish corner, behind the sidewalk).
-		var cp = c + Vector2(1, 1).normalized() * (off + 0.8) * 1.414 * 0.75
+		var through = _street_at(c, by_id, st[2])
+		var t_dir = Vector2.RIGHT
+		var t_edge = L.EDGE
+		if not through.is_empty():
+			t_dir = _dir_at(through, c)
+			t_edge = float(through.hw) + float(through.walk)
+		# Corner post: behind the sidewalk on the corner between the through
+		# street and the first approach that stops.
+		var a_dir = Vector2(-t_dir.y, t_dir.x)
+		var a_edge = L.EDGE
+		if not st[2].is_empty() and by_id.has(st[2][0]):
+			var ap = by_id[st[2][0]]
+			a_dir = _away(ap, c)
+			a_edge = float(ap.hw) + float(ap.walk)
+		var cp = c + t_dir * (a_edge + 0.4) + a_dir * (t_edge + 0.4)
 		var p = T.call(cp.x, cp.y)
 		p.y = ground.call(p)
-		_name_post(x, ctx, p, ns)
+		var blades = []
+		for n in st[3]:
+			var sd = t_dir
+			for sid in st[2]:
+				if by_id.has(sid) and by_id[sid].name == n:
+					sd = _away(by_id[sid], c)
+			blades.append([n, sd])
+		_name_post(x, ctx, p, blades)
 		# Stop signs for the approaches that stop: on the right of the approach.
 		for sid in st[2]:
-			var s = null
-			for ss in L.STREETS:
-				if ss.id == sid:
-					s = ss
-			if s == null:
+			if not by_id.has(sid):
 				continue
-			var pts: Array = s.pts
-			var a = Vector2(pts[0][0], pts[0][1])
-			var b = Vector2(pts[pts.size() - 1][0], pts[pts.size() - 1][1])
-			var far = a if a.distance_to(c) > b.distance_to(c) else b
-			var into = (c - far).normalized()               # direction of travel toward the crossing
-			var right = Vector2(-into.y, into.x)            # driver's right in (u, v) with v = -z... see below
-			# In the town frame (u, -v) a driver heading `into` has its right at (into.y, -into.x)... in (u, v): (into.y, -into.x)? use world:
+			var s = by_id[sid]
+			var into = -_away(s, c)                          # direction of travel toward the crossing
 			var fwd3 = Vector3(into.x, 0, -into.y)
 			var right3 = fwd3.cross(Vector3.UP)
-			var sp = Vector3(c.x, 0, -c.y) - fwd3 * (L.STREET_HW + L.WALK + 1.0) + right3 * (L.STREET_HW + L.WALK * 0.5)
+			var sp = Vector3(c.x, 0, -c.y) - fwd3 * (t_edge + 1.0) + right3 * (float(s.hw) + float(s.walk) * 0.5)
 			sp.y = ground.call(sp)
 			_stop_sign(x, ctx, sp, -fwd3)
-	# The corner where Calapooya St leaves Main Street.
-	var mp = T.call(L.CALAPOOYA_U - L.STREET_HW - L.WALK - 0.6, L.MAIN_CURB_V + 1.2)
-	mp.y = ground.call(mp)
-	_name_post(x, ctx, mp, ["Calapooya St", "Main St"])
-	var sp2 = T.call(L.CALAPOOYA_U - L.STREET_HW - 0.8, L.MAIN_CURB_V + 1.6)
-	sp2.y = ground.call(sp2)
-	_stop_sign(x, ctx, sp2, Vector3(0, 0, -1))
 	# Hydrants at a few corners.
+	var hk = 0
 	for st in L.STOPS:
-		var hp = Vector2(st[0], st[1]) + Vector2(-1, 1).normalized() * (off + 0.4) * 1.3
-		var p = T.call(hp.x, hp.y)
-		p.y = ground.call(p)
-		props.hydrant.append(Transform3D(Basis(), p))
+		hk += 1
+		if hk % 2 == 0:
+			continue
+		var c = Vector2(st[0], st[1])
+		var through = _street_at(c, by_id, st[2])
+		if through.is_empty():
+			continue
+		var t_dir = _dir_at(through, c)
+		var e = float(through.hw) + float(through.walk) * 0.5
+		var hp = c - t_dir * (L.EDGE + 2.0) + Vector2(-t_dir.y, t_dir.x) * e
+		var hp3 = T.call(hp.x, hp.y)
+		hp3.y = ground.call(hp3)
+		props.hydrant.append(Transform3D(Basis(), hp3))
 
 
-static func _name_post(x, ctx: Dictionary, p: Vector3, names: Array) -> void:
+## The street running through junction `c` (not one of the approaches).
+static func _street_at(c: Vector2, by_id: Dictionary, approaches: Array) -> Dictionary:
+	var best = {}
+	var bd = 1.5
+	for id in by_id:
+		if id in approaches:
+			continue
+		var s = by_id[id]
+		var pts: Array = s.pts
+		for i in pts.size() - 1:
+			var q = Geometry2D.get_closest_point_to_segment(c, Vector2(pts[i][0], pts[i][1]), Vector2(pts[i + 1][0], pts[i + 1][1]))
+			if q.distance_to(c) < bd:
+				bd = q.distance_to(c)
+				best = s
+	return best
+
+
+## Unit direction of a street at (near) point c.
+static func _dir_at(s: Dictionary, c: Vector2) -> Vector2:
+	var pts: Array = s.pts
+	var best = Vector2.RIGHT
+	var bd = INF
+	for i in pts.size() - 1:
+		var a = Vector2(pts[i][0], pts[i][1])
+		var b = Vector2(pts[i + 1][0], pts[i + 1][1])
+		var q = Geometry2D.get_closest_point_to_segment(c, a, b)
+		if q.distance_to(c) < bd and a.distance_to(b) > 0.01:
+			bd = q.distance_to(c)
+			best = (b - a).normalized()
+	return best
+
+
+## Unit direction from junction c along street s, away from the junction (s ends there).
+static func _away(s: Dictionary, c: Vector2) -> Vector2:
+	var pts: Array = s.pts
+	var a = Vector2(pts[0][0], pts[0][1])
+	var b = Vector2(pts[pts.size() - 1][0], pts[pts.size() - 1][1])
+	var at_a = a.distance_to(c) < b.distance_to(c)
+	var e = a if at_a else b
+	var n = pts.size()
+	for k in range(1, n):
+		var q = Vector2(pts[k][0], pts[k][1]) if at_a else Vector2(pts[n - 1 - k][0], pts[n - 1 - k][1])
+		if q.distance_to(e) > 4.0 or k == n - 1:
+			return (q - e).normalized()
+	return Vector2.RIGHT
+
+
+## A corner post with up to two street-name blades: [[name, street direction (u, v)]...].
+static func _name_post(x, ctx: Dictionary, p: Vector3, blades: Array) -> void:
 	x.cube(p.x - 0.04, p.x + 0.04, p.y - 0.2, p.y + 3.1, p.z - 0.04, p.z + 0.04, STEEL, true)
-	for i in mini(names.size(), 2):
+	for i in mini(blades.size(), 2):
 		var y = p.y + 2.75 + i * 0.22
-		var along_u = names[i].ends_with("Ave") or names[i] == "Main St"
-		var size = Vector3(1.0, 0.16, 0.03) if along_u else Vector3(0.03, 0.16, 1.0)
-		x.box(size, Vector3(p.x, y, p.z), SIGN_G, Vector3.ZERO, false)
+		var d: Vector2 = blades[i][1]
+		var yaw_b = atan2(d.y, d.x)          # blade's long side along the street
+		x.box(Vector3(1.0, 0.16, 0.03), Vector3(p.x, y, p.z), SIGN_G, Vector3(0, rad_to_deg(yaw_b), 0), false)
 		for flip in [0.0, PI]:
-			var rot = (0.0 if along_u else PI * 0.5) + flip
+			var rot = yaw_b + flip
 			var n = Basis(Vector3.UP, rot) * Vector3(0, 0, 0.02)
-			ctx.labels.append({"text": names[i].to_upper(), "pos": Vector3(p.x, y, p.z) + n, "rot": rot, "pixel": 0.0026, "range": 30.0})
+			ctx.labels.append({"text": str(blades[i][0]).to_upper(), "pos": Vector3(p.x, y, p.z) + n, "rot": rot, "pixel": 0.0026, "range": 30.0})
 
 
 static func _stop_sign(x, ctx: Dictionary, p: Vector3, face: Vector3) -> void:

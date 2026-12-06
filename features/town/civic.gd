@@ -12,7 +12,8 @@ extends RefCounted
 ##             poles, outfield fence, light towers, scoreboard
 ##   shelter()  a picnic shelter with tables and a grill
 ##   fire_station()  one open bay with an engine, a hose tower
-## Each returns {"gaps", "crystals", "openings", "probe", "lights", "people"}
+## Each returns {"gaps", "crystals", "openings", "probe" ([frame, local AABB]),
+## "lights", "people"}
 ## in the parent (town-frame) coordinates of the xb passed in. Painted ground
 ## (infield dirt, mulch, lines) goes through `paint` (town_paint.gd).
 
@@ -248,7 +249,7 @@ static func gym(x, found: float) -> Dictionary:
 	out.openings.append([x.to_parent(Vector3(0, 1.3, d * 0.5)), x.base.basis * Vector3(0, 0, 1), 1.3, 1.2, "gym south doors"])
 	out.openings.append([x.to_parent(Vector3(0, 1.3, -d * 0.5)), x.base.basis * Vector3(0, 0, -1), 1.3, 1.2, "gym north doors"])
 	out.openings.append([x.to_parent(Vector3(-w * 0.5, 1.2, 3.8)), x.base.basis * Vector3(-1, 0, 0), 0.7, 1.1, "gym side door"])
-	out.probe.append(AABB(x.to_parent(Vector3(-w * 0.5, 0, -d * 0.5)), Vector3.ZERO).expand(x.to_parent(Vector3(w * 0.5, ridge, d * 0.5))))
+	out.probe.append([x.base, AABB(Vector3(-w * 0.5, 0, -d * 0.5), Vector3.ZERO).expand(Vector3(w * 0.5, ridge, d * 0.5))])
 	out.lights.append([x.to_parent(Vector3(0, eave - 1.2, 0)), Color(1.0, 0.95, 0.85), 16.0, 0.9])
 	return out
 
@@ -420,8 +421,8 @@ static func church(x, found: float) -> Dictionary:
 	out.openings.append([x.to_parent(Vector3(0, 1.3, tz1)), x.base.basis * Vector3(0, 0, 1), 0.85, 1.25, "church doors"])
 	out.openings.append([x.to_parent(Vector3(0, 1.3, nd * 0.5)), x.base.basis * Vector3(0, 0, 1), 0.85, 1.25, "nave door"])
 	out.openings.append([x.to_parent(Vector3(0, (belfry0 + belfry1) * 0.5, tc)), x.base.basis * Vector3(0, 1, 0), tw - 0.35, tw - 0.35, "tower shaft"])
-	out.probe.append(AABB(x.to_parent(Vector3(-nw * 0.5, 0, -nd * 0.5)), Vector3.ZERO).expand(x.to_parent(Vector3(nw * 0.5, ridge, nd * 0.5))))
-	out.probe.append(AABB(x.to_parent(Vector3(-tw, 0, tz0)), Vector3.ZERO).expand(x.to_parent(Vector3(tw, belfry0, tz1))))
+	out.probe.append([x.base, AABB(Vector3(-nw * 0.5, 0, -nd * 0.5), Vector3.ZERO).expand(Vector3(nw * 0.5, ridge, nd * 0.5))])
+	out.probe.append([x.base, AABB(Vector3(-tw, 0, tz0), Vector3.ZERO).expand(Vector3(tw, belfry0, tz1))])
 	out.people.append({"pos": x.to_parent(Vector3(2.2, 0.1, tz1 + 2.0)), "preset": "townsfolk", "seed": 41})
 	return out
 
@@ -653,6 +654,6 @@ static func fire_station(x, found: float) -> Dictionary:
 	out.crystals.append(["hose_tower", x.to_parent(Vector3(hx + 0.6, 6.2, hz + 0.6)), 25, 0.33, "Hanging in the hose tower."])
 	out.openings.append([x.to_parent(Vector3(0, 2.0, d * 0.5)), x.base.basis * Vector3(0, 0, 1), 3.0, 1.9, "fire bay"])
 	out.openings.append([x.to_parent(Vector3(hx, top - 0.5, hz)), x.base.basis * Vector3(0, 1, 0), 0.9, 0.9, "hose tower top"])
-	out.probe.append(AABB(x.to_parent(Vector3(-w * 0.5, 0, -d * 0.5)), Vector3.ZERO).expand(x.to_parent(Vector3(w * 0.5, eave, d * 0.5))))
+	out.probe.append([x.base, AABB(Vector3(-w * 0.5, 0, -d * 0.5), Vector3.ZERO).expand(Vector3(w * 0.5, eave, d * 0.5))])
 	out.people.append({"pos": x.to_parent(Vector3(4.5, 0.08, d * 0.5 + 1.4)), "preset": "courier", "seed": 12})
 	return out

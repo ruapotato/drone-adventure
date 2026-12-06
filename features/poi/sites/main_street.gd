@@ -1,6 +1,8 @@
 extends RefCounted
 ## Sutherlin Main Street: a few false-front storefronts along one street on
-## the valley floor, a water tower, a grain elevator and a gas station.
+## the valley floor, a water tower, a grain elevator and a gas station. It
+## stands on real Central Avenue's downtown block (State St to Umpqua St;
+## features/town lays the rest of the real town around it).
 ## Doors and windows are open (no glass), so you can fly in the front door
 ## of a shop and out of its back window.
 ##
@@ -11,9 +13,10 @@ const U = preload("res://features/poi/sites/site_util.gd")
 const Kit = preload("res://features/poi/poi_kit.gd")
 const Breakable = preload("res://features/wanted/breakable.gd")
 const Props = preload("res://features/roads/road_props.gd")
+const OSM = preload("res://features/town/osm/sutherlin_osm.gd")
 
 const TITLE := "Sutherlin"
-const BLURB := "Main Street and the little town behind it: open garages, a ballpark, a steeple."
+const BLURB := "Central Avenue and the real streets around it: open garages, a ballpark, a steeple."
 const BUILD_RANGE := 420.0
 const FAR_RANGE := 1500.0
 const DISCOVER_RADIUS := 45.0
@@ -64,8 +67,10 @@ const SHOPS := [
 const MERC := 5          # index of the walk-through shop
 ## Town streets (features/town) leaving the north side: local x of their
 ## centrelines and their asphalt half width. The north sidewalk is cut and
-## paved across each one, with a crosswalk over Main Street beside it.
-const SIDE_STREETS := [15.75]
+## paved across each one, with a crosswalk over Main Street beside it. (The
+## real Central Ave block has none: State St and Umpqua St cross just past
+## either end, where Central Ave carries on as a town street.)
+const SIDE_STREETS := []
 const SIDE_HW := 3.5
 const TOWER := Vector3(24.0, 0.0, 17.0)
 const ELEV_C := Vector3(27.0, 0.0, -22.0)
@@ -80,39 +85,23 @@ static func street_line(site: Dictionary) -> Dictionary:
 	return {"a": o - ax * HALF.x, "b": o + ax * HALF.x, "half_width": 5.0}
 
 
-static func find_site(xz: Vector2, mgr) -> Dictionary:
-	var best = {}
-	var best_score = INF
-	for r in [0.0, 12.0, 24.0, 36.0]:
-		for k in (1 if r == 0.0 else 8):
-			var c = xz + Vector2.from_angle(k * TAU / 8.0) * r
-			if not U.clear_of(c, HALF.length() * 0.7, mgr.KEEP_OUT):
-				continue
-			for yi in 8:
-				var yaw = yi * PI / 8.0
-				var st = U.rect_stats(c, yaw, HALF, 6)
-				var wd = U.TQ.rect_water_distance(c, HALF + Vector2(6, 6), yaw, 4)
-				var score = (st.max - st.min) + r * 0.02 + (100.0 if wd < 12.0 else 0.0)
-				if score < best_score:
-					best_score = score
-					best = {"c": c, "yaw": yaw, "st": st}
-	if best.is_empty():
-		return {}
-	var c: Vector2 = best.c
-	var yaw: float = best.yaw
-	var y = lerpf(best.st.median, best.st.max, 0.6) + 0.05
+## Sutherlin's real downtown (features/town/osm, OpenStreetMap): Main Street
+## is Central Avenue between State St and Umpqua St, where the real town was
+## laid on the valley floor (osm/sutherlin_osm.gd SITE). Deterministic: the
+## same site for the POI, the road planner and the town. `xz` / `mgr` are the
+## POI interface (unused: the real town decides).
+static func find_site(_xz: Vector2, _mgr) -> Dictionary:
+	var c = Vector2(float(OSM.SITE.x), float(OSM.SITE.z))
+	var yaw = float(OSM.SITE.yaw)
+	var st = U.rect_stats(c, yaw, HALF, 6)
+	var y = lerpf(st.median, st.max, 0.6) + 0.05
 	var origin = Vector3(c.x, y, c.y)
-	var edits = []
 	var clears = []
-	for i in 2:
-		var lx = -HALF.x + HALF.x * (2 * i + 1) / 2.0
-		var p = U.to_world(c, yaw, lx, 0.0)
-		edits.append(U.flatten_job(Vector3(p.x, y, p.y), Vector2(HALF.x / 2.0, HALF.y), yaw, 5.0, 0.05, 6))
 	for i in 3:
 		var lx = -HALF.x + HALF.x * (2 * i + 1) / 3.0
 		var p = U.to_world(c, yaw, lx, 0.0)
 		clears.append(U.clear_rect(Vector3(p.x, y, p.y), Vector2(HALF.x / 3.0 + 2.0, HALF.y + 2.0), yaw, 2.0))
-	return {"origin": origin, "yaw": yaw, "low": best.st.min - y, "marker": Vector3(0, 9, 0), "clear": clears}
+	return {"origin": origin, "yaw": yaw, "low": st.min - y, "marker": Vector3(0, 9, 0), "clear": clears}
 
 
 static func build_far(b, site: Dictionary):

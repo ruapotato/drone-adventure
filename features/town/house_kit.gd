@@ -13,7 +13,8 @@ extends RefCounted
 ## build() returns {"crystals": [[id, local pos, value, scale, note]],
 ## "secret": local pos or null, "gaps": [gap dicts, local], "probe": AABB,
 ## "openings": [[centre, normal, half w, half h, name]] (for clearance tests),
-## "porch": local pos for a townsperson, "interior": AABB}.
+## "porch": local pos for a townsperson, "interior": AABB, "interior_local":
+## the same box in the house's own frame (houses stand at any angle)}.
 
 const XB = preload("res://features/town/xb.gd")
 const Kit = preload("res://features/poi/poi_kit.gd")
@@ -459,6 +460,8 @@ static func _garage(x, h: Dictionary, st: Dictionary, found: float, gl: Vector3,
 	var gw: float = g.w
 	var gd: float = g.d
 	var kind: String = g.kind
+	if kind == "none":
+		return      # no room on the real lot (the driveway is just paint)
 	var gx = x.at(Transform3D(Basis(), gl))
 	gx.collide_default = false
 	var open = str(h.enter) == "garage"
@@ -708,6 +711,7 @@ static func _int_ranch(x, h: Dictionary, st: Dictionary, out: Dictionary, mode: 
 		out.openings.append([x.to_parent(Vector3(slide_x + 0.6, 1.0, -d * 0.5)), x.base.basis * Vector3(0, 0, -1), 0.55, 1.0, "patio door"])
 	out.interior = AABB(x.to_parent(Vector3(-w * 0.5, 0, -d * 0.5)), Vector3.ZERO).expand(x.to_parent(Vector3(w * 0.5, eave, d * 0.5)))
 	out.probe = out.interior
+	out["interior_local"] = AABB(Vector3(-w * 0.5, 0, -d * 0.5), Vector3(w, eave, d))
 
 
 static func _int_bungalow(x, h: Dictionary, st: Dictionary, out: Dictionary) -> void:
@@ -760,6 +764,7 @@ static func _int_bungalow(x, h: Dictionary, st: Dictionary, out: Dictionary) -> 
 	out.secret_hint = "Biscuit hides the good stuff under the bed."
 	out.interior = AABB(x.to_parent(Vector3(-w * 0.5, 0, -d * 0.5)), Vector3.ZERO).expand(x.to_parent(Vector3(w * 0.5, eave, d * 0.5)))
 	out.probe = out.interior
+	out["interior_local"] = AABB(Vector3(-w * 0.5, 0, -d * 0.5), Vector3(w, eave, d))
 
 
 static func _int_farm(x, h: Dictionary, st: Dictionary, out: Dictionary) -> void:
@@ -837,3 +842,4 @@ static func _int_farm(x, h: Dictionary, st: Dictionary, out: Dictionary) -> void
 	x.cube(w * 0.15 - 0.3, w * 0.15 + 0.8, 5.6, 5.75, -2.4, -1.5, WOOD_D, true)
 	out.interior = AABB(x.to_parent(Vector3(-w * 0.5, 0, -d * 0.5)), Vector3.ZERO).expand(x.to_parent(Vector3(w * 0.5, eave + 2.5, d * 0.5)))
 	out.probe = out.interior
+	out["interior_local"] = AABB(Vector3(-w * 0.5, 0, -d * 0.5), Vector3(w, eave + 2.5, d))

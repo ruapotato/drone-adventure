@@ -1,137 +1,48 @@
 extends RefCounted
-## Sutherlin's town plan, as plain deterministic data: the residential
-## streets (handed to features/roads, which plans, meshes and collides them
-## with the rest of the network), the blocks and their lots, the houses and
-## their yards, the civic buildings, the parks, and every footprint other
-## features must avoid.
+## Sutherlin's town plan, as plain deterministic data: the real town's
+## streets (OpenStreetMap, features/town/osm: handed to features/roads, which
+## plans, meshes and collides them with the rest of the network), the houses
+## on their real lots, the shops and offices, the civic buildings, and every
+## footprint other features must avoid.
 ##
 ## Everything is laid out in Sutherlin Main Street's own frame (the POI site,
 ## features/poi/sites/main_street.gd): u runs along Main Street (its local
-## +x), v runs away from the river (its local -z), the street surface is
-## y = 0. Main Street's north row of shops backs onto the town; the river
-## bends around Main Street's south side and the town's east side, so the
-## town grows north-west of Main Street, between Rochester Road (east), the
-## road to Roseburg (south-west) and the rising ground toward the Coast Range.
+## +x, real Central Avenue toward the east), v runs north (its local -z), the
+## street surface is y = 0. The real town is kept 1:1; osm_convert.py turned
+## it to fit the game's west-bank valley floor (osm/sutherlin_osm.gd SITE),
+## Main Street is Central Ave between State St and Umpqua St, Rochester Road
+## comes in from the covered bridge at the north end of N State St, and the
+## road to Roseburg leaves from the south end of Umpqua St.
 ##
-## Static functions only (worker-thread safe). Main Street's site comes from
-## its own find_site(), which is deterministic, so the layout is the same
-## for the road planner, the town and the tests.
+## Lots have their own frame (the old town's, rotated onto the real lot): u'
+## along the street, v' back from the back of the sidewalk, the house facing
+## the street ("s"). house_plan() works in that frame, exactly as before;
+## "lx" (Transform3D) takes lot-frame points (u', y, -v') into the town frame.
+##
+## Static functions only (worker-thread safe).
 
 const TQ = preload("res://features/terrain/terrain_query.gd")
 const MainStreet = preload("res://features/poi/sites/main_street.gd")
+const OSM = preload("res://features/town/osm/sutherlin_osm.gd")
 
-const VERSION := 1
+const VERSION := 2
 
 # --- Streets ------------------------------------------------------------------
 const STREET_HW := 3.5          # residential asphalt half width (7 m)
 const WALK := 1.7               # curb + sidewalk beyond the asphalt edge
 const EDGE := STREET_HW + WALK  # street centre to the back of the sidewalk
-const MAIN_CURB_V := 7.5        # Main Street's sidewalk back edge (north side)
-const CALAPOOYA_U := 15.75      # the side street leaving Main Street (between theater and elevator)
-
-## Street centrelines in (u, v). a / b: what each end joins.
-##   {"main": true}          the end meets Main Street's north curb (fixed height)
-##   {"join": id}            the end lies on another street's centreline (T / + junction)
-##   {"join": id, "net": true} the end is projected onto a network road
-##                           (county_west = Rochester Road, south_road = the road to Roseburg)
-const STREETS := [
-	{"id": "t_calapooya", "name": "Calapooya St", "pts": [[CALAPOOYA_U, MAIN_CURB_V], [CALAPOOYA_U, 238.0]], "a": {"main": true}},
-	{"id": "t_state", "name": "State St", "pts": [[-78.0, 171.5], [-78.0, 22.0], [-77.0, 6.0]],
-		"b": {"join": "south_road", "net": true}},
-	{"id": "t_everett_w", "name": "Everett Ave", "pts": [[-78.0, 48.0], [CALAPOOYA_U, 48.0]],
-		"a": {"join": "t_state"}, "b": {"join": "t_calapooya"}},
-	{"id": "t_everett_e", "name": "Everett Ave", "pts": [[CALAPOOYA_U, 48.0], [56.0, 48.0]],
-		"a": {"join": "t_calapooya"}, "b": {"join": "county_west", "net": true}},
-	{"id": "t_oak_w", "name": "Oak Ave", "pts": [[-78.0, 108.0], [CALAPOOYA_U, 108.0]],
-		"a": {"join": "t_state"}, "b": {"join": "t_calapooya"}},
-	{"id": "t_oak_e", "name": "Oak Ave", "pts": [[CALAPOOYA_U, 108.0], [60.0, 108.0]],
-		"a": {"join": "t_calapooya"}, "b": {"join": "county_west", "net": true}},
-	{"id": "t_hastings", "name": "Hastings Ave", "pts": [[-78.0, 168.0], [CALAPOOYA_U, 168.0]],
-		"a": {"join": "t_state"}, "b": {"join": "t_calapooya"}},
-	{"id": "t_umpqua_s", "name": "Umpqua St", "pts": [[-31.0, 48.0], [-31.0, 108.0]],
-		"a": {"join": "t_everett_w"}, "b": {"join": "t_oak_w"}},
-	{"id": "t_umpqua_n", "name": "Umpqua St", "pts": [[-31.0, 108.0], [-31.0, 168.0]],
-		"a": {"join": "t_oak_w"}, "b": {"join": "t_hastings"}},
-]
-
-## Intersections that get stop signs (u, v, [approach street ids that stop]).
-const STOPS := [
-	[CALAPOOYA_U, 48.0, ["t_everett_w", "t_everett_e"]],
-	[CALAPOOYA_U, 108.0, ["t_oak_w", "t_oak_e"]],
-	[CALAPOOYA_U, 168.0, ["t_hastings"]],
-	[-31.0, 48.0, ["t_umpqua_s"]],
-	[-31.0, 108.0, ["t_umpqua_s", "t_umpqua_n"]],
-	[-31.0, 168.0, ["t_umpqua_n"]],
-	[-78.0, 48.0, ["t_everett_w"]],
-	[-78.0, 108.0, ["t_oak_w"]],
-	[-78.0, 168.0, ["t_hastings"]],
-]
-
-# --- Blocks (between the backs of the sidewalks) ---------------------------------
-## [id, u0, u1, v0, v1]
-const BLOCKS := [
-	["A", -72.8, -36.2, 53.2, 102.8],
-	["B", -25.8, 10.55, 53.2, 102.8],
-	["C", 20.95, 52.0, 53.2, 102.8],
-	["D", -72.8, -36.2, 113.2, 162.8],
-	["E", -25.8, 10.55, 113.2, 162.8],
-	["F", 20.95, 64.0, 113.2, 166.0],      # Sutherlin Elementary
-	["G", -72.8, 10.55, 173.2, 199.0],
-	["H", 20.95, 92.0, 171.0, 248.0],      # Central Park + Little League field
-	["S1", -72.8, -47.6, 12.0, 42.8],      # south of Everett, west of Main Street
-	["S2", -30.0, -11.0, 27.6, 42.8],      # fire station (behind Main Street)
-	["S3", 33.0, 52.0, 28.0, 42.8],        # behind the grain elevator
-]
-
-# --- Houses ----------------------------------------------------------------------
-## Kits: "ranch" (single storey, long, low hip/gable roof, attached garage),
-## "farm" (older two-storey farmhouse, steep gable, wraparound porch),
-## "bungalow" (craftsman bungalow, low gable to the street, deep porch),
-## "cape" (a storey and a half, dormers). Lots: [id, block, u0, u1, v0, v1,
-## facing ("s" = street at v0, "n" = at v1), kit, seed, enter ("" or an
-## interior id)].
-const LOTS := [
-	["a1", "A", -72.8, -54.5, 53.2, 78.0, "s", "ranch", 3, ""],
-	["a2", "A", -54.5, -36.2, 53.2, 78.0, "s", "bungalow", 7, "doggy"],
-	["a3", "A", -72.8, -54.5, 78.0, 102.8, "n", "farm", 11, ""],
-	["a4", "A", -54.5, -36.2, 78.0, 102.8, "n", "ranch", 14, ""],
-	["b1", "B", -25.8, -7.6, 53.2, 78.0, "s", "ranch", 21, "garage"],
-	["b2", "B", -7.6, 10.55, 53.2, 78.0, "s", "cape", 23, ""],
-	["b3", "B", -25.8, -7.6, 78.0, 102.8, "n", "bungalow", 25, ""],
-	["b4", "B", -7.6, 10.55, 78.0, 102.8, "n", "ranch", 28, ""],
-	["c1", "C", 20.95, 36.5, 53.2, 78.0, "s", "bungalow", 31, ""],
-	["c2", "C", 36.5, 52.0, 53.2, 78.0, "s", "cape", 34, ""],
-	["c3", "C", 20.95, 36.5, 78.0, 102.8, "n", "ranch", 37, "window"],
-	["c4", "C", 36.5, 52.0, 78.0, 102.8, "n", "bungalow", 39, ""],
-	["d1", "D", -72.8, -54.5, 113.2, 138.0, "s", "cape", 41, ""],
-	["d2", "D", -54.5, -36.2, 113.2, 138.0, "s", "farm", 43, "farm"],
-	["d3", "D", -72.8, -54.5, 138.0, 162.8, "n", "ranch", 45, ""],
-	["d4", "D", -54.5, -36.2, 138.0, 162.8, "n", "bungalow", 47, ""],
-	["e1", "E", -25.8, -8.6, 113.2, 138.0, "s", "ranch", 51, ""],
-	["e2", "E", -25.8, -8.6, 138.0, 162.8, "n", "cape", 53, ""],
-	["e3", "E", -8.6, 10.55, 143.0, 162.8, "n", "bungalow", 55, ""],
-	["g1", "G", -72.8, -52.0, 173.2, 199.0, "s", "farm", 61, ""],
-	["g2", "G", -52.0, -31.2, 173.2, 199.0, "s", "ranch", 63, ""],
-	["g3", "G", -31.2, -10.4, 173.2, 199.0, "s", "bungalow", 65, ""],
-	["g4", "G", -10.4, 10.55, 173.2, 199.0, "s", "ranch", 67, ""],
-	["s1", "S1", -72.8, -60.2, 12.0, 42.8, "n", "bungalow", 71, ""],
-	["s2", "S1", -60.2, -47.6, 12.0, 42.8, "n", "cape", 73, ""],
-	["s3", "S3", 33.0, 52.0, 28.0, 42.8, "n", "ranch", 77, ""],
-]
+const STREETS := OSM.STREETS    # [{"id", "name", "pts": [[u, v]...], "a", "b", "hw", "walk", "class"}]
+const STOPS := OSM.STOPS        # [u, v, [approach ids that stop], [corner names]]
+const GATES := OSM.GATES
+const LOTS := OSM.LOTS
+const BOXES := OSM.BOXES
+const CIVIC := OSM.CIVIC
+const TILE := 80.0
 
 ## Mailbox names (some townsfolk the player knows from the quests live here).
 const NAMES := ["MILLER", "OKAFOR", "PELL", "HANSEN", "NGUYEN", "BAKER", "RAMIREZ", "COLE", "JOHNSON",
 	"PRATT", "LARSEN", "KIM", "DAVIS", "THOMPSON", "REYES", "WALSH", "OLSEN", "BROOKS", "HAYES",
 	"PARKER", "WEBB", "FOSTER", "GRAY", "HUNT", "LANE", "MASON"]
-
-# --- Civic sites (local centre, rotation, size) --------------------------------------
-const CHURCH := {"u": 1.0, "v": 131.0, "a": 0.0}        # nave centre; faces Oak Ave (south), steeple at the front
-const SCHOOL := {"u": 42.5, "v": 124.0}                  # classroom wing (block F), faces Oak Ave
-const GYM := {"u": 51.5, "v": 149.0}
-const PLAYGROUND := {"u": 30.0, "v": 149.5}
-const SHELTER := {"u": 46.0, "v": 240.0}
-const PARK := {"home": [27.5, 177.5]}                    # home plate; foul lines along +u and +v
-const FIRE := {"u": -20.5, "v": 35.0}                    # faces Everett Ave (north)
 
 
 # =====================================================================================
@@ -177,6 +88,27 @@ static func facing_angle(facing: String) -> float:
 	return 0.0
 
 
+## A lot's frame -> town frame (lot-local points are (u', y, -v')).
+static func lot_xform(lot: Dictionary) -> Transform3D:
+	return Transform3D(Basis(Vector3.UP, float(lot.a)), Vector3(float(lot.x[0]), 0.0, -float(lot.x[1])))
+
+
+## Town-frame (u, v) of a lot-frame (u', v').
+static func lot_uv(lot: Dictionary, u: float, v: float) -> Vector2:
+	var p = lot_xform(lot) * Vector3(u, 0, -v)
+	return Vector2(p.x, -p.z)
+
+
+## The tile (block) a town-frame point falls in: "x_y" in TILE units.
+static func tile_id(uv: Vector2) -> String:
+	return "%d_%d" % [floori(uv.x / TILE), floori(uv.y / TILE)]
+
+
+static func tile_rect(id: String) -> Rect2:
+	var p = id.split("_")
+	return Rect2(float(p[0]) * TILE, float(p[1]) * TILE, TILE, TILE)
+
+
 # =====================================================================================
 # Streets for features/roads
 # =====================================================================================
@@ -194,7 +126,7 @@ static func road_specs(ms: Dictionary) -> Array:
 		for p in s.pts:
 			pts.append(w2(ms, p[0], p[1]))
 		var spec = {"id": s.id, "name": s.name, "pts": pts, "a": s.get("a", {}).duplicate(),
-			"b": s.get("b", {}).duplicate(), "hw": STREET_HW, "walk": WALK}
+			"b": s.get("b", {}).duplicate(), "hw": float(s.hw), "walk": float(s.walk)}
 		if spec.a.get("main", false):
 			spec["y_a"] = float(ms.origin.y)
 			var d = w2(ms, s.pts[1][0], s.pts[1][1]) - pts[0]
@@ -203,15 +135,44 @@ static func road_specs(ms: Dictionary) -> Array:
 	return out
 
 
-## Keep-out rectangles (road_planner "rects" format) for the town blocks: no
-## other road is routed through a block (the town's own streets are fixed).
+## Where the town's streets meet the county roads (road_planner anchors):
+## {"north": {"end": world xz, "dir": world xz (outward), "w0"}, "south": ...}.
+static func gates(ms: Dictionary) -> Dictionary:
+	var out = {}
+	if ms.is_empty():
+		return out
+	for k in GATES:
+		var g = GATES[k]
+		var hw = STREET_HW
+		for s in STREETS:
+			if s.id == g.street:
+				hw = float(s.hw)
+		var p = w2(ms, g.p[0], g.p[1])
+		var q = w2(ms, g.p[0] + g.dir[0], g.p[1] + g.dir[1])
+		out[k] = {"end": p, "dir": (q - p).normalized(), "w0": hw * 2.0, "street": g.street}
+	return out
+
+
+static func street(id: String) -> Dictionary:
+	for s in STREETS:
+		if s.id == id:
+			return s
+	return {}
+
+
+## Keep-out rectangles (road_planner "rects" format): every building and its
+## yard, so no other road is routed through town (the town's own streets are
+## fixed).
 static func keepouts(ms: Dictionary) -> Array:
 	var out = []
 	if ms.is_empty():
 		return out
-	for bl in BLOCKS:
-		var c = w2(ms, (bl[1] + bl[2]) * 0.5, (bl[3] + bl[4]) * 0.5)
-		out.append({"xz": c, "half": Vector2((bl[2] - bl[1]) * 0.5, (bl[4] - bl[3]) * 0.5), "yaw": float(ms.yaw), "id": "town_" + bl[0]})
+	for f in local_footprints():
+		out.append({"xz": w2(ms, f[1], f[2]), "half": Vector2(f[3], f[4]), "yaw": float(ms.yaw) + f[6], "id": "town_" + f[0]})
+	for lot in LOTS:
+		var c = lot_uv(lot, (float(lot.u0) + float(lot.u1)) * 0.5, (float(lot.v0) + float(lot.v1)) * 0.5)
+		out.append({"xz": w2(ms, c.x, c.y), "half": Vector2((float(lot.u1) - float(lot.u0)) * 0.5, (float(lot.v1) - float(lot.v0)) * 0.5),
+			"yaw": float(ms.yaw) + float(lot.a), "id": "town_yard_" + str(lot.id)})
 	return out
 
 
@@ -219,19 +180,51 @@ static func keepouts(ms: Dictionary) -> Array:
 # Lots, houses and footprints
 # =====================================================================================
 
-static func block(id: String) -> Array:
-	for bl in BLOCKS:
-		if bl[0] == id:
-			return bl
-	return []
+## House plan on a lot, in the LOT frame: {"lot", "block" (tile id), "kit",
+## "seed", "enter", "u", "v" (house centre), "a" (rotation, 0: facing the
+## street), "w", "d" (house body, incl. porch, excl. garage), "garage":
+## {"side": -1/+1, "w", "d", "kind", "u", "v"}, "drive", "facing" ("s"),
+## "yard": [u0, u1, v0, v1], "lx" (lot -> town Transform3D), "la" (the lot's
+## rotation in the town frame)}. Deterministic per seed. Lots from the old
+## town (no "w") are planned exactly as before; the rest from their OSM
+## footprint.
+static func house_plan(lot: Dictionary) -> Dictionary:
+	var h: Dictionary
+	if lot.has("w"):
+		h = _footprint_plan(lot)
+	else:
+		h = _old_plan([lot.id, "", float(lot.u0), float(lot.u1), float(lot.v0), float(lot.v1), "s", lot.kit, int(lot.seed), str(lot.enter)],
+			float(lot.get("walk", WALK)))
+	h["lx"] = lot_xform(lot)
+	h["la"] = float(lot.a)
+	h["block"] = tile_id(lot_uv(lot, h.u, h.v))
+	h["street"] = str(lot.get("street", ""))
+	return h
 
 
-## House plan on a lot (local town frame): {"lot", "kit", "seed", "enter",
-## "u", "v" (house centre), "a" (rotation), "w", "d" (house body, incl.
-## porch, excl. garage), "garage": {"side": -1/+1, "w", "d", "kind"},
-## "drive": [[u, v], [u, v]] (driveway centreline, street to garage),
-## "facing", "yard": [u0, u1, v0, v1]}. Deterministic per seed.
-static func house_plan(lot: Array) -> Dictionary:
+static func _footprint_plan(lot: Dictionary) -> Dictionary:
+	var rng = RandomNumberGenerator.new()
+	rng.seed = int(lot.seed) * 7919 + 13
+	var g: Dictionary = lot.garage
+	var walk = float(lot.get("walk", WALK))
+	var gk: String = g.kind
+	var gw = float(g.w)
+	var gd = float(g.d)
+	var gu = float(g.u)
+	var gv = float(g.v)
+	var drive = [[gu, -(walk + 0.05)], [gu, gv - gd * 0.5]]
+	var w = float(lot.w)
+	return {"lot": lot.id, "kit": lot.kit, "seed": int(lot.seed), "enter": "", "u": float(lot.bu), "v": float(lot.bv),
+		"a": 0.0, "w": w, "d": float(lot.d), "facing": "s", "sgn": 1.0, "front_v": float(lot.v0),
+		"garage": {"side": float(g.side), "w": gw, "d": gd, "kind": gk, "u": gu, "v": gv},
+		"drive": drive, "yard": [float(lot.u0), float(lot.u1), float(lot.v0), float(lot.v1)], "setback": float(lot.setback),
+		"frontage": float(lot.u1) - float(lot.u0), "depth": float(lot.v1) - float(lot.v0),
+		"rng_seed": rng.randi(), "total": w + gw, "walk": walk}
+
+
+## The old town's plan (same numbers as before, so the enterable houses,
+## their interiors, gaps and crystals come out identical).
+static func _old_plan(lot: Array, walk := WALK) -> Dictionary:
 	var rng = RandomNumberGenerator.new()
 	rng.seed = int(lot[8]) * 7919 + 13
 	var kit: String = lot[7]
@@ -289,13 +282,13 @@ static func house_plan(lot: Array) -> Dictionary:
 	if kit == "farm" or kit == "bungalow":
 		garage_v = front_v + sgn * (setback + d - gd * 0.5 + 1.0)   # set back beside the house
 	var dr_u = garage_u
-	var dr_a = [dr_u, front_v - sgn * (WALK + 0.05)]
+	var dr_a = [dr_u, front_v - sgn * (walk + 0.05)]
 	var dr_b = [dr_u, garage_v - sgn * gd * 0.5]
 	return {"lot": lot[0], "block": lot[1], "kit": kit, "seed": int(lot[8]), "enter": str(lot[9]), "u": body_u, "v": body_v,
 		"a": facing_angle(facing), "w": w, "d": d, "facing": facing, "sgn": sgn, "front_v": front_v,
 		"garage": {"side": garage_side, "w": gw, "d": gd, "kind": gkind, "u": garage_u, "v": garage_v},
 		"drive": [dr_a, dr_b], "yard": [u0, u1, v0, v1], "setback": setback, "frontage": frontage, "depth": depth,
-		"rng_seed": rng.randi(), "total": total}
+		"rng_seed": rng.randi(), "total": total, "walk": walk}
 
 
 static func houses() -> Array:
@@ -305,19 +298,37 @@ static func houses() -> Array:
 	return out
 
 
-## The local rectangles every building occupies: [id, cu, cv, hu, hv, height].
+## Town-frame (u, v) of a point given in a house plan's lot frame.
+static func h_uv(h: Dictionary, u: float, v: float) -> Vector2:
+	var p = (h.lx as Transform3D) * Vector3(u, 0, -v)
+	return Vector2(p.x, -p.z)
+
+
+## The rectangles every building occupies (town frame): [id, cu, cv, hu, hv, height, rotation].
 static func local_footprints() -> Array:
 	var out = []
 	for h in houses():
 		var tall = 9.5 if h.kit == "farm" else (7.5 if h.kit == "cape" else 6.5)
-		out.append(["house_" + h.lot, h.u, h.v, h.w * 0.5 + 0.6, h.d * 0.5 + 1.8, tall])
+		# Body + 0.6 m round it, + 1.8 m in front for the porch and stoop (front = -v' in the lot frame).
+		var c = h_uv(h, h.u, h.v - 0.6)
+		out.append(["house_" + h.lot, c.x, c.y, h.w * 0.5 + 0.6, h.d * 0.5 + 1.2, tall, h.la])
 		var g = h.garage
-		out.append(["garage_" + h.lot, g.u, g.v, g.w * 0.5 + 0.3, g.d * 0.5 + 0.3, 4.8])
-	out.append(["church", CHURCH.u, CHURCH.v - 3.0, 5.8, 13.0, 24.0])
-	out.append(["school", SCHOOL.u, 124.0, 19.6, 6.5, 6.0])
-	out.append(["gym", GYM.u, GYM.v, 11.7, 15.2, 10.0])
-	out.append(["fire_station", FIRE.u, FIRE.v, 6.6, 5.6, 10.0])
-	out.append(["picnic_shelter", SHELTER.u, SHELTER.v, 5.0, 4.0, 4.5])
+		if g.kind != "none":
+			var gc = h_uv(h, g.u, g.v)
+			out.append(["garage_" + h.lot, gc.x, gc.y, g.w * 0.5 + 0.3, g.d * 0.5 + 0.3, 4.8, h.la])
+	for b in BOXES:
+		out.append([b.id, float(b.u), float(b.v), float(b.w) * 0.5, float(b.d) * 0.5, float(b.h) + 0.6, float(b.a)])
+	var halves = {"school": [19.6, 6.5, 6.0], "gym": [11.7, 15.2, 10.0], "church": [5.8, 13.0, 24.0], "fire": [6.6, 5.6, 10.0],
+		"shelter": [5.0, 4.0, 4.5]}
+	for k in halves:
+		if CIVIC.has(k):
+			var c = CIVIC[k]
+			var off = Vector2.ZERO
+			if k == "church":
+				off = Vector2(0, -3.0)      # the nave runs back from the steeple
+			var p = Vector2(float(c.u), float(c.v)) + off.rotated(float(c.a))
+			out.append([("fire_station" if k == "fire" else ("picnic_shelter" if k == "shelter" else k)), p.x, p.y,
+				halves[k][0], halves[k][1], halves[k][2], float(c.a)])
 	return out
 
 
@@ -329,13 +340,30 @@ static func footprints(ms: Dictionary) -> Array:
 		return out
 	var by = float(ms.origin.y)
 	for f in local_footprints():
-		out.append({"id": "town_" + f[0], "xz": w2(ms, f[1], f[2]), "half": Vector2(f[3], f[4]), "yaw": float(ms.yaw),
-			"top": by + 2.0 + f[5]})
+		var c = w2(ms, f[1], f[2])
+		var top = by + 2.0 + f[5]
+		var h = TQ.surface_height(c.x, c.y) if TQ.available() else NAN
+		if not is_nan(h):
+			top = maxf(top, h + 1.0 + f[5])
+		out.append({"id": "town_" + f[0], "xz": c, "half": Vector2(f[3], f[4]), "yaw": float(ms.yaw) + f[6], "top": top})
 	return out
 
 
-## Every point the town covers (block rectangles), for "is this in town?".
+## True if a town-frame point is in town (inside a tile with something in it).
 static func in_town_local(uv: Vector2, pad := 0.0) -> bool:
-	if uv.x < -84.0 - pad or uv.x > 95.0 + pad or uv.y < 0.0 - pad or uv.y > 250.0 + pad:
-		return false
-	return true
+	if pad < 0.0:
+		# Inside by at least -pad: the union of tiles, not each tile shrunk.
+		for o in [Vector2(pad, pad), Vector2(-pad, pad), Vector2(pad, -pad), Vector2(-pad, -pad)]:
+			if not in_town_local(uv + o):
+				return false
+		return true
+	for t in OSM.TILES:
+		if uv.x >= t[0] - pad and uv.x <= t[1] + pad and uv.y >= t[2] - pad and uv.y <= t[3] + pad:
+			return true
+	return false
+
+
+## The town's bounding rectangle (town frame).
+static func bounds() -> Rect2:
+	var b = OSM.SITE.bounds
+	return Rect2(b[0], b[2], b[1] - b[0], b[3] - b[2])

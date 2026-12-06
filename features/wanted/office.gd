@@ -1,8 +1,9 @@
 extends RefCounted
 ## The Sutherlin sheriff's substation: a little clapboard office with a false
-## front, a gold star, a flag and a patrol car out front, on the empty lot
-## east of the grain elevator on Main Street's north side (Main Street's own
-## frame: LOT_X / LOT_Z, the front faces the street at +z). Built once by
+## front, a gold star, a flag and a patrol car out front, on the lot east of
+## the grain elevator on Main Street's north side, where real Central Ave
+## runs on toward Umpqua St (Main Street's own frame: LOT_X / LOT_Z, the
+## front faces the street at +z; features/town keeps the lot clear). Built once by
 ## wanted.gd when the town layout is known. Shooting it is the "high" heat
 ## source (group "sheriff_office"); its windows are breakable ("sheriff").
 
@@ -10,7 +11,7 @@ const Builder = preload("res://features/indoor/builder.gd")
 const Props = preload("res://features/roads/road_props.gd")
 const Breakable = preload("res://features/wanted/breakable.gd")
 
-const LOT_X := 39.0
+const LOT_X := 55.0
 const LOT_Z := -13.5
 const W := 8.0
 const D := 6.0

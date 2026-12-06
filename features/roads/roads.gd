@@ -41,7 +41,7 @@ const RoadShader = preload("res://features/roads/road.gdshader")
 const TownLayout = preload("res://features/town/town_layout.gd")
 
 const BAKED := "res://features/roads/road_plan.res"
-const PLAN_VERSION := 7
+const PLAN_VERSION := 8
 const PLACE_WAIT := 12.0
 const TICK := 0.25
 const BODY_IN := 200.0            # chunk collision attached inside this (from the chunk centre)
@@ -475,10 +475,16 @@ func _traffic_routes(pl: Dictionary, P) -> Array:
 	for r in pl.roads:
 		by_id[r.id] = r
 	var routes = []
-	# Paved: south road (reversed) -> Main Street -> county west -> bridge -> county east.
+	var ms: Dictionary = pl.get("main_street", {})
+	# Paved: Roseburg -> the road to Roseburg (reversed) -> through Sutherlin on
+	# its real streets (Umpqua St, Central Ave, Main Street, N State St; see
+	# town_layout TRAFFIC) -> Rochester Road -> covered bridge -> county east.
 	var chain = []
 	if by_id.has("south_road"):
 		chain.append([by_id.south_road, true])
+	if not ms.is_empty():
+		chain.append_array(_town_chain(TownLayout.OSM.TRAFFIC.south, by_id, ms))
+		chain.append_array(_town_chain(TownLayout.OSM.TRAFFIC.north, by_id, ms))
 	if by_id.has("county_west"):
 		chain.append([by_id.county_west, false])
 	if by_id.has("county_east"):
@@ -488,17 +494,19 @@ func _traffic_routes(pl: Dictionary, P) -> Array:
 		if not lane.is_empty():
 			routes.append(lane.merged({"kind": "pickup", "color": Props.TRUCK_COLORS[1], "start": 0.15}))
 			routes.append(lane.merged({"kind": "pickup", "color": Props.TRUCK_COLORS[2], "start": 0.7}))
-	# Sutherlin: a car up and down Everett Ave (State St to Rochester Road),
-	# and one up Calapooya St from Main Street to the ballpark.
-	if by_id.has("t_everett_w") and by_id.has("t_everett_e"):
-		var lane = _lane([[by_id.t_everett_w, false], [by_id.t_everett_e, false]], P, 1.65, 8.5)
-		if not lane.is_empty():
-			routes.append(lane.merged({"kind": "car", "color": Color("#8c2f2a"), "start": 0.3}))
-	if by_id.has("t_calapooya"):
-		var lane = _lane([[by_id.t_calapooya, false]], P, 1.65, 8.0)
-		if not lane.is_empty():
-			routes.append(lane.merged({"kind": "car", "color": Color("#5b7f9e"), "start": 0.6}))
-	# Log truck: Main Street -> county west to the mill junction -> mill road.
+	# Sutherlin: a car along 1st Ave (Calapooia St to Umpqua St), one up
+	# Calapooia St.
+	if not ms.is_empty():
+		var colors = [Color("#8c2f2a"), Color("#5b7f9e")]
+		var k = 0
+		for c in TownLayout.OSM.TRAFFIC.cars:
+			var ch = _town_chain(c, by_id, ms)
+			if ch.size() == c.size():
+				var lane = _lane(ch, P, 1.65, 8.5)
+				if not lane.is_empty():
+					routes.append(lane.merged({"kind": "car", "color": colors[k % colors.size()], "start": 0.3 + 0.3 * k}))
+			k += 1
+	# Log truck: Sutherlin -> county west to the mill junction -> mill road.
 	if by_id.has("mill") and by_id.has("county_west"):
 		var mill = by_id.mill
 		var parent = pl.roads[mill.parent]
@@ -507,6 +515,31 @@ func _traffic_routes(pl: Dictionary, P) -> Array:
 			if not lane.is_empty():
 				routes.append(lane.merged({"kind": "log", "color": Props.TRUCK_COLORS[0], "start": 0.4}))
 	return routes
+
+
+## Town streets as lane chain items: [[street id, from (u, v), to (u, v)]...]
+## -> [[road, reversed, s0, s1]...] (town frame points projected onto each road).
+func _town_chain(items: Array, by_id: Dictionary, ms: Dictionary) -> Array:
+	var out = []
+	for it in items:
+		if not by_id.has(it[0]):
+			return []
+		var r = by_id[it[0]]
+		var sa = _s_near(r, TownLayout.w2(ms, it[1][0], it[1][1]))
+		var sb = _s_near(r, TownLayout.w2(ms, it[2][0], it[2][1]))
+		out.append([r, sa > sb, minf(sa, sb), maxf(sa, sb)])
+	return out
+
+
+func _s_near(r: Dictionary, q: Vector2) -> float:
+	var best = INF
+	var bs = 0.0
+	for i in r.pts.size():
+		var d = (r.pts[i] as Vector2).distance_squared_to(q)
+		if d < best:
+			best = d
+			bs = r.s[i]
+	return bs
 
 
 ## Lane polylines (both directions) along a chain of [road, reversed, s0?, s1?].

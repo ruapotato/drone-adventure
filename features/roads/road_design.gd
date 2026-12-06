@@ -5,18 +5,19 @@ extends RefCounted
 ## routing; everything here is plain data built from the live world.
 ##
 ## Network (a small Douglas County layout, not a grid):
-##   Rochester Road (paved, 2 lanes): Sutherlin Main Street -> north along the
-##     west bank -> through the Rochester Covered Bridge (the only river
-##     crossing) -> the Henderson farm, the hobby shop and the spawn pad ->
-##     east toward the vineyard hills.
-##   Rochester Road also leaves Main Street's far end, south along the west
-##     bank toward Roseburg (off the edge of the map).
-##   Sutherlin's town streets (features/town/town_layout.gd): a loose grid of
-##     residential streets off Main Street's north side, laid as fixed
-##     polylines (not routed) right after the three paved routes, joining
-##     Rochester Road, the road to Roseburg and each other; the town blocks
-##     are keep-outs, so later roads (Coast Range Road, cabin driveways) join
-##     a town street instead of cutting through yards.
+##   Rochester Road (paved, 2 lanes): Sutherlin (the north end of N State
+##     St) -> north along the west bank -> through the Rochester Covered
+##     Bridge (the only river crossing) -> the Henderson farm, the hobby shop
+##     and the spawn pad -> east toward the vineyard hills.
+##   Rochester Road also leaves town at the south end of Umpqua St, south
+##     along the west bank toward Roseburg (off the edge of the map).
+##   Sutherlin's town streets (features/town/town_layout.gd): the real town's
+##     streets from OpenStreetMap (Central Ave, State St, Calapooia St,
+##     Umpqua St, 1st and 2nd Ave, Everett Ave), laid as fixed polylines (not
+##     routed) right after the three paved routes, which start at the town's
+##     two gates; every building and yard is a keep-out, so later roads
+##     (Coast Range Road, cabin driveways) join a town street instead of
+##     cutting through yards.
 ##   Gravel: Coast Range Road (west from the west-bank road toward the coast
 ##     relay chain), the farm drives (barn, silo, farmhouse), the fairground, Aunt
 ##     Marge's trailer, the vineyard, the lumber mill (logging road, going
@@ -94,13 +95,16 @@ static func context(pois: Dictionary, footprints: Array, cabins: Array, towers: 
 		var b = pois.covered_bridge
 		rects.append({"xz": Vector2(b.origin.x, b.origin.z), "half": Vector2(float(b.length) * 0.5 + 2.0, 6.0), "yaw": b.yaw})
 	var town_streets = []
+	var town_gates = {}
 	if pois.has("main_street"):
 		var m = pois.main_street
 		rects.append({"xz": Vector2(m.origin.x, m.origin.z), "half": Vector2(47.0, 27.0), "yaw": m.yaw})
-		# Sutherlin: town blocks are keep-outs, the town streets are laid as given.
+		# Sutherlin: buildings and yards are keep-outs, the town streets are
+		# laid as given, the county roads start at the town's gates.
 		for r in TownLayout.keepouts(m):
 			rects.append(r)
 		town_streets = TownLayout.road_specs(m)
+		town_gates = TownLayout.gates(m)
 	if pois.has("trestle"):
 		var t = pois.trestle
 		var a = float(t.get("portal_a", 60.0)) + 6.0
@@ -173,7 +177,8 @@ static func context(pois: Dictionary, footprints: Array, cabins: Array, towers: 
 	return {
 		"spawn": spawn, "pois": pois, "footprints": footprints, "hard": hard, "soft": soft, "rects": rects,
 		"ellipses": ellipses, "spurs": spurs, "cabin_reach": CABIN_REACH, "town_streets": town_streets,
-		"east_end": Vector2(420, 226), "east_via": [], "south_end": Vector2(-120, 486), "south_via": [],
+		"town_gates": town_gates,
+		"east_end": Vector2(420, 226), "east_via": [], "south_end": Vector2(-150, 505), "south_via": [],
 	}
 
 

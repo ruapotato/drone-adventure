@@ -142,7 +142,8 @@ const PAR_SLACK = 20.0
 # spawn pad. role: "parcel" / "fragile" give delivery jobs, "race" is the
 # race coach.
 const GIVERS = [
-	["Kim", "parcel", -3.5, -4.0, "Kim's Parcels"],
-	["Coach Ray", "race", 0.0, -5.0, "Race Coach"],
-	["Doc Pell", "fragile", 3.5, -4.0, "Urgent Medicine"],
+	# Far enough off the pad that they don't loom over a drone sitting on it.
+	["Kim", "parcel", -7.0, -7.5, "Kim's Parcels"],
+	["Coach Ray", "race", 0.0, -10.0, "Race Coach"],
+	["Doc Pell", "fragile", 7.0, -7.5, "Urgent Medicine"],
 ]

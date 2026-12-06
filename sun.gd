@@ -13,11 +13,5 @@ func get_drone():
 		root_i_hope = root_i_hope.get_parent()
 	return(root_i_hope.find_child("drone"))
 	
-func _process(delta):
-	#print(drone.global_position.y)
-	if drone.global_position.y < -70:
-		light_energy = 1.0
-		#visible = false
-	else:
-		light_energy = 1.0
-		#visible = true
+# Sun energy and colour are driven by world.gd's day/night cycle
+# (update_sky_energy); this used to force full brightness every frame.

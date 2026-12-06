@@ -380,7 +380,15 @@ func _unhandled_input(event):
 		if event.is_action("roll"):
 			axis_roll = event.axis_value
 
+## Seconds after (re)spawning during which bumps don't count as crashes: the
+## drone drops onto the pad when it spawns, which used to flash the shield.
+var spawn_grace := 2.0
+
 func figure_damage():
+	if spawn_grace > 0.0:
+		spawn_grace -= get_physics_process_delta_time()
+		last_velocity = linear_velocity
+		return
 	var damge_vector = last_velocity - linear_velocity
 	last_velocity = linear_velocity
 	if damge_vector.length() > 4:
@@ -759,6 +767,7 @@ func dead_logic(delta):
 		# Come back level and still (you can die mid-flip in acro)
 		rotation = Vector3(0.0, rotation.y, 0.0)
 		reset_physics_interpolation()
+		spawn_grace = 2.0
 		angular_velocity = Vector3.ZERO
 		motor_thrust = 0.0
 		inventory["crystals"] = 0

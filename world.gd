@@ -196,11 +196,62 @@ func update_abs_time():
 	else:
 		time =  abs((sun.rotation.x/PI) * day_len)
 
+# --- Day / night lighting ------------------------------------------------------
+# Everything follows the sun's elevation together: sky colours and energy,
+# the ambient fill, fog colour, sun and moon. Before, the sky went black at
+# night while the ambient fill and fog stayed at daytime brightness, so the
+# ground glowed lighter than the sky ("inverted").
+const SKY_DAY_TOP = Color(0.25, 0.47, 0.82)
+const SKY_DAY_HORIZON = Color(0.7, 0.77, 0.86)
+const SKY_DUSK_TOP = Color(0.22, 0.27, 0.5)
+const SKY_DUSK_HORIZON = Color(0.98, 0.58, 0.36)
+const SKY_NIGHT_TOP = Color(0.015, 0.025, 0.07)
+const SKY_NIGHT_HORIZON = Color(0.05, 0.07, 0.13)
+const AMBIENT_DAY = Color(0.66, 0.68, 0.7)
+const AMBIENT_NIGHT = Color(0.32, 0.38, 0.6)
+const FOG_DAY = Color(0.78, 0.84, 0.9)
+const FOG_DUSK = Color(0.82, 0.6, 0.48)
+const FOG_NIGHT = Color(0.06, 0.08, 0.14)
+var moon: DirectionalLight3D
+## 0 = night, 1 = full day (smooth through twilight). Read by update_env.
+var daylight := 1.0
+## 1 around sunrise/sunset, 0 otherwise.
+var twilight := 0.0
+
+func sun_elevation() -> float:
+	# The sun shines along its -Z, so the direction *to* the sun is +Z.
+	return sun.global_transform.basis.z.normalized().y
+
 func update_sky_energy(delta):
-	if sun.rotation.x > 0:
-		env.environment.sky.sky_material.sky_energy_multiplier = lerp(env.environment.sky.sky_material.sky_energy_multiplier, 0.0, delta)
-	else:
-		env.environment.sky.sky_material.sky_energy_multiplier = lerp(env.environment.sky.sky_material.sky_energy_multiplier, 1.0, delta)
+	var e = sun_elevation()
+	daylight = smoothstep(-0.12, 0.22, e)
+	twilight = clampf(1.0 - absf(e - 0.02) / 0.2, 0.0, 1.0)
+	var sky_mat = env.environment.sky.sky_material
+	var top = SKY_NIGHT_TOP.lerp(SKY_DAY_TOP, daylight).lerp(SKY_DUSK_TOP, twilight * 0.6)
+	var horizon = SKY_NIGHT_HORIZON.lerp(SKY_DAY_HORIZON, daylight).lerp(SKY_DUSK_HORIZON, twilight * 0.85)
+	sky_mat.sky_top_color = top
+	sky_mat.sky_horizon_color = horizon
+	sky_mat.ground_horizon_color = horizon.darkened(0.25)
+	sky_mat.sky_energy_multiplier = lerpf(0.35, 1.0, daylight)
+	env.environment.ambient_light_color = AMBIENT_NIGHT.lerp(AMBIENT_DAY, daylight)
+	env.environment.ambient_light_energy = lerpf(0.22, 1.0, daylight)
+	# Sun: fades out as it sets, warm and low near the horizon.
+	sun.light_energy = 0.91 * smoothstep(-0.04, 0.12, e)
+	sun.light_color = Color(1.0, 0.62, 0.38).lerp(Color(1, 1, 0.85), smoothstep(0.02, 0.35, e))
+	sun.visible = e > -0.06
+	# Moon: a dim, cool key light so night is dark but flyable.
+	if moon == null:
+		moon = DirectionalLight3D.new()
+		moon.name = "moon"
+		moon.light_color = Color(0.6, 0.7, 1.0)
+		moon.shadow_enabled = false
+		moon.rotation = Vector3(deg_to_rad(-55.0), deg_to_rad(35.0), 0.0)
+		add_child(moon)
+	moon.light_energy = 0.18 * (1.0 - daylight)
+	moon.visible = moon.light_energy > 0.005
+
+func base_fog_color() -> Color:
+	return FOG_NIGHT.lerp(FOG_DAY, daylight).lerp(FOG_DUSK, twilight * 0.7)
 
 # Fog: cheap depth fog by default. Volumetric fog (the old look) cost 2-3 ms
 # of GPU per frame and is now only used when the volumetric_fog quality
@@ -229,7 +280,7 @@ func update_env(delta):
 	if drone.global_position.y < -50:
 		set_fog_color(Color("#9e0174"))
 	else:
-		set_fog_color(Color(0.78, 0.84, 0.9))
+		set_fog_color(base_fog_color())
 
 ## Music: features/audio/music_director.gd picks a playlist for the
 ## situation and crossfades between two players (this "music" node and a

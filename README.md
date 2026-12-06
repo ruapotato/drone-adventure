@@ -12,10 +12,11 @@ Drone Adventure is an open-world drone game with guns. Pilot a small drone in a 
 Enjoy!
 
 ## Usage
- * Clone this repo
- * ./Linux.x86_64 and Windows.exe are a Godot [voxeltools](https://github.com/Zylann/godot_voxel) builds.
- * Use `-e` to open the editor.`./Linux.x86_64 -e` (You may need to do this to re-import assets.)
- * Running ./Linux.x86_64 or Windows.exe without options will load the game.
+ * Clone this repo.
+ * The project needs a **Godot 4.7 build with the [voxel tools](https://github.com/Zylann/godot_voxel) module** compiled in. The editor binaries (`godot.linuxbsd.editor.x86_64`, `godot.windows.editor.x86_64.exe`) are too large for GitHub, so they are not in the repo; put them in the project root (they are git-ignored).
+ * `./godot.linuxbsd.editor.x86_64 -e` opens the editor (do this once to import assets).
+ * `./godot.linuxbsd.editor.x86_64` runs the game.
+ * The old Godot 4.2 binaries from the 2024 release (`Linux.x86_64`, `Windows.exe`, `export/`) can't run the current project and are no longer tracked.
 
 Feel free to use this directly, fork it, or publish on other platforms. Just make sure to note that it's GPL-licensed and link back to this repository.
 

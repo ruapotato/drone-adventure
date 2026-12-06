@@ -3,3 +3,6 @@ debug_data/*
 
 godot.linuxbsd.editor.x86_64
 godot.windows.editor.x86_64.exe
+Linux.x86_64
+Windows.exe
+export/

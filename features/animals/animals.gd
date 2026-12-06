@@ -15,6 +15,12 @@ const Flock = preload("res://features/animals/flock.gd")
 const Grazer = preload("res://features/animals/grazer.gd")
 const Cat = preload("res://features/animals/cat.gd")
 const DuckFamily = preload("res://features/animals/duck_family.gd")
+const TerrainQuery = preload("res://features/terrain/terrain_query.gd")
+
+## Ground animals never spawn in the river or this close to its water's edge
+## (ducks may swim, birds fly over it).
+const WATER_MARGIN := 6.0   # > the +-3 m group scatter
+const WATER_OK := ["flock", "ducks"]
 
 const SURFACE_MIN_Y := -99.0
 const SURFACE_MAX_Y := 200.0
@@ -127,6 +133,8 @@ func _try_spawn() -> void:
 		var hit := _find_spawn_ground(r["min_d"], r["max_d"])
 		if hit.is_empty():
 			return # terrain not streamed in here yet; retry next tick
+		if not (kind in WATER_OK) and _wet(hit["position"]):
+			return # in or beside the river; another spot next tick
 		_spawn(kind, hit["position"])
 		return
 
@@ -142,6 +150,12 @@ func _find_spawn_ground(min_d: float, max_d: float) -> Dictionary:
 	if hit.is_empty() or hit["normal"].y < 0.75:
 		return {}
 	return hit
+
+
+## In the river or within WATER_MARGIN of its edge (the ray hits the river
+## bed under the water, so the hit height alone also tells).
+func _wet(p: Vector3) -> bool:
+	return p.y < TerrainQuery.WATER_Y + 0.3 or TerrainQuery.near_water(p.x, p.z, WATER_MARGIN)
 
 
 func _spawn(kind: String, pos: Vector3) -> void:

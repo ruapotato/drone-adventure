@@ -32,7 +32,14 @@ const PARTS := {
 		"field": "power_cost", "op": "mul", "value": 0.92, "color": Color(0.9, 0.9, 1.0)},
 }
 
+const TerrainQuery = preload("res://features/terrain/terrain_query.gd")
 const TICK := 0.25
+## Surface spots are nudged to the nearest ground at least this far (plus
+## their clear_radius) from the river water before they are built.
+const WATER_MARGIN := TerrainQuery.PROP_MARGIN
+const MAX_WATER_SHIFT := 150.0
+## Spots whose x/z other features depend on (the hive's CAVE_MOUTH shaft).
+const FIXED_XZ := ["cave_mouth"]
 const COLUMN_MIN_Y := -420
 const COLUMN_HEIGHT := 760   # up to y = +340
 
@@ -99,6 +106,8 @@ func _process(_delta: float) -> void:
 	if _place_index < spots.size():
 		var s = spots[_place_index]
 		var col = {}
+		if s.placement == "surface" and not (s.landmark_id in FIXED_XZ):
+			_keep_dry(s)
 		if s.placement in ["surface", "cavern_floor"]:
 			col = terrain_column(s.global_position.x, s.global_position.z)
 		s.place(col)
@@ -107,6 +116,19 @@ func _process(_delta: float) -> void:
 	set_process(false)
 	_timer.start()
 	_tick()
+
+
+## Moves a surface spot (and everything built under it) to the nearest dry
+## ground, if it is in or beside the river.
+func _keep_dry(s: Node3D) -> void:
+	var xz = Vector2(s.global_position.x, s.global_position.z)
+	var need = WATER_MARGIN + float(s.get("clear_radius") if s.get("clear_radius") != null else 0.0)
+	if TerrainQuery.water_distance(xz.x, xz.y) >= need:
+		return
+	var dry = TerrainQuery.dry_spot(xz, need, MAX_WATER_SHIFT)
+	if dry != null:
+		s.global_position = Vector3(dry.x, s.global_position.y, dry.y)
+		print("[exploration] %s moved %.0f m out of the river to (%.0f, %.0f)" % [s.landmark_id, xz.distance_to(dry), dry.x, dry.y])
 
 
 ## Ground layers at (x, z), straight from the voxel generators (both terrains

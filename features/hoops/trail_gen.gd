@@ -5,6 +5,7 @@ extends RefCounted
 ## generator and its arguments. Deterministic: same cell -> same trail.
 
 const R = preload("res://features/hoops/hoop_rules.gd")
+const TQ = preload("res://features/terrain/terrain_query.gd")
 
 const SEG_SAMPLE_STEP := 3.0   # m between terrain samples along a segment
 const SEG_CLEARANCE := 1.6     # straight line between hoops stays this far above ground
@@ -16,6 +17,10 @@ static func hash3(a: int, b: int, c: int) -> int:
 	h = (h ^ (h >> 13)) * 1274126177
 	h = h ^ (h >> 16)
 	return h & 0x7fffffff
+
+## Hoop ring bottom / straight path never lower than this over the river.
+static func water_need(radius: float) -> float:
+	return TQ.WATER_Y + TQ.HOOP_WATER_CLEAR + radius
 
 static func avoided(p: Vector2, spawn_xz: Vector2, cabins: Array) -> bool:
 	if p.distance_to(spawn_xz) < R.SPAWN_CLEAR:
@@ -54,7 +59,9 @@ static func ground(gen, to_gen: Transform3D, x: float, z: float, hint := NAN) ->
 
 ## Returns {} (no trail in this cell) or
 ## {"id", "cell", "name", "d", "points": Array[Vector3], "radius", "rays"}.
-static func generate(cell: Vector2i, gen, to_gen: Transform3D, spawn_xz: Vector2, cabins: Array) -> Dictionary:
+## buildings: TerrainQuery.building_footprints() (features/indoor + cabins);
+## no hoop and no straight line between hoops may pass through one.
+static func generate(cell: Vector2i, gen, to_gen: Transform3D, spawn_xz: Vector2, cabins: Array, buildings: Array = []) -> Dictionary:
 	var rng = RandomNumberGenerator.new()
 	var h = hash3(R.SEED, cell.x, cell.y)
 	rng.seed = h
@@ -69,6 +76,9 @@ static func generate(cell: Vector2i, gen, to_gen: Transform3D, spawn_xz: Vector2
 				cell.y * R.CELL + rng.randf_range(R.CELL_MARGIN, R.CELL - R.CELL_MARGIN))
 		if avoided(start, spawn_xz, cabins):
 			continue
+		# The start hoop's light pillar stands on the ground: keep it dry.
+		if TQ.near_water(start.x, start.y, TQ.PROP_MARGIN):
+			continue
 		var g0 = gfn.call(start.x, start.y)
 		if is_nan(g0) or g0 < R.HOLE_Y:
 			continue
@@ -78,6 +88,8 @@ static func generate(cell: Vector2i, gen, to_gen: Transform3D, spawn_xz: Vector2
 		var heading = rng.randf() * TAU
 		var y0 = maxf(g0 + rng.randf_range(2.5, 4.5), ring_floor(gfn, start, radius, g0))
 		y0 = minf(y0, g0 + R.MAX_AGL)
+		if TQ.point_in_building(Vector3(start.x, y0, start.y), buildings, radius + 1.0):
+			continue
 		var pts = [Vector3(start.x, y0, start.y)]
 		var grounds = [g0]
 		var weave = 1.0 if rng.randf() < 0.5 else -1.0
@@ -118,6 +130,9 @@ static func generate(cell: Vector2i, gen, to_gen: Transform3D, spawn_xz: Vector2
 				var agl = R.agl_range(d, style)
 				var y = g + rng.randf_range(agl.x, agl.y)
 				y = maxf(y, ring_floor(gfn, xz, radius, g))
+				# Over the river the whole ring stays HOOP_WATER_CLEAR above the water.
+				if TQ.water_clearance(Vector3(xz.x, y, xz.y), radius + 0.5) < INF:
+					y = maxf(y, water_need(radius))
 				# The straight line from the last hoop must clear the ground
 				# (this is what puts hoops over ridges).
 				var ok = true
@@ -131,6 +146,8 @@ static func generate(cell: Vector2i, gen, to_gen: Transform3D, spawn_xz: Vector2
 						ok = false
 						break
 					var need = gs + SEG_CLEARANCE + radius * 0.3
+					if TQ.water_distance(sp.x, sp.y) <= 0.0:
+						need = maxf(need, water_need(radius))
 					if prev.y + (y - prev.y) * t < need:
 						y = maxf(y, prev.y + (need - prev.y) / t)
 				if not ok:
@@ -144,6 +161,15 @@ static func generate(cell: Vector2i, gen, to_gen: Transform3D, spawn_xz: Vector2
 					y = prev.y - R.max_dive_grade(d) * step
 					if y < g + radius + RING_CLEARANCE:
 						continue
+				var cand = Vector3(xz.x, y, xz.y)
+				# Final checks on the hoop as placed: ring and path over the
+				# water, and never through a building.
+				if TQ.water_clearance(cand, radius) < TQ.HOOP_WATER_CLEAR - 0.01 \
+						or TQ.segment_water_clearance(prev, cand, radius) < TQ.HOOP_WATER_CLEAR:
+					continue
+				if TQ.point_in_building(cand, buildings, radius + 1.0) \
+						or TQ.segment_hits_building(prev, cand, buildings, radius):
+					continue
 				heading = hd
 				pts.append(Vector3(xz.x, y, xz.y))
 				grounds.append(g)

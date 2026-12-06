@@ -23,6 +23,7 @@ extends Node3D
 
 const Kit = preload("res://features/cabins/cabin_kit.gd")
 const ImpostorShader = preload("res://features/cabins/impostor.gdshader")
+const TQ = preload("res://features/terrain/terrain_query.gd")
 
 const SEED := 0x5CAB1
 const CELL := 400.0
@@ -47,7 +48,10 @@ const MAX_QUEUED := 2
 
 ## Keep cabins away from hand-placed content (x, z, radius).
 const AVOID := [
-	Vector3(-13, 43, 170),     # spawn pad + features/indoor (house/barn/silo)
+	Vector3(-13, 43, 170),     # spawn pad + features/indoor (house/barn/silo), meadow loop, valley run
+	Vector3(143, -28, 70),     # missions: Treeline Slalom on the east slope
+	Vector3(215, 20, 25),      # missions: Bramble Hill drop-off
+	Vector3(170, -120, 25),    # missions: north ridge hut drop-off
 	Vector3(250, 375, 70),     # exploration: radio tower
 	Vector3(375, -125, 70),    # crashed saucer
 	Vector3(-500, 250, 60),    # cave mouth
@@ -206,6 +210,7 @@ func _setup() -> bool:
 	_ready_frames += 1
 	if _ready_frames < 3:
 		return false
+	TQ.warm()  # main thread, before the worker uses the water query
 	generator = terrain.generator
 	return true
 
@@ -291,6 +296,10 @@ func _eval_cell(cell: Vector2i, gen, to_gen: Transform3D) -> void:
 			var p = Vector2(cell.x * CELL + rng.randf_range(CELL_MARGIN, CELL - CELL_MARGIN),
 					cell.y * CELL + rng.randf_range(CELL_MARGIN, CELL - CELL_MARGIN))
 			if _avoided(p):
+				continue
+			# Never in or beside the river: the whole plinth (and its porch)
+			# stays BUILDING_MARGIN from the water.
+			if TQ.near_water(p.x, p.y, TQ.BUILDING_MARGIN + Kit.FOOTPRINT_RADIUS):
 				continue
 			var e = _evaluate(gen, to_gen, p)
 			if e.is_empty():
@@ -584,6 +593,18 @@ func _clear_vegetation(dp: Vector3) -> void:
 
 
 ## For tests and other features: cabin sites known so far (world positions).
+## Cabin footprints for TerrainQuery.building_footprints() (hoop trails
+## keep their lines out of them).
+func footprints() -> Array:
+	var out = []
+	for cell in sites:
+		var st = sites[cell]
+		if st != null:
+			out.append({"id": "cabin_" + st.key, "xz": Vector2(st.pos.x, st.pos.z),
+				"half": Vector2(Kit.FOOTPRINT_RADIUS, Kit.FOOTPRINT_RADIUS), "yaw": st.yaw, "top": st.pos.y + 7.0})
+	return out
+
+
 func get_site_positions() -> Array:
 	var out = []
 	for cell in sites:

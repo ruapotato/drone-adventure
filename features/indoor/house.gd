@@ -31,6 +31,7 @@ const LAMP := Color("#ffe6a8")
 const EMBER := Color("#ff7a2a")
 
 const FOOTPRINT := Vector2(13.0, 11.0)  # x, z extents incl. foundation lip
+const HEIGHT := 10.0  # chimney top above the floor (for hoop/gate clearance)
 
 
 static func build(b, foundation_depth: float, front_drop := 0.0) -> Dictionary:

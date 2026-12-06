@@ -13,6 +13,10 @@ extends RefCounted
 ## So: place from the generator when far, re-snap with ray_terrain when near.
 
 const NEAR_RANGE := 140.0  # terrain collision is reliable inside this
+const TerrainQuery = preload("res://features/terrain/terrain_query.gd")
+## Default keep-out from the river water for anything placed with
+## flattest_spot() (relay towers and props). Buildings pass their own.
+const WATER_MARGIN := TerrainQuery.PROP_MARGIN
 
 
 static func terrain_of(world: Node) -> Node3D:
@@ -112,11 +116,18 @@ static func footprint_heights(world: Node, space, xz: Vector2, half: Vector2, ya
 	return {"min": sorted[0], "max": sorted[-1], "median": sorted[sorted.size() / 2], "heights": hs}
 
 
-## Flattest spot for a footprint within `radius` of `xz` (rings of 8).
-## Score = height range + distance * dist_weight. Stops early once a spot
-## is flatter than `good_enough`. Returns {} if no solid ground anywhere.
+## Flattest dry spot for a footprint within `radius` of `xz` (rings of 8).
+## Score = height range + distance * dist_weight, plus a heavy penalty for
+## every metre the footprint comes closer than `water_margin` to the river
+## water (features/terrain/terrain_query.gd), and for any footprint sample
+## down in a channel (generator height below TerrainQuery.DRY_MIN_Y, which
+## also works if the surface function can't be read). So a dry spot always
+## wins; only if there is none at all is the driest one returned. Stops early
+## once a dry spot is flatter than `good_enough`. `reject` (optional
+## Callable(xz) -> bool) skips candidates, e.g. ones overlapping another
+## building. Returns {} if no solid ground anywhere.
 static func flattest_spot(world: Node, space, xz: Vector2, half: Vector2, yaw: float, radius: float, near := false,
-		good_enough := 0.6, dist_weight := 0.03) -> Dictionary:
+		good_enough := 0.6, dist_weight := 0.03, water_margin := WATER_MARGIN, reject = null) -> Dictionary:
 	var best = {}
 	var best_score = INF
 	var hint = NAN
@@ -130,11 +141,13 @@ static func flattest_spot(world: Node, space, xz: Vector2, half: Vector2, yaw: f
 		for k in count:
 			var a = k * TAU / 8.0 + (rr / radius) * 0.4
 			var c = xz + Vector2(cos(a), sin(a)) * rr
+			if reject is Callable and reject.call(c):
+				continue
 			var f = footprint_heights(world, space, c, half, yaw, 4, near, hint)
 			if f.is_empty():
 				continue
 			hint = f.median
-			var score = (f.max - f.min) + rr * dist_weight
+			var score = (f.max - f.min) + rr * dist_weight + water_penalty(c, half, yaw, f.min, water_margin)
 			if score < best_score:
 				best_score = score
 				best = f
@@ -142,6 +155,19 @@ static func flattest_spot(world: Node, space, xz: Vector2, half: Vector2, yaw: f
 		if best_score < good_enough:
 			break
 	return best
+
+
+## 0 for a footprint at least `margin` from the water, else 10 per metre
+## short (plus 100 if any of it is down in a channel).
+static func water_penalty(c: Vector2, half: Vector2, yaw: float, ground_min: float, margin: float) -> float:
+	var p = 0.0
+	if ground_min < TerrainQuery.DRY_MIN_Y:
+		p += 100.0
+	if margin > 0.0:
+		var wd = TerrainQuery.rect_water_distance(c, half, yaw, 3)
+		if wd < margin:
+			p += (margin - wd) * 10.0
+	return p
 
 
 ## Removes generated vegetation (grass, trees...) from a rotated rectangle

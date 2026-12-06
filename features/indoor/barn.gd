@@ -29,6 +29,7 @@ const LAMP := Color("#fff1c9")
 const LED := Color("#7fe8ff")
 
 const FOOTPRINT := Vector2(33.0, 21.0)
+const HEIGHT := 12.2  # roof ridge above the floor (for hoop/gate clearance)
 const RACK_X := [-11.5, -7.5, 7.5, 11.5]
 const LEVELS := [0.38, 1.7, 3.0, 4.3]
 const BAY_Z := [-6.5, -4.0, -1.5, 1.0, 3.5, 6.0]

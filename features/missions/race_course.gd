@@ -7,6 +7,15 @@ extends Node3D
 ## the drone's position this physics step and the last one.
 
 const Hud = preload("res://features/missions/mission_hud.gd")
+const TerrainQuery = preload("res://features/terrain/terrain_query.gd")
+## A gate over the river keeps its whole ring at least this far above the water.
+const MIN_WATER_GAP = 2.0
+## Generated firs/oaks (VoxelInstancer) are cleared out of the gates and the
+## lines between them while the drone is within CLEAR_RANGE (they come back
+## whenever their voxel block reloads, so it repeats), one sphere per frame.
+const CLEAR_RANGE = 170.0
+const CLEAR_EVERY = 5.0
+static var _clear_frame = -1   # one sphere per frame across all courses (~1 ms each)
 const TREE_SINK = 0.45       # trunks go this far into the ground (hides LOD mismatch on slopes)
 const TREES = [preload("res://tree_1.tscn"), preload("res://tree_2.tscn")]
 
@@ -23,6 +32,7 @@ var centers = []    # Vector3
 var normals = []    # Vector3, unit
 var radii = []
 var heights = []    # designed height above ground per gate
+var water_floor = []  # lowest allowed centre y per gate (-INF unless over water)
 var sequence = []   # gate indices to pass after the start gate
 var label: Label3D
 
@@ -34,6 +44,9 @@ var last_pos = null
 var idle_timer = 0.0
 var near_start = false
 var blocked_toast_cooldown = 0.0
+var clear_spheres = []   # [centre, radius], built in _ready
+var clear_i = 0
+var clear_wait = 0.0
 
 var mat_start: StandardMaterial3D
 var mat_idle: StandardMaterial3D
@@ -61,12 +74,17 @@ func _ready():
 		var y
 		if not is_nan(ground):
 			hint = ground
-			y = ground + g[2]
+			# Over the river the height counts from the water surface.
+			y = maxf(ground, TerrainQuery.WATER_Y) + g[2]
 		elif g.size() > 4:
 			y = spawn_y + g[4]   # over a hole: keep its designed height
 		else:
 			y = (hint if not is_nan(hint) else spawn_y) + g[2]
-		centers.append(Vector3(x, y, z))
+		var wf = -INF
+		if TerrainQuery.water_clearance(Vector3(x, 0.0, z), g[3] + 0.5) < INF:
+			wf = TerrainQuery.WATER_Y + MIN_WATER_GAP + g[3]
+		water_floor.append(wf)
+		centers.append(Vector3(x, maxf(y, wf), z))
 		radii.append(g[3])
 		heights.append(g[2])
 	var n = centers.size()
@@ -96,6 +114,14 @@ func _ready():
 	make_label()
 	for t in data.get("trees", []):
 		plant_tree(t)
+	for i in n:
+		clear_spheres.append([centers[i], radii[i] + 2.5])
+		if i + 1 < n or data["loop"]:
+			var a = centers[i]
+			var b = centers[(i + 1) % n]
+			var steps = int(a.distance_to(b) / 5.0)
+			for k in range(1, steps):
+				clear_spheres.append([a.lerp(b, float(k) / steps), 2.5])
 	# Lift any gate the real terrain turns out to cut into, once it streams in.
 	for i in n:
 		missions.add_placer(check_gate_clearance.bind(i))
@@ -173,6 +199,9 @@ func plant_tree(t):
 	add_child(tree)
 	var x = missions.ORIGIN.x + t[0]
 	var z = missions.ORIGIN.z + t[1]
+	if TerrainQuery.near_water(x, z, TerrainQuery.PROP_MARGIN):
+		tree.queue_free()  # never plant a course pine in or beside the river
+		return
 	tree.rotation.y = t[0] * 1.7 + t[1]
 	var g = missions.gen_ground(x, z)
 	if not is_nan(g):
@@ -220,8 +249,8 @@ func check_gate_clearance(i) -> bool:
 		return false
 	var want = c.y
 	if centre_hit != null and (data["gates"][i].size() <= 4 or centre_hit.y >= c.y - heights[i] - 2.0):
-		want = centre_hit.y + heights[i]
-	want = max(want, lowest_ok)
+		want = maxf(centre_hit.y, TerrainQuery.WATER_Y) + heights[i]
+	want = max(want, lowest_ok, water_floor[i])
 	if absf(want - c.y) > 0.05:
 		centers[i].y = want
 		place_gate(i)
@@ -302,6 +331,34 @@ func crossed(i, p0: Vector3, p1: Vector3, forward_only = false) -> bool:
 	var t = d0 / (d0 - d1)
 	var x = p0.lerp(p1, t)
 	return x.distance_to(c) <= radii[i] + 0.08
+
+func _process(delta):
+	var drone = missions.drone
+	if drone == null or clear_spheres.is_empty() or missions.world == null:
+		return
+	if clear_i == 0:
+		clear_wait -= delta
+		if clear_wait > 0.0:
+			return
+		clear_wait = CLEAR_EVERY
+		var near = false
+		for c in centers:
+			if drone.global_position.distance_to(c) < CLEAR_RANGE:
+				near = true
+				break
+		if not near:
+			return
+	if _clear_frame == Engine.get_process_frames():
+		return
+	_clear_frame = Engine.get_process_frames()
+	var sph = clear_spheres[clear_i]
+	for path in ["VoxelLodTerrain/VoxelInstancer", "VoxelLodTerrain2/VoxelInstancer"]:
+		var inst = missions.world.get_node_or_null(path)
+		if inst != null and inst.has_method("remove_instances_in_sphere"):
+			inst.remove_instances_in_sphere(sph[0], sph[1])
+	clear_i += 1
+	if clear_i >= clear_spheres.size():
+		clear_i = 0
 
 func _physics_process(delta):
 	var drone = missions.drone

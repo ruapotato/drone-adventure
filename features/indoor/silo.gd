@@ -14,6 +14,7 @@ const STEEL := Color("#6f777e")
 const LAMP := Color("#fff1c9")
 
 const FOOTPRINT := Vector2(7.0, 7.0)
+const HEIGHT := 17.6  # top of the roof hatch above the floor (for hoop/gate clearance)
 const R := 2.5
 const T := 0.15
 const H := 15.0

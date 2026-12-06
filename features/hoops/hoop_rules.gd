@@ -19,9 +19,13 @@ const MAX_AGL := 32.0        # never more than this above the ground below a hoo
 
 ## Hand-placed content to keep clear of (x, z, radius), in world metres.
 ## Spawn pad / missions / features/indoor, the exploration landmarks, the
-## campaign relay towers. Cabin sites are checked at runtime as well.
+## campaign relay towers. Cabin sites are checked at runtime as well, and
+## every hoop / hoop-to-hoop line is checked against the building footprints
+## (features/indoor + cabins) and the river water (trail_gen.gd,
+## features/terrain/terrain_query.gd).
 const AVOID := [
-	Vector3(-13, 43, 140),     # spawn pad, NPCs, race courses, house/barn/silo
+	Vector3(-13, 43, 140),     # spawn pad, NPCs, meadow loop, valley run, house/barn/silo
+	Vector3(143, -28, 62),     # missions: Treeline Slalom on the east slope (and its pines)
 	Vector3(250, 375, 60),     # radio tower
 	Vector3(375, -125, 60),    # crashed saucer
 	Vector3(-500, 250, 50),    # cave mouth

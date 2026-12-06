@@ -13,15 +13,27 @@ extends Node3D
 const Builder = preload("res://features/indoor/builder.gd")
 const SecretScript = preload("res://features/indoor/secret.gd")
 const Ground = preload("res://features/indoor/ground.gd")
+const TerrainQuery = preload("res://features/terrain/terrain_query.gd")
 
 const SITES := [
-	# Nominal spots near the spawn pad. Each building takes the flattest
-	# ground within `search` metres of its spot (heights come from the live
-	# terrain, so a new terrain generator just moves them a little).
-	{"id": "house", "script": preload("res://features/indoor/house.gd"), "xz": Vector2(28.0, 62.0), "search": 22.0},
-	{"id": "barn", "script": preload("res://features/indoor/barn.gd"), "xz": Vector2(-48.0, 22.0), "search": 22.0},
-	{"id": "silo", "script": preload("res://features/indoor/silo.gd"), "xz": Vector2(-79.0, 27.0), "search": 18.0},
+	# Nominal spots near the spawn pad, on the dry valley floor east of the
+	# river (Umpqua surface: the river runs NNE-SSW 45-70 m west of the pad
+	# and bends back east ~150 m north and ~190 m south of it). Each building
+	# takes the flattest ground within `search` metres of its spot that is
+	# at least WATER_MARGIN from the water and clear of the other buildings;
+	# if the nominal spot is too wet (a new terrain), the search first moves
+	# to the nearest dry ground (TerrainQuery.dry_spot). Heights come from
+	# the live terrain. The race courses (features/missions/course_data.gd)
+	# are laid out around these spots, so keep `search` small.
+	{"id": "house", "script": preload("res://features/indoor/house.gd"), "xz": Vector2(28.0, 62.0), "search": 8.0},
+	{"id": "barn", "script": preload("res://features/indoor/barn.gd"), "xz": Vector2(30.0, -12.0), "search": 8.0},
+	{"id": "silo", "script": preload("res://features/indoor/silo.gd"), "xz": Vector2(2.0, -24.0), "search": 6.0},
 ]
+## Keep each building's flattened pad (footprint + BLEND_MARGIN) at least
+## this far from the river water's edge.
+const WATER_MARGIN := TerrainQuery.BUILDING_MARGIN
+## Gap between buildings (between their bounding circles).
+const BUILDING_GAP := 4.0
 
 const CRYSTAL_SPAWN_RANGE := 120.0
 const SPINNER_RANGE := 45.0
@@ -42,6 +54,7 @@ var world: Node
 var drone: Node3D
 var structures := {}  # id -> state dict
 var _pending := []  # site dicts still waiting for ground height
+var _claimed := {}  # id -> [xz, radius] of buildings placed (or being built)
 var _to_build := []  # [site, transform, foundation_depth, front_drop]
 var _tick_timer := 0.0
 var _retry_timer := 0.0
@@ -109,10 +122,24 @@ func _compute_placement(site: Dictionary) -> Dictionary:
 	if not near and not Ground.has_generator(world):
 		return {}
 	var space = get_world_3d().direct_space_state
-	var spot = Ground.flattest_spot(world, space, site.xz, half, _yaw_at(site.xz), site.search, near)
+	var pad_half = half + Vector2(BLEND_MARGIN, BLEND_MARGIN)
+	var centre: Vector2 = site.xz
+	if TerrainQuery.rect_water_distance(centre, pad_half, _yaw_at(centre)) < WATER_MARGIN:
+		var dry = TerrainQuery.dry_spot(centre, WATER_MARGIN, 300.0, pad_half.length(), 6.0)
+		if dry != null:
+			centre = dry
+	var my_r = half.length()
+	var reject = func(c: Vector2) -> bool:
+		for id in _claimed:
+			if id != site.id and c.distance_to(_claimed[id][0]) < my_r + _claimed[id][1] + BUILDING_GAP:
+				return true
+		return false
+	var spot = Ground.flattest_spot(world, space, centre, pad_half, _yaw_at(centre), site.search, near,
+			0.6, 0.03, WATER_MARGIN, reject)
 	if spot.is_empty():
 		return {}
 	var xz: Vector2 = spot.xz
+	_claimed[site.id] = [xz, my_r]
 	var yaw = _yaw_at(xz)
 	# Fine sample at the chosen spot (6 x 6, footprint plus a 1 m lip).
 	var f = Ground.footprint_heights(world, space, xz, half + Vector2(1, 1), yaw, 6, near, spot.median)

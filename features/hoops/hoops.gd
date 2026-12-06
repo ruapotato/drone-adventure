@@ -33,6 +33,7 @@ const R = preload("res://features/hoops/hoop_rules.gd")
 const Gen = preload("res://features/hoops/trail_gen.gd")
 const Trail = preload("res://features/hoops/trail.gd")
 const Hud = preload("res://features/hoops/hoop_hud.gd")
+const TQ = preload("res://features/terrain/terrain_query.gd")
 
 const TICK := 0.25
 const SCAN_RADIUS := 900.0      # generate cells this close
@@ -169,6 +170,9 @@ func _setup() -> bool:
 	env_full = R.envelope(tuning, 1.0)
 	if not (drone.inventory.get(SAVE_KEY) is Dictionary):
 		drone.inventory[SAVE_KEY] = {}
+	# Build the water/terrain query graphs here, on the main thread, before
+	# the worker uses them.
+	TQ.warm()
 	generator = terrain.generator
 	return true
 
@@ -368,7 +372,8 @@ func _queue_cell(cell: Vector2i) -> void:
 	_pending[cell] = true
 	var cabins = _cabin_sites()
 	_mutex.lock()
-	_requests.append([cell, generator, terrain.global_transform.affine_inverse(), spawn_xz, cabins])
+	_requests.append([cell, generator, terrain.global_transform.affine_inverse(), spawn_xz, cabins,
+			TQ.building_footprints(world)])
 	_mutex.unlock()
 	_sem.post()
 
@@ -420,7 +425,7 @@ func _worker_loop() -> void:
 			return
 		if req != null:
 			var t0 = Time.get_ticks_usec()
-			var trail = Gen.generate(req[0], req[1], req[2], req[3], req[4])
+			var trail = Gen.generate(req[0], req[1], req[2], req[3], req[4], req[5])
 			var out = {"cell": req[0], "trail": trail, "usec": Time.get_ticks_usec() - t0,
 				"rays": trail.get("rays", 0), "cabins_known": req[4].size()}
 			_mutex.lock()

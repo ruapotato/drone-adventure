@@ -93,9 +93,11 @@ const VTX_TIERS = [
 ]
 ## Underground, range /= 1 + depth / depth (so it halves "depth" metres down).
 const ANTENNA_TIERS = [
-	{"name": "Stock dipole", "mult": 1.0, "depth": 20.0},
-	{"name": "Pagoda", "mult": 1.3, "depth": 30.0},
-	{"name": "Triple-feed patch", "mult": 1.6, "depth": 42.0},
+	# "occluded": range multiplier when hills/buildings block the line to the
+	# relay. The VTX adds raw distance; the antenna is what punches through.
+	{"name": "Stock dipole", "mult": 1.0, "depth": 20.0, "occluded": 0.7},
+	{"name": "Pagoda", "mult": 1.3, "depth": 30.0, "occluded": 0.85},
+	{"name": "Triple-feed patch", "mult": 1.6, "depth": 42.0, "occluded": 0.95},
 ]
 
 const HOME_RANGE = 400.0
@@ -372,7 +374,7 @@ func _base_quality(parent: Dictionary, p: Vector3, occluded: bool, mult := 1.0) 
 	var d = p - parent.pos
 	var k = parent.up_k if d.y > 0.0 else parent.down_k
 	var dist = sqrt(d.x * d.x + d.z * d.z + d.y * d.y * k * k)
-	var rng = parent.range * mult * (OCCLUDED_RANGE if occluded else 1.0)
+	var rng = parent.range * mult * (occluded_range() if occluded else 1.0)
 	return 1.0 - smoothstep(rng * FULL_SIGNAL_FRACTION, rng, dist)
 
 
@@ -486,6 +488,11 @@ func tier_mult() -> float:
 	return v.mult * a.mult
 
 
+## Range multiplier through hills/buildings; better antennas lose less.
+func occluded_range() -> float:
+	var a = ANTENNA_TIERS[clampi(int(drone.inventory.get("antenna_tier", 0)), 0, ANTENNA_TIERS.size() - 1)]
+	return float(a.get("occluded", OCCLUDED_RANGE))
+
 func depth_scale() -> float:
 	return ANTENNA_TIERS[clampi(int(drone.inventory.get("antenna_tier", 0)), 0, ANTENNA_TIERS.size() - 1)].depth
 
@@ -554,7 +561,7 @@ func update_occlusion(delta):
 	var q = PhysicsRayQueryParameters3D.create(p, to, 1)
 	q.exclude = [drone.get_rid()]
 	var hit = get_world_3d().direct_space_state.intersect_ray(q)
-	_set_occl(r, 1.0 if hit.is_empty() else OCCLUDED_RANGE)
+	_set_occl(r, 1.0 if hit.is_empty() else occluded_range())
 
 
 func _set_occl(r, target):

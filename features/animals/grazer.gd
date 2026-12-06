@@ -82,8 +82,8 @@ func _build_rabbit() -> void:
 
 func _build_deer() -> void:
 	var stag := randf() < 0.35
-	var fur := Color(0.5, 0.38, 0.27)   # black-tails run greyer than mule deer
-	var belly := Color(0.85, 0.75, 0.6)
+	var fur := Color(0.31, 0.21, 0.13)   # darker brown (read too light in game)
+	var belly := Color(0.6, 0.5, 0.38)
 	var hoof := Color(0.15, 0.12, 0.1)
 	model.add_child(Kit.instance("deer_body_blacktail", func():
 		var legs := []

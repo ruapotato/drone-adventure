@@ -18,7 +18,7 @@ const Graphics = preload("res://graphics.gd")
 @onready var spawn = $spawn
 @onready var pause_screen = $pause_screen
 
-const day_len = 60*2
+const day_len = 60*4  # was 60*2: a full day/night cycle is now 8 real minutes
 const day_speed = PI/day_len
 const fog_density = 0.0526
 const day_workflow =  {5.0:"day_spawn",
@@ -70,6 +70,23 @@ func _ready():
 	
 	
 
+## Chance the Mothership shows up on a given night (it's a rare event).
+const MOTHERSHIP_NIGHT_CHANCE = 0.25
+
+## Night only, and not while the boss cooldown runs.
+func mothership_allowed() -> bool:
+	if daylight > 0.15:
+		return false
+	return Time.get_ticks_msec() / 1000.0 >= get_meta("boss_cooldown_until", 0.0)
+
+## The Mothership is a night-time thing: send it home at dawn.
+func update_mothership_dawn():
+	if daylight < 0.35:
+		return
+	for u in ufos.get_children():
+		if u.has_method("_start_leaving") and u.get("state") != "leaving" and u.get("state") != "dying" and not u.get("dead"):
+			u._start_leaving()
+
 func run_active_tasks(delta):
 	if active_task == "clear_fog":
 		set_fog(lerp(get_fog(), 0.002, delta / (day_len/8)))
@@ -84,11 +101,13 @@ func run_active_tasks(delta):
 	if active_task == "UFO":
 		#print(len(ufos.get_children()))
 		
-		if len(ufos.get_children()) == 0 and drone.global_position.y > -50:
+		# The Mothership is a rare night event: roll once per night, respect
+		# the boss cooldown (it used to come back the moment you beat it).
+		active_task = ""
+		if len(ufos.get_children()) == 0 and drone.global_position.y > -50 and mothership_allowed() and randf() < MOTHERSHIP_NIGHT_CHANCE:
 			print("INIT UFO")
 			var new_ufo = UFO.instantiate()
 			ufos.add_child(new_ufo)
-			active_task = ""
 
 func update_workflow():
 	var hour_index = friendly_time
@@ -310,6 +329,7 @@ func _process(delta):
 	update_abs_time()
 	update_friendly_time()
 	update_sky_energy(delta)
+	update_mothership_dawn()
 	update_workflow()
 	run_active_tasks(delta)
 	update_env(delta)

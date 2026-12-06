@@ -123,6 +123,9 @@ func _instance_world() -> void:
 	new_game = packed.instantiate()
 	if not tutorial:
 		new_game.game_index = slot
+	# This host node processes always (loading screen, menus); the game world
+	# must NOT inherit that, or pausing never stops it (sun, weather, boss...).
+	new_game.process_mode = Node.PROCESS_MODE_PAUSABLE
 	add_child(new_game)
 	timings["instance"] = _t
 	_t = 0.0

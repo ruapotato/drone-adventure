@@ -57,7 +57,8 @@ func spawn_something():
 		spawn_counter = spawn_every * 4
 		# The boss sets a cooldown when it dies or gives up, so a win isn't
 		# followed by another mothership 40 s later.
-		var boss_ready = Time.get_ticks_msec() / 1000.0 >= world.get_meta("boss_cooldown_until", 0.0)
+		# Night only + cooldown (see world.mothership_allowed()).
+		var boss_ready = world.has_method("mothership_allowed") and world.mothership_allowed()
 		if len(world.ufos.get_children()) == 0 and boss_ready and not drone.dead:
 			print("INIT UFO")
 			var new_ufo = ufo.instantiate()

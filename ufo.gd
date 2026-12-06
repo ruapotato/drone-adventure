@@ -114,8 +114,8 @@ const CRYSTAL_PIECES := 5
 const LEASH := 150.0
 const LEASH_TIME := 6.0
 ## Seconds before the sky spawner may call another one (read by spawner.gd).
-const COOLDOWN_AFTER_WIN := 300.0
-const COOLDOWN_AFTER_LEAVE := 60.0
+const COOLDOWN_AFTER_WIN := 1440.0   # ~3 in-game days (a day is 480 s); it used to be back 5 min after a win
+const COOLDOWN_AFTER_LEAVE := 480.0  # ~1 in-game day
 
 const CORE_RADIUS := 1.6
 const CORE_CLOSED_Y := 1.2

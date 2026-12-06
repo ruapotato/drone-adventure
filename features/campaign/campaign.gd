@@ -215,6 +215,12 @@ var towers = {}                # id -> relay dict
 var home_relay
 var signal_raw = 1.0
 var signal_value = 1.0
+## Extra analog static drawn on the FPV feed (0..1), e.g. the sheriff's
+## signal-jammer truck (features/wanted). Visual only: it never touches
+## signal_raw / signal_value, so it can never cause a failsafe. Clamped to
+## EXTRA_STATIC_MAX so the picture always stays readable.
+var extra_static := 0.0
+const EXTRA_STATIC_MAX = 0.85
 var best_relay = null
 var last_relay = null
 var last_ground_relay = null   # failsafe recovery point: always on the ground
@@ -1157,6 +1163,8 @@ func _process(delta):
 		intensity = 1.0
 	elif fs_state == 2:
 		intensity = fs_timer / RESPAWN_SETTLE
+	if fs_state == 0 and not drone.is_paused():
+		intensity = maxf(intensity, clampf(extra_static, 0.0, EXTRA_STATIC_MAX))
 	hud.set_static(intensity)
 	ui_timer -= delta
 	if ui_timer > 0.0:

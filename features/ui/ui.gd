@@ -22,6 +22,8 @@ extends CanvasLayer
 ##   set_warning(key, text)          "" clears it
 ##   set_campaign_objective(head, title, detail)
 ##   set_signal(value, link, lost, failsafe)
+##   set_wanted(stars, blink, caption = "")  sheriff's stars (features/wanted),
+##                                   drawn at the top of the top-centre stack
 ##
 ## Status strip at the top of the card (adapters, polled at ~8 Hz):
 ##   group "drone_damage" -> get_status(): {"props": {"FL": 0..1, "FR", "RL",
@@ -703,6 +705,20 @@ func set_warning(key: String, text: String) -> void:
 		warnings.erase(key)
 	else:
 		warnings[key] = text
+
+
+var wanted_widget: Control = null
+
+## Wanted stars (features/wanted/stars_widget.gd) above the boss bar and the
+## message queue; 0 stars hides them.
+func set_wanted(stars: int, blink: bool, caption := "") -> void:
+	if wanted_widget == null:
+		if stars <= 0 or top_stack == null:
+			return
+		wanted_widget = preload("res://features/wanted/stars_widget.gd").new()
+		top_stack.add_child(wanted_widget)
+		top_stack.move_child(wanted_widget, 0)
+	wanted_widget.set_state(stars, blink, caption)
 
 
 func set_campaign_objective(head: String, title: String, detail: String) -> void:

@@ -13,6 +13,7 @@ extends RefCounted
 ## into the block's merged house mesh through xb.gd. Everything is plain
 ## data until town.gd turns it into nodes; built on a worker thread.
 
+const Breakable = preload("res://features/wanted/breakable.gd")
 const Builder = preload("res://features/indoor/builder.gd")
 const XB = preload("res://features/town/xb.gd")
 const Kit = preload("res://features/poi/poi_kit.gd")
@@ -355,10 +356,14 @@ static func lot_yard(ctx: Dictionary, h: Dictionary, lot: Array) -> void:
 		cp.y = ground.call(cp)
 		var t = Transform3D(Basis(Vector3.UP, lot_rot + PI * 0.5 * (1.0 if sgn > 0.0 else -1.0)), cp - Vector3(0, ctx.group_y, 0))
 		var col = CAR_COLORS[rng.randi() % CAR_COLORS.size()]
-		if rng.randf() < 0.3:
+		var is_pickup = rng.randf() < 0.3
+		if is_pickup:
 			Props.pickup(ctx.xb.b, t, col, true)
 		else:
 			Props.sedan(ctx.xb.b, t, col, true, rng.randf() < 0.3)
+		# Shootable (dent, sparks, car alarm): features/wanted.
+		Breakable.add(ctx.xb.b, "car", t * Transform3D(Basis(), Vector3(0, 0.85, 0)),
+			{"ctx": "car", "half": Vector3(2.7, 0.9, 1.0) if is_pickup else Vector3(2.3, 0.8, 0.95)})
 	# --- Backyard toys --------------------------------------------------------------------
 	var toys: Array = TOYS.get(h.lot, [])
 	var slots = [0.28, 0.72]

@@ -20,10 +20,25 @@ extends Node3D
 ##                         snaps to the ground under it); emits `arrived`
 ##   set_idle()            stop walking and any gesture
 ##   set_animating(on)     hard switch (e.g. from a distance check of your own)
+##   on_airsoft_hit(from)  hit by the drone's airsoft round fired from `from`:
+##                         squeak ("ow!" / "hey!", pitch per person), flinch,
+##                         rub the spot, maybe shake a fist; a second hit
+##                         within 10 s makes them run off (flee_from) for a few
+##                         seconds, then walk back and carry on. Never lasting.
+##   flee_from(pos, secs)  run away from pos for secs, then return to where
+##                         they stood and resume any walk they were on
+##   point_at(node)        point at a node (null stops); shake_fist()
+##   startle(from)         buzzed by the drone: a jump and an "eep!"
+## A small hitbox on the airsoft layer (features/wanted/airsoft_body.gd) makes
+## the person a gun target; it never blocks the drone or ground rays.
+## Quest / job-giver characters (a parent script under features/quests or
+## features/missions) and `stay_put` people react but never leave their spot.
 ## If something else moves the node (a RigidBody NPC, a path follower), the
 ## walk / run cycle is driven from the measured speed automatically.
 
 signal arrived
+## Emitted by on_airsoft_hit (after the reaction starts).
+signal airsoft_hit(from_pos: Vector3)
 
 const Builder = preload("res://features/people/person_builder.gd")
 const B = Builder
@@ -33,8 +48,12 @@ const CHEER_TIME := 2.4
 const STEP_TIME := 0.3
 ## seed = -1 picks one of this many outfits (bounded so meshes stay cached).
 const RANDOM_VARIANTS := 64
+const AirsoftBody = preload("res://features/wanted/airsoft_body.gd")
+const Sfx = preload("res://features/wanted/sfx.gd")
+const HIT_MEMORY := 10.0     # a second hit within this many seconds makes them run
+const FLEE_SPEED := 3.3
 
-@export_enum("townsfolk", "farmer", "courier", "doctor", "coach") var preset: String = "townsfolk"
+@export_enum("townsfolk", "farmer", "courier", "doctor", "coach", "deputy") var preset: String = "townsfolk"
 ## Outfit / proportion variation. -1 = random each time.
 @warning_ignore("shadowed_global_identifier")
 @export var seed: int = -1
@@ -51,6 +70,13 @@ const RANDOM_VARIANTS := 64
 ## Not drawn beyond this distance.
 @export var visible_range := 220.0
 @export_flags_3d_physics var ground_mask := 1
+## Airsoft hitbox (features/wanted): the gun can hit this person.
+@export var airsoft_hitbox := true
+## React to airsoft hits but never run away (deputies, shopkeepers...).
+@export var stay_put := false
+## Set automatically for quest / job-giver characters (see the header).
+var quest_role := false
+var hitbox: StaticBody3D = null
 
 var skeleton: Skeleton3D
 var body: MeshInstance3D
@@ -107,10 +133,30 @@ var _turned_in := false
 var _base_yaw := 0.0       # own heading relative to the parent at _ready
 var _rng := RandomNumberGenerator.new()
 
+# Airsoft reactions
+var _hit_count := 0
+var _hit_mem := 0.0
+var _flinch_t := 0.0
+var _rub_t := 0.0
+var _fist_t := 0.0
+var _w_flinch := 0.0
+var _w_rub := 0.0
+var _w_fist := 0.0
+var _w_point := 0.0
+var _point_target: Node3D = null
+var _voice_pitch := 1.0
+var _flee := 0              # 0 none, 1 running away, 2 walking back
+var _flee_t := 0.0
+var _flee_home := Vector3.ZERO
+var _flee_prev_walk = null
+var _flee_prev_speed := 1.3
+var _flee_prev_target: Node3D = null
+
 
 func _ready():
 	if seed < 0:
 		seed = randi() % RANDOM_VARIANTS
+	add_to_group("people")
 	_base_yaw = rotation.y
 	var built = Builder.get_built(preset, seed)
 	rig = built["rig"]
@@ -142,7 +188,23 @@ func _ready():
 	_ws_period = _rng.randf_range(6.0, 10.0)
 	_blink_next = _rng.randf_range(1.0, 4.0)
 	_lod_timer = _rng.randf() * 0.25
+	_voice_pitch = _rng.randf_range(0.85, 1.4) / sqrt(maxf(scale.x, 0.5))
 	_reset_feet()
+	var n: Node = get_parent()
+	for i in 3:
+		if n == null:
+			break
+		var sc = n.get_script()
+		if sc != null and (sc.resource_path.contains("/quests/") or sc.resource_path.contains("/missions/")):
+			quest_role = true
+			break
+		n = n.get_parent()
+	if airsoft_hitbox:
+		var cap = CapsuleShape3D.new()
+		cap.radius = 0.38
+		cap.height = float(rig["height"]) + 0.1
+		hitbox = AirsoftBody.make(self, cap, Transform3D(Basis(), Vector3(0, cap.height * 0.5, 0)),
+			func(_p, from_pos, _s): on_airsoft_hit(from_pos), "person")
 
 
 # --- API -------------------------------------------------------------------------
@@ -194,6 +256,111 @@ func is_animating() -> bool:
 	return _anim_on and _anim_allowed
 
 
+## Hit by an airsoft round (see the header). Harmless and temporary.
+func on_airsoft_hit(from_pos: Vector3) -> void:
+	_hit_count = _hit_count + 1 if _hit_mem > 0.0 else 1
+	_hit_mem = HIT_MEMORY
+	_flinch_t = 0.45
+	_rub_t = 1.8
+	var voice = ["ow", "hey", "ow", "eep"][_rng.randi() % 4]
+	if is_inside_tree():
+		Sfx.play3d(self, voice, global_position + Vector3(0, 1.6 * scale.y, 0), -1.0, _voice_pitch * _rng.randf_range(0.93, 1.07), 45.0)
+	var calm = quest_role or stay_put
+	if _hit_count >= 2 and not calm:
+		flee_from(from_pos, _rng.randf_range(3.5, 5.0))
+	elif _hit_count >= 2 or _rng.randf() < 0.5:
+		_fist_t = 1.6
+		_rub_t = 0.9
+		if calm:
+			talk_for(1.2)
+	airsoft_hit.emit(from_pos)
+
+
+## Buzzed by the drone (no hit): a jump, an "eep!", maybe a fist.
+func startle(_from_pos: Vector3) -> void:
+	_flinch_t = 0.35
+	if is_inside_tree():
+		Sfx.play3d(self, "eep" if _rng.randf() < 0.6 else "hey", global_position + Vector3(0, 1.6 * scale.y, 0), -3.0, _voice_pitch, 40.0)
+	if _rng.randf() < 0.5:
+		_fist_t = 1.4
+
+
+## Run away from `pos` for `seconds`, then walk back and carry on.
+func flee_from(pos: Vector3, seconds: float) -> void:
+	if quest_role or stay_put or not is_inside_tree():
+		_fist_t = maxf(_fist_t, 1.2)
+		return
+	if _flee == 0:
+		_flee_home = global_position
+		_flee_prev_walk = _walk_target
+		_flee_prev_speed = walk_speed
+		_flee_prev_target = _target
+	_flee = 1
+	_flee_t = seconds
+	walk_speed = FLEE_SPEED
+	_wave_t = 0.0
+	_cheer_t = 0.0
+	_walk_target = _flee_spot(pos, minf(seconds * FLEE_SPEED, 12.0))
+
+
+func is_fleeing() -> bool:
+	return _flee != 0
+
+
+## Point at a node (the drone) with the right arm; null stops.
+func point_at(node: Node3D) -> void:
+	_point_target = node
+	if node != null:
+		_target = node
+
+
+func shake_fist() -> void:
+	_fist_t = 1.6
+
+
+# The longest clear run (chest-height ray, dry ground) away from `from`.
+func _flee_spot(from: Vector3, dist: float) -> Vector3:
+	var away = global_position - from
+	away.y = 0.0
+	if away.length() < 0.1:
+		away = global_basis.z
+	away = away.normalized()
+	var space = get_world_3d().direct_space_state
+	var best = global_position
+	var best_d = 0.0
+	for ang in [0.0, 0.6, -0.6, 1.2, -1.2, 2.0, -2.0]:
+		var dir = away.rotated(Vector3.UP, ang)
+		var a = global_position + Vector3(0, 1.0, 0)
+		var q = PhysicsRayQueryParameters3D.create(a, a + dir * dist, ground_mask)
+		var hit = space.intersect_ray(q)
+		var d = dist if hit.is_empty() else maxf(a.distance_to(hit.position) - 0.7, 0.0)
+		var end = global_position + dir * d
+		var g = space.intersect_ray(PhysicsRayQueryParameters3D.create(end + Vector3(0, 1.2, 0), end - Vector3(0, 3.0, 0), ground_mask))
+		if g.is_empty() or g.position.y < -47.0 or absf(g.position.y - global_position.y) > 1.0:
+			continue
+		var score = d * (1.0 - absf(ang) * 0.15)
+		if score > best_d:
+			best_d = score
+			best = Vector3(end.x, g.position.y, end.z)
+		if ang == 0.0 and d >= dist * 0.95:
+			break
+	return best
+
+
+func _update_flee(delta: float) -> void:
+	if _flee == 1:
+		_flee_t -= delta
+		if _flee_t <= 0.0 or _walk_target == null:
+			_flee = 2
+			walk_speed = _flee_prev_speed
+			_walk_target = _flee_home
+	elif _flee == 2 and _walk_target == null:
+		_flee = 0
+		_target = _flee_prev_target
+		if _flee_prev_walk != null:
+			_walk_target = _flee_prev_walk
+
+
 # --- Per frame -------------------------------------------------------------------
 
 func _process(delta):
@@ -202,6 +369,10 @@ func _process(delta):
 	_lod_timer -= delta
 	if _lod_timer <= 0.0:
 		_update_lod()
+	if _hit_mem > 0.0:
+		_hit_mem -= delta
+	if _flee != 0:
+		_update_flee(delta)
 	if _walk_target != null:
 		_do_walk(delta)
 	if _greet_cd > 0.0:
@@ -239,7 +410,8 @@ func _do_walk(delta):
 	if d < 0.12:
 		_walk_target = null
 		_walk_cur = 0.0
-		arrived.emit()
+		if _flee == 0:
+			arrived.emit()
 		return
 	var want = atan2(to.x, to.z)
 	var yaw = global_rotation.y
@@ -375,6 +547,15 @@ func _animate(dt: float):
 	_w_cheer = lerpf(_w_cheer, 1.0 if cheering else 0.0, gk)
 	_w_wave = lerpf(_w_wave, 1.0 if waving else 0.0, gk)
 	_w_talk = lerpf(_w_talk, 1.0 if talking else 0.0, 1.0 - exp(-dt * 4.0))
+	# Airsoft reactions: flinch (fast), rub the spot, shake a fist, point.
+	_flinch_t = maxf(0.0, _flinch_t - dt)
+	_rub_t = maxf(0.0, _rub_t - dt)
+	_fist_t = maxf(0.0, _fist_t - dt)
+	_w_flinch = lerpf(_w_flinch, 1.0 if _flinch_t > 0.0 else 0.0, 1.0 - exp(-dt * (25.0 if _flinch_t > 0.0 else 6.0)))
+	_w_rub = lerpf(_w_rub, 1.0 if _rub_t > 0.0 and _flinch_t <= 0.0 else 0.0, gk)
+	_w_fist = lerpf(_w_fist, 1.0 if _fist_t > 0.0 and _flinch_t <= 0.0 else 0.0, gk)
+	var pointing = is_instance_valid(_point_target) and have_look and _fist_t <= 0.0
+	_w_point = lerpf(_w_point, 1.0 if pointing else 0.0, gk)
 	var air = 0.0
 	var crouch = 0.0
 	if cheering:
@@ -410,6 +591,10 @@ func _animate(dt: float):
 	var head_pitch = _head_pitch - lean * 0.7 + 0.07 * _w_talk * sin(_t * 5.3) - 0.25 * _w_cheer + 0.02 * br
 	var head_roll = -(spine_roll + hips_roll) * 0.7 + 0.14 * _w_wave * sin(_t * 1.7 + 0.5) + 0.06 * _w_talk * sin(_t * 1.3)
 
+	spine_pitch -= 0.28 * _w_flinch
+	head_pitch -= 0.3 * _w_flinch
+	spine_roll += 0.12 * _w_flinch * sin(_ph * 3.0)
+	crouch += 0.05 * _w_flinch
 	var hips_pos: Vector3 = _rest[B.HIPS] + hips_off + Vector3(0, air - crouch, 0)
 	var qh = Quaternion.from_euler(Vector3(0.0, hips_yaw, hips_roll))
 
@@ -551,6 +736,12 @@ func _animate(dt: float):
 		if busy:
 			cheer_pose = Vector4(0.1, 0.5, 0.3, 0.0)
 		pose = pose.lerp(cheer_pose, _w_cheer)
+		if s == 1:
+			pose = pose.lerp(Vector4(0.5, 0.02, 2.05 + 0.18 * sin(_t * 15.0), -0.35), _w_rub)
+		else:
+			pose = pose.lerp(Vector4(clampf(1.5 - _head_pitch, 0.6, 2.7), 0.12, 0.08, 0.0), _w_point)
+			pose = pose.lerp(Vector4(2.45, 0.3, 1.45 + 0.4 * sin(_t * 17.0), 0.0), _w_fist)
+		pose = pose.lerp(Vector4(1.0, 0.35, 2.0, -0.2), _w_flinch)
 		var q_ua = Quaternion(Vector3.BACK, s * pose.y) * Quaternion(Vector3.RIGHT, -pose.x)
 		var q_fa = Quaternion(Vector3.BACK, s * pose.w) * Quaternion(Vector3.RIGHT, -pose.z)
 		var ua = B.UA_L if s == 1 else B.UA_R

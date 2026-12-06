@@ -17,6 +17,7 @@ extends RefCounted
 
 const XB = preload("res://features/town/xb.gd")
 const Kit = preload("res://features/poi/poi_kit.gd")
+const Breakable = preload("res://features/wanted/breakable.gd")
 
 const WALLS := ["#f2efe6", "#efe3c4", "#e9d98f", "#a9bfa3", "#9fb8cc", "#b9b6ae", "#c8b28a", "#b7d1c2",
 	"#7d8e9c", "#d9c3a5", "#8a9a72", "#e7c9b0", "#c26a4a"]
@@ -173,6 +174,12 @@ static func win_z(x, zw: float, nz: float, cx: float, y0: float, y1: float, wdt:
 	if st.shutters and wdt < 1.6:
 		for sx in [x0 - 0.52, x1 + 0.1]:
 			x.cube(sx, sx + 0.42, y0, y1, zf - 0.03, zf + 0.03, st.shutter, false)
+	# Breakable pane (features/wanted) over the glass, and now and then a
+	# flower pot on a ground-floor front sill.
+	var pane_b = Basis() if nz > 0.0 else Basis(Vector3.UP, PI)
+	Breakable.add(x, "window", Transform3D(pane_b, Vector3(cx, (y0 + y1) * 0.5, zo)), {"ctx": "window", "half": Vector3(wdt * 0.5, (y1 - y0) * 0.5, 0.06)})
+	if nz > 0.0 and y0 < 1.5 and int(absf(cx * 13.0 + y0 * 7.0 + zw * 3.0)) % 3 == 0:
+		Breakable.add(x, "pot", Transform3D(Basis(Vector3.UP, cx), Vector3(cx + wdt * 0.25, y0, zw + nz * 0.24)), {"ctx": "outdoor"})
 
 
 ## The same on a wall plane x = xw (side walls), normal sign nx.
@@ -661,6 +668,18 @@ static func _int_ranch(x, h: Dictionary, st: Dictionary, out: Dictionary, mode: 
 	x.cube(bx - 0.6, bx + 0.6, 0.0, 0.9, d * 0.5 - 0.7, d * 0.5 - 0.25, WOOD, true)
 	lamp_glow(x, lc, 0.0, eave - 0.15)
 	lamp_glow(x, bx, 0.0, eave - 0.15)
+	# Breakables (features/wanted): the kitchen counter and table, the coffee
+	# table, the dresser, pictures on the partition and over the dresser.
+	var sd = int(h.seed)
+	Breakable.counter(x, Vector3(lx0 + 0.6, 0.92, -d * 0.5 + 0.55), Vector3(lx1 - 1.4, 0.92, -d * 0.5 + 0.55), sd)
+	Breakable.table_setting(x, Vector3(lc, 0.76, -1.1), Vector2(1.6, 1.0), sd + 1)
+	Breakable.add(x, "mug", Transform3D(Basis(), Vector3(lc + 0.3, 0.42, 2.0)), {"color": Color("#c0453a")})
+	Breakable.add(x, "vase", Transform3D(Basis(), Vector3(lc - 0.3, 0.42, 2.2)), {"color": Color("#3d6fb0")})
+	Breakable.add(x, "lamp", Transform3D(Basis(), Vector3(bx - 0.45, 0.9, d * 0.5 - 0.5)))
+	Breakable.add(x, "pot", Transform3D(Basis(), Vector3(bx + 0.42, 0.9, d * 0.5 - 0.5)))
+	Breakable.picture(x, Vector3(bx, 1.65, d * 0.5 - 0.2), PI, sd)
+	Breakable.picture(x, Vector3(px + side * 0.06, 1.55, 1.0), PI * 0.5 * side, sd + 1)
+	Breakable.picture(x, Vector3(px + side * 0.06, 1.55, 2.0), PI * 0.5 * side, sd + 2)
 	if mode == "garage":
 		out.secret = x.to_parent(Vector3(lx1 - 0.62, 1.95, -d * 0.5 + 1.25))
 		out.secret_hint = "Something golden is up on top of the fridge."
@@ -715,6 +734,13 @@ static func _int_bungalow(x, h: Dictionary, st: Dictionary, out: Dictionary) -> 
 	table(x, -0.6, 0.6, -2.4, -1.4, 0.76)
 	lamp_glow(x, w * 0.2, 1.5, eave - 0.15)
 	lamp_glow(x, -w * 0.2, -2.0, eave - 0.15)
+	# Breakables (features/wanted).
+	var sd = int(h.seed)
+	Breakable.counter(x, Vector3(-w * 0.5 + 0.6, 0.92, -d * 0.5 + 0.55), Vector3(w * 0.2 - 2.2, 0.92, -d * 0.5 + 0.55), sd)
+	Breakable.table_setting(x, Vector3(0, 0.76, -1.9), Vector2(1.2, 1.0), sd + 1)
+	Breakable.picture(x, Vector3(-w * 0.25, 1.55, -0.56), PI, sd)
+	if w * 0.5 - 0.8 > 1.9:
+		Breakable.picture(x, Vector3(minf(w * 0.5 - 0.8, 2.4), 1.55, -0.44), 0.0, sd + 1)
 	out.crystals.append(["dog_bed_" + h.lot, x.to_parent(Vector3(w * 0.2 - 1.2, 0.22, -d * 0.5 + 0.8)), 25, 0.32, "The dog was sleeping on it."])
 	out.secret = x.to_parent(Vector3(-w * 0.5 + 1.2, 0.17, d * 0.5 - 1.6))
 	out.secret_hint = "Biscuit hides the good stuff under the bed."
@@ -767,6 +793,13 @@ static func _int_farm(x, h: Dictionary, st: Dictionary, out: Dictionary) -> void
 	lamp_glow(x, w * 0.2, 0.8, 2.6)
 	lamp_glow(x, 0.0, -1.8, 2.6)
 	lamp_glow(x, w * 0.15, -1.5, 5.3)
+	# Breakables (features/wanted): kitchen, parlour, the chest upstairs.
+	var sd = int(h.seed)
+	Breakable.counter(x, Vector3(-w * 0.5 + 1.7, 0.92, -d * 0.5 + 0.55), Vector3(w * 0.5 - 1.3, 0.92, -d * 0.5 + 0.55), sd)
+	Breakable.table_setting(x, Vector3(0.1, 0.76, -2.1), Vector2(1.6, 1.0), sd + 1)
+	Breakable.picture(x, Vector3(maxf(w * 0.3, 1.9), 1.55, -0.34), 0.0, sd)
+	Breakable.picture(x, Vector3(w * 0.25, by + 1.6, 0.26), 0.0, sd + 2)
+	Breakable.add(x, "vase", Transform3D(Basis(), Vector3(-w * 0.3 + 0.5, by + 0.5, d * 0.5 - 0.55)), {"color": Color("#5f9a6a")})
 	out.crystals.append(["landing_" + h.lot, x.to_parent(Vector3(-w * 0.5 + 0.7, 2.95, -d * 0.5 + 0.4)), 20, 0.32, "Top of the stairs."])
 	out.secret = x.to_parent(Vector3(w * 0.15 + 0.25, 5.8, -0.75 - 1.2))
 	out.secret_hint = "Grandma's attic: through the little hatch upstairs."

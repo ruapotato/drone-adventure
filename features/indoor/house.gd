@@ -7,6 +7,7 @@ extends RefCounted
 ## bathroom, landing. Above that, a dark attic reached by a 45 cm ceiling
 ## hatch, a gap in the chimney flue, or a gable vent. The secret is in the attic.
 
+const Breakable = preload("res://features/wanted/breakable.gd")
 const EXT := Color("#e6d8bb")
 const TRIM := Color("#f4f1ea")
 const STONE := Color("#86837c")
@@ -208,6 +209,20 @@ static func build(b, foundation_depth: float, front_drop := 0.0) -> Dictionary:
 		for cx in [-3.8, -3.0]:
 			_chair(b, cx, cz, 1.0 if cz < -2.0 else -1.0)
 	crystals.append(["kitchen_table", Vector3(-3.4, 0.012, -2.2), 12, 0.5])
+	# Breakables (features/wanted): kitchen, living room, flower box, upstairs.
+	Breakable.table_setting(b, Vector3(-3.4, 0.77, -2.2), Vector2(1.8, 1.2), 21)
+	Breakable.counter(b, Vector3(-5.5, 0.9, -4.45), Vector3(-3.8, 0.9, -4.45), 22)
+	Breakable.counter(b, Vector3(-2.75, 0.9, -4.45), Vector3(-2.05, 0.9, -4.45), 23)
+	Breakable.add(b, "mug", Transform3D(Basis(), Vector3(2.3, 0.44, 0.25)), {"color": Color("#e5b84a")})
+	Breakable.add(b, "vase", Transform3D(Basis(), Vector3(2.55, 0.44, -0.3)), {"color": Color("#3d6fb0")})
+	Breakable.picture(b, Vector3(5.8, 1.6, 0.0), -PI * 0.5, 0)
+	Breakable.picture(b, Vector3(5.8, 1.6, -1.0), -PI * 0.5, 1)
+	Breakable.picture(b, Vector3(0.4, 1.6, -4.8), 0.0, 2)
+	for px in [1.9, 2.5, 3.1]:
+		Breakable.add(b, "pot", Transform3D(Basis(Vector3.UP, px), Vector3(px, 0.95, 5.15)), {"ctx": "outdoor"})
+	Breakable.add(b, "mug", Transform3D(Basis(), Vector3(3.9, 3.66, 4.45)), {"color": Color("#5f9a6a")})
+	Breakable.add(b, "bottle", Transform3D(Basis(), Vector3(4.1, 3.66, 4.6)))
+	Breakable.add(b, "vase", Transform3D(Basis(), Vector3(-1.8, 3.7, 4.52)), {"color": Color("#c0453a")})
 	# Hall ------------------------------------------------------------------------
 	b.cube(-2.2, -0.4, 0.0, 0.45, 4.35, 4.8, WOOD)  # shoe bench
 	b.cube(-0.5, -0.1, 0.0, 1.8, 4.5, 4.75, WOOD_D)  # coat stand

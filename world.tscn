@@ -1,4 +1,4 @@
-[gd_scene load_steps=79 format=3 uid="uid://gqqkstfosimv"]
+[gd_scene load_steps=80 format=3 uid="uid://gqqkstfosimv"]
 
 [ext_resource type="Script" path="res://world.gd" id="1_5aupy"]
 [ext_resource type="Material" uid="uid://c0sjqoeoujhgw" path="res://addons/terrain-shader/example/land.tres" id="3_d7hwk"]
@@ -40,6 +40,7 @@
 [ext_resource type="PackedScene" path="res://features/regions/regions.tscn" id="feat_regions"]
 [ext_resource type="PackedScene" path="res://features/roads/roads.tscn" id="feat_roads"]
 [ext_resource type="PackedScene" path="res://features/town/town.tscn" id="feat_town"]
+[ext_resource type="PackedScene" path="res://features/wanted/wanted.tscn" id="feat_wanted"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_bi3jv"]
 sky_top_color = Color(0.25, 0.47, 0.82, 1)
@@ -681,6 +682,8 @@ script = ExtResource("grass_driver")
 [node name="roads" parent="." instance=ExtResource("feat_roads")]
 
 [node name="town" parent="." instance=ExtResource("feat_town")]
+
+[node name="wanted" parent="." instance=ExtResource("feat_wanted")]
 
 [connection signal="finished" from="music" to="." method="_on_music_finished"]
 [connection signal="body_entered" from="VoxelLodTerrain/VoxelInstancer/value_crystal" to="VoxelLodTerrain/VoxelInstancer/value_crystal" method="_on_body_entered"]

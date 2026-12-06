@@ -12,6 +12,13 @@ const HiveDig = preload("res://features/hive/hive_dig.gd")
 ## (the land-making gun) lob under gravity and add crystal terrain where they land.
 
 const ImpactFx = preload("res://features/combat/impact_fx.gd")
+## Airsoft targets (people, windows, cars, breakable props, responders) live on
+## their own collision layer so they never block the drone; rounds see them.
+## Any body with airsoft_hit(point, from_pos, shape) is a target and is told
+## about the hit; every normal-round impact is also reported to the group
+## "wanted" (features/wanted) as on_round_impact(body, point, drone).
+const AirsoftBody = preload("res://features/wanted/airsoft_body.gd")
+const RAY_MASK := 1 | AirsoftBody.LAYER
 
 var add_mode := false
 ## Set by the gun before add_child().
@@ -148,7 +155,7 @@ func _place_visuals():
 	tracer.global_transform = Transform3D(Basis(side * w, up * length, fwd * w), p - dir * length * 0.5)
 
 func _query_ray(from: Vector3, to: Vector3) -> Dictionary:
-	var q = PhysicsRayQueryParameters3D.create(from, to, 1, exclude)
+	var q = PhysicsRayQueryParameters3D.create(from, to, RAY_MASK, exclude)
 	q.collide_with_areas = false
 	q.hit_from_inside = false
 	return get_world_3d().direct_space_state.intersect_ray(q)
@@ -161,7 +168,7 @@ func _query_target(from: Vector3, to: Vector3) -> Dictionary:
 	sphere.radius = hit_radius
 	var q = PhysicsShapeQueryParameters3D.new()
 	q.shape = sphere
-	q.collision_mask = 1
+	q.collision_mask = RAY_MASK
 	q.collide_with_areas = false
 	q.motion = to - from
 	var ex: Array[RID] = exclude.duplicate()
@@ -177,7 +184,7 @@ func _query_target(from: Vector3, to: Vector3) -> Dictionary:
 			return {}
 		var body = instance_from_id(info.collider_id)
 		if body and is_target(body):
-			return {"position": info.point, "normal": info.normal, "collider": body, "fraction": frac[1]}
+			return {"position": info.point, "normal": info.normal, "collider": body, "fraction": frac[1], "shape": info.shape}
 		ex.append(info.rid)
 	return {}
 
@@ -195,6 +202,8 @@ func _sweep(from: Vector3, to: Vector3) -> Dictionary:
 static func is_target(body: Object) -> bool:
 	if not (body is Node):
 		return false
+	if body.has_method("airsoft_hit"):
+		return true
 	var n = String(body.name)
 	if "ufo" in n or "crow" in n or "weak_point" in n or "crystal" in n:
 		return true
@@ -222,7 +231,9 @@ func _impact(hit: Dictionary):
 		ImpactFx.spawn(world, point, normal, "add", velocity.normalized())
 	else:
 		target = is_target(body)
-		if body and is_instance_valid(body) and world.has_method("hurt"):
+		if body and is_instance_valid(body) and body.has_method("airsoft_hit"):
+			body.airsoft_hit(point, drone.global_position if is_instance_valid(drone) else point - velocity.normalized() * 10.0, int(hit.get("shape", 0)))
+		elif body and is_instance_valid(body) and world.has_method("hurt"):
 			world.hurt(body, damage)
 			killed = _is_dead(body)
 		if is_terrain(body) and not tutorial and "dirt_vt" in world:
@@ -231,6 +242,8 @@ func _impact(hit: Dictionary):
 			dug = true
 		var kind = "target" if target else ("dig" if dug else "solid")
 		ImpactFx.spawn(world, point, normal, kind, velocity.normalized())
+		if is_inside_tree():
+			get_tree().call_group("wanted", "on_round_impact", body, point, drone)
 	if on_hit.is_valid():
 		on_hit.call(body, point, target, killed)
 	queue_free()

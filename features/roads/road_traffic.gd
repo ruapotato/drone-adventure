@@ -12,6 +12,7 @@ extends Node3D
 const Builder = preload("res://features/indoor/builder.gd")
 const Props = preload("res://features/roads/road_props.gd")
 const TQ = preload("res://features/terrain/terrain_query.gd")
+const AirsoftBody = preload("res://features/wanted/airsoft_body.gd")
 
 const SHOW_RANGE := 650.0
 const KNOCK_COOLDOWN := 1.5
@@ -22,6 +23,10 @@ var roads = null                   # roads.gd (for drone, toast)
 var vehicles: Array = []
 var knocks := 0
 var stat_usec := 0
+## Called with (vehicle_dict, point) when a round hits a vehicle (its hitbox
+## is on the airsoft layer, so the drone never collides with it). Set by
+## features/wanted; without it a hit just stops the vehicle for a moment.
+var on_vehicle_hit: Callable
 
 ## routes: [{"pts": PackedVector3Array (lane centre, both directions are
 ## separate routes), "s": PackedFloat32Array, "speed": PackedFloat32Array,
@@ -50,8 +55,12 @@ func setup(owner_roads, routes: Array) -> void:
 		b.finish()
 		v.visible = false
 		add_child(v)
-		vehicles.append({"node": v, "route": r, "s": float(r.get("start", 0.0)) * r.s[r.s.size() - 1],
-			"dir": 1.0 if k % 2 == 0 else -1.0, "wait": 0.0, "half": half, "cool": 0.0, "kind": r.kind})
+		var vd = {"node": v, "route": r, "s": float(r.get("start", 0.0)) * r.s[r.s.size() - 1],
+			"dir": 1.0 if k % 2 == 0 else -1.0, "wait": 0.0, "half": half, "cool": 0.0, "kind": r.kind, "hold": 0.0}
+		vehicles.append(vd)
+		var box = BoxShape3D.new()
+		box.size = half * 2.0
+		AirsoftBody.make(v, box, Transform3D(Basis(), Vector3(0, half.y, 0)), func(p, _f, _s): _hit(vd, p), "vehicle")
 		k += 1
 
 
@@ -76,6 +85,9 @@ func _drive(v: Dictionary, delta: float, dp: Vector3, drone) -> void:
 		return
 	var i = clampi(s_arr.bsearch(v.s), 1, s_arr.size() - 1)
 	var speed: float = r.speed[i]
+	if v.hold > 0.0:
+		v.hold -= delta     # stopped (hit by a round): the driver is out complaining
+		speed = 0.0
 	v.s += speed * delta * v.dir
 	if v.s >= total or v.s <= 0.0:
 		v.s = clampf(v.s, 0.0, total)
@@ -151,3 +163,15 @@ func _check_bump(v: Dictionary, drone, speed: float) -> void:
 		shield.play()
 	if roads.has_method("toast"):
 		roads.toast("Bumped by a %s! -%d battery" % [{"log": "log truck", "car": "car"}.get(v.kind, "pickup"), int(KNOCK_COST)])
+
+
+## Stop a vehicle where it is for `seconds` (features/wanted: it was shot).
+func hold_vehicle(v: Dictionary, seconds: float) -> void:
+	v.hold = maxf(float(v.get("hold", 0.0)), seconds)
+
+
+func _hit(v: Dictionary, point: Vector3) -> void:
+	if on_vehicle_hit.is_valid():
+		on_vehicle_hit.call(v, point)
+	else:
+		hold_vehicle(v, 3.0)

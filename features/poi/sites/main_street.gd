@@ -9,6 +9,7 @@ extends RefCounted
 
 const U = preload("res://features/poi/sites/site_util.gd")
 const Kit = preload("res://features/poi/poi_kit.gd")
+const Breakable = preload("res://features/wanted/breakable.gd")
 
 const TITLE := "Sutherlin"
 const BLURB := "Main Street and the little town behind it: open garages, a ballpark, a steeple."
@@ -179,6 +180,12 @@ static func _shop(b, s: Array, idx: int, found: float) -> Dictionary:
 		_cube(b, sgn, hole[0] - 0.1, hole[0], hole[2], hole[3], -0.06, 0.0, TRIM, false)
 		_cube(b, sgn, hole[1], hole[1] + 0.1, hole[2], hole[3], -0.06, 0.0, TRIM, false)
 	var sills = holes.slice(1, 3) if ww > 0.8 else []
+	# Display-window and upstairs glass (features/wanted): solid until shot
+	# out (or flown through fast), then a jagged hole you can fly through.
+	for hole in holes.slice(1):
+		var hc = Vector3((hole[0] + hole[1]) * 0.5, (hole[2] + hole[3]) * 0.5, _z(sgn, 0.1))
+		Breakable.add(b, "window", Transform3D(Basis() if sgn < 0 else Basis(Vector3.UP, PI), hc),
+			{"ctx": "window", "half": Vector3((hole[1] - hole[0]) * 0.5, (hole[3] - hole[2]) * 0.5, 0.06), "visual": true, "solid": true})
 	for hole in sills:
 		_cube(b, sgn, hole[0] - 0.1, hole[1] + 0.1, hole[2] - 0.1, hole[2], -0.12, 0.0, TRIM, false)
 	# Door leaf swung open inside.
@@ -215,6 +222,8 @@ static func _shop(b, s: Array, idx: int, found: float) -> Dictionary:
 			var hgt = 0.2 + fmod(w * 7.3 + k, 0.3)
 			_cube(b, sgn, x1 - 0.7, x1 - 0.3, y + 0.05, y + 0.05 + hgt, w, w + 0.45, g, false)
 			w += 0.6
+	# Breakables on the counter (features/wanted).
+	Breakable.counter(b, Vector3(x0 + 0.85, fl + 1.0, _z(sgn, 2.4)), Vector3(x0 + 0.85, fl + 1.0, _z(sgn, depth - 2.9)), idx * 31 + 5, "shop")
 	_cube(b, sgn, x1 - 0.8, x1 - 0.2, fl, fl + 2.85, 1.45, 1.5, SHELF)
 	_cube(b, sgn, x1 - 0.8, x1 - 0.2, fl, fl + 2.85, depth - 1.5, depth - 1.45, SHELF)
 	var lamp_y = minf(eave, 3.6) - 0.5
@@ -252,6 +261,7 @@ static func _pickup(b, p: Vector3, col: Color, back: bool):
 	# Bed with a couple of crates (behind the cab)
 	b.cube(p.x - s * 2.55 - 0.05, p.x - s * 2.55 + 0.05, p.y + 1.15, p.y + 1.5, p.z - 0.95, p.z + 0.95, col, false)
 	b.cube(p.x - s * 1.6 - 0.35, p.x - s * 1.6 + 0.35, p.y + 1.15, p.y + 1.6, p.z - 0.35, p.z + 0.35, GOODS_A, false)
+	Breakable.add(b, "car", Transform3D(Basis(), p + Vector3(0, 1.0, 0)), {"ctx": "car", "half": Vector3(2.6, 1.0, 0.95)})
 
 
 static func build(b, site: Dictionary) -> Dictionary:

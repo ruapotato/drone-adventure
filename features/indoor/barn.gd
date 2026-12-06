@@ -6,6 +6,7 @@ extends RefCounted
 ## trusses at 8 m, a skylight, a gable vent and an air duct (60 cm inside)
 ## hung under the trusses. Two fans guard the duct; the secret is at its bend.
 
+const Breakable = preload("res://features/wanted/breakable.gd")
 const RED := Color("#9b2f24")
 const RED_D := Color("#7c251c")
 const TRIM := Color("#efe9dc")
@@ -183,6 +184,8 @@ static func build(b, foundation_depth: float, front_drop := 0.0) -> Dictionary:
 	b.cube(-0.1, 0.0, 0.0, 0.85, -9.8, -9.1, WOOD)
 	b.cube(-4.0, 0.0, 1.3, 2.3, -9.8, -9.77, Color("#c9b48a"), false)
 	b.glow(-2.4, -1.6, 2.4, 2.5, -9.75, -9.6, LAMP)
+	# Breakables on the workbench (features/wanted).
+	Breakable.counter(b, Vector3(-3.7, 0.9, -9.4), Vector3(-0.3, 0.9, -9.4), 31, "barn")
 
 	# --- Floor clutter: crate stacks and a forklift --------------------------------
 	for stack in [[1.6, 2.8, 1.0, 2.2, 3], [3.0, 4.2, 1.0, 2.2, 2], [1.6, 2.8, -1.4, -0.2, 2]]:

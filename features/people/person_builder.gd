@@ -35,7 +35,10 @@ const BONE_PARENTS := [-1, ROOT, HIPS, SPINE, HEAD,
 	SPINE, UA_L, SPINE, UA_R,
 	HIPS, TH_L, SH_L, HIPS, TH_R, SH_R]
 
-const PRESETS := ["townsfolk", "farmer", "courier", "doctor", "coach"]
+const PRESETS := ["townsfolk", "farmer", "courier", "doctor", "coach", "deputy"]
+const DEPUTY_TAN := Color(0.80, 0.70, 0.50)
+const DEPUTY_GREEN := Color(0.27, 0.33, 0.22)
+const BADGE_GOLD := Color(0.95, 0.78, 0.25)
 
 # --- Palette ---------------------------------------------------------------------
 
@@ -183,6 +186,21 @@ static func describe(preset: String, seed_value: int) -> Dictionary:
 			look["hat_col2"] = WHITE
 			look["glasses"] = false
 			look["props"] = ["whistle", "stopwatch"]
+		"deputy":
+			# County sheriff's deputy: tan shirt, green trousers, campaign hat,
+			# a gold star and an orange-tipped net launcher in the right hand.
+			look["top"] = "shirt"
+			look["shirt_col"] = DEPUTY_TAN
+			look["bottom"] = "pants"
+			look["pants_col"] = DEPUTY_GREEN
+			look["shoe_col"] = SHOES[1]
+			look["hat"] = "campaign"
+			look["hat_col"] = Color(0.62, 0.50, 0.32)
+			look["hat_col2"] = DEPUTY_GREEN
+			look["glasses"] = r.randf() < 0.35
+			if look["hair"] == "long" or look["hair"] == "curly":
+				look["hair"] = "short"
+			look["props"] = ["badge", "launcher"]
 	return look
 
 
@@ -335,6 +353,14 @@ func build(look: Dictionary) -> Dictionary:
 				_body(_cyl(0.034, 0.034, 0.018, 10), _at(-0.20, 0.80, 0.05, Vector3(90, 0, 0)), SILVER, FA_R)
 				_body(_cyl(0.026, 0.026, 0.004, 10), _at(-0.20, 0.80, 0.06, Vector3(90, 0, 0)), WHITE, FA_R)
 				_body(_cyl(0.008, 0.008, 0.02), _at(-0.20, 0.84, 0.05), SILVER, FA_R)
+			"badge":
+				_body(_cyl(0.03, 0.03, 0.012, 5), _at(0.085, 1.33, 0.135, Vector3(90, 0, 0)), BADGE_GOLD, SPINE)
+				_body(_box(Vector3(0.05, 0.016, 0.01)), _at(-0.085, 1.33, 0.133), Color(0.2, 0.2, 0.22), SPINE)
+				_body(_box(Vector3(0.36, 0.05, 0.27)), _at(0, 0.99, 0), Color(0.12, 0.10, 0.08), HIPS)
+			"launcher":   # right hand: a chunky tube pointing forward
+				_body(_cyl(0.045, 0.045, 0.36, 8), _at(-0.20, 0.80, 0.13, Vector3(90, 0, 0)), Color(0.18, 0.19, 0.2), FA_R)
+				_body(_cyl(0.06, 0.05, 0.08, 8), _at(-0.20, 0.80, 0.33, Vector3(90, 0, 0)), Color(1.0, 0.45, 0.1), FA_R)
+				_body(_box(Vector3(0.04, 0.1, 0.05)), _at(-0.20, 0.74, 0.05), Color(0.18, 0.19, 0.2), FA_R)
 			"messenger":
 				_body(_box(Vector3(0.08, 0.22, 0.30)), _at(0.215, 0.93, 0.0), Color(0.20, 0.22, 0.26), HIPS)
 				_body(_box(Vector3(0.085, 0.10, 0.305)), _at(0.215, 0.99, 0.0), HIVIS, HIPS)
@@ -385,6 +411,14 @@ func _hat_parts(look: Dictionary, c: Vector3):
 			_head(_cyl(0.24, 0.24, 0.014, 12), _hat(0, c.y + 0.07, c.z), col)
 			_head(_sph(0.132, 10, 4, true), _hat(0, c.y + 0.065, c.z, Vector3.ZERO, Vector3(1, 0.85, 1)), col)
 			_head(_cyl(0.134, 0.134, 0.025, 10), _hat(0, c.y + 0.085, c.z), Color(0.55, 0.25, 0.18))
+		"campaign":
+			# Wide flat brim, tall crown with the four "Montana" dents, a band.
+			_head(_cyl(0.27, 0.27, 0.014, 14), _hat(0, c.y + 0.07, c.z), col)
+			_head(_cyl(0.085, 0.125, 0.15, 8), _hat(0, c.y + 0.145, c.z), col)
+			_head(_cyl(0.127, 0.127, 0.03, 8), _hat(0, c.y + 0.09, c.z), col2)
+			for k in 4:
+				var a = k * PI * 0.5 + PI * 0.25
+				_head(_box(Vector3(0.05, 0.04, 0.02)), _hat(sin(a) * 0.07, c.y + 0.2, c.z + cos(a) * 0.07, Vector3(0, rad_to_deg(a), 0)), col.darkened(0.25))
 		"beanie":
 			_head(_sph(0.145, 10, 4, true), _hat(c.x, c.y + 0.02, c.z - 0.004, Vector3(-15, 0, 0), Vector3(1.0, 1.0, 1.06)), col)
 			_head(_cyl(0.147, 0.147, 0.045, 10), _hat(c.x, c.y + 0.035, c.z - 0.004, Vector3(-15, 0, 0), Vector3(1, 1, 1.06)), col.darkened(0.15))

@@ -1,5 +1,5 @@
 extends Node3D
-## Ground animal (rabbit or deer): grazes, wanders, notices the drone, flees.
+## Ground animal (brush rabbit or Columbian black-tailed deer): grazes, wanders, notices the drone, flees.
 ## How close you can get depends on how fast you are flying: creep in slowly
 ## and they let you near; race in and they bolt early. Gunfire scares them.
 ## No physics body: it follows the ground with short downward raycasts.
@@ -30,6 +30,7 @@ var _zig_t := 0.0
 var _zig := 0.0
 var _phase := 0.0
 var _sleep_t := 0.0
+var _half := false
 
 
 func place(p: Vector3) -> void:
@@ -81,10 +82,10 @@ func _build_rabbit() -> void:
 
 func _build_deer() -> void:
 	var stag := randf() < 0.35
-	var fur := Color(0.55, 0.38, 0.22)
+	var fur := Color(0.5, 0.38, 0.27)   # black-tails run greyer than mule deer
 	var belly := Color(0.85, 0.75, 0.6)
 	var hoof := Color(0.15, 0.12, 0.1)
-	model.add_child(Kit.instance("deer_body", func():
+	model.add_child(Kit.instance("deer_body_blacktail", func():
 		var legs := []
 		for x in [-0.12, 0.12]:
 			for z in [-0.38, 0.38]:
@@ -93,7 +94,10 @@ func _build_deer() -> void:
 		return legs + [
 			[Kit.sphere(0.25), Kit.xf(Vector3(0, 0.98, 0), Vector3.ZERO, Vector3(0.75, 0.85, 2.1)), fur],
 			[Kit.sphere(0.2), Kit.xf(Vector3(0, 0.9, 0), Vector3.ZERO, Vector3(0.7, 0.6, 1.8)), belly],
-			[Kit.box(Vector3(0.08, 0.12, 0.05)), Kit.xf(Vector3(0, 1.08, 0.52), Vector3(-30, 0, 0)), belly],
+			# The black-tail's tail: white underneath, black on top.
+			[Kit.box(Vector3(0.09, 0.16, 0.04)), Kit.xf(Vector3(0, 1.06, 0.52), Vector3(-30, 0, 0)), belly],
+			[Kit.box(Vector3(0.1, 0.17, 0.03)), Kit.xf(Vector3(0, 1.08, 0.545), Vector3(-30, 0, 0)), Color(0.06, 0.05, 0.05)],
+			[Kit.sphere(0.13), Kit.xf(Vector3(0, 1.0, 0.42), Vector3.ZERO, Vector3(0.9, 0.9, 0.5)), Color(0.8, 0.72, 0.6)],
 		]))
 	head = Node3D.new()
 	head.position = Vector3(0, 1.1, -0.42)
@@ -144,6 +148,12 @@ func _physics_process(delta: float) -> void:
 		_sleep_t = 0.5
 		speed = 0.0
 		return
+	# Mid range: half rate (nobody sees a rabbit's hop at 30 Hz from 30 m).
+	if dist > 30.0 and state != "flee":
+		_half = not _half
+		if _half:
+			return
+		delta *= 2.0
 
 	var dspeed: float = manager.drone_velocity().length()
 	var wary := clampf(dspeed / 3.0, 0.4, 1.5)

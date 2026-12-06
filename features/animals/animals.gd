@@ -1,26 +1,78 @@
 extends Node3D
-## Living layer for Drone Adventure.
-## Spawns small groups of animals around the drone, despawns them when far,
-## and caps counts. Everything is code-built (primitive meshes, no physics
-## bodies), so bullets pass through and nothing costs much.
+## Living layer for Drone Adventure: the Umpqua valley's wildlife.
+## Spawns animals around the drone (habitat-aware, time-sliced), despawns
+## them when far, and caps counts. Everything is code-built (merged primitive
+## meshes, MultiMeshes animated in a shared vertex shader, no physics bodies),
+## so bullets pass through and nothing costs much.
 ##
 ##   birds   - boid flocks that scatter when buzzed; fly with them for a reward
 ##   rabbits - graze, notice you, hop away (sneak up slowly to get close)
-##   deer    - same, bigger and warier
+##   deer    - Columbian black-tailed deer: same, bigger and warier
 ##   cat     - stalks low-flying drones, wiggles + "!" before pouncing;
 ##             a hit bats you and knocks some crystals loose (recoverable)
 ##   ducks   - a mother duck has lost her ducklings; lead them home for a reward
+##   eagle   - bald eagle soaring on thermals near the river; ride its wing
+##             (raptor.gd)
+##   osprey  - soars over deep water, hovers (tell), dives and grabs a fish;
+##             be close for a slow-motion catch; ride its wing too (raptor.gd)
+##   salmon  - riffles on the deep river where the season's run leaps; skim
+##             low past a leaping fish for "Salmon run!" (salmon_riffle.gd)
+##   elk     - Roosevelt elk herd at a meadow/forest edge: bull bugles, calves
+##             follow cows; don't spook them; hover 10-25 m for a photo
+##             (elk_herd.gd)
+##   turkey  - strutting, gobbling flock in the oak savanna; runs, and
+##             flutter-flies when buzzed (turkey_flock.gd)
+##   bear    - black bear at the forest edge; stands up and huffs when you are
+##             close (tell), a scripted upward knock if you crowd it; back off
+##             for a reward (bear.gd)
+##
+## Habitat comes from features/terrain/terrain_query.gd (surface-function
+## samples, no streaming needed): river species walk down the d_river
+## gradient to a channel and check its depth; ground species need a dry spot
+## (WATER_MARGIN / per-kind margins) with the right "forest" mask value.
+## One candidate is tested every WILD_TICK, so the cost is spread out.
+##
+## Field guide (field_guide.gd): species seen and interactions completed,
+## saved in drone.inventory["wildlife"] = {"species": {id: unix time},
+## "done": {interaction id: count}}. Rewards: rewards.gd (all amounts).
+## Toasts / banners go to the unified HUD (group "ui_hud"); the photo and
+## "on the wing" progress use its set_prompt("wildlife", text, progress).
+##
+## HUD / journal contract: this node is in group "wildlife" and offers
+##   get_status() -> Dictionary
+##     "species_found": int, "species_total": int
+##     "interactions_done": int (distinct), "interactions_total": int
+##     "species": Array of {"id", "name", "found": bool, "note": String}
+##     "interactions": Array of {"id", "title", "species", "count": int,
+##                     "crystals": int (first-time reward)}
+##     "nearby": Array (closest first, max 6) of {"kind", "species", "name",
+##               "distance": float, "position": Vector3}
+##     "activity": {} or {"id", "title", "progress": 0..1} (photo / wing)
+##     "season": String, the salmon run on the river this month
+##     "last": String, the last sighting or interaction ("" = none yet)
+##   journal_bbcode() -> String     a ready-made field guide page
+##   field_guide() -> FieldGuide    (discover(id), complete(id, text), ...)
 
 const Flock = preload("res://features/animals/flock.gd")
 const Grazer = preload("res://features/animals/grazer.gd")
 const Cat = preload("res://features/animals/cat.gd")
 const DuckFamily = preload("res://features/animals/duck_family.gd")
 const TerrainQuery = preload("res://features/terrain/terrain_query.gd")
+const Raptor = preload("res://features/animals/raptor.gd")
+const SalmonRiffle = preload("res://features/animals/salmon_riffle.gd")
+const ElkHerd = preload("res://features/animals/elk_herd.gd")
+const TurkeyFlock = preload("res://features/animals/turkey_flock.gd")
+const Bear = preload("res://features/animals/bear.gd")
+const FieldGuide = preload("res://features/animals/field_guide.gd")
+const WildAudio = preload("res://features/animals/wild_audio.gd")
+const Rewards = preload("res://features/animals/rewards.gd")
 
 ## Ground animals never spawn in the river or this close to its water's edge
 ## (ducks may swim, birds fly over it).
 const WATER_MARGIN := 6.0   # > the +-3 m group scatter
 const WATER_OK := ["flock", "ducks"]
+const WILD_TICK := 0.25
+const DEEP_Y := -49.3       # river bed below this = a full river, not a creek
 
 const SURFACE_MIN_Y := -99.0
 const SURFACE_MAX_Y := 200.0
@@ -33,6 +85,13 @@ var rules := {
 	"deer":   {"max": 3, "min_d": 40.0, "max_d": 75.0, "despawn": 150.0, "cooldown": 0.0},
 	"cat":    {"max": 1, "min_d": 22.0, "max_d": 40.0, "despawn": 90.0, "cooldown": 45.0},
 	"ducks":  {"max": 1, "min_d": 30.0, "max_d": 55.0, "despawn": 220.0, "cooldown": 150.0},
+	# Umpqua wildlife: "max" counts groups (a herd is one), placed by habitat.
+	"eagle":  {"max": 1, "min_d": 60.0, "max_d": 200.0, "despawn": 420.0, "cooldown": 30.0, "habitat": "eagle"},
+	"osprey": {"max": 1, "min_d": 50.0, "max_d": 180.0, "despawn": 380.0, "cooldown": 30.0, "habitat": "osprey"},
+	"salmon": {"max": 2, "min_d": 25.0, "max_d": 140.0, "despawn": 220.0, "cooldown": 0.0, "habitat": "salmon"},
+	"elk":    {"max": 1, "min_d": 70.0, "max_d": 300.0, "despawn": 450.0, "cooldown": 60.0, "habitat": "elk"},
+	"turkey": {"max": 1, "min_d": 40.0, "max_d": 120.0, "despawn": 230.0, "cooldown": 30.0, "habitat": "turkey"},
+	"bear":   {"max": 1, "min_d": 60.0, "max_d": 280.0, "despawn": 380.0, "cooldown": 150.0, "habitat": "bear"},
 }
 
 ## Only accept VoxelLodTerrain hits as ground (keeps rabbits off roofs and
@@ -47,15 +106,40 @@ var cooldowns := {}     # kind -> seconds left
 var _tick := 0.0
 var _msg_cooldown := 0.0
 var _intro_done := {}
+var guide: FieldGuide
+var ui: Node = null
+var _wild_tick := 0.0
+var _wild_i := 0
+var _act := {}               # current HUD activity {id, title, progress, owner}
+var _slowmo := false
+var _flash: CanvasLayer = null
+var _shutter: AudioStreamPlayer = null
 
 
 func _ready() -> void:
+	add_to_group("wildlife")
+	guide = FieldGuide.new(self)
+	WildAudio.prewarm()
 	for k in rules:
 		live[k] = []
 		cooldowns[k] = 0.0
 	# Cat and ducks show up a little later so the first minute isn't crowded.
 	cooldowns["cat"] = 20.0
 	cooldowns["ducks"] = 8.0
+	cooldowns["osprey"] = 4.0
+	cooldowns["turkey"] = 2.0
+	cooldowns["elk"] = 5.0
+	cooldowns["bear"] = 40.0
+
+
+func _exit_tree() -> void:
+	if _slowmo:
+		Engine.time_scale = 1.0
+		_slowmo = false
+
+
+func field_guide() -> FieldGuide:
+	return guide
 
 
 func _find_world() -> void:
@@ -89,11 +173,22 @@ func _physics_process(delta: float) -> void:
 		return
 	if InputMap.has_action("fire") and Input.is_action_just_pressed("fire"):
 		noise(drone.global_position, 25.0)
+	guide.tick(delta)
+	_wild_tick -= delta
+	if _wild_tick <= 0.0:
+		_wild_tick = WILD_TICK
+		if enabled and drone_ok():
+			var wy := drone.global_position.y
+			if wy > SURFACE_MIN_Y and wy < SURFACE_MAX_Y:
+				_try_wild_spawn()
 	_tick -= delta
 	if _tick > 0.0:
 		return
 	_tick = TICK
 	_despawn_far()
+	_drop_stale_activity.call_deferred()
+	if drone_ok():
+		_check_discoveries()
 	if enabled and drone_ok():
 		var y := drone.global_position.y
 		if y > SURFACE_MIN_Y and y < SURFACE_MAX_Y:
@@ -128,7 +223,7 @@ func _try_spawn() -> void:
 	kinds.shuffle()
 	for kind in kinds:
 		var r: Dictionary = rules[kind]
-		if count(kind) >= r["max"] or cooldowns[kind] > 0.0:
+		if r.has("habitat") or count(kind) >= r["max"] or cooldowns[kind] > 0.0:
 			continue
 		var hit := _find_spawn_ground(r["min_d"], r["max_d"])
 		if hit.is_empty():
@@ -257,3 +352,339 @@ func reward(power: float, crystals: int, at: Vector3) -> void:
 		drone.add_power(power)
 	if crystals > 0 and world != null and world.has_method("add_crystal_to_world"):
 		world.add_crystal_to_world(crystals, at)
+
+
+# --- Umpqua wildlife: habitat spawning --------------------------------------
+
+## One habitat candidate per WILD_TICK, round-robin over the wildlife kinds.
+func _try_wild_spawn() -> void:
+	var kinds := []
+	for k in rules:
+		if rules[k].has("habitat"):
+			kinds.append(k)
+	for step in kinds.size():
+		_wild_i = (_wild_i + 1) % kinds.size()
+		var kind: String = kinds[_wild_i]
+		var r: Dictionary = rules[kind]
+		if count(kind) >= r["max"] or cooldowns[kind] > 0.0:
+			continue
+		var spot = _habitat(kind, r)
+		if spot != null:
+			_spawn_wild(kind, spot)
+		return
+
+
+## A spot for `kind` around the drone, or null (try again next tick).
+## Returns {"pos": Vector3, "flow": Vector3 (river kinds)}.
+func _habitat(kind: String, r: Dictionary):
+	var dp := drone.global_position
+	var near := Vector2(dp.x, dp.z)
+	match kind:
+		"eagle":
+			var c = raptor_center("eagle", near, r["min_d"], r["max_d"])
+			if c == null:
+				return null
+			var h := TerrainQuery.surface_height(c.x, c.y)
+			return {"pos": Vector3(c.x, (h if not is_nan(h) else -46.0) + randf_range(20.0, 28.0), c.y)}
+		"osprey":
+			var c = raptor_center("osprey", near, r["min_d"], r["max_d"])
+			if c == null:
+				return null
+			var h := TerrainQuery.surface_height(c.x, c.y)
+			return {"pos": Vector3(c.x, maxf(h if not is_nan(h) else -48.0, TerrainQuery.WATER_Y) + randf_range(15.0, 20.0), c.y)}
+		"salmon":
+			var rp := river_point(near, r["min_d"], r["max_d"], true)
+			if rp.is_empty():
+				return null
+			for other in live["salmon"]:
+				if is_instance_valid(other) and other.global_position.distance_to(rp["pos"]) < 45.0:
+					return null
+			return rp
+		"elk":
+			return _ground_spot(near, r, 0.12, 0.55, 25.0)
+		"turkey":
+			return _ground_spot(near, r, -1.0, 0.25, 15.0)
+		"bear":
+			return _ground_spot(near, r, 0.3, 0.8, 25.0)
+	return null
+
+
+## A dry, gentle spot whose forest mask is within [f_min, f_max]. Up to three
+## candidates per call (most are rejected by the first sample).
+func _ground_spot(near: Vector2, r: Dictionary, f_min: float, f_max: float, water_margin: float):
+	for k in 3:
+		var s = _ground_candidate(near, r, f_min, f_max, water_margin)
+		if s != null:
+			return s
+	return null
+
+
+func _ground_candidate(near: Vector2, r: Dictionary, f_min: float, f_max: float, water_margin: float):
+	var a := randf() * TAU
+	var d := randf_range(r["min_d"], r["max_d"])
+	var p := near + Vector2(cos(a), sin(a)) * d
+	var f := TerrainQuery.sample("forest", p.x, p.y)
+	if is_nan(f) or f < f_min or f > f_max:
+		return null
+	if TerrainQuery.near_water(p.x, p.y, water_margin):
+		return null
+	var h := TerrainQuery.surface_height(p.x, p.y)
+	if is_nan(h) or h < TerrainQuery.DRY_MIN_Y:
+		return null
+	var hx := TerrainQuery.surface_height(p.x + 5.0, p.y)
+	var hz := TerrainQuery.surface_height(p.x, p.y + 5.0)
+	if absf(hx - h) > 2.2 or absf(hz - h) > 2.2:
+		return null   # too steep
+	return {"pos": Vector3(p.x, h, p.y)}
+
+
+## A point on a river channel around `near` (min_d..max_d away): walks down
+## the d_river gradient to the centreline. deep = a full river, not a creek.
+## Returns {} or {"pos": Vector3 (y = water), "flow": Vector3 along the channel}.
+func river_point(near: Vector2, min_d: float, max_d: float, deep: bool) -> Dictionary:
+	var a := randf() * TAU
+	var p := near + Vector2(cos(a), sin(a)) * randf_range(min_d, max_d)
+	var g := Vector2.ZERO
+	for it in 2:
+		var dr := TerrainQuery.sample("d_river", p.x, p.y)
+		if is_nan(dr) or dr > 260.0:
+			return {}
+		if dr < 2.0:
+			break
+		var gx := TerrainQuery.sample("d_river", p.x + 3.0, p.y) - dr
+		var gz := TerrainQuery.sample("d_river", p.x, p.y + 3.0) - dr
+		g = Vector2(gx, gz)
+		if g.length() < 0.0001:
+			return {}
+		g = g.normalized()
+		p -= g * dr
+	var h := TerrainQuery.surface_height(p.x, p.y)
+	if is_nan(h) or h > (DEEP_Y if deep else TerrainQuery.WATER_Y - 0.1):
+		return {}
+	var dd := p.distance_to(near)
+	if dd < min_d * 0.5 or dd > max_d * 1.3:
+		return {}
+	if g == Vector2.ZERO:
+		var gx2 := TerrainQuery.sample("d_river", p.x + 6.0, p.y) - TerrainQuery.sample("d_river", p.x - 6.0, p.y)
+		var gz2 := TerrainQuery.sample("d_river", p.x, p.y + 6.0) - TerrainQuery.sample("d_river", p.x, p.y - 6.0)
+		g = Vector2(gx2, gz2).normalized()
+	var flow: Vector3 = Vector3(-g.y, 0, g.x) * (1.0 if randf() < 0.5 else -1.0)
+	return {"pos": Vector3(p.x, TerrainQuery.WATER_Y, p.y), "flow": flow}
+
+
+## A thermal centre (xz) for a raptor: ospreys over deep water, eagles
+## somewhere near the river. null if this sample found nothing.
+func raptor_center(species: String, near: Vector2, min_d: float, max_d: float):
+	var rp := river_point(near, min_d, max_d, species == "osprey")
+	if rp.is_empty():
+		return null
+	var c := Vector2(rp["pos"].x, rp["pos"].z)
+	if species == "eagle":
+		c += Vector2.from_angle(randf() * TAU) * randf_range(0.0, 35.0)
+	return c
+
+
+func _spawn_wild(kind: String, spot: Dictionary) -> void:
+	var pos: Vector3 = spot["pos"]
+	var node: Node3D
+	match kind:
+		"eagle", "osprey":
+			var rb := Raptor.new()
+			rb.manager = self
+			rb.species = kind
+			add_child(rb)
+			rb.place(pos)
+			node = rb
+		"salmon":
+			var s := SalmonRiffle.new()
+			s.manager = self
+			s.place(pos, spot["flow"])
+			add_child(s)
+			node = s
+		"elk":
+			var e := ElkHerd.new()
+			e.manager = self
+			e.place(pos)
+			add_child(e)
+			node = e
+		"turkey":
+			var t := TurkeyFlock.new()
+			t.manager = self
+			t.place(pos)
+			add_child(t)
+			node = t
+		"bear":
+			var b := Bear.new()
+			b.manager = self
+			add_child(b)
+			b.place(pos)
+			node = b
+	if node != null:
+		live[kind].append(node)
+
+
+## Ground height under p: a terrain-only ray, else the surface function.
+func surface_y(p: Vector3) -> float:
+	var hit := ray(p, p - Vector3(0, 12.0, 0))
+	if not hit.is_empty():
+		return hit["position"].y
+	return TerrainQuery.surface_height(p.x, p.z)
+
+
+func _check_discoveries() -> void:
+	var dp := drone.global_position
+	for kind in live:
+		var sp: String = FieldGuide.KIND_SPECIES.get(kind, "")
+		if sp == "" or guide.found(sp):
+			continue
+		var r: float = FieldGuide.SPECIES[sp][1]
+		for a in live[kind]:
+			if not is_instance_valid(a):
+				continue
+			if kind == "salmon" and int(a.get("leaps")) == 0:
+				continue
+			if a.global_position.distance_to(dp) < r:
+				guide.discover(sp)
+				break
+
+
+# --- Rewards and HUD ----------------------------------------------------------
+
+func pay(crystals: int, power: float) -> void:
+	if not drone_ok():
+		return
+	if crystals > 0:
+		var inv = drone.get("inventory")
+		if inv is Dictionary:
+			inv["crystals"] = int(inv.get("crystals", 0)) + crystals
+	if power > 0.0 and drone.has_method("add_power"):
+		drone.add_power(power)
+
+
+func _hud():
+	if ui == null or not is_instance_valid(ui):
+		ui = get_tree().get_first_node_in_group("ui_hud")
+	return ui
+
+
+func toast(text: String, seconds := 0.0) -> void:
+	var h = _hud()
+	if h:
+		h.toast(text, seconds)
+	elif world and world.has_method("message"):
+		world.message(text)
+
+
+func banner(title: String, sub := "") -> void:
+	var h = _hud()
+	if h:
+		h.banner(title, sub)
+	elif world and world.has_method("message"):
+		world.message(title + ("  " + sub if sub != "" else ""))
+
+
+## Progress prompt for an ongoing interaction (photo, riding a wing).
+func activity(id: String, title: String, progress: float, owner: Object = null) -> void:
+	_act = {"id": id, "title": title, "progress": clampf(progress, 0.0, 1.0), "owner": owner,
+		"has_owner": owner != null}
+	var h = _hud()
+	if h and h.has_method("set_prompt"):
+		h.set_prompt("wildlife", title, clampf(progress, 0.0, 1.0))
+
+
+func end_activity(id: String, owner: Object = null) -> void:
+	_drop_stale_activity()
+	if _act.is_empty() or _act["id"] != id or (owner != null and _act["owner"] != owner):
+		return
+	_act = {}
+	var h = _hud()
+	if h and h.has_method("set_prompt"):
+		h.set_prompt("wildlife", "")
+
+
+func activity_owner(id: String) -> Object:
+	_drop_stale_activity()
+	if _act.is_empty() or _act["id"] != id:
+		return null
+	return _act["owner"]
+
+
+## The owner of the current prompt was freed (despawned, cleared): drop it.
+func _drop_stale_activity() -> void:
+	if _act.is_empty():
+		return
+	# A freed owner compares equal to null, hence the explicit flag.
+	if _act.get("has_owner", false) and not is_instance_valid(_act.get("owner")):
+		_act = {}
+		var h = _hud()
+		if h and h.has_method("set_prompt"):
+			h.set_prompt("wildlife", "")
+
+
+## A short slow-motion moment (real seconds). Skipped while paused, while
+## something else changed the time scale, or while a timed activity (race,
+## time trial) is on the HUD.
+func slow_mo(real_seconds: float, scale: float) -> void:
+	if _slowmo or get_tree().paused or not is_equal_approx(Engine.time_scale, 1.0):
+		return
+	var h = _hud()
+	if h and "activities" in h and not (h.activities as Dictionary).is_empty():
+		return
+	_slowmo = true
+	Engine.time_scale = scale
+	var t := get_tree().create_timer(real_seconds, true, false, true)
+	t.timeout.connect(func():
+		if _slowmo and is_equal_approx(Engine.time_scale, scale):
+			Engine.time_scale = 1.0
+		_slowmo = false)
+
+
+## Camera shutter and a quick white flash (elk photo).
+func shutter(_at: Vector3) -> void:
+	if _shutter == null:
+		_shutter = AudioStreamPlayer.new()
+		_shutter.stream = WildAudio.stream("shutter")
+		_shutter.volume_db = -6.0 + float(_shutter.stream.get_meta("norm_db", 0.0))
+		_shutter.bus = &"SFX"
+		add_child(_shutter)
+	_shutter.play()
+	if _flash == null:
+		_flash = CanvasLayer.new()
+		_flash.layer = 90
+		var r := ColorRect.new()
+		r.color = Color(1, 1, 1, 0)
+		r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		r.set_anchors_preset(Control.PRESET_FULL_RECT)
+		_flash.add_child(r)
+		add_child(_flash)
+	var rect: ColorRect = _flash.get_child(0)
+	rect.color.a = 0.55
+	var tw := create_tween()
+	tw.tween_property(rect, "color:a", 0.0, 0.45)
+
+
+# --- Status for the HUD / journal --------------------------------------------
+
+func get_status() -> Dictionary:
+	_drop_stale_activity()
+	var out := guide.status_lists()
+	out["season"] = str(FieldGuide.run_info()[0]) + " run"
+	out["last"] = guide.last
+	out["activity"] = {} if _act.is_empty() else {"id": _act["id"], "title": _act["title"], "progress": _act["progress"]}
+	var near := []
+	if drone != null and is_instance_valid(drone):
+		var dp := drone.global_position
+		for kind in live:
+			var sp: String = FieldGuide.KIND_SPECIES.get(kind, kind)
+			for a in live[kind]:
+				if is_instance_valid(a):
+					var p: Vector3 = a.global_position
+					near.append({"kind": kind, "species": sp, "name": guide.species_name(sp),
+						"distance": p.distance_to(dp), "position": p})
+		near.sort_custom(func(x, y): return x["distance"] < y["distance"])
+	out["nearby"] = near.slice(0, 6)
+	return out
+
+
+func journal_bbcode() -> String:
+	return guide.journal_bbcode()

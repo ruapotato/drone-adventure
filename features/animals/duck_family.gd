@@ -7,6 +7,7 @@ extends Node3D
 ## A duckling that loses sight of you (>30 m) stops and waits to be picked up.
 
 const Kit = preload("res://features/animals/animal_mesh.gd")
+const Rewards = preload("res://features/animals/rewards.gd")
 
 const LOSE_DIST := 30.0
 const PICKUP_DIST := 1.8
@@ -25,6 +26,7 @@ var mother_mark: Label3D
 var quack: AudioStreamPlayer3D
 var _quack_t := 2.0
 var _sleep_t := 0.0
+var _half := false
 var _thanks_t := 0.0
 var _t := 0.0
 
@@ -111,6 +113,11 @@ func _physics_process(delta: float) -> void:
 			return
 		_sleep_t = 1.0
 		return
+	if mdist > 30.0 and followers.is_empty():
+		_half = not _half
+		if _half:
+			return
+		delta *= 2.0
 	_t += delta
 
 	# Mother: quack now and then, marker while she is missing someone.
@@ -140,8 +147,10 @@ func _physics_process(delta: float) -> void:
 			done = true
 			mother_mark.text = "Thanks!"
 			_thanks_t = 6.0
-			manager.say("The duck family is back together! She gave you a crystal (+20 power).", true)
-			manager.reward(20.0, randi_range(30, 60), global_position + Vector3(0, 1.0, 0))
+			manager.say("The duck family is back together! She gave you a crystal (+%d power)." % int(Rewards.DUCK_FAMILY_POWER), true)
+			manager.reward(Rewards.DUCK_FAMILY_POWER, randi_range(Rewards.DUCK_FAMILY_CRYSTALS_MIN, Rewards.DUCK_FAMILY_CRYSTALS_MAX), global_position + Vector3(0, 1.0, 0))
+			if manager.get("guide") != null:
+				manager.guide.note("duck_family")
 			manager.finished("ducks", 150.0)
 
 
@@ -186,10 +195,10 @@ func _update_duckling(d: Dictionary, delta: float, dp: Vector3, interact: bool) 
 			if p.distance_to(global_position) < HOME_DIST:
 				d["state"] = "home"
 				followers.erase(d)
-				manager.reward(10.0, 0, p)
+				manager.reward(Rewards.DUCKLING_HOME_POWER, 0, p)
 				var hc := _home_count()
 				if hc < want:
-					manager.say("Duckling home! %d/%d (+10 power)" % [hc, want], true)
+					manager.say("Duckling home! %d/%d (+%d power)" % [hc, want, int(Rewards.DUCKLING_HOME_POWER)], true)
 			elif Vector2(dp.x - p.x, dp.z - p.z).length() > LOSE_DIST:
 				d["state"] = "lost"
 				followers.erase(d)

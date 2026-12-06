@@ -6,6 +6,7 @@ extends Node3D
 ##   for a few seconds for a reward.
 
 const Kit = preload("res://features/animals/animal_mesh.gd")
+const Rewards = preload("res://features/animals/rewards.gd")
 
 const FLAP_SHADER := """
 shader_type spatial;
@@ -54,6 +55,8 @@ var rewarded := false
 var _retarget := 0.0
 var _ground_t := 0.0
 var _far_skip := 0
+var _parity := 0
+var acc_cache := PackedVector3Array()   # boid steering, refreshed for half the birds per frame
 
 const MAX_SPEED := 7.5
 const MIN_SPEED := 3.5
@@ -104,6 +107,7 @@ func _ready() -> void:
 		var a := randf() * TAU
 		vel.append(Vector3(cos(a), 0, sin(a)) * MIN_SPEED)
 		phase.append(randf())
+		acc_cache.append(Vector3.ZERO)
 	_pick_target()
 
 
@@ -177,38 +181,43 @@ func _physics_process(delta: float) -> void:
 		_retarget = 3.0
 	if along > 6.0 and not rewarded:
 		rewarded = true
-		manager.say("You're leading the flock! (+20 power)", true)
-		manager.reward(20.0, 0, dp)
+		manager.say("You're leading the flock! (+%d power)" % int(Rewards.FLOCK_LEAD_POWER), true)
+		manager.reward(Rewards.FLOCK_LEAD_POWER, 0, dp)
+		if manager.get("guide") != null:
+			manager.guide.note("flock_lead")
 	if along > 0.5:
 		manager.intro("flock_along", "The birds are flying with you - keep going!")
 
 	var n := count
 	var sum := Vector3.ZERO
 	var sumv := Vector3.ZERO
+	# The O(n^2) neighbour pass runs for half the birds each frame (all of
+	# them when throttled far away); the rest reuse last frame's result.
+	_parity = 1 - _parity
 	for i in n:
 		var p := pos[i]
 		var v := vel[i]
-		var coh := Vector3.ZERO
-		var ali := Vector3.ZERO
-		var sep := Vector3.ZERO
-		var k := 0
-		for j in n:
-			if j == i:
-				continue
-			var off := pos[j] - p
-			var d2 := off.length_squared()
-			if d2 < VIEW * VIEW:
-				coh += pos[j]
-				ali += vel[j]
-				k += 1
-				if d2 < SEP * SEP:
-					sep -= off / maxf(d2, 0.01)
-		var acc := Vector3.ZERO
-		if k > 0:
-			coh = coh / k - p
-			ali = ali / k - v
-			acc += coh * 0.8 + ali * 1.2
-		acc += sep * 1.2
+		if far or (i & 1) == _parity:
+			var coh := Vector3.ZERO
+			var ali := Vector3.ZERO
+			var sep := Vector3.ZERO
+			var k := 0
+			for j in n:
+				if j == i:
+					continue
+				var off := pos[j] - p
+				var d2 := off.length_squared()
+				if d2 < VIEW * VIEW:
+					coh += pos[j]
+					ali += vel[j]
+					k += 1
+					if d2 < SEP * SEP:
+						sep -= off / maxf(d2, 0.01)
+			var boid := sep * 1.2
+			if k > 0:
+				boid += (coh / k - p) * 0.8 + (ali / k - v) * 1.2
+			acc_cache[i] = boid
+		var acc := acc_cache[i]
 		acc += (target - p).normalized() * 2.5
 		# Keep off the ground and out of the treetops
 		var floor_y := ground + 4.0

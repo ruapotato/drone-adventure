@@ -130,16 +130,49 @@ static func oak() -> Node3D:
 	var n = Node3D.new()
 	cyl(n, 0.45, 0.7, 6.0, Vector3(0, 3.0, 0), BARK)
 	solid_cyl(n, 0.6, 6.0, Vector3(0, 3.0, 0))
-	# Big limbs, then a lumpy crown (no collision: leaves don't stop a whoop).
+	# Big limbs, then a lumpy crown. The whole tree is solid (you used to be
+	# able to fly straight through it).
 	cyl(n, 0.18, 0.3, 4.0, Vector3(1.3, 6.4, 0.3), BARK, Vector3(0, 0, -50))
 	cyl(n, 0.16, 0.28, 3.6, Vector3(-1.2, 6.6, -0.4), BARK, Vector3(10, 0, 48))
 	cyl(n, 0.15, 0.25, 3.2, Vector3(0.2, 6.8, -1.3), BARK, Vector3(-45, 0, 0))
+	# A long bare branch reaching out past the crown: Milo's plane hangs off
+	# its tip (quests.gd PLANE_POS), out in the open where you can reach it.
+	cyl(n, 0.07, 0.14, 4.0, Vector3(4.2, 6.35, 0.75), BARK, Vector3(0, -5, -82))
+	_solid_rot_box(n, Vector3(0.18, 4.0, 0.18), Vector3(4.2, 6.35, 0.75), Vector3(0, -5, -82))
 	var lumps = [[0, 9.0, 0, 3.6], [2.8, 8.0, 0.8, 2.8], [-2.7, 8.2, -0.6, 2.9], [0.4, 8.0, 2.8, 2.6],
 		[-0.6, 8.1, -2.8, 2.7], [1.8, 10.0, -1.2, 2.2], [-1.6, 10.2, 1.4, 2.2]]
 	for i in lumps.size():
 		var l = lumps[i]
 		ball(n, l[3], Vector3(l[0], l[1], l[2]), LEAF if i % 2 == 0 else LEAF2, 0.75)
+		_solid_ball(n, l[3] * 0.85, Vector3(l[0], l[1], l[2]))
+	for limb in [[Vector3(1.3, 6.4, 0.3), Vector3(0, 0, -50), 4.0], [Vector3(-1.2, 6.6, -0.4), Vector3(10, 0, 48), 3.6], [Vector3(0.2, 6.8, -1.3), Vector3(-45, 0, 0), 3.2]]:
+		_solid_rot_box(n, Vector3(0.45, limb[2], 0.45), limb[0], limb[1])
 	return n
+
+
+static func _solid_ball(parent: Node3D, r: float, pos: Vector3) -> void:
+	var body = StaticBody3D.new()
+	body.name = "q_solid"
+	var cs = CollisionShape3D.new()
+	var s = SphereShape3D.new()
+	s.radius = r
+	cs.shape = s
+	body.add_child(cs)
+	body.position = pos
+	parent.add_child(body)
+
+
+static func _solid_rot_box(parent: Node3D, size: Vector3, pos: Vector3, rot_deg: Vector3) -> void:
+	var body = StaticBody3D.new()
+	body.name = "q_solid"
+	var cs = CollisionShape3D.new()
+	var s = BoxShape3D.new()
+	s.size = size
+	cs.shape = s
+	body.add_child(cs)
+	body.position = pos
+	body.rotation_degrees = rot_deg
+	parent.add_child(body)
 
 
 static func rc_plane(color := Color(0.95, 0.25, 0.2)) -> Node3D:

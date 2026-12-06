@@ -186,7 +186,7 @@ func _try_start() -> void:
 			"xz": Vector2(pinfo.at[0], pinfo.at[1])}
 	var plane = Props.rc_plane()
 	plane.name = "plane"
-	plane.position = Vector3(1.6, 7.6, 0.6)
+	plane.position = Vector3(6.1, 5.9, 0.9)  # hanging off the long branch's tip, outside the crown
 	plane.rotation_degrees = Vector3(20, 35, -25)
 	props.oak.node.add_child(plane)
 	started = true

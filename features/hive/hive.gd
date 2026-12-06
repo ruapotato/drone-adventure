@@ -63,7 +63,7 @@ const TICK := 0.25
 const CHAMBER_ACTIVE := 70.0       # metres beyond a chamber's radius
 const RAYS_PER_TICK := 10
 const NODE_CRYSTALS := 3
-const GEODE_RESPAWN := 1200.0      # seconds (real time)
+const GEODE_RESPAWN := 1800.0      # seconds (real time)
 const DEFENDER_MAX_MINIS := 4
 const BEACON_GLOW_RADIUS := 38.0
 
@@ -626,11 +626,12 @@ func _make_geode(c: Dictionary, id: String, pos: Vector3) -> void:
 
 
 func geode_value(pos: Vector3) -> int:
-	# The rarest (white, 200+) only down in the Heart chamber.
+	# The richest only down in the Heart chamber. Geodes respawn, so they
+	# stay modest (a full 13-geode circuit ~1,600 per GEODE_RESPAWN).
 	var depth = Layout.depth_of(pos)
 	if pos.y < Layout.CHAMBERS["heart"].c.y + 25.0:
-		return 200
-	return roundi(depth * 0.5)
+		return 80
+	return roundi(depth * 0.15)
 
 
 func _tick_geodes(c: Dictionary, dp: Vector3) -> void:
@@ -753,7 +754,7 @@ func on_node_destroyed(n) -> void:
 	if not (n.node_id in inv["hive_nodes_destroyed"]):
 		inv["hive_nodes_destroyed"].append(n.node_id)
 	var depth = Layout.depth_of(n.global_position)
-	var value = roundi(40.0 + 0.6 * depth)
+	var value = roundi(30.0 + 0.35 * depth)
 	var out = -n.dir
 	for i in NODE_CRYSTALS:
 		var a = TAU * i / NODE_CRYSTALS

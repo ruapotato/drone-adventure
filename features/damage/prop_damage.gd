@@ -76,9 +76,9 @@ const SAVE_KEY := "prop_health"
 
 @export_group("Repairs")
 ## Crystals to fully repair one prop (scaled by its damage, at least 1).
-@export var price_per_prop := 20
+@export var price_per_prop := 12
 ## "Replace all props": the most a repair ever costs.
-@export var price_replace_all := 60
+@export var price_replace_all := 36
 @export var repair_hold_time := 0.8
 ## Bench position relative to world.spawn (the pad top is 0.88 m below
 ## spawn; the job givers stand at z -4 .. -5).

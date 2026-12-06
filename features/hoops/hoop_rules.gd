@@ -133,10 +133,26 @@ static func multiplier(d: float) -> float:
 	return snappedf(lerpf(1.0, 5.0, d), 0.1)
 
 static func completion_bonus(d: float) -> int:
-	return roundi(lerpf(5.0, 30.0, d))
+	return roundi(lerpf(5.0, 25.0, d))
+
+## Finishing a trail you have already finished pays this instead of the
+## completion bonus (like the race courses' small repeat base).
+static func repeat_bonus(d: float) -> int:
+	return roundi(lerpf(1.0, 4.0, d))
 
 static func payout(seconds_saved: float, d: float) -> int:
 	return roundi(maxf(seconds_saved, 0.0) * multiplier(d))
+
+## Pay for a finish. First finish: every second saved x multiplier + the
+## completion bonus. After that only seconds saved beyond your best
+## (best_saved) pay, plus repeat_bonus(d), so a trail pays its full value
+## once and re-flying it is not a farm. best_saved < 0 = never finished.
+## Returns [seconds paid for, earned, bonus].
+static func run_pay(seconds_saved: float, d: float, best_saved: float) -> Array:
+	if best_saved < 0.0:
+		return [seconds_saved, payout(seconds_saved, d), completion_bonus(d)]
+	var gain = maxf(seconds_saved - best_saved, 0.0)
+	return [gain, payout(gain, d), repeat_bonus(d)]
 
 # --- Flight envelope -----------------------------------------------------------
 

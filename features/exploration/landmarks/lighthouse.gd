@@ -68,5 +68,5 @@ func _build() -> void:
 	add_beacon(Vector3(0, H + 1.9, 0), Color(1.0, 0.9, 0.55), 0.9, 0.0, 2.2, 25.0)
 	add_light(Vector3(0, H + 1.9, 0), Color(1.0, 0.9, 0.6), 2.0, 14.0, 160.0)
 
-	add_cache("lighthouse_gallery", Vector3(-3.3, H + 0.4, 0.8), 6, 90, "Keeper's Chest")
+	add_cache("lighthouse_gallery", Vector3(-3.3, H + 0.4, 0.8), 6, 100, "Keeper's Chest")
 	add_part("focusing_lens", Vector3(1.0, H + 0.4, -0.6))

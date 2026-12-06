@@ -552,7 +552,7 @@ func _spawn_crystal(s: Dictionary, k: int) -> void:
 	var rng = RandomNumberGenerator.new()
 	rng.seed = _hash(SEED + 1 + k, s.cell.x, s.cell.y)
 	# Porch crystal: small. Inside, by the door: worth flying in for.
-	var value = rng.randi_range(25, 60) if k == 0 else rng.randi_range(80, 160)
+	var value = rng.randi_range(10, 25) if k == 0 else rng.randi_range(30, 60)
 	var before = world.get_child_count()
 	world.add_crystal_to_world(value, s.xform * Kit.CRYSTAL_SPOTS[k])
 	if world.get_child_count() > before:

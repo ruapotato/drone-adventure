@@ -82,7 +82,7 @@ const NODES := {
 
 ## Tunnel hoop runs (indoor whoop time trials). Gates sit on a tunnel's
 ## centre line every "spacing" metres. difficulty is the crystal multiplier:
-## pay = difficulty x seconds saved against par.
+## pay = difficulty x seconds saved against par (once: repeats pay a small base, see hive_run.gd).
 const RUNS := {
 	"run_mouth": {"name": "Mouth Drop", "tunnel": "t_mouth", "difficulty": 2.0, "gate_r": 1.5, "spacing": 16.0, "reverse": false},
 	"run_rift":  {"name": "Rift Dive", "tunnel": "t_rift", "difficulty": 3.0, "gate_r": 1.3, "spacing": 15.0, "reverse": false},

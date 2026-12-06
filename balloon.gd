@@ -38,7 +38,8 @@ const DESPAWN_DIST = 700.0
 const WRECK_TIME = 25.0
 const FALL_TIMEOUT = 40.0
 const BASKET_BOTTOM = Vector3(0, -3.75, 0)
-const BONUS_CRYSTALS = Vector2i(2, 3)
+const BONUS_CRYSTALS = Vector2i(1, 2)
+const BONUS_VALUE = Vector2i(5, 20)   # each loose crystal (balloons respawn: ~15/min if you hunt them)
 
 const SND_POP = preload("res://import/Audio/explosionCrunch_002.ogg")
 const SND_CRASH = preload("res://import/Audio/explosionCrunch_000.ogg")
@@ -181,7 +182,7 @@ func crash():
 		_drop_crystal(int(c.value), at + Vector3(0, 0.4, 0))
 		c.queue_free()
 	for i in randi_range(BONUS_CRYSTALS.x, BONUS_CRYSTALS.y):
-		_drop_crystal(randi_range(10, 45), at + Vector3(randf_range(-1.6, 1.6), 0.3, randf_range(-1.6, 1.6)))
+		_drop_crystal(randi_range(BONUS_VALUE.x, BONUS_VALUE.y), at + Vector3(randf_range(-1.6, 1.6), 0.3, randf_range(-1.6, 1.6)))
 	_burst(at, [Color(0.45, 0.36, 0.25), Color(0.35, 0.3, 0.22), Color(0.6, 0.5, 0.35)], 40, 4.0, 1.2, 0.3)
 	_sound(SND_CRASH, at, 0.8, 6.0)
 	# A static wreck from here on.

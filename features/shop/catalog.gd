@@ -3,7 +3,7 @@ extends RefCounted
 ## City uplink): the classic items, priced, levelled and bought exactly as
 ## the old shop_ui.gd did, plus drone parts (features/parts).
 ##
-## Items come from node names like "vtx_tier for 250" (see city.tscn and
+## Items come from node names like "vtx_tier for 200" (see city.tscn and
 ## hobby_shop.tscn). Kinds:
 ##   extra_power           levelled, price x next level, up to EXTRA_POWER_MAX
 ##   CAMPAIGN_LEVELLED     levelled the same way, capped per item

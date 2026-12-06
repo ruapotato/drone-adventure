@@ -32,6 +32,8 @@ const ORIGIN = Vector3(-13.4749, 0.0, 43.1669)
 #   medal_times(). The numbers here are those results, rounded to 1 s.
 # pay: base = every finish (and again for a new personal best),
 #      silver / gold = one-time bonus the first time that medal is earned.
+#      Bases are kept small (repeats ~13-15 crystals/min, docs/ECONOMY.md):
+#      the medals are the real prize.
 # trees: [dx, dz] - pine trees planted on the ground for the course.
 const COURSES = [
 	{
@@ -59,7 +61,7 @@ const COURSES = [
 		"blurb": "Low gates weaving up the east slope between the pines, and back down.",
 		"loop": true,
 		"medals": {"silver": 52.0, "gold": 40.0},  # 211 m
-		"pay": {"base": 30, "silver": 120, "gold": 300},
+		"pay": {"base": 20, "silver": 120, "gold": 300},
 		"gates": [
 			[113.5, -63.2, 3.4, 1.7],   # (100, -20)
 			[122.0, -74.8, 3.0, 1.6],   # (108.5, -31.6)
@@ -96,7 +98,7 @@ const COURSES = [
 		"blurb": "Small gates. Skim the river upstream, climb out over the silo and dive for the line.",
 		"loop": false,
 		"medals": {"silver": 59.0, "gold": 44.0},  # 265 m
-		"pay": {"base": 50, "silver": 200, "gold": 500},
+		"pay": {"base": 25, "silver": 200, "gold": 500},
 		"gates": [
 			[-13.5, -5.2, 3.0, 1.2],   # (-27, 38)
 			[-38.5, -13.2, 2.2, 1.1],   # (-52, 30)
@@ -172,15 +174,15 @@ const JOB_KINDS = {
 		"size": 0.11,
 		"damage_threshold": 3.0,
 		"damage_per_ms": 0.15,
-		"pay_mult": 2.0,
+		"pay_mult": 1.6,
 		"time_limit_factor": 1.6,
 	},
 }
 
 # Pay = (PAY_BASE + PAY_PER_METRE * distance) * pay_mult * condition,
 # times ON_TIME_MULT when delivered within par. Par = distance / PAR_SPEED + PAR_SLACK.
-const PAY_BASE = 10.0
-const PAY_PER_METRE = 0.3
+const PAY_BASE = 6.0
+const PAY_PER_METRE = 0.15
 const ON_TIME_MULT = 1.5
 const PAR_SPEED = 4.5
 const PAR_SLACK = 20.0

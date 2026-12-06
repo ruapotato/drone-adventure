@@ -27,7 +27,7 @@ const SLOTS := ["props", "motors", "battery", "frame"]
 const SLOT_NAMES := {"props": "Props", "motors": "Motors", "battery": "Battery", "frame": "Frame"}
 
 ## Garage value needed to buy parts of each tier (index = tier).
-const TIER_GARAGE := [0, 0, 500, 1800]
+const TIER_GARAGE := [0, 0, 1500, 4500]
 
 ## Equipping is refused below this thrust-to-weight on a full battery:
 ## the whoop could not climb out of its own prop wash.
@@ -39,7 +39,7 @@ const PARTS := {
 	# --- Props ------------------------------------------------------------------
 	"props_stock": {"slot": "props", "name": "Stock 31 mm quad-blade", "tier": 0, "price": 0,
 		"blurb": "The props it came with. Balanced."},
-	"props_biblade": {"slot": "props", "name": "Glider bi-blade 31 mm", "tier": 1, "price": 150,
+	"props_biblade": {"slot": "props", "name": "Glider bi-blade 31 mm", "tier": 1, "price": 100,
 		"thrust": 0.90, "mass": -0.01, "draw": 0.80, "spool": 0.85,
 		"blurb": "Two thin blades: sips power, floaty, less punch."},
 	"props_turbo": {"slot": "props", "name": "Turbo high-pitch 4-blade", "tier": 2, "price": 450,
@@ -63,7 +63,7 @@ const PARTS := {
 	# --- Batteries --------------------------------------------------------------
 	"bat_stock": {"slot": "battery", "name": "Stock 1S 300 mAh", "tier": 0, "price": 0,
 		"blurb": "The pack it came with. Sags a bit when low."},
-	"bat_micro": {"slot": "battery", "name": "Featherlite 1S 250 mAh", "tier": 1, "price": 120,
+	"bat_micro": {"slot": "battery", "name": "Featherlite 1S 250 mAh", "tier": 1, "price": 100,
 		"capacity": 0.75, "mass": -0.08, "sag": 1.15,
 		"blurb": "Light pack: zippy, but short flights and more sag."},
 	"bat_450": {"slot": "battery", "name": "Endurance 1S 450 mAh", "tier": 2, "price": 400,

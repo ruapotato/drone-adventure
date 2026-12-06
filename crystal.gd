@@ -11,6 +11,10 @@ var collected = false
 var collected_animation = .5
 var shatter_range = 1
 
+## Random ambient crystals (no value given): see _ready().
+const AMBIENT_MAX = 60
+const AMBIENT_DEPTH_MAX = 2.0
+
 
 static var material_cache := {}
 static var convex_cache := {}
@@ -84,12 +88,13 @@ func _ready():
 	#value = int(name.split("_")[0])
 	if not value:
 		init_pos = global_position + Vector3(0,randi_range(0,3),0)
+		# Ambient value: mostly 1-10 (median 3, mean ~5), capped at
+		# AMBIENT_MAX so the 1-in-100 roll can't give 200 (or 640 deep down).
 		value = randi_range(1,200)
-		value = int(value/randi_range(1,100)) + 1
+		value = mini(int(value/randi_range(1,100)) + 1, AMBIENT_MAX)
 		if global_position.y < -99:
-			#print(abs(global_position.y)/100)
-			#print("power crystal")
-			value *= abs(global_position.y)/100
+			# Deeper is richer, up to AMBIENT_DEPTH_MAX x.
+			value *= clampf(abs(global_position.y)/100, 1.0, AMBIENT_DEPTH_MAX)
 		if get_parent().name == "basket":
 			#print("Basket crystal")
 			value *= 2

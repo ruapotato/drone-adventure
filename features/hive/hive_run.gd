@@ -5,7 +5,10 @@ extends Node3D
 ## counts when the drone's path crosses its disc).
 ##
 ## Pay = difficulty x seconds saved against par, the same rule as the surface
-## hoop trails (features/hoops). Par is the sum of per-gate budgets computed
+## hoop trails (features/hoops), but paid once: the first finish pays every
+## second under par, later finishes pay only the seconds you beat your best by
+## (against par, so it never pays twice for the same second) plus REPEAT_PAY,
+## like the race courses' small repeat base. Par is the sum of per-gate budgets computed
 ## like hoop_rules.gd's segment_budget(): a base allowance, the leg length at
 ## a reference speed capped to 80% of what the drone can fly on that slope,
 ## and an allowance per radian of turn.
@@ -14,6 +17,9 @@ const Fx = preload("res://features/hive/hive_fx.gd")
 const Layout = preload("res://features/hive/hive_layout.gd")
 
 const GATE_TIMEOUT := 25.0
+## Crystals per difficulty point for finishing a run you have finished before
+## (Mouth Drop 4, Rift Dive 6, Corkscrew 9). Full pay only for a new best.
+const REPEAT_PAY := 2.0
 const ABANDON_DISTANCE := 60.0
 const START_CHECK_RANGE := 25.0
 
@@ -132,6 +138,17 @@ static func max_speed_on_grade(grade: float) -> float:
 
 func payout(t: float) -> int:
 	return roundi(max(par - t, 0.0) * float(data.difficulty))
+
+
+## Pay for a finish in t seconds given the previous best (null = first finish):
+## seconds under par not already paid for, x difficulty, plus REPEAT_PAY x
+## difficulty on repeats. Returns [seconds paid for, crystals].
+func run_pay(t: float, old_best) -> Array:
+	if old_best == null:
+		return [max(par - t, 0.0), payout(t)]
+	var paid_to = min(float(old_best), par)
+	var gain = max(paid_to - t, 0.0)
+	return [gain, roundi(gain * float(data.difficulty) + REPEAT_PAY * float(data.difficulty))]
 
 
 # --- Build -----------------------------------------------------------------------
@@ -324,11 +341,16 @@ func _finish() -> void:
 		if old != null:
 			lines.append("New best! (was %s)" % _fmt(old))
 	r["runs"] = int(r.get("runs", 0)) + 1
-	var pay = payout(t)
-	if pay > 0:
+	var rp = run_pay(t, old)
+	var pay: int = rp[1]
+	if old == null and pay > 0:
 		lines.append("%.1f s under par x%.1f = +%d crystals" % [par - t, float(data.difficulty), pay])
-	else:
+	elif old == null:
 		lines.append("Beat par to earn crystals.")
+	elif float(rp[0]) > 0.0:
+		lines.append("%.1f s off your paid time x%.1f + repeat = +%d crystals" % [float(rp[0]), float(data.difficulty), pay])
+	else:
+		lines.append("Repeat run +%d. Beat %s for full pay." % [pay, _fmt(min(float(old), par))])
 	hive.pay(pay)
 	hive.run_sound("finish")
 	hive.toast("\n".join(lines))

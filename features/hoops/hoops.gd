@@ -13,7 +13,9 @@ extends Node3D
 ## - A run: fly through the glowing first hoop. Each next hoop has its own
 ##   countdown (HoopRules.segment_budget); running out ends the run. Seconds
 ##   left over on each segment add up, and pay
-##   round(seconds_saved * multiplier(d)) + completion_bonus(d) crystals.
+##   round(seconds_saved * multiplier(d)) + completion_bonus(d) crystals the
+##   first time; later finishes pay only the seconds saved beyond your best
+##   (x multiplier) + a small repeat_bonus(d) (HoopRules.run_pay).
 ## - Saved in drone.inventory["hoop_trails"][trail_id]:
 ##   {"best": total seconds, "best_saved": seconds early, "best_pay", "runs"}.
 ##
@@ -569,12 +571,20 @@ func finish() -> void:
 	var tr = run_trail
 	var d = tr.d
 	var mult = R.multiplier(d)
-	var earned = R.payout(run_saved, d)
-	var bonus = R.completion_bonus(d)
-	var pay = earned + bonus
 	var r = results(tr.id, true)
+	# Full pay once; repeats pay only seconds beyond your best (HoopRules.run_pay).
+	var first = not r.has("best_saved")
+	var rp = R.run_pay(run_saved, d, -1.0 if first else float(r.best_saved))
+	var earned: int = rp[1]
+	var bonus: int = rp[2]
+	var pay = earned + bonus
 	var lines = ["%s complete in %s!" % [tr.data.name, Hud.format_time(run_total)]]
-	lines.append("+%d crystals (%.1fs early × %.1f) + %d finish bonus" % [pay, run_saved, mult, bonus])
+	if first:
+		lines.append("+%d crystals (%.1fs early × %.1f) + %d finish bonus" % [pay, run_saved, mult, bonus])
+	elif earned > 0:
+		lines.append("+%d crystals (%.1fs better than your best × %.1f) + %d" % [pay, float(rp[0]), mult, bonus])
+	else:
+		lines.append("+%d crystals. Beat your best (%.1fs early) to earn more." % [pay, float(r.best_saved)])
 	var new_best = not r.has("best") or run_total < float(r.best)
 	if new_best:
 		if r.has("best"):

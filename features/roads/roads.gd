@@ -38,9 +38,10 @@ const Traffic = preload("res://features/roads/road_traffic.gd")
 const CoveredBridge = preload("res://features/poi/sites/covered_bridge.gd")
 const TQ = preload("res://features/terrain/terrain_query.gd")
 const RoadShader = preload("res://features/roads/road.gdshader")
+const TownLayout = preload("res://features/town/town_layout.gd")
 
 const BAKED := "res://features/roads/road_plan.res"
-const PLAN_VERSION := 6
+const PLAN_VERSION := 7
 const PLACE_WAIT := 12.0
 const TICK := 0.25
 const BODY_IN := 200.0            # chunk collision attached inside this (from the chunk centre)
@@ -188,6 +189,9 @@ func _ready_to_plan() -> bool:
 			return false
 	var shop = world.get_node_or_null("hobby_shop")
 	if shop != null and shop.is_processing() and not shop.get("placed"):
+		return false
+	var town = world.get_node_or_null("town")
+	if town != null and town.has_method("is_layout_ready") and not town.is_layout_ready():
 		return false
 	return true
 
@@ -414,7 +418,7 @@ static func cabin_sites(gen, to_gen: Transform3D) -> Array:
 ## Everything the plan depends on that is deterministic: plan version,
 ## terrain probes, POI sites, cabins.
 static func signature(pois: Dictionary, cabins: Array) -> String:
-	var parts = ["v%d" % PLAN_VERSION]
+	var parts = ["v%d" % PLAN_VERSION, "town%d" % TownLayout.VERSION]
 	for p in [Vector2(0, 0), Vector2(-120, 260), Vector2(42, -151), Vector2(400, 200), Vector2(776, -120),
 			Vector2(146, -556), Vector2(-500, 0), Vector2(300, -800), Vector2(-800, 400)]:
 		parts.append("%.2f" % TQ.surface_height(p.x, p.y))
@@ -480,6 +484,16 @@ func _traffic_routes(pl: Dictionary, P) -> Array:
 		if not lane.is_empty():
 			routes.append(lane.merged({"kind": "pickup", "color": Props.TRUCK_COLORS[1], "start": 0.15}))
 			routes.append(lane.merged({"kind": "pickup", "color": Props.TRUCK_COLORS[2], "start": 0.7}))
+	# Sutherlin: a car up and down Everett Ave (State St to Rochester Road),
+	# and one up Calapooya St from Main Street to the ballpark.
+	if by_id.has("t_everett_w") and by_id.has("t_everett_e"):
+		var lane = _lane([[by_id.t_everett_w, false], [by_id.t_everett_e, false]], P, 1.65, 8.5)
+		if not lane.is_empty():
+			routes.append(lane.merged({"kind": "car", "color": Color("#8c2f2a"), "start": 0.3}))
+	if by_id.has("t_calapooya"):
+		var lane = _lane([[by_id.t_calapooya, false]], P, 1.65, 8.0)
+		if not lane.is_empty():
+			routes.append(lane.merged({"kind": "car", "color": Color("#5b7f9e"), "start": 0.6}))
 	# Log truck: Main Street -> county west to the mill junction -> mill road.
 	if by_id.has("mill") and by_id.has("county_west"):
 		var mill = by_id.mill
@@ -754,6 +768,28 @@ func _wire_hit(a: Vector3, p: Vector3, wire_dir: Vector3) -> void:
 	drone.global_position = a
 	drone.linear_velocity = v.bounce(n) * 0.35
 	stats["wire_hits"] = int(stats.get("wire_hits", 0)) + 1
+
+
+## Lets another feature (features/town) put its own vegetation-clearing
+## spheres (Vector4 x, y, z, r) on the roads' lazy, budgeted clearing queue.
+func add_clear(spheres: Array) -> void:
+	for sph in spheres:
+		var key = Mesher.chunk_key(sph.x, sph.z)
+		var c = chunks.get(key)
+		if c == null:
+			# No road chunk there: the nearest one takes it (distance is per sphere).
+			var best = INF
+			for k in chunks:
+				var d = Vector2(k.x - key.x, k.y - key.y).length()
+				if d < best:
+					best = d
+					c = chunks[k]
+		if c == null:
+			continue
+		c.clear.append(sph)
+		if c.has("clear_ts"):
+			c.clear_ts.append(-1000.0)
+			c.clear_qd.append(0)
 
 
 func toast(text: String) -> void:

@@ -11,6 +11,12 @@ extends RefCounted
 ##     east toward the vineyard hills.
 ##   Rochester Road also leaves Main Street's far end, south along the west
 ##     bank toward Roseburg (off the edge of the map).
+##   Sutherlin's town streets (features/town/town_layout.gd): a loose grid of
+##     residential streets off Main Street's north side, laid as fixed
+##     polylines (not routed) right after the three paved routes, joining
+##     Rochester Road, the road to Roseburg and each other; the town blocks
+##     are keep-outs, so later roads (Coast Range Road, cabin driveways) join
+##     a town street instead of cutting through yards.
 ##   Gravel: Coast Range Road (west from the west-bank road toward the coast
 ##     relay chain), the farm drives (barn, silo, farmhouse), the fairground, Aunt
 ##     Marge's trailer, the vineyard, the lumber mill (logging road, going
@@ -21,6 +27,7 @@ const TQ = preload("res://features/terrain/terrain_query.gd")
 const QuestData = preload("res://features/quests/quest_data.gd")
 const CourseData = preload("res://features/missions/course_data.gd")
 const HiveLayout = preload("res://features/hive/hive_layout.gd")
+const TownLayout = preload("res://features/town/town_layout.gd")
 
 const CABIN_REACH := 320.0        # cabins this close to a road get a driveway
 
@@ -86,9 +93,14 @@ static func context(pois: Dictionary, footprints: Array, cabins: Array, towers: 
 	if pois.has("covered_bridge"):
 		var b = pois.covered_bridge
 		rects.append({"xz": Vector2(b.origin.x, b.origin.z), "half": Vector2(float(b.length) * 0.5 + 2.0, 6.0), "yaw": b.yaw})
+	var town_streets = []
 	if pois.has("main_street"):
 		var m = pois.main_street
 		rects.append({"xz": Vector2(m.origin.x, m.origin.z), "half": Vector2(47.0, 27.0), "yaw": m.yaw})
+		# Sutherlin: town blocks are keep-outs, the town streets are laid as given.
+		for r in TownLayout.keepouts(m):
+			rects.append(r)
+		town_streets = TownLayout.road_specs(m)
 	if pois.has("trestle"):
 		var t = pois.trestle
 		var a = float(t.get("portal_a", 60.0)) + 6.0
@@ -160,7 +172,7 @@ static func context(pois: Dictionary, footprints: Array, cabins: Array, towers: 
 	spurs.sort_custom(func(a, b): return a.order < b.order)
 	return {
 		"spawn": spawn, "pois": pois, "footprints": footprints, "hard": hard, "soft": soft, "rects": rects,
-		"ellipses": ellipses, "spurs": spurs, "cabin_reach": CABIN_REACH,
+		"ellipses": ellipses, "spurs": spurs, "cabin_reach": CABIN_REACH, "town_streets": town_streets,
 		"east_end": Vector2(420, 226), "east_via": [], "south_end": Vector2(-120, 486), "south_via": [],
 	}
 

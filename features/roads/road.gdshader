@@ -7,7 +7,9 @@
 //   UV.y   distance along the road in metres
 //   COLOR.r  0 = paved, 1 = gravel
 //   COLOR.g  centre line: 0 none, 0.5 dashed yellow, 1 double solid yellow
-//   COLOR.b  1 = white edge lines
+//   COLOR.b  1 = white edge lines; 0.35 = town street (features/town):
+//            no edge lines, a concrete curb and sidewalk instead of the
+//            gravel shoulder (sidewalk to hw + WALK), then grass
 //   COLOR.a  half width of the travelled way / 8 (|UV.x| beyond it is
 //            shoulder, then embankment earth)
 //
@@ -26,6 +28,9 @@ uniform vec4 gravel_dark : source_color = vec4(0.37, 0.33, 0.27, 1.0);
 uniform vec4 earth : source_color = vec4(0.36, 0.38, 0.22, 1.0);
 uniform vec4 line_yellow : source_color = vec4(0.86, 0.68, 0.16, 1.0);
 uniform vec4 line_white : source_color = vec4(0.86, 0.86, 0.82, 1.0);
+uniform vec4 concrete : source_color = vec4(0.60, 0.59, 0.56, 1.0);
+uniform vec4 lawn : source_color = vec4(0.28, 0.36, 0.16, 1.0);
+const float WALK = 1.7;
 uniform float depth_pull = 0.005;    // fraction of the view distance
 uniform float min_pull = 0.03;       // metres
 uniform float max_pull = 6.0;
@@ -74,6 +79,7 @@ void fragment() {
 	float hw = COLOR.a * 8.0;
 	float au = abs(u);
 	bool is_gravel = COLOR.r > 0.5;
+	bool is_town = COLOR.b > 0.2 && COLOR.b < 0.5;
 	vec2 wxz = v_world.xz;
 
 	// Fine aggregate speckle + broad patches (world space, so chunks match).
@@ -104,7 +110,7 @@ void fragment() {
 			col = mix(col, line_yellow.rgb * (0.9 + 0.1 * n1), l * lf);
 			rough = mix(rough, 0.6, l);
 		}
-		if (COLOR.b > 0.5) {
+		if (COLOR.b > 0.5 && !is_town) {
 			float l = band(au, hw - 0.28, 0.06);
 			col = mix(col, line_white.rgb * (0.9 + 0.1 * n1), l * lf);
 			rough = mix(rough, 0.6, l);
@@ -119,14 +125,28 @@ void fragment() {
 		col = mix(col, earth.rgb * 1.1, crown * 0.35);
 		rough = 0.97;
 	}
-	// Shoulder (gravel) beyond the travelled way, then embankment earth.
-	float shoulder = smoothstep(hw - 0.02, hw + 0.06, au);
-	vec3 sh = mix(gravel.rgb, gravel_dark.rgb, n3) * (0.85 + 0.3 * n1);
-	col = mix(col, sh, shoulder);
-	float bank = smoothstep(hw + 0.6, hw + 1.2, au);
-	vec3 ea = mix(earth.rgb, gravel_dark.rgb, n3 * 0.4) * (0.85 + 0.3 * n1);
-	col = mix(col, ea, bank);
-	rough = mix(rough, 0.97, shoulder);
+	if (is_town) {
+		// Curb (a lighter band), sidewalk slabs with joints, then lawn.
+		float side = smoothstep(hw - 0.01, hw + 0.03, au);
+		vec3 cc = concrete.rgb * (0.9 + 0.14 * n1) * (0.94 + 0.1 * n2);
+		float joint = band(fract(v / 1.5), 0.5, 0.012) * step(hw + 0.2, au);
+		cc *= 1.0 - 0.28 * joint;
+		float curb = 1.0 - smoothstep(hw + 0.16, hw + 0.2, au);
+		cc = mix(cc, cc * 1.12, curb);
+		col = mix(col, cc, side);
+		float grass = smoothstep(hw + WALK - 0.03, hw + WALK + 0.03, au);
+		col = mix(col, lawn.rgb * (0.8 + 0.4 * n3), grass);
+		rough = mix(rough, 0.92, side);
+	} else {
+		// Shoulder (gravel) beyond the travelled way, then embankment earth.
+		float shoulder = smoothstep(hw - 0.02, hw + 0.06, au);
+		vec3 sh = mix(gravel.rgb, gravel_dark.rgb, n3) * (0.85 + 0.3 * n1);
+		col = mix(col, sh, shoulder);
+		float bank = smoothstep(hw + 0.6, hw + 1.2, au);
+		vec3 ea = mix(earth.rgb, gravel_dark.rgb, n3 * 0.4) * (0.85 + 0.3 * n1);
+		col = mix(col, ea, bank);
+		rough = mix(rough, 0.97, shoulder);
+	}
 	ALBEDO = col;
 	ROUGHNESS = rough;
 	SPECULAR = 0.35;

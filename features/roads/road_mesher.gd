@@ -9,7 +9,10 @@ extends RefCounted
 ##    NEAR_END, so the network still reads from the lookout);
 ##  - collision faces for the travelled way (a 9 cm whoop sits on the road,
 ##    not 6 cm under it), attached near the drone only;
-##  - vegetation-clearing spheres along the road.
+##  - vegetation-clearing spheres along the road;
+##  - town streets (spec.town, features/town): a concrete curb and sidewalk
+##    each side instead of gravel shoulders, cut away where another street
+##    comes in (curb cuts), and no sidewalk across a junction mouth.
 ## Thread-safe: builds plain arrays; roads.gd turns them into nodes.
 
 const CHUNK := 128.0
@@ -23,6 +26,8 @@ const CLEAR_STEP := 12.0       # spheres along the road: fewer, bigger calls (ea
 const NEAR_END := 560.0
 const FAR_BEGIN := 500.0
 const FAR_END := 2800.0
+const CURB_H := 0.14           # town sidewalks stand this far above the asphalt
+const LIFT_STEP := 0.015       # each junction tier sits this much higher (no z-fight in the overlap)
 
 
 static func chunk_key(x: float, z: float) -> Vector2i:
@@ -33,8 +38,16 @@ static func chunk_key(x: float, z: float) -> Vector2i:
 ## "col": PackedVector3Array (triangles), "clear": [Vector4(x, y, z, r)]}.
 static func build(plan: Dictionary, P) -> Dictionary:
 	var chunks = {}
+	var lifts = {}
 	for r in plan.roads:
-		_road(r, plan, P, chunks)
+		# A road joining others sits a little above them (parents come first).
+		var l = LIFT
+		for pk in ["parent", "parent_a"]:
+			var pi = int(r.get(pk, -1))
+			if pi >= 0:
+				l = maxf(l, float(lifts.get(pi, LIFT)) + LIFT_STEP)
+		lifts[r.index] = l
+		_road(r, plan, P, chunks, l)
 	return chunks
 
 
@@ -60,20 +73,59 @@ static func _bridge_flags(r: Dictionary, plan: Dictionary) -> PackedByteArray:
 	return f
 
 
-static func _road(r: Dictionary, plan: Dictionary, P, chunks: Dictionary) -> void:
+## Sidewalk / shoulder allowance of a road beyond its asphalt edge.
+static func _verge(r: Dictionary) -> float:
+	var sp: Dictionary = r.get("spec", {})
+	return float(sp.get("walk", 1.7)) if sp.get("town", false) else SHOULDER
+
+
+## Curb cuts on a town street: [s0, s1, side] where another road comes in.
+static func _cuts(r: Dictionary, plan: Dictionary) -> Array:
+	var out = []
+	for j in plan.junctions:
+		if j.parent != r.index:
+			continue
+		var child = plan.roads[j.road]
+		var cw = _width_at(child, 0.0) * 0.5 + 0.6
+		var i = clampi(r.s.bsearch(j.parent_s), 1, r.pts.size() - 1)
+		var tg = ((r.pts[i] as Vector2) - (r.pts[i - 1] as Vector2)).normalized()
+		var nm = Vector2(-tg.y, tg.x)
+		var side = signf((j.dir as Vector2).dot(nm))
+		# The child may cross at an angle: widen by its slant.
+		var c = absf((j.dir as Vector2).dot(tg))
+		cw /= maxf(sqrt(1.0 - c * c), 0.5)
+		out.append([j.parent_s - cw, j.parent_s + cw, side])
+	return out
+
+
+static func _road(r: Dictionary, plan: Dictionary, P, chunks: Dictionary, lift_base := LIFT) -> void:
 	var pts: PackedVector2Array = r.pts
 	var n = pts.size()
 	if n < 2:
 		return
 	var paved = r.kind == "paved"
+	var sp: Dictionary = r.get("spec", {})
+	var town = sp.get("town", false)
+	var walk = float(sp.get("walk", 1.7))
 	var bflag = _bridge_flags(r, plan)
-	var lift_base = CHILD_LIFT if r.parent >= 0 else LIFT
-	# Spurs stop at the parent's edge (minus a little overlap).
+	# Spurs stop at the parent's edge (minus a little overlap); town streets
+	# that start on another street begin at its edge.
 	var end_s = r.length
+	var walk_end = r.length
 	if r.parent >= 0:
 		var pr = plan.roads[r.parent]
 		var pw = _width_at(pr, r.parent_s)
 		end_s = r.length - (pw * 0.5 - 0.35)
+		walk_end = r.length - (pw * 0.5 + _verge(pr) + 0.05)
+	var start_s = 0.0
+	var walk_start = 0.0
+	var pa = int(r.get("parent_a", -1))
+	if pa >= 0:
+		var pr = plan.roads[pa]
+		var pw = _width_at(pr, float(r.parent_a_s))
+		start_s = pw * 0.5 - 0.35
+		walk_start = pw * 0.5 + _verge(pr) + 0.05
+	var cuts = _cuts(r, plan) if town else []
 	var a_fixed = r.anchor_a.has("y")
 	var b_fixed = r.anchor_b.has("y")
 	# Lateral layout of the travelled way.
@@ -83,7 +135,7 @@ static func _road(r: Dictionary, plan: Dictionary, P, chunks: Dictionary) -> voi
 	secs.resize(n)
 	for i in n:
 		var s: float = r.s[i]
-		if s > end_s + 1.9:
+		if s > end_s + 1.9 or s < start_s - 1.9:
 			secs[i] = null
 			continue
 		var tg = (pts[mini(i + 1, n - 1)] - pts[maxi(i - 1, 0)]).normalized()
@@ -126,16 +178,57 @@ static func _road(r: Dictionary, plan: Dictionary, P, chunks: Dictionary) -> voi
 				edge_y[0] = y - tv
 			elif f == 1.0:
 				edge_y[1] = y - tv
-		# Shoulders / embankment sides.
-		var out_l = _shoulder(P, pts[i], nm, -1.0, hw, row[0], edge_y[0], bflag[i], inner if kap < 0.0 else INF)
-		var out_r = _shoulder(P, pts[i], nm, 1.0, hw, row[row.size() - 1], edge_y[1], bflag[i], inner if kap > 0.0 else INF)
-		row.push_front(out_l[0])
-		uvs.push_front(Vector2(-out_l[1], s))
-		row.append(out_r[0])
-		uvs.append(Vector2(out_r[1], s))
 		var col = Color(0.0 if paved else 1.0, 0.5 * int(r.lines[i]) if paved else 0.0, 1.0 if paved else 0.0, hw / 8.0)
-		secs[i] = {"row": row, "uv": uvs, "col": col, "p": pts[i], "hw": hw, "nm": nm, "prof": prof, "tc": tc,
-			"k": k, "lift": lift, "bridge": bflag[i], "kap": kap}
+		var cols = []
+		if town and not bflag[i]:
+			# Curb + sidewalk each side (flat asphalt where a street comes in
+			# or across a junction mouth), then the ground.
+			col = Color(0.0, 0.0, 0.35, hw / 8.0)
+			for c in fr:
+				cols.append(col)
+			var on = s > walk_start and s < walk_end
+			for side in [-1.0, 1.0]:
+				var walk_on = on
+				for cu in cuts:
+					if cu[2] == side and s > cu[0] and s < cu[1]:
+						walk_on = false
+				var e: Vector3 = row[0] if side < 0.0 else row[row.size() - 1]
+				var ca = col if walk_on else Color(0.0, 0.0, 0.35, (hw + walk + 0.6) / 8.0)
+				var lim = inner if kap * side > 0.0 else INF
+				var o1 = minf(hw + 0.03, maxf(lim, hw))
+				var o2 = minf(hw + walk, maxf(lim * 1.05, hw + 0.05))
+				var o3 = minf(hw + walk + 0.45, maxf(lim * 1.1, hw + 0.1))
+				var q1 = pts[i] + nm * side * o1
+				var q2 = pts[i] + nm * side * o2
+				var q3 = pts[i] + nm * side * o3
+				var up = CURB_H if walk_on else 0.0
+				var t2 = P.height_at(q2.x, q2.y)
+				var y1 = e.y + up
+				var y2 = maxf(e.y + up, t2 + MIN_ABOVE + (up * 0.5))
+				var y3 = minf(P.height_at(q3.x, q3.y) - 0.06, y2 - 0.08)
+				var add = [[Vector3(q1.x, y1, q1.y), o1], [Vector3(q2.x, y2, q2.y), o2], [Vector3(q3.x, y3, q3.y), o3]]
+				if side > 0.0:
+					cols[cols.size() - 1] = ca
+					for ad in add:
+						row.append(ad[0])
+						uvs.append(Vector2(ad[1], s))
+						cols.append(ca)
+				else:
+					cols[0] = ca
+					for ad in add:
+						row.push_front(ad[0])
+						uvs.push_front(Vector2(-ad[1], s))
+						cols.push_front(ca)
+		else:
+			# Shoulders / embankment sides.
+			var out_l = _shoulder(P, pts[i], nm, -1.0, hw, row[0], edge_y[0], bflag[i], inner if kap < 0.0 else INF)
+			var out_r = _shoulder(P, pts[i], nm, 1.0, hw, row[row.size() - 1], edge_y[1], bflag[i], inner if kap > 0.0 else INF)
+			row.push_front(out_l[0])
+			uvs.push_front(Vector2(-out_l[1], s))
+			row.append(out_r[0])
+			uvs.append(Vector2(out_r[1], s))
+		secs[i] = {"row": row, "uv": uvs, "col": col, "cols": cols, "p": pts[i], "hw": hw, "nm": nm, "prof": prof, "tc": tc,
+			"k": k, "lift": lift, "bridge": bflag[i], "kap": kap, "town": town and not bflag[i]}
 	# --- Emit per chunk: near ribbon (runs share their boundary section) ------------
 	var i = 0
 	while i < n - 1:
@@ -145,20 +238,27 @@ static func _road(r: Dictionary, plan: Dictionary, P, chunks: Dictionary) -> voi
 		var key = chunk_key(pts[i].x, pts[i].y)
 		var run = [i]
 		var j = i
-		while j + 1 < n and secs[j + 1] != null:
+		var m0 = secs[i].row.size()
+		while j + 1 < n and secs[j + 1] != null and secs[j + 1].row.size() == m0:
 			run.append(j + 1)
 			j += 1
 			if chunk_key(pts[j].x, pts[j].y) != key:
 				break
+		if run.size() < 2:
+			i += 1
+			continue
 		var ch = _chunk(chunks, key)
 		_emit_strip(ch.near, secs, run)
-		_emit_collision(ch.col, secs, run, fr.size())
+		if secs[i].town:
+			_emit_collision(ch.col, secs, run, m0 - 2)
+		else:
+			_emit_collision(ch.col, secs, run, fr.size())
 		i = j
 	# --- Switchback pads: a gravel disc at each tight hairpin apex, so the
 	# ribbon's folded inner side reads as one turnaround ------------------------------
 	for i2 in range(2, n - 2):
 		var sc = secs[i2]
-		if sc == null or sc.bridge:
+		if sc == null or sc.bridge or sc.get("town", false):
 			continue
 		var ak = absf(sc.kap)
 		if ak < 1.0 / (sc.hw + 1.5):
@@ -231,10 +331,11 @@ static func _emit_strip(surf: Dictionary, secs: Array, run: Array) -> void:
 	var m = secs[run[0]].row.size()
 	for a in run.size():
 		var sc = secs[run[a]]
+		var cols: Array = sc.get("cols", [])
 		for j in m:
 			surf.v.append(sc.row[j])
 			surf.uv.append(sc.uv[j])
-			surf.c.append(sc.col)
+			surf.c.append(cols[j] if cols.size() == m else sc.col)
 	# Normals from the grid.
 	for a in run.size():
 		for j in m:
@@ -311,7 +412,7 @@ static func _emit_far(surf: Dictionary, secs: Array, run: Array, P) -> void:
 	var base = surf.v.size()
 	for idx in run:
 		var sc = secs[idx]
-		var hw: float = sc.hw + 0.25
+		var hw: float = sc.hw + 0.25 + (1.7 if sc.get("town", false) else 0.0)
 		for side in [-1.0, 1.0]:
 			var q: Vector2 = sc.p + sc.nm * side * hw
 			var tv = P.height_at(q.x, q.y)

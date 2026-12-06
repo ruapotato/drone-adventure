@@ -774,6 +774,8 @@ func _route_network() -> void:
 	if not street_sw.is_empty():
 		_add_route("south_road", "Rochester Road", "paved", street_sw, {"end": ctx.get("south_end", Vector2(-150, 500))},
 			ctx.get("south_via", []), "Roseburg")
+	# --- Sutherlin's town streets (fixed polylines, features/town/town_layout.gd) ------
+	_add_town_streets()
 	# --- Gravel spurs ----------------------------------------------------------------------
 	for sp in ctx.get("spurs", []):
 		_add_spur(sp)
@@ -886,6 +888,167 @@ func _add_spur(sp: Dictionary) -> void:
 	pts.append_array(seg)
 	var b = {"end": proj.p, "parent": parent, "parent_s": proj.s}
 	_commit(sp.id, sp.get("name", ""), kind, pts, a, b, sp.get("dest", ""), parent, sp)
+
+
+# =====================================================================================
+# Town streets (Sutherlin): fixed polylines, not routed
+# =====================================================================================
+
+const TOWN_LIFT_STEP := 0.015
+
+## ctx.town_streets: [{"id", "name", "pts" (world xz), "a", "b", "hw", "walk",
+## "y_a"/"dir_a" (Main Street end)}]. Each end either meets Main Street's
+## curb at a fixed height, lies on an earlier street ("join": id, a T or +
+## junction: the road starts / ends on that street's centreline), or is
+## carried straight on until it meets a network road ("net": true).
+func _add_town_streets() -> void:
+	var by_id = {}
+	for r in roads:
+		by_id[r.id] = r
+	for sp in ctx.get("town_streets", []):
+		var pts: PackedVector2Array = (sp.pts as PackedVector2Array).duplicate()
+		if pts.size() < 2:
+			continue
+		var a = {"end": pts[0]}
+		var b = {"end": pts[pts.size() - 1]}
+		var parent = -1
+		if sp.a.get("main", false):
+			a = {"end": pts[0], "y": float(sp.y_a), "kind": "street", "hold": 2.0, "dir": sp.get("dir_a", Vector2.ZERO)}
+		elif sp.a.has("join") and by_id.has(sp.a.join):
+			var pr = by_id[sp.a.join]
+			var pj = _project_exact(pr, pts[0])
+			pts[0] = pj.p
+			a = {"end": pj.p, "parent_a": pr.index, "parent_s": pj.s}
+		if sp.b.has("join") and by_id.has(sp.b.join):
+			var pr = by_id[sp.b.join]
+			var n = pts.size()
+			var pj = {}
+			if sp.b.get("net", false):
+				pj = _ray_hit(pr, pts[n - 1], (pts[n - 1] - pts[n - 2]).normalized(), 60.0)
+				if pj.is_empty():
+					pj = _project_exact(pr, pts[n - 1])
+				if pj.p.distance_to(pts[n - 1]) > 0.5:
+					pts.append(pj.p)
+				else:
+					pts[n - 1] = pj.p
+			else:
+				pj = _project_exact(pr, pts[n - 1])
+				pts[n - 1] = pj.p
+			parent = pr.index
+			b = {"end": pj.p, "parent": parent, "parent_s": pj.s}
+		elif sp.b.has("join"):
+			_log("town %s: join %s missing" % [sp.id, sp.b.join])
+		_commit_town(sp, pts, a, b, parent)
+		by_id[sp.id] = roads[roads.size() - 1]
+
+
+## Closest point on a road's centreline segments: {"p", "s", "d"}.
+func _project_exact(road: Dictionary, q: Vector2) -> Dictionary:
+	var pts: PackedVector2Array = road.pts
+	var best = INF
+	var out = {"p": pts[0], "s": 0.0, "d": INF}
+	for i in pts.size() - 1:
+		var a = pts[i]
+		var ab = pts[i + 1] - a
+		var l2 = ab.length_squared()
+		var t = 0.0 if l2 < 1e-6 else clampf((q - a).dot(ab) / l2, 0.0, 1.0)
+		var p = a + ab * t
+		var d = p.distance_squared_to(q)
+		if d < best:
+			best = d
+			out = {"p": p, "s": road.s[i] + (road.s[i + 1] - road.s[i]) * t, "d": sqrt(d)}
+	return out
+
+
+## First crossing of the ray o + dir * t (t <= max_len) with a road's
+## centreline: {"p", "s"} or {}.
+func _ray_hit(road: Dictionary, o: Vector2, dir: Vector2, max_len: float) -> Dictionary:
+	var pts: PackedVector2Array = road.pts
+	var best_t = INF
+	var out = {}
+	var e = o + dir * max_len
+	for i in pts.size() - 1:
+		var hit = Geometry2D.segment_intersects_segment(o, e, pts[i], pts[i + 1])
+		if hit == null:
+			continue
+		var t = (hit as Vector2).distance_to(o)
+		if t < best_t:
+			best_t = t
+			var f = (hit as Vector2).distance_to(pts[i]) / maxf(pts[i].distance_to(pts[i + 1]), 0.001)
+			out = {"p": hit, "s": road.s[i] + (road.s[i + 1] - road.s[i]) * f}
+	return out
+
+
+func _commit_town(sp: Dictionary, raw: PackedVector2Array, a: Dictionary, b: Dictionary, parent: int) -> void:
+	var gmax = PAVED_GRADE
+	var pts = _resample(raw, STEP)
+	var n = pts.size()
+	var s = PackedFloat32Array()
+	s.resize(n)
+	var acc = 0.0
+	for i in n:
+		if i > 0:
+			acc += pts[i].distance_to(pts[i - 1])
+		s[i] = acc
+	var length = acc
+	var t = PackedFloat32Array()
+	t.resize(n)
+	var w = PackedFloat32Array()
+	w.resize(n)
+	var lines = PackedByteArray()
+	lines.resize(n)
+	var hw = float(sp.get("hw", 3.5))
+	for i in n:
+		t[i] = height_at(pts[i].x, pts[i].y)
+		w[i] = hw * 2.0
+		lines[i] = 0
+	var parent_a = int(a.get("parent_a", -1))
+	var spec = {"town": true, "walk": float(sp.get("walk", 1.7)), "name": sp.name}
+	var road = {"id": sp.id, "name": sp.name, "kind": "paved", "pts": pts, "s": s, "t": t, "w": w, "lines": lines,
+		"length": length, "parent": parent, "parent_s": float(b.get("parent_s", -1.0)), "dest": "",
+		"parent_a": parent_a, "parent_a_s": float(a.get("parent_s", -1.0)),
+		"anchor_a": a.duplicate(), "anchor_b": b.duplicate(), "index": roads.size(), "grade": gmax,
+		"bridges": [], "spec": spec}
+	var cons = []
+	if a.has("y"):
+		cons.append([0.0, float(a.y), float(a.get("hold", 0.0))])
+	if parent_a >= 0:
+		cons.append([0.0, _road_y_at(roads[parent_a], road.parent_a_s), 0.0])
+	if parent >= 0:
+		cons.append([length, _road_y_at(roads[parent], road.parent_s), 0.0])
+	for spn in _find_wet_spans(road):
+		var y0 = height_at(pts[spn[0]].x, pts[spn[0]].y)
+		var y1 = height_at(pts[spn[1]].x, pts[spn[1]].y)
+		var deck = maxf(maxf(y0, y1) + 0.15, WATER_Y + WATER_CLEAR)
+		var s0 = s[spn[0]]
+		var s1 = s[spn[1]]
+		cons.append([(s0 + s1) * 0.5, deck, (s1 - s0) * 0.5])
+		var bd = {"road": road.index, "i0": spn[0], "i1": spn[1], "s0": s0, "s1": s1, "deck": deck, "kind": "paved",
+			"width": w[0], "a3": Vector3(pts[spn[0]].x, deck, pts[spn[0]].y), "b3": Vector3(pts[spn[1]].x, deck, pts[spn[1]].y)}
+		road.bridges.append(bridges.size())
+		bridges.append(bd)
+	var y = _profile(s, t, cons, gmax * PROFILE_MARGIN)
+	# Town streets hug the ground: never in a cut (the terrain would show
+	# through the asphalt), a few centimetres of fill at most where the
+	# grade limit or a junction lifts them.
+	for i in n:
+		var held = false
+		for c in cons:
+			if absf(s[i] - c[0]) <= c[2] + 0.01:
+				held = true
+		if not held:
+			y[i] = maxf(y[i], t[i])
+	road["y"] = y
+	road["cons"] = cons
+	roads.append(road)
+	_mark_onroad(road)
+	if parent >= 0:
+		junctions.append({"road": road.index, "parent": parent, "p": pts[n - 1], "parent_s": road.parent_s,
+			"dir": (pts[maxi(0, n - 8)] - pts[n - 1]).normalized()})
+	if parent_a >= 0:
+		junctions.append({"road": road.index, "parent": parent_a, "p": pts[0], "parent_s": road.parent_a_s,
+			"dir": (pts[mini(n - 1, 7)] - pts[0]).normalized(), "start": true})
+	_log("town %s: %.0f m, %d pts" % [sp.id, length, n])
 
 
 func _nearest_free(n: int) -> int:

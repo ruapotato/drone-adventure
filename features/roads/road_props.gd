@@ -251,7 +251,7 @@ static func wire_points(a: Vector3, b: Vector3, sag: float) -> PackedVector3Arra
 static func _fences(plan: Dictionary, P, index, out: Dictionary) -> void:
 	var jp = _junction_points(plan)
 	for r in plan.roads:
-		if r.length < 30.0:
+		if r.length < 30.0 or r.get("spec", {}).get("town", false):
 			continue
 		for side in [-1.0, 1.0]:
 			var run = []
@@ -742,6 +742,21 @@ static func pickup(b, t: Transform3D, col: Color, collide: bool) -> void:
 	for wx in [-1.7, 1.7]:
 		for wz in [-0.95, 0.95]:
 			_bx(b, t, Vector3(0.76, 0.76, 0.3), Vector3(wx, 0.38, wz), TIRE, false)
+
+
+## A small sedan / station wagon in local frame t (faces local +x, ground
+## at y = 0). `wagon` gives it the long roof.
+static func sedan(b, t: Transform3D, col: Color, collide: bool, wagon := false) -> void:
+	_bx(b, t, Vector3(4.5, 0.62, 1.78), Vector3(0, 0.62, 0), col, collide)
+	var rl = 2.9 if wagon else 2.2
+	var rx = -0.55 if wagon else -0.15
+	_bx(b, t, Vector3(rl, 0.6, 1.62), Vector3(rx, 1.22, 0), col, collide)
+	_bx(b, t, Vector3(rl - 0.12, 0.44, 1.66), Vector3(rx, 1.2, 0), GLASS, false)
+	_bx(b, t, Vector3(0.08, 0.3, 1.5), Vector3(2.26, 0.6, 0), CHROME, false)
+	_bx(b, t, Vector3(0.08, 0.22, 1.6), Vector3(-2.26, 0.55, 0), CHROME, false)
+	for wx in [-1.45, 1.45]:
+		for wz in [-0.86, 0.86]:
+			_bx(b, t, Vector3(0.66, 0.66, 0.24), Vector3(wx, 0.33, wz), TIRE, false)
 
 
 ## A log truck: cab + trailer with three logs (faces local +x).

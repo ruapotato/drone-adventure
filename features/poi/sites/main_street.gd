@@ -10,8 +10,8 @@ extends RefCounted
 const U = preload("res://features/poi/sites/site_util.gd")
 const Kit = preload("res://features/poi/poi_kit.gd")
 
-const TITLE := "Sutherlin Main Street"
-const BLURB := "Fly in the front door, out the back window."
+const TITLE := "Sutherlin"
+const BLURB := "Main Street and the little town behind it: open garages, a ballpark, a steeple."
 const BUILD_RANGE := 420.0
 const FAR_RANGE := 1500.0
 const DISCOVER_RADIUS := 45.0
@@ -60,6 +60,11 @@ const SHOPS := [
 	[2.0, 11.0, 1, 10.0, 4.5, 5.7, "#9fb3c0", "clap", "POST OFFICE", null],
 ]
 const MERC := 5          # index of the walk-through shop
+## Town streets (features/town) leaving the north side: local x of their
+## centrelines and their asphalt half width. The north sidewalk is cut and
+## paved across each one, with a crosswalk over Main Street beside it.
+const SIDE_STREETS := [15.75]
+const SIDE_HW := 3.5
 const TOWER := Vector3(24.0, 0.0, 17.0)
 const ELEV_C := Vector3(27.0, 0.0, -22.0)
 
@@ -270,8 +275,25 @@ static func build(b, site: Dictionary) -> Dictionary:
 		b.cube(x, x + 2.5, 0.0, 0.012, -0.08, 0.08, PAINT, false)
 		x += 5.0
 	for sgn in [-1, 1]:
-		b.cube(-HALF.x, HALF.x, -found, 0.15, minf(sgn * 5.0, sgn * F), maxf(sgn * 5.0, sgn * F), WALK)
-		b.cube(-HALF.x, HALF.x, 0.0, 0.17, minf(sgn * 5.0, sgn * 5.2), maxf(sgn * 5.0, sgn * 5.2), CONCRETE, false)
+		var runs = [[-HALF.x, HALF.x]]
+		if sgn < 0:
+			runs = []
+			var x0 = -HALF.x
+			for sx in SIDE_STREETS:
+				runs.append([x0, sx - SIDE_HW - 0.3])
+				x0 = sx + SIDE_HW + 0.3
+				# The side street's mouth: asphalt to the back of the sidewalk.
+				b.cube(sx - SIDE_HW - 0.3, sx + SIDE_HW + 0.3, -found, 0.0, -F, -5.0, ASPHALT)
+				# Crosswalk over Main Street just east of the corner.
+				var z = -4.6
+				while z < 4.7:
+					b.cube(sx + SIDE_HW + 1.2, sx + SIDE_HW + 4.0, 0.0, 0.012, z - 0.25, z + 0.25, TRIM, false)
+					z += 1.0
+				b.cube(sx - SIDE_HW, sx - 0.2, 0.0, 0.012, -5.6, -5.3, TRIM, false)   # stop line
+			runs.append([x0, HALF.x])
+		for rn in runs:
+			b.cube(rn[0], rn[1], -found, 0.15, minf(sgn * 5.0, sgn * F), maxf(sgn * 5.0, sgn * F), WALK)
+			b.cube(rn[0], rn[1], 0.0, 0.17, minf(sgn * 5.0, sgn * 5.2), maxf(sgn * 5.0, sgn * 5.2), CONCRETE, false)
 		# Street lamps
 		for lx in [-30.0, -10.0, 10.0, 30.0]:
 			var lz = sgn * 5.6
@@ -280,7 +302,7 @@ static func build(b, site: Dictionary) -> Dictionary:
 			b.cube(lx - 0.22, lx + 0.22, 4.15, 4.4, lz - sgn * 1.2 - 0.22, lz - sgn * 1.2 + 0.22, STEEL, false)
 			b.glow(lx - 0.18, lx + 0.18, 4.1, 4.15, lz - sgn * 1.2 - 0.18, lz - sgn * 1.2 + 0.18, LAMP)
 	# Benches
-	for bx in [-20.0, 15.0]:
+	for bx in [-20.0, 26.0]:
 		b.cube(bx - 0.9, bx + 0.9, 0.55, 0.62, -6.9, -6.4, WOOD)
 		b.cube(bx - 0.9, bx + 0.9, 0.62, 1.0, -6.95, -6.88, WOOD)
 		for lx in [-0.8, 0.8]:

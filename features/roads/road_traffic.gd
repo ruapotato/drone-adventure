@@ -42,6 +42,9 @@ func setup(owner_roads, routes: Array) -> void:
 		if r.kind == "log":
 			Props.log_truck(b, t, r.color, false)
 			half = Vector3(6.5, 1.6, 1.3)
+		elif r.kind == "car":
+			Props.sedan(b, t, r.color, false, k % 2 == 1)
+			half = Vector3(2.3, 0.8, 0.95)
 		else:
 			Props.pickup(b, t, r.color, false)
 		b.finish()
@@ -147,4 +150,4 @@ func _check_bump(v: Dictionary, drone, speed: float) -> void:
 	if shield:
 		shield.play()
 	if roads.has_method("toast"):
-		roads.toast("Bumped by a %s! -%d battery" % ["log truck" if v.kind == "log" else "pickup", int(KNOCK_COST)])
+		roads.toast("Bumped by a %s! -%d battery" % [{"log": "log truck", "car": "car"}.get(v.kind, "pickup"), int(KNOCK_COST)])

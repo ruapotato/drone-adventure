@@ -1,0 +1,659 @@
+extends RefCounted
+## Yards and streets for Sutherlin:
+##  - per lot: driveway and front walk (painted ground), a mailbox at the
+##    curb, picket / chain-link / privacy fences, shade trees and a few
+##    firs, a car in the driveway, and backyard whoop toys (swing set,
+##    trampoline, laundry line, kiddie pool, basketball hoop over the
+##    garage, doghouse, shed, picnic table, garden beds);
+##  - per street: streetlights (lit at night, a soft pool of light under
+##    each), street-name signs and stop signs at the intersections, fire
+##    hydrants.
+## Repeated props (trees, fence panels, posts, mailboxes, streetlights) are
+## MultiMesh instances (unit meshes built once, shared); one-off props go
+## into the block's merged house mesh through xb.gd. Everything is plain
+## data until town.gd turns it into nodes; built on a worker thread.
+
+const Builder = preload("res://features/indoor/builder.gd")
+const XB = preload("res://features/town/xb.gd")
+const Kit = preload("res://features/poi/poi_kit.gd")
+const Props = preload("res://features/roads/road_props.gd")
+const L = preload("res://features/town/town_layout.gd")
+
+const WHITE := Color("#f4f2ec")
+const WOOD := Color("#9a7a55")
+const WOOD_D := Color("#5d4430")
+const CEDAR := Color("#8a5f3e")
+const STEEL := Color("#8a9196")
+const STEEL_D := Color("#50575c")
+const MAILBOX := Color("#2b2f33")
+const RED := Color("#b8322b")
+const YELLOW := Color("#e1b52a")
+const BLUE := Color("#3b78c2")
+const POOL := Color("#4fb0d9")
+const WATER := Color("#9fdcef")
+const GREEN := Color("#3f7a3a")
+const SIGN_G := Color("#1f6b45")
+const ORANGE := Color("#e06a1a")
+const NET := Color("#e8e8e8")
+const TARP := Color("#3d6d9a")
+const SOIL := Color("#5a4330")
+const CONCRETE := Color("#a6a39b")
+const CLOTHES := [Color("#d9534f"), Color("#f0ad4e"), Color("#5bc0de"), Color("#ffffff"), Color("#5cb85c"), Color("#9b59b6")]
+const CAR_COLORS := [Color("#8c2f2a"), Color("#2f4f73"), Color("#d8d2bf"), Color("#3f5f3a"), Color("#a0a4a8"), Color("#e2e2dc"),
+	Color("#1f2226"), Color("#6b4a8a"), Color("#c49a3a")]
+const LAMP := Color("#fff1c9")
+
+const STREETLIGHT_SPACING := 34.0
+
+
+static func kinds(b) -> void:
+	var k = {WHITE: b.K_PAINTED_WOOD, WOOD: b.K_PLANKS, WOOD_D: b.K_WOOD, CEDAR: b.K_PLANKS, STEEL: b.K_METAL,
+		STEEL_D: b.K_METAL, MAILBOX: b.K_PAINTED_METAL, RED: b.K_PAINTED_METAL, YELLOW: b.K_PAINTED_METAL,
+		BLUE: b.K_PAINTED_METAL, POOL: b.K_PLAIN, WATER: b.K_PLAIN, GREEN: b.K_PLAIN, SIGN_G: b.K_PAINTED_METAL,
+		ORANGE: b.K_PAINTED_METAL, NET: b.K_FABRIC, TARP: b.K_FABRIC, SOIL: b.K_PLAIN, CONCRETE: b.K_CONCRETE}
+	for c in CLOTHES:
+		k[c] = b.K_FABRIC
+	for kk in k:
+		b.kinds[kk] = k[kk]
+	Props.kinds(b)
+	for c in CAR_COLORS:
+		b.kinds[c] = b.K_PAINTED_METAL
+
+
+# =====================================================================================
+# Unit meshes (built once, shared by every MultiMesh)
+# =====================================================================================
+
+static var _meshes := {}
+static var _mutex := Mutex.new()
+
+
+static func unit_mesh(key: String) -> Mesh:
+	_mutex.lock()
+	var m = _meshes.get(key)
+	if m == null:
+		m = _make_tree(key) if key.begins_with("tree_") else _make_unit(key)
+		_meshes[key] = m
+	_mutex.unlock()
+	return m
+
+
+static func _make_unit(key: String) -> Mesh:
+	var tmp = Node3D.new()
+	var b = Builder.new(tmp, null, hash(key))
+	kinds(b)
+	b.jitter = 0.0
+	match key:
+		"picket":       # 2.4 m along +x, 1 m tall
+			for k in 16:
+				var x = 0.075 + k * 0.15
+				b.cube(x - 0.035, x + 0.035, 0.05, 0.95, -0.012, 0.012, WHITE)
+				b.box(Vector3(0.05, 0.05, 0.024), Vector3(x, 0.95, 0.0), WHITE, Vector3(0, 0, 45))
+			for y in [0.25, 0.75]:
+				b.cube(0.0, 2.4, y - 0.03, y + 0.03, -0.035, -0.012, WHITE)
+		"chain":        # 2.4 m chain-link run: top rail, wire courses
+			b.cube(0.0, 2.4, 1.17, 1.21, -0.02, 0.02, STEEL)
+			for y in [0.08, 0.4, 0.7, 0.98]:
+				b.cube(0.0, 2.4, y - 0.006, y + 0.006, -0.006, 0.006, STEEL_D)
+			for k in 12:
+				var x = 0.1 + k * 0.2
+				b.beam(Vector3(x, 0.05, 0), Vector3(x + 0.2, 1.17, 0), 0.008, STEEL_D)
+		"privacy":      # 2.4 m cedar board fence, 1.8 m
+			b.cube(0.0, 2.4, 0.04, 1.8, -0.012, 0.012, CEDAR)
+			for y in [0.3, 1.5]:
+				b.cube(0.0, 2.4, y - 0.045, y + 0.045, -0.06, -0.012, WOOD_D)
+			for k in 24:
+				var x = 0.1 * k
+				b.cube(x, x + 0.012, 0.04, 1.8, 0.012, 0.016, WOOD_D)
+		"post_white":
+			b.cube(-0.05, 0.05, -0.2, 1.05, -0.05, 0.05, WHITE)
+			b.cube(-0.065, 0.065, 1.05, 1.1, -0.065, 0.065, WHITE)
+		"post_steel":
+			b.cube(-0.03, 0.03, -0.2, 1.25, -0.03, 0.03, STEEL)
+		"post_wood":
+			b.cube(-0.06, 0.06, -0.2, 1.9, -0.06, 0.06, WOOD_D)
+		"mailbox":      # faces +z (the street)
+			b.cube(-0.05, 0.05, -0.2, 1.05, -0.05, 0.05, WOOD)
+			b.cube(-0.12, 0.12, 1.02, 1.25, -0.27, 0.27, MAILBOX)
+			b.cube(-0.13, 0.13, 1.25, 1.31, -0.27, 0.27, MAILBOX)
+			b.cube(0.12, 0.14, 1.1, 1.38, -0.15, -0.1, RED)
+		"streetlight":  # steel pole, arm toward +z, head at 7.2 m
+			b.cube(-0.09, 0.09, -0.3, 7.6, -0.09, 0.09, STEEL)
+			b.cube(-0.2, 0.2, -0.3, 0.6, -0.2, 0.2, STEEL)
+			b.beam(Vector3(0, 7.4, 0), Vector3(0, 7.55, 1.9), 0.07, STEEL)
+			b.cube(-0.22, 0.22, 7.25, 7.55, 1.6, 2.4, STEEL_D)
+		"streetlight_lens":
+			b.cube(-0.17, 0.17, 7.2, 7.25, 1.66, 2.34, LAMP)
+		"hydrant":
+			b.cube(-0.13, 0.13, 0.0, 0.62, -0.13, 0.13, YELLOW)
+			b.cube(-0.1, 0.1, 0.62, 0.72, -0.1, 0.1, YELLOW)
+			b.cube(-0.2, 0.2, 0.35, 0.45, -0.06, 0.06, YELLOW)
+	b.finish()
+	var mesh: Mesh = null
+	for c in tmp.get_children():
+		if c is MeshInstance3D:
+			mesh = c.mesh
+	tmp.free()
+	return mesh
+
+
+static func _make_tree(key: String) -> Mesh:
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var trunk = Color("#5a4632")
+	match key:
+		"tree_shade":     # big-leaf maple / oak: trunk and three crown lobes
+			_prim(st, _cyl(0.2, 0.28, 3.4), Transform3D(Basis(), Vector3(0, 1.7, 0)), trunk)
+			_prim(st, _cyl(0.07, 0.12, 2.0), Transform3D(Basis.from_euler(Vector3(0.6, 0, 0.3)), Vector3(0.3, 3.6, -0.3)), trunk)
+			for lobe in [[Vector3(0, 5.2, 0), 2.5, Color("#4d7a33")], [Vector3(1.4, 4.4, 0.6), 1.9, Color("#5a8a3a")],
+					[Vector3(-1.2, 4.6, -0.7), 2.0, Color("#466f30")], [Vector3(0.2, 6.3, 0.4), 1.6, Color("#5f9140")]]:
+				_prim(st, _sph(lobe[1]), Transform3D(Basis().scaled(Vector3(1.0, 0.82, 1.0)), lobe[0]), lobe[2])
+		"tree_fir":       # Douglas fir: stacked cones
+			_prim(st, _cyl(0.16, 0.26, 2.2), Transform3D(Basis(), Vector3(0, 1.1, 0)), trunk)
+			var y = 1.4
+			var r = 2.3
+			for k in 5:
+				var hgt = 3.0 - k * 0.25
+				_prim(st, _cone(r, hgt), Transform3D(Basis(), Vector3(0, y + hgt * 0.5, 0)), Color("#2f5533").lightened(k * 0.03))
+				y += hgt * 0.62
+				r *= 0.78
+		"tree_small":     # flowering / ornamental tree
+			_prim(st, _cyl(0.08, 0.12, 1.8), Transform3D(Basis(), Vector3(0, 0.9, 0)), trunk)
+			_prim(st, _sph(1.35), Transform3D(Basis().scaled(Vector3(1.0, 0.85, 1.0)), Vector3(0, 2.6, 0)), Color("#6f9a45"))
+	st.generate_normals()
+	var mesh = st.commit()
+	var mat = StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.roughness = 0.92
+	mesh.surface_set_material(0, mat)
+	return mesh
+
+
+static func _cyl(top: float, bottom: float, h: float) -> CylinderMesh:
+	var m = CylinderMesh.new()
+	m.top_radius = top
+	m.bottom_radius = bottom
+	m.height = h
+	m.radial_segments = 7
+	m.rings = 1
+	return m
+
+
+static func _cone(r: float, h: float) -> CylinderMesh:
+	var m = CylinderMesh.new()
+	m.top_radius = 0.0
+	m.bottom_radius = r
+	m.height = h
+	m.radial_segments = 8
+	m.rings = 1
+	return m
+
+
+static func _sph(r: float) -> SphereMesh:
+	var m = SphereMesh.new()
+	m.radius = r
+	m.height = r * 2.0
+	m.radial_segments = 8
+	m.rings = 5
+	return m
+
+
+static func _prim(st: SurfaceTool, prim: PrimitiveMesh, xf: Transform3D, col: Color) -> void:
+	var arr = prim.get_mesh_arrays()
+	var verts: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+	for i in idx:
+		st.set_color(col)
+		st.add_vertex(xf * verts[i])
+
+
+# =====================================================================================
+# Collections (per block): MultiMesh transforms + collision boxes
+# =====================================================================================
+
+static func new_props() -> Dictionary:
+	return {"tree_shade": [], "tree_fir": [], "tree_small": [], "picket": [], "chain": [], "privacy": [],
+		"post_white": [], "post_steel": [], "post_wood": [], "mailbox": [], "streetlight": [], "hydrant": [],
+		"col": [], "spheres": [], "labels": []}
+
+
+## A fence run from a to b (town frame, y on the ground), split into
+## panels of about 2.4 m that follow the ground.
+static func fence(props: Dictionary, kind: String, a: Vector3, b: Vector3, ground: Callable) -> void:
+	var flat = Vector3(b.x - a.x, 0, b.z - a.z)
+	var len = flat.length()
+	if len < 0.6:
+		return
+	var n = maxi(1, roundi(len / 2.4))
+	var post = {"picket": "post_white", "chain": "post_steel", "privacy": "post_wood"}[kind]
+	var hgt = {"picket": 1.0, "chain": 1.2, "privacy": 1.8}[kind]
+	var prev = Vector3(a.x, ground.call(a), a.z)
+	props[post].append(Transform3D(Basis(), prev))
+	for k in n:
+		var q = a.lerp(b, float(k + 1) / n)
+		var cur = Vector3(q.x, ground.call(q), q.z)
+		var d = cur - prev
+		var side = Vector3(d.x, 0, d.z).normalized().cross(Vector3.UP)
+		props[kind].append(Transform3D(Basis(d / 2.4, Vector3.UP, side), prev))
+		props[post].append(Transform3D(Basis(), cur))
+		prev = cur
+	var mid = (Vector3(a.x, ground.call(a), a.z) + Vector3(b.x, ground.call(b), b.z)) * 0.5
+	props.col.append([Transform3D(Basis(Vector3.UP, atan2(-(b.z - a.z), b.x - a.x)), mid + Vector3(0, hgt * 0.5, 0)), Vector3(len, hgt, 0.06)])
+
+
+static func tree(props: Dictionary, kind: String, p: Vector3, rng: RandomNumberGenerator) -> void:
+	var s = rng.randf_range(0.8, 1.2)
+	if kind == "tree_fir":
+		s = rng.randf_range(0.9, 1.45)
+	var xf = Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.9, 1.1), s)), p)
+	props[kind].append(xf)
+	var trunk_h = {"tree_shade": 3.4, "tree_fir": 2.2, "tree_small": 1.8}[kind] * s
+	props.col.append([Transform3D(Basis(), p + Vector3(0, trunk_h * 0.5, 0)), Vector3(0.45, trunk_h, 0.45) * s])
+	var crown = {"tree_shade": [5.0, 2.3], "tree_fir": [4.5, 1.7], "tree_small": [2.6, 1.15]}[kind]
+	props.spheres.append([p + Vector3(0, crown[0] * s, 0), crown[1] * s])
+
+
+# =====================================================================================
+# A lot's yard
+# =====================================================================================
+
+## Toys per lot id (deterministic, so the gaps and crystals are always in the same yards).
+const TOYS := {
+	"a1": ["trampoline", "garden"], "a2": ["doghouse", "picnic"], "a3": ["swing", "shed"], "a4": ["pool", "laundry"],
+	"b1": ["picnic", "garden"], "b2": ["swing", "laundry"], "b3": ["laundry", "shed"], "b4": ["hoop", "trampoline"],
+	"c1": ["pool"], "c2": ["shed", "garden"], "c3": ["picnic", "swing"], "c4": ["trampoline"],
+	"d1": ["laundry", "garden"], "d2": ["shed", "picnic"], "d3": ["doghouse", "pool"], "d4": ["swing", "trampoline"],
+	"e1": ["shed", "hoop"], "e2": ["trampoline", "laundry"], "e3": ["picnic"],
+	"g1": ["laundry", "shed", "garden"], "g2": ["swing", "hoop"], "g3": ["trampoline", "picnic"], "g4": ["doghouse", "garden"],
+	"s1": ["pool"], "s2": ["picnic"], "s3": ["shed", "hoop"],
+}
+## Which toy in which yard is a marked gap / hides a crystal.
+const GAP_TOYS := {"b2/swing": ["swing_set", "Through the Swing Set", 15], "c4/trampoline": ["trampoline", "Under the Trampoline", 25],
+	"b4/hoop": ["driveway_hoop", "Driveway Hoop", 30]}
+const CRYSTAL_TOYS := {"a4/pool": ["kiddie_pool", 15, "Floating in the kiddie pool."], "d3/doghouse": ["doghouse", 15, "On the doghouse roof."]}
+
+
+## ctx: {"paint", "props", "ground" (town Vector3 -> town y), "xb" (group
+## builder XB, town frame shifted by the group's y), "group_y", "out" (spec
+## dict: gaps, crystals, people), "house_xf" (town frame), "garage_xf"}.
+static func lot_yard(ctx: Dictionary, h: Dictionary, lot: Array) -> void:
+	var rng = RandomNumberGenerator.new()
+	rng.seed = int(h.rng_seed) + 991
+	var u0: float = lot[2]
+	var u1: float = lot[3]
+	var v0: float = lot[4]
+	var v1: float = lot[5]
+	var facing: String = h.facing
+	var sgn: float = h.sgn
+	var front_v: float = h.front_v
+	var back_v = v1 if facing == "s" else v0
+	var paint = ctx.paint
+	var props: Dictionary = ctx.props
+	var ground: Callable = ctx.ground
+	var T = func(u: float, v: float) -> Vector3: return Vector3(u, 0, -v)
+	var lot_rot = L.facing_angle(facing)
+	var g: Dictionary = h.garage
+	# --- Driveway and front walk -------------------------------------------------------
+	var dw = 5.4 if g.kind == "garage2" else 3.0
+	var dr_v0 = front_v
+	var dr_v1 = float(g.v) - sgn * float(g.d) * 0.5
+	var dmid = T.call(float(g.u), (dr_v0 + dr_v1) * 0.5)
+	paint.rect(Transform3D(Basis(Vector3.UP, lot_rot), dmid), Vector2(dw * 0.5, absf(dr_v1 - dr_v0) * 0.5 + 0.1), CONCRETE, 0.045)
+	var porch: Vector3 = ctx.porch_town
+	var walk_u = porch.x
+	var pv = -porch.z
+	paint.rect(Transform3D(Basis(Vector3.UP, lot_rot), T.call(walk_u, (front_v + pv) * 0.5)), Vector2(0.6, absf(pv - front_v) * 0.5), CONCRETE, 0.05)
+	# --- Mailbox at the curb beside the driveway ------------------------------------------
+	var mb_u = float(g.u) + (dw * 0.5 + 0.8) * (1.0 if float(g.u) < walk_u else -1.0)
+	var mb = T.call(mb_u, front_v - sgn * (L.WALK + 0.35))
+	mb.y = ground.call(mb)
+	props.mailbox.append(Transform3D(Basis(Vector3.UP, lot_rot), mb))
+	props.col.append([Transform3D(Basis(Vector3.UP, lot_rot), mb + Vector3(0, 0.65, 0)), Vector3(0.26, 1.3, 0.56)])
+	var name_i = absi(hash(h.lot)) % L.NAMES.size()
+	props.labels.append({"text": L.NAMES[name_i], "pos": mb + Vector3(0, 1.17, 0), "rot": lot_rot + PI * 0.5, "side": 0.125})
+	# --- Fences -----------------------------------------------------------------------
+	var fr = rng.randf()
+	if fr < 0.4:
+		# Picket fence along the front, gaps for the walk and the driveway.
+		var fv = front_v + sgn * 0.4
+		var cuts = [[walk_u - 0.8, walk_u + 0.8], [float(g.u) - dw * 0.5 - 0.3, float(g.u) + dw * 0.5 + 0.3]]
+		cuts.sort_custom(func(a, b): return a[0] < b[0])
+		var x = u0 + 0.3
+		for cu in cuts:
+			if cu[0] > x + 0.5:
+				fence(props, "picket", T.call(x, fv), T.call(cu[0], fv), ground)
+			x = maxf(x, cu[1])
+		if u1 - 0.3 > x + 0.5:
+			fence(props, "picket", T.call(x, fv), T.call(u1 - 0.3, fv), ground)
+	var back_kind = ["chain", "privacy", "chain", "", "privacy"][rng.randi() % 5]
+	var house_back_v = float(h.v) + sgn * float(h.d) * 0.5
+	if back_kind != "":
+		var bv = back_v - sgn * 0.35
+		fence(props, back_kind, T.call(u0 + 0.3, bv), T.call(u1 - 0.3, bv), ground)
+		for su in [u0 + 0.3, u1 - 0.3]:
+			fence(props, back_kind, T.call(su, house_back_v + sgn * 1.0), T.call(su, bv), ground)
+	# --- Trees ------------------------------------------------------------------------
+	var front_mid_v = front_v + sgn * float(h.setback) * 0.45
+	var tu = walk_u + (rng.randf_range(2.5, 4.0) * (-1.0 if float(g.u) > walk_u else 1.0))
+	if tu > u0 + 1.5 and tu < u1 - 1.5 and rng.randf() < 0.85:
+		var p = T.call(tu, front_mid_v)
+		p.y = ground.call(p) - 0.1
+		tree(props, "tree_shade" if rng.randf() < 0.75 else "tree_small", p, rng)
+	var nb = 1 + int(rng.randf() < 0.5)
+	for k in nb:
+		var bu = lerpf(u0 + 2.5, u1 - 2.5, rng.randf())
+		var bv = back_v - sgn * rng.randf_range(1.8, 2.8)
+		if absf(bv - house_back_v) < 3.0:
+			continue
+		var p = T.call(bu, bv)
+		p.y = ground.call(p) - 0.1
+		tree(props, "tree_fir" if rng.randf() < 0.35 else "tree_shade", p, rng)
+	# --- Car in the driveway --------------------------------------------------------------
+	if rng.randf() < 0.65 and str(h.enter) != "garage":
+		var cv = front_v + sgn * 3.2
+		var cp = T.call(float(g.u), cv)
+		cp.y = ground.call(cp)
+		var t = Transform3D(Basis(Vector3.UP, lot_rot + PI * 0.5 * (1.0 if sgn > 0.0 else -1.0)), cp - Vector3(0, ctx.group_y, 0))
+		var col = CAR_COLORS[rng.randi() % CAR_COLORS.size()]
+		if rng.randf() < 0.3:
+			Props.pickup(ctx.xb.b, t, col, true)
+		else:
+			Props.sedan(ctx.xb.b, t, col, true, rng.randf() < 0.3)
+	# --- Backyard toys --------------------------------------------------------------------
+	var toys: Array = TOYS.get(h.lot, [])
+	var slots = [0.28, 0.72]
+	var depth_back = absf(back_v - house_back_v)
+	for i in toys.size():
+		var toy: String = toys[i]
+		if toy == "hoop":
+			_hoop(ctx, h, lot)
+			continue
+		var su = lerpf(u0, u1, slots[i % 2])
+		var sv = house_back_v + sgn * clampf(depth_back * 0.5, 2.2, 6.0)
+		if toy == "garden":
+			sv = back_v - sgn * 1.3
+		var p = T.call(su, sv)
+		p.y = ground.call(p)
+		var key = h.lot + "/" + toy
+		var x = XB.new(ctx.xb.b, Transform3D(Basis(Vector3.UP, lot_rot), p - Vector3(0, ctx.group_y, 0)))
+		x.collide_default = true
+		match toy:
+			"swing":
+				_swing(x, ctx, GAP_TOYS.get(key))
+			"trampoline":
+				_trampoline(x, ctx, GAP_TOYS.get(key))
+			"laundry":
+				_laundry(x, rng)
+			"pool":
+				_pool(x, ctx, CRYSTAL_TOYS.get(key))
+			"doghouse":
+				_doghouse(x, ctx, CRYSTAL_TOYS.get(key), h)
+			"shed":
+				_shed(x)
+			"picnic":
+				_picnic(x)
+			"garden":
+				_garden(x)
+
+
+static func _swing(x, ctx: Dictionary, gap) -> void:
+	var top = 2.25
+	x.member(Vector3(-1.9, top, 0), Vector3(1.9, top, 0), 0.1, 0.1, Color("#4e7f3a"), true)
+	for sx in [-1.8, 1.8]:
+		for sz in [-0.9, 0.9]:
+			x.member(Vector3(sx, -0.1, sz), Vector3(sx, top, 0), 0.07, 0.07, Color("#4e7f3a"), true)
+	for k in 2:
+		var cx = -0.75 + k * 1.5
+		for c in [-0.22, 0.22]:
+			x.member(Vector3(cx + c, top, 0), Vector3(cx + c, 0.5, 0), 0.012, 0.012, STEEL, false)
+		x.cube(cx - 0.24, cx + 0.24, 0.44, 0.5, -0.12, 0.12, YELLOW if k == 0 else RED, false)
+	if gap != null:
+		var xf = Transform3D(Basis(), Vector3(0, 1.4, 0))
+		var g = {"id": gap[0], "name": gap[1], "xf": x.base * xf, "hw": 1.65, "hh": 0.8, "reward": gap[2], "group": true}
+		ctx.out.gaps.append(g)
+		Kit.gap_marker(x.b, g.xf, g.hw, g.hh)
+
+
+static func _trampoline(x, ctx: Dictionary, gap) -> void:
+	var r = 1.8
+	var y = 0.85
+	for k in 12:
+		var a = k * TAU / 12.0
+		x.box(Vector3(0.95, 0.06, 0.12), Vector3(sin(a) * r, y, cos(a) * r), BLUE, Vector3(0, rad_to_deg(a) + 90.0, 0), false)
+	x.box(Vector3(r * 1.7, 0.03, r * 1.7), Vector3(0, y - 0.02, 0), Color("#1d1d1d"), Vector3(0, 0, 0), true)
+	x.box(Vector3(r * 1.7, 0.028, r * 1.7), Vector3(0, y - 0.022, 0), Color("#1d1d1d"), Vector3(0, 45, 0), false)
+	for k in 6:
+		var a = (k + 0.5) * TAU / 6.0
+		x.member(Vector3(sin(a) * r, y, cos(a) * r), Vector3(sin(a) * r * 1.05, -0.05, cos(a) * r * 1.05), 0.05, 0.05, STEEL, true)
+	if gap != null:
+		var xf = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0, 0.38, 0))
+		var g = {"id": gap[0], "name": gap[1], "xf": x.base * xf, "hw": 1.3, "hh": 0.33, "reward": gap[2], "group": true}
+		ctx.out.gaps.append(g)
+		Kit.gap_marker(x.b, g.xf, g.hw, g.hh)
+
+
+static func _laundry(x, rng: RandomNumberGenerator) -> void:
+	for sx in [-3.0, 3.0]:
+		x.cube(sx - 0.05, sx + 0.05, -0.2, 2.0, -0.05, 0.05, STEEL, true)
+		x.cube(sx - 0.04, sx + 0.04, 1.9, 1.96, -0.7, 0.7, STEEL, false)
+	for lz in [-0.5, 0.0, 0.5]:
+		x.cube(-3.0, 3.0, 1.93, 1.94, lz - 0.005, lz + 0.005, NET, false)
+		var px = -2.6
+		while px < 2.4:
+			if rng.randf() < 0.55:
+				var w = rng.randf_range(0.35, 0.8)
+				var hh = rng.randf_range(0.4, 0.75)
+				x.cube(px, px + w, 1.93 - hh, 1.93, lz - 0.01, lz + 0.01, CLOTHES[rng.randi() % CLOTHES.size()], false)
+				px += w + 0.15
+			else:
+				px += 0.5
+
+
+static func _pool(x, ctx: Dictionary, cr) -> void:
+	Kit.ring(x, Vector3.ZERO, 0.9, 0.0, 0.3, 12, 0.08, POOL, true)
+	x.cube(-0.85, 0.85, 0.0, 0.2, -0.85, 0.85, WATER, false)
+	x.box(Vector3(1.2, 0.2, 1.2), Vector3(0, 0.1, 0), WATER, Vector3(0, 45, 0), false)
+	x.cube(1.3, 1.6, 0.0, 0.18, -0.2, 0.2, YELLOW, false)
+	if cr != null:
+		ctx.out.crystals.append([cr[0], x.to_parent(Vector3(0, 0.45, 0)), cr[1], 0.35, cr[2]])
+
+
+static func _doghouse(x, ctx: Dictionary, cr, h: Dictionary) -> void:
+	x.cube(-0.6, 0.6, 0.0, 0.08, -0.5, 0.5, WOOD, true)
+	x.wall_x(0.48, -0.6, 0.6, 0.08, 0.8, 0.05, [[-0.18, 0.18, 0.08, 0.55]], RED)
+	x.wall_x(-0.48, -0.6, 0.6, 0.08, 0.8, 0.05, [], RED)
+	x.wall_z(-0.58, -0.45, 0.45, 0.08, 0.8, 0.05, [], RED)
+	x.wall_z(0.58, -0.45, 0.45, 0.08, 0.8, 0.05, [], RED)
+	x.gable_x(-0.6, 0.6, 0.0, 0.5, 0.8, 1.15, 0.1, 0.12, 0.05, Color("#3d3f42"), true)
+	x.gable_end_x(-0.58, 0.0, 0.5, 0.8, 1.15, 0.05, RED, false)
+	x.gable_end_x(0.58, 0.0, 0.5, 0.8, 1.15, 0.05, RED, false)
+	var l = x.label("BISCUIT" if str(h.enter) == "doggy" else "REX", Vector3(0, 0.66, 0.51), 0.0, 0.0022, Color(1, 1, 0.9))
+	l.outline_size = 0
+	l.visibility_range_end = 10.0
+	x.cube(0.8, 1.0, 0.0, 0.08, 0.3, 0.5, STEEL, false)
+	if cr != null:
+		ctx.out.crystals.append([cr[0], x.to_parent(Vector3(0, 1.38, 0)), cr[1], 0.33, cr[2]])
+	ctx.out.dogs.append(x.to_parent(Vector3(0.0, 0.0, 0.95)) + Vector3(0, ctx.group_y, 0))
+
+
+static func _shed(x) -> void:
+	var c = Color("#b9b19a")
+	x.cube(-1.6, 1.6, -0.2, 0.08, -1.3, 1.3, Color("#8d8a82"), true)
+	x.wall_x(1.25, -1.5, 1.5, 0.08, 2.1, 0.08, [[-0.55, 0.55, 0.08, 1.9]], c)
+	x.wall_x(-1.25, -1.5, 1.5, 0.08, 2.1, 0.08, [[-0.3, 0.3, 1.1, 1.6]], c)
+	x.wall_z(-1.46, -1.2, 1.2, 0.08, 2.1, 0.08, [], c)
+	x.wall_z(1.46, -1.2, 1.2, 0.08, 2.1, 0.08, [], c)
+	x.gable_x(-1.5, 1.5, 0.0, 1.25, 2.1, 2.75, 0.15, 0.2, 0.08, Color("#4a5a46"), true)
+	x.gable_end_x(-1.46, 0.0, 1.25, 2.1, 2.75, 0.08, c, false)
+	x.gable_end_x(1.46, 0.0, 1.25, 2.1, 2.75, 0.08, c, false)
+	x.box(Vector3(1.05, 1.8, 0.05), Vector3(-0.55 - 0.45, 1.0, 1.25 + 0.5), Color("#6b4a2e"), Vector3(0, -80, 0), true)
+	x.cube(-0.4, 0.4, 0.08, 0.5, -0.9, -0.3, RED, false)
+
+
+static func _picnic(x) -> void:
+	x.cube(-0.9, 0.9, 0.72, 0.78, -0.38, 0.38, WOOD, true)
+	for sz in [-0.72, 0.72]:
+		x.cube(-0.9, 0.9, 0.42, 0.46, sz - 0.14, sz + 0.14, WOOD, true)
+	for lx in [-0.75, 0.75]:
+		x.cube(lx - 0.04, lx + 0.04, 0.0, 0.72, -0.6, 0.6, WOOD_D, false)
+	x.cube(1.6, 1.85, 0.0, 0.8, -0.12, 0.12, STEEL_D, true)
+	x.cube(1.45, 2.0, 0.8, 1.05, -0.25, 0.25, Color("#1f1f1f"), true)
+
+
+static func _garden(x) -> void:
+	for k in 2:
+		var gx = -1.1 + k * 2.2
+		x.cube(gx - 0.9, gx + 0.9, -0.1, 0.32, -0.5, 0.5, WOOD, true)
+		x.cube(gx - 0.82, gx + 0.82, 0.32, 0.34, -0.42, 0.42, SOIL, false)
+		for j in 4:
+			x.box(Vector3(0.28, 0.3, 0.28), Vector3(gx - 0.6 + j * 0.4, 0.48, 0.0), GREEN, Vector3(0, j * 20, 0), false)
+
+
+## A basketball hoop on the garage's front gable, over the driveway.
+static func _hoop(ctx: Dictionary, h: Dictionary, lot: Array) -> void:
+	var g: Dictionary = h.garage
+	if g.kind == "carport":
+		return
+	var gxf: Transform3D = ctx.garage_xf
+	var x = XB.new(ctx.xb.b, Transform3D(gxf.basis, gxf.origin - Vector3(0, ctx.group_y, 0)))
+	x.collide_default = true
+	var zf = float(g.d) * 0.5 + 0.1
+	x.cube(-0.9, 0.9, 2.7, 3.75, zf + 0.25, zf + 0.29, WHITE, true)
+	x.cube(-0.3, 0.3, 2.95, 3.4, zf + 0.29, zf + 0.3, RED, false)
+	x.cube(-0.08, 0.08, 2.9, 3.1, zf, zf + 0.25, STEEL_D, false)
+	var rim = Vector3(0, 3.05, zf + 0.29 + 0.25)
+	Kit.ring(x, rim, 0.23, -0.02, 0.02, 10, 0.02, ORANGE, false)
+	for k in 10:
+		var a = (k + 0.5) * TAU / 10.0
+		x.member(rim + Vector3(sin(a) * 0.23, -0.02, cos(a) * 0.23), rim + Vector3(sin(a) * 0.15, -0.42, cos(a) * 0.15), 0.012, 0.012, NET, false)
+	var key = h.lot + "/hoop"
+	var gap = GAP_TOYS.get(key)
+	if gap != null:
+		var gx = {"id": gap[0], "name": gap[1], "xf": x.base * Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), rim), "hw": 0.19, "hh": 0.19,
+			"reward": gap[2], "group": true}
+		ctx.out.gaps.append(gx)
+		Kit.gap_marker(x.b, gx.xf, gx.hw, gx.hh)
+
+
+# =====================================================================================
+# Streets: lights, signs, hydrants
+# =====================================================================================
+
+## Street furniture along the town streets (town frame). ctx: {"props",
+## "xb" (street builder XB, town frame), "ground", "labels" (array)}.
+static func streets(ctx: Dictionary) -> void:
+	var props: Dictionary = ctx.props
+	var ground: Callable = ctx.ground
+	var x = ctx.xb
+	x.collide_default = true
+	var T = func(u: float, v: float) -> Vector3: return Vector3(u, 0, -v)
+	var off = L.STREET_HW + L.WALK + 0.35
+	var crossings = []
+	for st in L.STOPS:
+		crossings.append(Vector2(st[0], st[1]))
+	crossings.append(Vector2(L.CALAPOOYA_U, 0.0))
+	var k = 0
+	for s in L.STREETS:
+		var pts: Array = s.pts
+		for i in pts.size() - 1:
+			var a = Vector2(pts[i][0], pts[i][1])
+			var b = Vector2(pts[i + 1][0], pts[i + 1][1])
+			var d = b - a
+			var len = d.length()
+			if len < 10.0:
+				continue
+			var dir = d / len
+			var nm = Vector2(-dir.y, dir.x)
+			var t = 10.0
+			while t < len - 6.0:
+				var q = a + dir * t
+				var near_x = false
+				for c in crossings:
+					if q.distance_to(c) < 9.0:
+						near_x = true
+				if not near_x and L.in_town_local(q):
+					var side = 1.0 if k % 2 == 0 else -1.0
+					var p2 = q + nm * side * off
+					var p = T.call(p2.x, p2.y)
+					p.y = ground.call(p)
+					var arm = -Vector3(nm.x, 0, -nm.y) * side      # toward the street
+					props.streetlight.append(Transform3D(Basis(Vector3.UP, atan2(arm.x, arm.z)), p))
+					props.col.append([Transform3D(Basis(), p + Vector3(0, 3.8, 0)), Vector3(0.2, 7.6, 0.2)])
+					k += 1
+				t += STREETLIGHT_SPACING
+	# Intersections: street-name blades and stop signs.
+	var names = {}
+	for s in L.STREETS:
+		names[s.id] = s.name
+	for st in L.STOPS:
+		var c = Vector2(st[0], st[1])
+		var ns = []
+		for s in L.STREETS:
+			var pts: Array = s.pts
+			for i in pts.size() - 1:
+				var a = Vector2(pts[i][0], pts[i][1])
+				var b = Vector2(pts[i + 1][0], pts[i + 1][1])
+				if Geometry2D.get_closest_point_to_segment(c, a, b).distance_to(c) < 0.5 and not s.name in ns:
+					ns.append(s.name)
+		# Corner post (the north-east-ish corner, behind the sidewalk).
+		var cp = c + Vector2(1, 1).normalized() * (off + 0.8) * 1.414 * 0.75
+		var p = T.call(cp.x, cp.y)
+		p.y = ground.call(p)
+		_name_post(x, ctx, p, ns)
+		# Stop signs for the approaches that stop: on the right of the approach.
+		for sid in st[2]:
+			var s = null
+			for ss in L.STREETS:
+				if ss.id == sid:
+					s = ss
+			if s == null:
+				continue
+			var pts: Array = s.pts
+			var a = Vector2(pts[0][0], pts[0][1])
+			var b = Vector2(pts[pts.size() - 1][0], pts[pts.size() - 1][1])
+			var far = a if a.distance_to(c) > b.distance_to(c) else b
+			var into = (c - far).normalized()               # direction of travel toward the crossing
+			var right = Vector2(-into.y, into.x)            # driver's right in (u, v) with v = -z... see below
+			# In the town frame (u, -v) a driver heading `into` has its right at (into.y, -into.x)... in (u, v): (into.y, -into.x)? use world:
+			var fwd3 = Vector3(into.x, 0, -into.y)
+			var right3 = fwd3.cross(Vector3.UP)
+			var sp = Vector3(c.x, 0, -c.y) - fwd3 * (L.STREET_HW + L.WALK + 1.0) + right3 * (L.STREET_HW + L.WALK * 0.5)
+			sp.y = ground.call(sp)
+			_stop_sign(x, ctx, sp, -fwd3)
+	# The corner where Calapooya St leaves Main Street.
+	var mp = T.call(L.CALAPOOYA_U - L.STREET_HW - L.WALK - 0.6, L.MAIN_CURB_V + 1.2)
+	mp.y = ground.call(mp)
+	_name_post(x, ctx, mp, ["Calapooya St", "Main St"])
+	var sp2 = T.call(L.CALAPOOYA_U - L.STREET_HW - 0.8, L.MAIN_CURB_V + 1.6)
+	sp2.y = ground.call(sp2)
+	_stop_sign(x, ctx, sp2, Vector3(0, 0, -1))
+	# Hydrants at a few corners.
+	for st in L.STOPS:
+		var hp = Vector2(st[0], st[1]) + Vector2(-1, 1).normalized() * (off + 0.4) * 1.3
+		var p = T.call(hp.x, hp.y)
+		p.y = ground.call(p)
+		props.hydrant.append(Transform3D(Basis(), p))
+
+
+static func _name_post(x, ctx: Dictionary, p: Vector3, names: Array) -> void:
+	x.cube(p.x - 0.04, p.x + 0.04, p.y - 0.2, p.y + 3.1, p.z - 0.04, p.z + 0.04, STEEL, true)
+	for i in mini(names.size(), 2):
+		var y = p.y + 2.75 + i * 0.22
+		var along_u = names[i].ends_with("Ave") or names[i] == "Main St"
+		var size = Vector3(1.0, 0.16, 0.03) if along_u else Vector3(0.03, 0.16, 1.0)
+		x.box(size, Vector3(p.x, y, p.z), SIGN_G, Vector3.ZERO, false)
+		for flip in [0.0, PI]:
+			var rot = (0.0 if along_u else PI * 0.5) + flip
+			var n = Basis(Vector3.UP, rot) * Vector3(0, 0, 0.02)
+			ctx.labels.append({"text": names[i].to_upper(), "pos": Vector3(p.x, y, p.z) + n, "rot": rot, "pixel": 0.0026, "range": 30.0})
+
+
+static func _stop_sign(x, ctx: Dictionary, p: Vector3, face: Vector3) -> void:
+	var yaw = atan2(face.x, face.z)
+	var w = x.at(Transform3D(Basis(Vector3.UP, yaw), p))
+	w.collide_default = false
+	w.cube(-0.04, 0.04, -0.2, 2.2, -0.08, -0.02, STEEL, true)
+	w.box(Vector3(0.62, 0.26, 0.03), Vector3(0, 2.15, 0), RED, Vector3.ZERO, false)
+	w.box(Vector3(0.26, 0.62, 0.03), Vector3(0, 2.15, 0), RED, Vector3.ZERO, false)
+	w.box(Vector3(0.45, 0.45, 0.03), Vector3(0, 2.15, 0), RED, Vector3(0, 0, 45), false)
+	ctx.labels.append({"text": "STOP", "pos": w.to_parent(Vector3(0, 2.15, 0.02)), "rot": yaw, "pixel": 0.0042, "range": 40.0})

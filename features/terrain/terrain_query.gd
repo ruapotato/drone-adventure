@@ -197,7 +197,8 @@ static func segment_water_clearance(a: Vector3, b: Vector3, r := 0.0, step := 3.
 # --- Building footprints ---------------------------------------------------------
 
 ## Every building footprint known in `world`: features/indoor structures
-## (built ones exactly; pending ones as their nominal site) and cabins.
+## (built ones exactly; pending ones as their nominal site), cabins, the
+## hobby shop and Sutherlin's town buildings (features/town).
 ## Each: {"xz": Vector2, "half": Vector2, "yaw": float, "top": float (world y
 ## of the roof, INF if unknown), "id": String}.
 static func building_footprints(world: Node) -> Array:
@@ -221,6 +222,10 @@ static func building_footprints(world: Node) -> Array:
 	var cabins = world.get_node_or_null("cabins")
 	if cabins != null and cabins.has_method("footprints"):
 		out.append_array(cabins.footprints())
+	# Sutherlin's houses and civic buildings (features/town), once its layout is known.
+	var town = world.get_node_or_null("town")
+	if town != null and town.has_method("footprints"):
+		out.append_array(town.footprints())
 	var shop = world.get_node_or_null("hobby_shop")
 	if shop != null and shop.has_method("footprint"):
 		var fp = shop.footprint()

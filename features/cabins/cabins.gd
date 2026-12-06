@@ -59,6 +59,12 @@ const AVOID := [
 	Vector3(750, -875, 60),    # lighthouse
 	Vector3(75, 20, 25),       # hive: Sinkhole shaft
 	Vector3(-300, -80, 25),    # hive: West Rift shaft
+	Vector3(42, -151, 45),     # poi: Rochester Covered Bridge
+	Vector3(-112, 264, 70),    # poi: Sutherlin Main Street
+	Vector3(384, 174, 60),     # poi: Calapooya Hills Vineyard
+	Vector3(146, -556, 70),    # poi: Umpqua Lumber Co. Mill
+	Vector3(-520, 40, 80),     # poi: Cow Creek Trestle
+	Vector3(776, -120, 45),    # poi: Illahee Rock Lookout
 ]
 
 var world: Node = null

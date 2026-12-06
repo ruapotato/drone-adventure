@@ -87,6 +87,7 @@ func update() -> void:
 		c.append(ui.suggestions[src])
 	_main(c, hs)
 	_nearby(c)
+	_quests(c)
 	_hints(c)
 	# Stable sort, highest tier first.
 	for i in c.size():
@@ -507,6 +508,30 @@ func _nearby(c: Array) -> void:
 		var lname = str(t.get("display_name"))
 		var cand = _cand(TIER_NEARBY if d < NEARBY_DIST else TIER_HINT + 2, "landmark", "DISCOVER", lname + "?", "An undiscovered landmark.", p, lname + "?")
 		c.append(cand)
+	# Nearest undiscovered point of interest (features/poi).
+	var poi = get_tree().get_first_node_in_group("poi")
+	if poi and poi.has_method("get_status"):
+		var ps = poi.get_status()
+		if ps is Dictionary and ps.get("nearest_position") != null:
+			var pp = ps.nearest_position
+			var pd = _dist(pp)
+			var pt = str(ps.get("nearest_title", "Point of interest"))
+			c.append(_cand(TIER_NEARBY if pd < NEARBY_DIST else TIER_HINT + 1, "poi", "DISCOVER", pt + "?", "Somewhere worth flying to.", pp, pt + "?"))
+
+
+# --- Side stories (features/quests: node in group "quests") ------------------------
+# Its goal_candidates() returns dicts {tier, key, head, title, detail, target,
+# label}: "a new story nearby" hints at about TIER_NEARBY. The tracked story
+# itself arrives through ui.set_suggestion / set_activity like any feature.
+
+func _quests(c: Array) -> void:
+	var q = get_tree().get_first_node_in_group("quests")
+	if q == null or not q.has_method("goal_candidates"):
+		return
+	for d in q.goal_candidates():
+		if d is Dictionary:
+			c.append(_cand(int(d.get("tier", TIER_NEARBY)), "quest_" + str(d.get("key", "")), str(d.get("head", "SIDE STORY")),
+				str(d.get("title", "")), str(d.get("detail", "")), d.get("target"), str(d.get("label", ""))))
 
 
 # --- Idle hints ---------------------------------------------------------------------

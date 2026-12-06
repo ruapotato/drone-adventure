@@ -52,11 +52,14 @@ static func build(xf: Transform3D) -> Node3D:
 	b.cube(-hw - 0.2, hw + 0.2, EAVE + 1.5, EAVE + 1.7, hd - 0.15, hd + 0.25, TRIM, false)
 	b.cube(-0.6, 0.6, 0.2, 2.35, hd - 0.15, hd - 0.08, DOOR)
 	for wn in wins:
-		b.cube(wn[0], wn[1], wn[2], wn[3], hd - 0.02, hd + 0.02, GLASS, false)
+		# The breakable pane is the glass (drawn, solid until shot out; the
+		# wall has a real hole behind it). The old baked glass had no
+		# collision (you flew straight through it) and stayed drawn after a
+		# break (intact from inside).
 		b.cube(wn[0] - 0.1, wn[1] + 0.1, wn[2] - 0.1, wn[2], hd, hd + 0.15, TRIM, false)
 		b.cube(wn[0] - 0.1, wn[1] + 0.1, wn[3], wn[3] + 0.1, hd, hd + 0.1, TRIM, false)
 		Breakable.add(b, "window", Transform3D(Basis(), Vector3((wn[0] + wn[1]) * 0.5, (wn[2] + wn[3]) * 0.5, hd + 0.02)),
-			{"ctx": "sheriff", "half": Vector3((wn[1] - wn[0]) * 0.5, (wn[3] - wn[2]) * 0.5, 0.06)})
+			{"ctx": "sheriff", "half": Vector3((wn[1] - wn[0]) * 0.5, (wn[3] - wn[2]) * 0.5, 0.06), "visual": true, "solid": true})
 	b.cube(-1.2, 1.2, 0.0, 0.2, hd + 0.2, hd + 1.0, STONE)        # step
 	b.cube(-hw, hw, 2.75, 2.85, hd + 0.1, hd + 1.4, ROOF, false)  # porch roof
 	for px in [-hw + 0.2, hw - 0.2]:

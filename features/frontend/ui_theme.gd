@@ -341,7 +341,7 @@ static func hint_bar(items: Array) -> HBoxContainer:
 
 
 ## Chains focus neighbours top-to-bottom (wrapping) for a list of controls.
-static func chain_focus(controls: Array, wrap := true) -> void:
+static func chain_focus(controls: Array, wrap := true, lock_sides := true) -> void:
 	var n = controls.size()
 	for i in n:
 		var c: Control = controls[i]
@@ -351,3 +351,34 @@ static func chain_focus(controls: Array, wrap := true) -> void:
 		c.focus_neighbor_bottom = c.get_path_to(next)
 		c.focus_previous = c.get_path_to(prev)
 		c.focus_next = c.get_path_to(next)
+		if lock_sides:
+			# A vertical list: d-pad / stick left-right must not wander off
+			# to whatever happens to sit beside it (e.g. the title menu
+			# behind the save-slot panel). Controls that use left / right
+			# themselves (selectors, sliders) accept the event first.
+			c.focus_neighbor_left = c.get_path_to(c)
+			c.focus_neighbor_right = c.get_path_to(c)
+
+
+## A row of dialog buttons: left / right moves (wrapping), up / down stays put
+## so focus can't escape to the screen behind the dialog.
+static func chain_row(controls: Array) -> void:
+	var n = controls.size()
+	for i in n:
+		var c: Control = controls[i]
+		var prev: Control = controls[(i - 1 + n) % n]
+		var next: Control = controls[(i + 1) % n]
+		c.focus_neighbor_left = c.get_path_to(prev)
+		c.focus_neighbor_right = c.get_path_to(next)
+		c.focus_previous = c.get_path_to(prev)
+		c.focus_next = c.get_path_to(next)
+		c.focus_neighbor_top = c.get_path_to(c)
+		c.focus_neighbor_bottom = c.get_path_to(c)
+
+
+## True for the gamepad / keyboard presses that navigate or confirm a menu.
+static func is_nav_event(event: InputEvent) -> bool:
+	for a in ["ui_up", "ui_down", "ui_left", "ui_right", "ui_accept"]:
+		if event.is_action_pressed(a):
+			return true
+	return false

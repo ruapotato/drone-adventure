@@ -189,8 +189,7 @@ func _build_confirm() -> void:
 		b.custom_minimum_size = Vector2(220, 60)
 		h.add_child(b)
 		b.mouse_entered.connect(func(): b.grab_focus())
-	confirm_yes.focus_neighbor_right = confirm_yes.get_path_to(confirm_no)
-	confirm_no.focus_neighbor_left = confirm_no.get_path_to(confirm_yes)
+	UiTheme.chain_row([confirm_yes, confirm_no])
 	confirm_yes.pressed.connect(func():
 		_sfx("select")
 		var a = _confirm_action
@@ -374,6 +373,14 @@ func _unhandled_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if settings_screen.visible:
+		return
+	# Nothing focused (mouse click on empty space): a gamepad press puts
+	# focus back instead of doing nothing.
+	if UiTheme.is_nav_event(event):
+		var fo = get_viewport().gui_get_focus_owner()
+		if fo == null or not fo.is_visible_in_tree():
+			_focus(confirm_no if confirm.visible else resume_button)
+			get_viewport().set_input_as_handled()
 		return
 	if confirm.visible:
 		if event.is_action_pressed("ui_cancel") or event.is_action_pressed("menu_close"):

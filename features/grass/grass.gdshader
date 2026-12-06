@@ -57,6 +57,15 @@ uniform vec4 grass_far_color : source_color = vec4(0.30, 0.50, 0.15, 1.0);
 uniform float far_tint_start = 25.0;
 uniform float far_tint_end = 110.0;
 
+// --- road mask -----------------------------------------------------------
+// Road-distance texture around the camera (features/grass/road_mask.gd,
+// set by grass_driver.gd): R = 0.5 + (half width + 0.3 m - distance to the
+// road centreline) * 32/255. Clumps rooted on a road are dropped.
+// road_mask_rect: xy = world xz of the texture corner, z = size in metres,
+// w = 1 when a mask is set.
+uniform sampler2D road_mask : filter_linear, repeat_disable, hint_default_black;
+uniform vec4 road_mask_rect = vec4(0.0, 0.0, 1.0, 0.0);
+
 varying float v_height;       // 0 root .. 1 tip
 varying vec3 v_tint;
 varying float v_gust;
@@ -111,6 +120,13 @@ void vertex() {
 	// Individual blades also drop out with distance (the clump stays, gets sparser).
 	float blade_keep = blade_drop_end > 0.0 ? mix(1.0, 0.5, smoothstep(blade_drop_end * 0.25, blade_drop_end, dist)) : 1.0;
 	bool dead = inst_rand > survive || keep <= 0.0 || UV2.x > blade_keep;
+	if (!dead && road_mask_rect.w > 0.5) {
+		vec2 muv = (origin.xz - road_mask_rect.xy) / road_mask_rect.z;
+		if (muv.x > 0.0 && muv.y > 0.0 && muv.x < 1.0 && muv.y < 1.0) {
+			float on_road = textureLod(road_mask, muv, 0.0).r * (255.0 / 32.0) - 4.0;
+			dead = on_road > 0.0;
+		}
+	}
 
 	v_height = 0.0;
 	v_tint = vec3(0.0);

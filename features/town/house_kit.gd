@@ -163,7 +163,13 @@ static func win_z(x, zw: float, nz: float, cx: float, y0: float, y1: float, wdt:
 	var x0 = cx - wdt * 0.5
 	var x1 = cx + wdt * 0.5
 	var zo = zw + nz * 0.11
-	x.cube(x0, x1, y0, y1, zo - 0.02, zo + 0.02, GLASS_LIT if lit else GLASS, collide, NIGHT if lit else "solid")
+	# `collide` = an enterable shell: the wall has a real hole here. Then the
+	# breakable pane IS the glass (drawn and solid until broken, then really
+	# open: features/wanted/breakable.gd). Baked glass here used to stay put
+	# after a break: still solid (you couldn't get in) and still drawn from
+	# inside. Closed shells keep the cheap baked glass over a solid wall.
+	if not collide:
+		x.cube(x0, x1, y0, y1, zo - 0.02, zo + 0.02, GLASS_LIT if lit else GLASS, false, NIGHT if lit else "solid")
 	var zf = zw + nz * 0.13
 	x.cube(x0 - 0.09, x1 + 0.09, y1, y1 + 0.1, zf - 0.04, zf + 0.04, t, false)
 	x.cube(x0 - 0.09, x1 + 0.09, y0 - 0.08, y0, zf - 0.07, zf + 0.07, t, false)
@@ -177,7 +183,13 @@ static func win_z(x, zw: float, nz: float, cx: float, y0: float, y1: float, wdt:
 	# Breakable pane (features/wanted) over the glass, and now and then a
 	# flower pot on a ground-floor front sill.
 	var pane_b = Basis() if nz > 0.0 else Basis(Vector3.UP, PI)
-	Breakable.add(x, "window", Transform3D(pane_b, Vector3(cx, (y0 + y1) * 0.5, zo)), {"ctx": "window", "half": Vector3(wdt * 0.5, (y1 - y0) * 0.5, 0.06)})
+	var opts = {"ctx": "window", "half": Vector3(wdt * 0.5, (y1 - y0) * 0.5, 0.06)}
+	if collide:
+		opts["visual"] = true
+		opts["solid"] = true
+		if lit:
+			opts["color"] = Color(1.0, 0.86, 0.6)
+	Breakable.add(x, "window", Transform3D(pane_b, Vector3(cx, (y0 + y1) * 0.5, zo)), opts)
 	if nz > 0.0 and y0 < 1.5 and int(absf(cx * 13.0 + y0 * 7.0 + zw * 3.0)) % 3 == 0:
 		Breakable.add(x, "pot", Transform3D(Basis(Vector3.UP, cx), Vector3(cx + wdt * 0.25, y0, zw + nz * 0.24)), {"ctx": "outdoor"})
 
@@ -537,7 +549,7 @@ static func _interior(x, h: Dictionary, st: Dictionary, out: Dictionary) -> void
 
 ## Walls with openings. holes_*: [a0, a1, y0, y1] along the wall (x for
 ## front/back, z for sides). glass_*: closed windows [a, y0, y1, width].
-static func _shell(x, w: float, d: float, eave: float, st: Dictionary, holes: Dictionary, glass: Dictionary) -> void:
+static func _shell(x, w: float, d: float, eave: float, st: Dictionary, holes: Dictionary, glass: Dictionary, ceil_holes := []) -> void:
 	var c = st.wall
 	x.wall_x(d * 0.5 - 0.1, -w * 0.5, w * 0.5, 0.0, eave, 0.2, holes.get("front", []) + _glass_holes(glass.get("front", [])), c)
 	x.wall_x(-d * 0.5 + 0.1, -w * 0.5, w * 0.5, 0.0, eave, 0.2, holes.get("back", []) + _glass_holes(glass.get("back", [])), c)
@@ -560,8 +572,10 @@ static func _shell(x, w: float, d: float, eave: float, st: Dictionary, holes: Di
 			x.cube(hh[1], hh[1] + 0.08, hh[2], hh[3], zw - 0.03, zw + 0.03, st.trim, false)
 	# Floor and ceiling.
 	x.cube(-w * 0.5 + 0.2, w * 0.5 - 0.2, -0.05, 0.02, -d * 0.5 + 0.2, d * 0.5 - 0.2, FLOOR, true)
-	x.cube(-w * 0.5 + 0.2, w * 0.5 - 0.2, eave - 0.14, eave - 0.12, -d * 0.5 + 0.2, d * 0.5 - 0.2, CEIL, false)
-	x.cube(-w * 0.5, w * 0.5, eave - 0.12, eave, -d * 0.5, d * 0.5, WOOD_D, true)
+	# (ceil_holes: [x0, x1, z0, z1] openings, e.g. the farmhouse attic hatch,
+	# which this solid ceiling used to cover.)
+	x.slab(eave - 0.14, eave - 0.12, -w * 0.5 + 0.2, w * 0.5 - 0.2, -d * 0.5 + 0.2, d * 0.5 - 0.2, ceil_holes, CEIL, false)
+	x.slab(eave - 0.12, eave, -w * 0.5, w * 0.5, -d * 0.5, d * 0.5, ceil_holes, WOOD_D, true)
 
 
 static func _glass_holes(gl: Array) -> Array:
@@ -754,14 +768,23 @@ static func _int_farm(x, h: Dictionary, st: Dictionary, out: Dictionary) -> void
 	var eave = 5.6
 	var holes = {"front": [[-0.5, 0.5, 0.0, 2.2]], "back": [[w * 0.25 - 0.45, w * 0.25 + 0.45, 3.5, 4.9]], "left": [], "right": []}
 	var glass = {"front": [[-w * 0.3, 0.8, 2.3, 1.0], [w * 0.3, 0.8, 2.3, 1.0], [-w * 0.3, 3.5, 4.9, 0.9], [w * 0.3, 3.5, 4.9, 0.9], [0.0, 3.5, 4.9, 0.9]],
-		"back": [[-w * 0.25, 0.9, 2.3, 1.0], [w * 0.25, 0.9, 2.3, 1.0], [-w * 0.25, 3.5, 4.9, 0.9]],
-		"left": [[0.0, 0.9, 2.3, 1.0], [0.0, 3.5, 4.9, 0.9]], "right": [[0.0, 0.9, 2.3, 1.0], [0.0, 3.5, 4.9, 0.9]]}
-	_shell(x, w, d, eave, st, holes, glass)
+		# (The kitchen's left wall cabinet, x -w/2+1.4 .. -w/2+2.8, used to hang
+		# right over the left back window: shifted clear of it.)
+		"back": [[-w * 0.5 + 3.4, 0.9, 2.3, 1.0], [w * 0.25, 0.9, 2.3, 1.0], [-w * 0.25, 3.5, 4.9, 0.9]],
+		# (The upstairs right window sits behind the bedroom partition's end,
+		# z = 0.2, so it is moved back into the bedroom: centred on it, the
+		# partition blocked the opening once the glass was broken.)
+		"left": [[0.0, 0.9, 2.3, 1.0], [0.0, 3.5, 4.9, 0.9]], "right": [[0.0, 0.9, 2.3, 1.0], [-1.2, 3.5, 4.9, 0.9]]}
+	# The garage is built flush against one side wall: no ground-floor
+	# window there (it looked straight into the garage's wall).
+	var gside = "right" if float(h.garage.side) > 0.0 else "left"
+	glass[gside] = glass[gside].filter(func(g): return g[1] > 3.0)
+	var hatch = [w * 0.15, w * 0.15 + 0.5, -1.0, -0.5]
+	_shell(x, w, d, eave, st, holes, glass, [hatch])
 	# Front door swung open inside.
 	x.box(Vector3(1.0, 2.15, 0.06), Vector3(-0.5 + 0.12, 1.1, d * 0.5 - 0.6), st.door, Vector3(0, 80, 0), true)
 	# Upper floor with a stairwell along the left wall and an attic hatch.
 	var stair = [-w * 0.5 + 0.2, -w * 0.5 + 1.2, -d * 0.5 + 0.6, d * 0.5 - 1.2]
-	var hatch = [w * 0.15, w * 0.15 + 0.5, -1.0, -0.5]
 	x.slab(2.75, 2.9, -w * 0.5 + 0.2, w * 0.5 - 0.2, -d * 0.5 + 0.2, d * 0.5 - 0.2, [stair], FLOOR, true)
 	x.slab(2.73, 2.75, -w * 0.5 + 0.2, w * 0.5 - 0.2, -d * 0.5 + 0.2, d * 0.5 - 0.2, [stair], CEIL, false)
 	x.slab(5.46, 5.6, -w * 0.5 + 0.2, w * 0.5 - 0.2, -d * 0.5 + 0.2, d * 0.5 - 0.2, [hatch], WOOD, true)

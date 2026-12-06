@@ -7,9 +7,13 @@ extends Node
 ##    blade roots always blend into whatever the terrain top looks like, and
 ##    copies the grass colours/dry-patch settings to the far grass material
 ##    and to the terrain shader (its distant "grass impression").
+##  - Road mask: once the road network (features/roads) is ready, keeps a
+##    road-distance texture around the camera baked (road_mask.gd) and hands
+##    it to both grass materials, which drop every clump on a road.
 
 const GRASS_MATERIAL := preload("res://features/grass/grass_material.tres")
 const GRASS_FAR_MATERIAL := preload("res://features/grass/grass_far_material.tres")
+const RoadMask = preload("res://features/grass/road_mask.gd")
 ## Colour parameters shared by the near grass, the far grass and the terrain
 ## top (Terrain.gdshader). Edit them on grass_material.tres; they are copied.
 const SHARED_PARAMS := ["dry_color", "dry_amount", "dry_patch_cover", "grass_far_color"]
@@ -24,6 +28,8 @@ const TERRAIN_TEX_MEAN := 0.6
 @export var terrain_path: NodePath = NodePath("../VoxelLodTerrain")
 @export var sync_ground_color := true
 var _target: Node3D
+var road_mask = RoadMask.new()
+var _roads_t := 0.0
 
 
 func _ready() -> void:
@@ -49,6 +55,16 @@ func _ready() -> void:
 		var v = GRASS_MATERIAL.get_shader_parameter(p)
 		if v != null:
 			GRASS_FAR_MATERIAL.set_shader_parameter(p, v)
+	# No mask until the roads are known (the materials are shared resources:
+	# clear whatever a previous world left behind).
+	for m in [GRASS_MATERIAL, GRASS_FAR_MATERIAL]:
+		m.set_shader_parameter("road_mask_rect", Vector4.ZERO)
+
+
+func _exit_tree() -> void:
+	road_mask.finish()
+	for m in [GRASS_MATERIAL, GRASS_FAR_MATERIAL]:
+		m.set_shader_parameter("road_mask_rect", Vector4.ZERO)
 
 
 func _process(_delta: float) -> void:
@@ -58,3 +74,22 @@ func _process(_delta: float) -> void:
 			return
 	GRASS_MATERIAL.set_shader_parameter("player_position", _target.global_position)
 	GRASS_FAR_MATERIAL.set_shader_parameter("player_position", _target.global_position)
+	_update_road_mask(_delta)
+
+
+func _update_road_mask(delta: float) -> void:
+	if road_mask.index == null:
+		_roads_t -= delta
+		if _roads_t > 0.0:
+			return
+		_roads_t = 1.0
+		var roads = get_tree().get_first_node_in_group("roads")
+		if roads == null or not roads.has_method("is_ready") or not roads.is_ready() or roads.get("index") == null:
+			return
+		road_mask.index = roads.index
+	var cam = get_viewport().get_camera_3d()
+	var p: Vector3 = cam.global_position if cam else _target.global_position
+	if road_mask.update(p):
+		for m in [GRASS_MATERIAL, GRASS_FAR_MATERIAL]:
+			m.set_shader_parameter("road_mask", road_mask.texture)
+			m.set_shader_parameter("road_mask_rect", road_mask.rect())

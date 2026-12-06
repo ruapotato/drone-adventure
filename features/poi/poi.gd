@@ -510,7 +510,9 @@ func _tick_all() -> void:
 		s.dist = d
 		# Stream the full POI in and out.
 		if s.root == null:
-			if d < s.build_range and not (s in _build_queue):
+			# Not while its build job is already running, or it got built twice
+			# (duplicate Main Street with doubled draw cost and twin glass).
+			if d < s.build_range and not (s in _build_queue) and _job_state != s:
 				_build_queue.append(s)
 		elif s.in_tree and d > s.build_range + UNLOAD_EXTRA and (active_trial == null or active_trial != s.trial):
 			remove_child(s.root)

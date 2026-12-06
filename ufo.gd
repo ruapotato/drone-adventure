@@ -188,6 +188,9 @@ var cone_mat: StandardMaterial3D
 var sfx := {}
 var hum: AudioStreamPlayer3D
 var own_rids := []
+var beam_spark: CPUParticles3D
+var beam_spark_light: OmniLight3D
+var _cone_depth := TRACTOR_DEPTH
 
 func _ready():
 	drone = get_drone()
@@ -330,6 +333,35 @@ func _build_effects():
 	beam.visible = false
 	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(beam)
+	# Impact spark where the beam meets something solid.
+	beam_spark = CPUParticles3D.new()
+	beam_spark.top_level = true
+	beam_spark.emitting = false
+	beam_spark.amount = 60
+	beam_spark.lifetime = 0.35
+	beam_spark.explosiveness = 0.0
+	beam_spark.direction = Vector3.UP
+	beam_spark.spread = 75.0
+	beam_spark.initial_velocity_min = 3.0
+	beam_spark.initial_velocity_max = 8.0
+	beam_spark.gravity = Vector3(0, -14.0, 0)
+	beam_spark.scale_amount_min = 0.6
+	beam_spark.scale_amount_max = 1.4
+	var spark_mesh = SphereMesh.new()
+	spark_mesh.radius = 0.09
+	spark_mesh.height = 0.18
+	spark_mesh.radial_segments = 4
+	spark_mesh.rings = 2
+	spark_mesh.material = _emissive(Color(1.0, 0.55, 0.2), 8.0)
+	beam_spark.mesh = spark_mesh
+	beam_spark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(beam_spark)
+	beam_spark_light = OmniLight3D.new()
+	beam_spark_light.top_level = true
+	beam_spark_light.light_color = Color(1.0, 0.35, 0.1)
+	beam_spark_light.omni_range = 7.0
+	beam_spark_light.light_energy = 0.0
+	add_child(beam_spark_light)
 	cone_mat = _emissive(COLOR_TRACTOR, 1.5, 0.08)
 	var cone_mesh = CylinderMesh.new()
 	cone_mesh.top_radius = TRACTOR_TOP_RADIUS
@@ -737,6 +769,7 @@ func _start_attack():
 
 func _end_attack():
 	beam.visible = false
+	_set_spark(false, Vector3.ZERO, Vector3.UP)
 	cone.visible = false
 	if hum.playing:
 		hum.stop()
@@ -752,6 +785,57 @@ func _after_attack():
 		_set_state("vent")
 	else:
 		_set_state("idle")
+
+# --------------------------------------------------------- occlusion ----
+
+## First solid (terrain, buildings, trees, props) between two points, or {}.
+## Ignores the boss itself, the drone and moving bodies (minis, mines,
+## crystals, people): only real cover stops a beam or a blast.
+func _solid_hit(from: Vector3, to: Vector3) -> Dictionary:
+	if not is_inside_tree():
+		return {}
+	var space = get_world_3d().direct_space_state
+	var ex = own_rids.duplicate()
+	for i in 6:
+		var q = PhysicsRayQueryParameters3D.create(from, to, 1)
+		q.exclude = ex
+		var hit = space.intersect_ray(q)
+		if hit.is_empty():
+			return {}
+		var c = hit.get("collider")
+		if c is RigidBody3D or c is CharacterBody3D or c is AnimatableBody3D:
+			ex.append(hit.rid)
+			continue
+		return hit
+	return {}
+
+
+## True when nothing solid stands between the boss's belly and the drone.
+func _can_reach_drone(from: Vector3) -> bool:
+	return _solid_hit(from, drone.global_position).is_empty()
+
+
+func _set_spark(on: bool, at: Vector3, normal: Vector3) -> void:
+	if beam_spark == null:
+		return
+	beam_spark.emitting = on
+	if on:
+		beam_spark.global_position = at + normal * 0.05
+		beam_spark.direction = normal
+		beam_spark_light.global_position = at + normal * 0.4
+		beam_spark_light.light_energy = 5.0 + 3.0 * randf()
+	else:
+		beam_spark_light.light_energy = 0.0
+
+
+## Clip a beam of `length` along dir at the first solid. Returns
+## [length, hit Dictionary].
+func _clip_beam(dir: Vector3, length: float) -> Array:
+	var hit = _solid_hit(sweep_origin, sweep_origin + dir * length)
+	if hit.is_empty():
+		return [length, hit]
+	return [sweep_origin.distance_to(hit.position), hit]
+
 
 # Sweep: lock your height, show a faint line at the start angle, then sweep.
 func _beam_dir(bearing: float) -> Vector3:
@@ -782,7 +866,8 @@ func _state_sweep(delta):
 		_set_ring(COLOR_SWEEP, 2.0 + 10.0 * k * abs(sin(state_time * 16.0)))
 		sfx["charge"].pitch_scale = 0.6 + 0.8 * k
 		beam_mat.albedo_color.a = 0.15 + 0.15 * abs(sin(state_time * 20.0))
-		_place_beam(_beam_dir(sweep_angle), _beam_length(), 0.12)
+		var wdir = _beam_dir(sweep_angle)
+		_place_beam(wdir, _clip_beam(wdir, _beam_length())[0], 0.12)
 		if state_time >= windup:
 			_play("beam")
 			_set_state("sweep")
@@ -792,13 +877,19 @@ func _state_sweep(delta):
 	var step = deg_to_rad(SWEEP_SPEED_DEG[phase]) * delta
 	sweep_angle = move_toward(sweep_angle, sweep_to, step)
 	var dir = _beam_dir(sweep_angle)
-	var length = _beam_length()
+	# The beam stops at the first solid: shorter visual, a spark there, and
+	# nothing behind it gets hurt.
+	var clip = _clip_beam(dir, _beam_length())
+	var length: float = clip[0]
+	var bhit: Dictionary = clip[1]
 	_place_beam(dir, length, BEAM_VISUAL_RADIUS)
-	# Hit test: distance from the drone to the beam segment.
+	_set_spark(not bhit.is_empty(), bhit.get("position", Vector3.ZERO), bhit.get("normal", Vector3.UP))
+	# Hit test: distance from the drone to the (clipped) beam segment.
 	var rel = drone.global_position - sweep_origin
-	var along = clamp(rel.dot(dir), 0.0, length)
+	var raw_along = rel.dot(dir)
+	var along = clamp(raw_along, 0.0, length)
 	var miss = rel - dir * along
-	if miss.length() < BEAM_HIT_RADIUS:
+	if miss.length() < BEAM_HIT_RADIUS and raw_along <= length + 0.1 and _can_reach_drone(sweep_origin):
 		# Shoved along with the sweep, a little up.
 		var push = Vector3(cos(sweep_angle), 0, -sin(sweep_angle)) * sign(sweep_to - sweep_from)
 		hurt_drone(BEAM_DAMAGE, push * BEAM_KNOCK + Vector3(0, BEAM_KNOCK * 0.35, 0), "sweep beam")
@@ -842,7 +933,8 @@ func _state_tractor(delta):
 			var below = -rel.y
 			var flat = Vector3(rel.x, 0, rel.z)
 			var radius = TRACTOR_TOP_RADIUS + max(below, 0.0) * TRACTOR_SPREAD
-			if below > 0.0 and below < TRACTOR_DEPTH and flat.length() < radius:
+			# Under a roof / bridge / tree cover: the beam can't reach you.
+			if below > 0.0 and below < _cone_depth and flat.length() < radius and _can_reach_drone(_belly()):
 				if below < TRACTOR_ZAP_RANGE:
 					var out = flat.normalized() if flat.length() > 0.2 else Vector3(randf_range(-1, 1), 0, randf_range(-1, 1)).normalized()
 					_play("zap")
@@ -857,7 +949,17 @@ func _state_tractor(delta):
 
 func _place_cone(alpha: float):
 	cone_mat.albedo_color.a = alpha
-	cone.global_transform = Transform3D(Basis(), _belly() - Vector3(0, TRACTOR_DEPTH * 0.5, 0))
+	# The cone ends on the first solid below the belly (roof, ground) instead
+	# of shining through it. Rebuild the mesh only when the depth changes.
+	var top = _belly()
+	var hit = _solid_hit(top, top - Vector3(0, TRACTOR_DEPTH, 0))
+	var depth = clampf(top.y - hit.position.y, 1.0, TRACTOR_DEPTH) if not hit.is_empty() else TRACTOR_DEPTH
+	if absf(depth - _cone_depth) > 0.4:
+		_cone_depth = depth
+		var cm: CylinderMesh = cone.mesh
+		cm.height = depth
+		cm.bottom_radius = TRACTOR_TOP_RADIUS + depth * TRACTOR_SPREAD
+	cone.global_transform = Transform3D(Basis(), top - Vector3(0, _cone_depth * 0.5, 0))
 	cone.visible = true
 
 func _state_mines(delta):

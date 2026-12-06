@@ -107,7 +107,16 @@ func _physics_process(delta):
 				mode = "arm"
 				t = 0.0
 			else:
-				global_position += to_target.normalized() * step
+				# It flies straight, but not through walls: hitting something
+				# solid parks it there (against the wall, on your side).
+				var nxt = global_position + to_target.normalized() * step
+				var wall = _solid_hit(global_position, nxt + to_target.normalized() * 0.6)
+				if not wall.is_empty():
+					global_position = wall.position + wall.normal * 0.65
+					mode = "arm"
+					t = 0.0
+				else:
+					global_position = nxt
 			if global_position.distance_to(drone.global_position) < CONTACT_RANGE:
 				explode()
 				return
@@ -173,6 +182,9 @@ func _hurt_drone():
 	var d = away.length()
 	if d > BLAST_RADIUS:
 		return
+	# Walls, roofs and terrain shield you from the blast.
+	if not _solid_hit(global_position, drone.global_position).is_empty():
+		return
 	var falloff = 1.0 - 0.5 * d / BLAST_RADIUS
 	away.y = 0.0
 	if away.length() < 0.1:
@@ -185,6 +197,30 @@ func _hurt_drone():
 		knock.y = BLAST_KNOCK * falloff * 0.35
 		drone.linear_velocity += knock
 		drone.shake = max(drone.shake, 0.3)
+
+## First static solid between two points (ignores the drone, the boss and
+## moving bodies), or {}.
+func _solid_hit(from: Vector3, to: Vector3) -> Dictionary:
+	if not is_inside_tree():
+		return {}
+	var space = get_world_3d().direct_space_state
+	var ex = [get_rid()]
+	if drone and is_instance_valid(drone):
+		ex.append(drone.get_rid())
+	if boss and is_instance_valid(boss) and "own_rids" in boss:
+		ex.append_array(boss.own_rids)
+	for i in 6:
+		var q = PhysicsRayQueryParameters3D.create(from, to, 1)
+		q.exclude = ex
+		var hit = space.intersect_ray(q)
+		if hit.is_empty():
+			return {}
+		var c = hit.get("collider")
+		if c is RigidBody3D or c is CharacterBody3D or c is AnimatableBody3D:
+			ex.append(hit.rid)
+			continue
+		return hit
+	return {}
 
 func _dig():
 	# Crater only when the blast actually touches solid ground.

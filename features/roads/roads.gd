@@ -48,8 +48,12 @@ const BODY_IN := 200.0            # chunk collision attached inside this (from t
 const BODY_OUT := 250.0
 const CLEAR_RANGE := 150.0        # vegetation cleared along roads this close to the drone
 const CLEAR_EVERY := 30.0         # ... and again this often (instances return on block reloads)
-const CLEAR_NEAR := 70.0          # grass range: re-cleared more often
-const CLEAR_NEAR_EVERY := 8.0
+## Grass no longer needs clearing: the grass shader drops every clump on a
+## road (features/grass/road_mask.gd, at every distance, no instancer churn).
+## These spheres are for the trees; near ones are re-cleared a little more
+## often because instances come back when their voxel block reloads.
+const CLEAR_NEAR := 70.0
+const CLEAR_NEAR_EVERY := 20.0
 const CLEAR_SCAN_PER_TICK := 8    # chunks scanned for due spheres per tick (round robin)
 const CLEAR_BUDGET_USEC := 250    # average per-frame budget for vegetation clearing
 const ATTACH_BUDGET_USEC := 1500
@@ -656,8 +660,8 @@ func _update_chunks() -> void:
 
 
 ## Queues a chunk's clearing spheres that are due: every CLEAR_NEAR_EVERY s
-## within CLEAR_NEAR (grass shows within ~40 m and comes back whenever its
-## voxel block reloads), every CLEAR_EVERY s out to CLEAR_RANGE (trees).
+## within CLEAR_NEAR (trees come back whenever their voxel block reloads),
+## every CLEAR_EVERY s out to CLEAR_RANGE. (Grass is masked in its shader.)
 func _queue_clear(c: Dictionary, dp: Vector3, now: float) -> void:
 	if not c.has("clear_ts"):
 		var ts = PackedFloat32Array()

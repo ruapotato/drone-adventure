@@ -538,10 +538,7 @@ func _dialog_buttons(v: VBoxContainer, a: String, b: String) -> Array:
 		x.custom_minimum_size = Vector2(240, 62)
 		h.add_child(x)
 		x.mouse_entered.connect(func(): x.grab_focus())
-	ba.focus_neighbor_right = ba.get_path_to(bb)
-	bb.focus_neighbor_left = bb.get_path_to(ba)
-	ba.focus_neighbor_left = ba.get_path_to(ba)
-	bb.focus_neighbor_right = bb.get_path_to(bb)
+	UiTheme.chain_row([ba, bb])
 	return [ba, bb]
 
 
@@ -699,8 +696,30 @@ func _start_session(slot: int) -> void:
 	tw.tween_callback(func(): get_tree().change_scene_to_node(session))
 
 
+## Where gamepad focus belongs right now (the top-most open layer).
+func _default_focus() -> Control:
+	if confirm.visible:
+		return confirm_no
+	if name_dialog.visible:
+		return name_start
+	if slot_panel.visible:
+		return slot_cards[0]
+	if _last_menu_focus and _last_menu_focus.is_visible_in_tree() and not _last_menu_focus.disabled:
+		return _last_menu_focus
+	return menu_buttons["continue"] if menu_buttons["continue"].visible else menu_buttons["new"]
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if _starting or settings_screen.visible or credits.visible:
+		return
+	# A navigation press that reached here means nothing has focus (a mouse
+	# click on empty space, a closed dialog): put focus back where it belongs
+	# so the gamepad is never stranded.
+	if UiTheme.is_nav_event(event):
+		var fo = get_viewport().gui_get_focus_owner()
+		if fo == null or not fo.is_visible_in_tree():
+			_focus(_default_focus())
+			get_viewport().set_input_as_handled()
 		return
 	if not (event.is_action_pressed("ui_cancel") or event.is_action_pressed("menu_close")):
 		return

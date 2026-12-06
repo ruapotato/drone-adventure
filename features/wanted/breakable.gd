@@ -226,7 +226,7 @@ func _ready() -> void:
 			var it: Dictionary = items[idx[j]]
 			mm.set_instance_transform(j, _visual_xf(it))
 			var col = Color.WHITE
-			if it.color is Color and key in ["cup", "mug", "vase", "lamp"]:
+			if it.color is Color and key in ["cup", "mug", "vase", "lamp", "pane"]:
 				col = it.color
 			mm.set_instance_color(j, col)
 		var mmi = MultiMeshInstance3D.new()
@@ -343,7 +343,31 @@ func hit_item(i: int, point: Vector3, dir: Vector3, bump: bool) -> void:
 		_report(it, wpos, bump)
 		return
 	_break(i, wpos, dir)
+	if it.kind == "window":
+		_break_twins(wpos)
 	_report(it, wpos, bump)
+
+
+## A pane in the same spot in another set (a site that got built twice:
+## features/poi/poi.gd can queue a POI again while its first build is still
+## on the worker, leaving two identical Main Streets) breaks with this one,
+## quietly; otherwise its solid glass keeps the "broken" window shut.
+func _break_twins(wpos: Vector3) -> void:
+	if not is_inside_tree():
+		return
+	for s in get_tree().get_nodes_in_group("breakable_sets"):
+		if s == self or not s.is_inside_tree():
+			continue
+		var inv: Transform3D = s.global_transform.affine_inverse()
+		var lp = inv * wpos
+		if not s._local_aabb.has_point(lp):
+			continue
+		for j in s.items.size():
+			var o: Dictionary = s.items[j]
+			if o.kind != "window" or o.broken:
+				continue
+			if (o.xf * Vector3.ZERO).distance_to(lp) < 0.05:
+				s._break(j, wpos, Vector3.ZERO, true)
 
 
 func _report(it: Dictionary, wpos: Vector3, bump: bool) -> void:
@@ -353,7 +377,7 @@ func _report(it: Dictionary, wpos: Vector3, bump: bool) -> void:
 	get_tree().call_group("wanted", "report_mischief", cat, wpos, {"kind": it.kind, "bump": bump, "ctx": it.ctx})
 
 
-func _break(i: int, wpos: Vector3, dir: Vector3) -> void:
+func _break(i: int, wpos: Vector3, dir: Vector3, quiet := false) -> void:
 	var it: Dictionary = items[i]
 	var def: Dictionary = KINDS.get(it.kind, KINDS.cup)
 	if it.get("damaged", false):
@@ -375,9 +399,16 @@ func _break(i: int, wpos: Vector3, dir: Vector3) -> void:
 		"window":
 			var h: Vector3 = it.half
 			_set_instance(i, Transform3D(Basis.from_scale(Vector3.ZERO), it.xf.origin), Color.WHITE)
-			it.remnant = _overlay(i, "broken_pane", it.xf * Transform3D(Basis.from_scale(Vector3(h.x * 2.0, h.y * 2.0, 1.0)), Vector3(0, 0, 0.035)))
-			Sfx.play3d(self, "glass", wpos, 0.0, randf_range(0.9, 1.1), 60.0)
-			_burst(wpos, -dir if dir.dot(out) < 0.0 else out, def.shard, 26, 0.05, 2.5, Vector3(h.x, h.y, 0.02))
+			# A window you can fly through (solid: it was the only thing in
+			# the hole) keeps just the glass teeth round the frame, in the
+			# pane's plane, drawn from both sides. One over a solid wall gets
+			# the dark jagged hole too.
+			var open = bool(it.solid)
+			it.remnant = _overlay(i, "broken_frame" if open else "broken_pane",
+				it.xf * Transform3D(Basis.from_scale(Vector3(h.x * 2.0, h.y * 2.0, 1.0)), Vector3(0, 0, 0.0 if open else 0.035)))
+			if not quiet:
+				Sfx.play3d(self, "glass", wpos, 0.0, randf_range(0.9, 1.1), 60.0)
+				_burst(wpos, -dir if dir.dot(out) < 0.0 else out, def.shard, 26, 0.05, 2.5, Vector3(h.x, h.y, 0.02))
 		"picture":
 			_set_instance(i, Transform3D(Basis.from_scale(Vector3.ZERO), it.xf.origin), Color.WHITE)
 			it.remnant = _fallen_picture(i)
@@ -411,7 +442,7 @@ func _restore(i: int) -> void:
 	if _solid_nodes.has(i):
 		_solid_nodes[i].set_deferred("disabled", false)
 	var col = Color.WHITE
-	if it.color is Color and it.kind in ["cup", "mug", "vase", "lamp"]:
+	if it.color is Color and (it.kind in ["cup", "mug", "vase", "lamp"] or (it.kind == "window" and it.visual)):
 		col = it.color
 	_set_instance(i, _visual_xf(it), col)
 
@@ -432,7 +463,7 @@ func _set_instance(i: int, xf: Transform3D, col: Color) -> void:
 func _overlay(_i: int, key: String, xf: Transform3D) -> MeshInstance3D:
 	var mi = MeshInstance3D.new()
 	mi.mesh = _mesh(key)
-	mi.material_override = _material("solid")
+	mi.material_override = _material("shard" if key in ["broken_pane", "broken_frame", "crack"] else "solid")
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.visibility_range_end = DRAW_RANGE * 2.0
 	mi.transform = xf
@@ -558,6 +589,12 @@ static func _material(key: String) -> Material:
 			m.roughness = 0.05
 			m.metallic = 0.4
 			m.albedo_color = Color(1, 1, 1, 0.55)
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED    # seen from inside too
+		elif key == "shard":
+			# Broken glass / cracks: thin one-sided bits, seen from both sides.
+			m.roughness = 0.2
+			m.metallic = 0.3
+			m.cull_mode = BaseMaterial3D.CULL_DISABLED
 		else:
 			m.roughness = 0.55
 		_materials[key] = m
@@ -670,14 +707,15 @@ static func _build_mesh(key: String) -> Mesh:
 		"pane":
 			# Unit pane (scaled per window): a thin sheet.
 			_prim(st, _bx(Vector3(1.0, 1.0, 0.02)), T.call(0, 0, 0), Color(0.45, 0.6, 0.7))
-		"broken_pane", "crack":
+		"broken_pane", "broken_frame", "crack":
 			# Unit (1 x 1) jagged hole: dark interior, glass teeth round the frame.
 			var hole = Color(0.05, 0.06, 0.08)
 			var glass = Color(0.7, 0.85, 0.92)
 			var r = RandomNumberGenerator.new()
-			r.seed = 11 if key == "broken_pane" else 5
-			if key == "broken_pane":
-				_prim(st, _bx(Vector3(0.96, 0.96, 0.004)), T.call(0, 0, -0.01), hole)
+			r.seed = 5 if key == "crack" else 11
+			if key != "crack":
+				if key == "broken_pane":
+					_prim(st, _bx(Vector3(0.96, 0.96, 0.004)), T.call(0, 0, -0.01), hole)
 				var edges = [[Vector3(-0.5, -0.5, 0), Vector3(0.5, -0.5, 0), Vector3(0, 1, 0)], [Vector3(0.5, -0.5, 0), Vector3(0.5, 0.5, 0), Vector3(-1, 0, 0)],
 					[Vector3(0.5, 0.5, 0), Vector3(-0.5, 0.5, 0), Vector3(0, -1, 0)], [Vector3(-0.5, 0.5, 0), Vector3(-0.5, -0.5, 0), Vector3(1, 0, 0)]]
 				for e in edges:

@@ -22,6 +22,14 @@ const ORBIT_R := 16.0
 const SIGHT := 110.0
 const BEAM_ANGLE := 11.0          # degrees, half angle
 const BEAM_RANGE := 75.0
+## The beam is a heavy, hand-steered lamp: it chases with lag and a capped
+## slew, so a drone flying flat out sideways (angle-mode top speed ~10 m/s)
+## outruns it in a second or two. Losing line of sight drops the lock.
+const BEAM_TRACK := 7.0           # m/s: max speed of the aim point on the ground
+const BEAM_TURN := 16.0           # deg/s: max angular slew of the lamp
+const BEAM_ACCEL := 9.0           # m/s^2: how fast the aim point can change speed
+const BEAM_LOS_DT := 0.1          # s between beam line-of-sight checks
+const PILOT_SIGHT := 14.0         # m: the crew sees you without the beam only this close
 const SPOT_CALL := 1.5
 const TELL := 0.8
 const WASH_R := 14.0
@@ -53,6 +61,10 @@ var _beam_len := BEAM_RANGE
 var _sweep := 0.0
 var leave_t := 0.0
 var spotted := false
+var aim_vel := Vector3.ZERO       # m/s, the aim point's slew velocity
+var _los_t := 0.0
+var _los_ok := false
+var cone_shader_mat: ShaderMaterial
 
 
 func _ready() -> void:
@@ -162,13 +174,12 @@ func _ready() -> void:
 	cm.cap_top = false
 	cm.cap_bottom = false
 	cone.mesh = cm
-	cone_mat = StandardMaterial3D.new()
-	cone_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	cone_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	cone_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	cone_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	cone_mat = StandardMaterial3D.new()      # kept for status / tests (colour)
 	cone_mat.albedo_color = Color(1.0, 0.95, 0.8, 0.08)
-	cone.material_override = cone_mat
+	cone_shader_mat = ShaderMaterial.new()
+	cone_shader_mat.shader = _cone_shader()
+	cone_shader_mat.set_shader_parameter("tint", Color(1.0, 0.95, 0.8, 0.05))
+	cone.material_override = cone_shader_mat
 	cone.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	cone.top_level = true
 	add_child(cone)
@@ -192,8 +203,38 @@ func eye() -> Vector3:
 
 
 func can_see(target: Vector3) -> bool:
-	# The crew sees what the beam (or the pilot, close) sees.
-	return spotted or (global_position.distance_to(target) < 35.0 and mgr.los(global_position + Vector3(0, -1.5, 0), target))
+	# The crew sees what the beam sees, or the pilot, very close. (It used to
+	# be 35 m: the chopper hovers ~30 m from the last sighting, so the pilot
+	# "saw" you all the time, last_known followed you everywhere and the beam
+	# could never lose you.)
+	return spotted or (global_position.distance_to(target) < PILOT_SIGHT and mgr.los(global_position + Vector3(0, -1.5, 0), target))
+
+
+static func _cone_shader() -> Shader:
+	# A soft additive beam: fades at the silhouette edges, along its length,
+	# and right next to the camera, so flying inside it is a gentle haze
+	# instead of a white-out.
+	var sh = Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled, fog_disabled;
+uniform vec4 tint : source_color = vec4(1.0, 0.95, 0.8, 0.05);
+uniform float inside = 0.0;   // 1 when the camera is inside the beam
+varying float vdist;
+void vertex() {
+	vdist = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
+}
+void fragment() {
+	float edge = pow(abs(dot(normalize(NORMAL), normalize(VIEW))), 1.5);
+	float along = mix(1.0, 0.25, clamp(UV.y, 0.0, 1.0));
+	float d = length(VERTEX);
+	float near = smoothstep(2.0, 20.0, d);
+	float a = tint.a * edge * along * near * mix(1.0, 0.3, inside);
+	ALBEDO = tint.rgb * a;
+	ALPHA = 1.0;
+}
+"""
+	return sh
 
 
 func _process(delta: float) -> void:
@@ -246,20 +287,35 @@ func _update_beam(delta: float, dp: Vector3) -> void:
 	var lk: Vector3 = mgr.last_known
 	var sweep_pt = lk + Vector3(sin(_sweep * 0.9) * 9.0, 0, sin(_sweep * 1.3 + 1.0) * 9.0)
 	sweep_pt.y = lk.y - 1.0
-	# In the beam? (angle + range + line of sight)
+	# In the beam? Strictly inside the cone, in range, with a clear line of
+	# sight from the lamp (checked every BEAM_LOS_DT) and not tucked under
+	# forest canopy.
 	var to_d = dp - src
 	var ang = rad_to_deg(to_d.angle_to(aim - src)) if (aim - src).length() > 0.1 else 180.0
-	spotted = state != "leave" and ang < BEAM_ANGLE * 1.15 and to_d.length() < BEAM_RANGE and mgr.los(src, dp)
+	var in_cone = state != "leave" and ang < BEAM_ANGLE and to_d.length() < BEAM_RANGE
+	_los_t -= delta
+	if in_cone and _los_t <= 0.0:
+		_los_t = BEAM_LOS_DT
+		_los_ok = mgr.los(src, dp)
+	elif not in_cone:
+		_los_t = 0.0
+		_los_ok = false
+	var canopy = mgr.get("_forest") == true and src.distance_to(dp) > 12.0
+	spotted = in_cone and _los_ok and not canopy
+	var goal: Vector3
 	if spotted:
 		in_beam += delta
-		aim = aim.lerp(dp, 1.0 - exp(-delta * 6.0))     # locks on
+		goal = dp
 	else:
 		in_beam = maxf(0.0, in_beam - delta * 2.0)
-		aim = aim.lerp(sweep_pt, 1.0 - exp(-delta * 1.5))
+		goal = sweep_pt
+	_slew_aim(delta, src, goal, spotted)
 	if tell > 0.0:
 		tell -= delta
 		if tell <= 0.0:
-			mgr.fire_net(src, dp, self)
+			# Slipped out of the beam during the red flash: the net drops
+			# where the beam is pointing, not on you.
+			mgr.fire_net(src, dp if spotted else aim, self)
 			in_beam = 0.0
 	elif in_beam > SPOT_CALL and mgr.can_capture():
 		tell = TELL
@@ -277,11 +333,21 @@ func _update_beam(delta: float, dp: Vector3) -> void:
 	var night = 1.0 - float(mgr.world.get("daylight")) if mgr.world and mgr.world.get("daylight") != null else 0.0
 	var red = tell > 0.0 and fmod(tell, 0.2) < 0.1
 	spot.global_transform = Transform3D(Basis.looking_at(dir, Vector3.UP if absf(dir.y) < 0.98 else Vector3.FORWARD), src)
-	spot.light_energy = lerpf(3.0, 16.0, night)
+	# Glare control: the lamp is bright on the ground but backs off when the
+	# FPV camera is inside the beam, and the cone haze fades near the camera.
+	var cam = get_viewport().get_camera_3d() if is_inside_tree() else null
+	var cam_in = 0.0
+	if cam:
+		var tc = cam.global_position - src
+		if tc.length() < _beam_len + 2.0 and tc.length() > 0.5:
+			cam_in = 1.0 - smoothstep(BEAM_ANGLE * 0.8, BEAM_ANGLE * 1.6, rad_to_deg(tc.angle_to(dir)))
+	spot.light_energy = lerpf(2.0, 7.0, night) * lerpf(1.0, 0.45, cam_in)
 	spot.light_color = Color(1.0, 0.3, 0.25) if red else Color(1.0, 0.97, 0.88)
 	var cc = Color(1.0, 0.3, 0.25) if red else Color(1.0, 0.95, 0.8)
 	cc.a = lerpf(0.02, 0.07, night)
 	cone_mat.albedo_color = cc
+	cone_shader_mat.set_shader_parameter("tint", cc)
+	cone_shader_mat.set_shader_parameter("inside", cam_in)
 	# Cone: local +y is the cylinder axis; tip (top) at the light.
 	var y = -dir * _beam_len
 	var x = dir.cross(Vector3.UP)
@@ -290,6 +356,23 @@ func _update_beam(delta: float, dp: Vector3) -> void:
 	x = x.normalized()
 	var z = x.cross(dir).normalized()
 	cone.global_transform = Transform3D(Basis(x * _beam_len, y, z * _beam_len), src + dir * _beam_len * 0.5)
+
+
+## Moves the aim point toward goal like a hand-steered lamp: inertia
+## (BEAM_ACCEL), a ground-speed cap (BEAM_TRACK) and an angular slew cap
+## (BEAM_TURN) at the lamp. Searching sweeps a bit slower than tracking.
+func _slew_aim(delta: float, src: Vector3, goal: Vector3, tracking: bool) -> void:
+	var dist = maxf(src.distance_to(aim), 1.0)
+	var cap = minf(BEAM_TRACK, deg_to_rad(BEAM_TURN) * dist)
+	if not tracking:
+		# Searching: sweep a little slower, but swing fast across a big gap
+		# (just arrived, or the sighting jumped far away).
+		var gap = aim.distance_to(goal)
+		cap = minf(maxf(cap * 0.8, gap * 0.6), deg_to_rad(40.0) * dist)
+	var want = (goal - aim) * 1.8
+	want = want.limit_length(cap)
+	aim_vel = aim_vel.move_toward(want, BEAM_ACCEL * delta)
+	aim += aim_vel * delta
 
 
 ## Downwash acceleration (m/s^2) on a drone at p. Safe by construction: no
@@ -360,4 +443,4 @@ func leave() -> void:
 
 
 func status() -> Dictionary:
-	return {"kind": "helicopter", "state": state, "position": global_position, "spotted": spotted, "in_beam": in_beam}
+	return {"kind": "helicopter", "state": state, "position": global_position, "spotted": spotted, "in_beam": in_beam, "aim": aim}

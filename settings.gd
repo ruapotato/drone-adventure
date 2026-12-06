@@ -643,6 +643,17 @@ func _input(event: InputEvent) -> void:
 	if event.is_action_pressed("ui_cancel") or event.is_action_pressed("menu_close"):
 		close()
 		get_viewport().set_input_as_handled()
+		return
+	# Gamepad never stranded: a navigation press with nothing of ours focused
+	# (mouse clicked empty space) focuses the first row of the tab.
+	if UiTheme.is_nav_event(event):
+		var fo = get_viewport().gui_get_focus_owner()
+		if fo == null or not is_ancestor_of(fo) or not fo.is_visible_in_tree():
+			var rows = _rows_by_page[TABS[tabs.current_tab]]
+			if rows.size() > 0:
+				_quiet()
+				rows[0].grab_focus()
+				get_viewport().set_input_as_handled()
 
 
 func _process(delta: float) -> void:

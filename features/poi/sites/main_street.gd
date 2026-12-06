@@ -10,6 +10,7 @@ extends RefCounted
 const U = preload("res://features/poi/sites/site_util.gd")
 const Kit = preload("res://features/poi/poi_kit.gd")
 const Breakable = preload("res://features/wanted/breakable.gd")
+const Props = preload("res://features/roads/road_props.gd")
 
 const TITLE := "Sutherlin"
 const BLURB := "Main Street and the little town behind it: open garages, a ballpark, a steeple."
@@ -250,18 +251,12 @@ static func _shop(b, s: Array, idx: int, found: float) -> Dictionary:
 
 ## An old pickup parked at the kerb (faces +x, or -x with `back`).
 static func _pickup(b, p: Vector3, col: Color, back: bool):
-	var s = -1.0 if back else 1.0
-	b.cube(p.x - 2.6, p.x + 2.6, p.y + 0.45, p.y + 1.15, p.z - 0.95, p.z + 0.95, col)
-	b.cube(p.x + s * 0.1 - 0.9, p.x + s * 0.1 + 0.9, p.y + 1.15, p.y + 1.95, p.z - 0.9, p.z + 0.9, col)
-	b.cube(p.x + s * 0.1 - 0.85, p.x + s * 0.1 + 0.85, p.y + 1.3, p.y + 1.85, p.z - 0.92, p.z + 0.92, Color("#25303a"), false)
-	b.cube(p.x + s * 2.6 - 0.05, p.x + s * 2.6 + 0.05, p.y + 0.55, p.y + 0.95, p.z - 0.8, p.z + 0.8, Color("#c8c8c8"), false)
-	for wx in [-1.7, 1.7]:
-		for wz in [-0.95, 0.95]:
-			b.cube(p.x + wx - 0.38, p.x + wx + 0.38, p.y, p.y + 0.76, p.z + wz - 0.15, p.z + wz + 0.15, TIRE, false)
-	# Bed with a couple of crates (behind the cab)
-	b.cube(p.x - s * 2.55 - 0.05, p.x - s * 2.55 + 0.05, p.y + 1.15, p.y + 1.5, p.z - 0.95, p.z + 0.95, col, false)
-	b.cube(p.x - s * 1.6 - 0.35, p.x - s * 1.6 + 0.35, p.y + 1.15, p.y + 1.6, p.z - 0.35, p.z + 0.35, GOODS_A, false)
-	Breakable.add(b, "car", Transform3D(Basis(), p + Vector3(0, 1.0, 0)), {"ctx": "car", "half": Vector3(2.6, 1.0, 0.95)})
+	# Its own node (features/roads/parked_vehicle.gd): it settles onto the
+	# street it is parked on when the drone is near, its shootable hitbox and
+	# the crate in the bed riding along. Cab toward +x (-x when `back`).
+	var yaw = PI if back else 0.0
+	Props.parked(b.target, Transform3D(Basis(Vector3.UP, yaw), p), "pickup", col, int(p.x * 13.0 + p.z * 7.0),
+		Vector3(2.6, 1.0, 0.95), [[Vector3(0.7, 0.45, 0.7), Vector3(-1.6, 1.375, 0), GOODS_A]])
 
 
 static func build(b, site: Dictionary) -> Dictionary:

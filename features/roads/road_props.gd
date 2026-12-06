@@ -11,6 +11,8 @@ extends RefCounted
 
 const Builder = preload("res://features/indoor/builder.gd")
 const Mesher = preload("res://features/roads/road_mesher.gd")
+const Breakable = preload("res://features/wanted/breakable.gd")
+const PARKED_SCRIPT := "res://features/roads/parked_vehicle.gd"
 
 const POLE_SPACING := 44.0
 const POLE_H := 8.6
@@ -587,10 +589,9 @@ static func build_chunk(key: Vector2i, items: Dictionary, P) -> Dictionary:
 		_mailbox(b, root, mb)
 	for pk in items.pickups:
 		var t = Transform3D(Basis(Vector3.UP, atan2(pk.dir.x, pk.dir.y) - PI * 0.5), Vector3(pk.q.x, pk.y, pk.q.y))
-		if pk.log:
-			log_truck(b, t, pk.color, true)
-		else:
-			pickup(b, t, pk.color, true)
+		# Its own node: it settles onto the live ground when the drone is near
+		# (parked_vehicle.gd); the planned height can be a metre off.
+		parked(root, t, "log_truck" if pk.log else "pickup", pk.color, hash(key) + int(pk.q.x))
 	b.finish()
 	return {"node": root, "body": body, "labels": labels}
 
@@ -730,6 +731,54 @@ static func _mailbox(b, root: Node3D, mb: Dictionary) -> void:
 		lab.visibility_range_end = 18.0
 		lab.transform = Transform3D(Basis(Vector3.UP, yaw + PI * 0.5), t * Vector3(0.125, 1.18, 0.05))
 		root.add_child(lab)
+
+
+## A parked vehicle as its own node under `parent` (local transform t, faces
+## local +x, tyres on y = 0): its own mesh and collision body, and
+## parked_vehicle.gd, which settles it onto the real ground near the drone.
+## kind: "pickup", "sedan", "wagon" or "log_truck". shootable: half extents of
+## a features/wanted "car" hitbox (dent / alarm / heat), or ZERO for none.
+## extra: [[size, centre, color], ...] boxes riding along (cargo).
+static func parked(parent: Node3D, t: Transform3D, kind: String, col: Color, seed_value: int, shootable := Vector3.ZERO, extra := []) -> Node3D:
+	var n = Node3D.new()
+	n.set_script(load(PARKED_SCRIPT))
+	n.name = "parked_%d_%d" % [roundi(t.origin.x), roundi(t.origin.z)]
+	n.transform = t
+	var body = StaticBody3D.new()
+	body.name = "body"
+	body.add_to_group("parked_vehicle_body")
+	n.add_child(body)
+	var b = Builder.new(n, body, seed_value)
+	kinds(b)
+	b.kinds[col] = b.K_PAINTED_METAL
+	b.visibility_end = 300.0
+	var I = Transform3D.IDENTITY
+	var wheels = PackedVector3Array()
+	match kind:
+		"log_truck":
+			log_truck(b, I, col, true)
+			for wx in [-5.0, -4.0, 0.0, 3.6, 5.5]:
+				for wz in [-1.0, 1.0]:
+					wheels.append(Vector3(wx, 0, wz))
+		"sedan", "wagon":
+			sedan(b, I, col, true, kind == "wagon")
+			for wx in [-1.45, 1.45]:
+				for wz in [-0.86, 0.86]:
+					wheels.append(Vector3(wx, 0, wz))
+		_:
+			pickup(b, I, col, true)
+			for wx in [-1.7, 1.7]:
+				for wz in [-0.95, 0.95]:
+					wheels.append(Vector3(wx, 0, wz))
+	for e in extra:
+		_bx(b, I, e[0], e[1], e[2], false)
+	if shootable != Vector3.ZERO:
+		Breakable.add(b, "car", Transform3D(Basis(), Vector3(0, shootable.y + 0.05, 0)), {"ctx": "car", "half": shootable})
+	b.finish()
+	n.wheels = wheels
+	n.body = body
+	parent.add_child(n)
+	return n
 
 
 ## A pickup in local frame t (faces local +x, ground at y = 0).

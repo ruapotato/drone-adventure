@@ -1,0 +1,32 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://features/shop/hobby_shop.gd" id="1_shop"]
+[ext_resource type="AudioStream" uid="uid://38pppnlpbc7v" path="res://import/CC 0 BY wobbleboxx/Rise04.wav" id="2_sell"]
+
+[node name="hobby_shop" type="Node3D"]
+script = ExtResource("1_shop")
+
+[node name="sell" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("2_sell")
+
+[node name="items" type="Node3D" parent="."]
+
+[node name="prop_repair for 0" type="Node3D" parent="items"]
+
+[node name="extra_power for 300" type="Node3D" parent="items"]
+
+[node name="vtx_tier for 250" type="Node3D" parent="items"]
+
+[node name="antenna_tier for 400" type="Node3D" parent="items"]
+
+[node name="relay_beacon for 60" type="Node3D" parent="items"]
+
+[node name="lander_skin for 150" type="Node3D" parent="items"]
+
+[node name="land_making_gun for 600" type="Node3D" parent="items"]
+
+[node name="weckingball for 1000" type="Node3D" parent="items"]
+
+[node name="laser_gun for 2000" type="Node3D" parent="items"]
+
+[node name="chihuahua_restitution for 100" type="Node3D" parent="items"]

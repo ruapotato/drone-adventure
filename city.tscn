@@ -161,7 +161,7 @@ mesh = SubResource("PlaneMesh_eguea")
 
 [node name="Label3D" type="Label3D" parent="shop_ui/landing"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.63382, 2.85117, -2.70409)
-text = "Drone Upgrades"
+text = "Hobby Shop Uplink"
 font_size = 230
 outline_size = 66
 

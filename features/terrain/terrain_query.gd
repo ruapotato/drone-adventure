@@ -221,6 +221,11 @@ static func building_footprints(world: Node) -> Array:
 	var cabins = world.get_node_or_null("cabins")
 	if cabins != null and cabins.has_method("footprints"):
 		out.append_array(cabins.footprints())
+	var shop = world.get_node_or_null("hobby_shop")
+	if shop != null and shop.has_method("footprint"):
+		var fp = shop.footprint()
+		if fp is Dictionary and not fp.is_empty():
+			out.append(fp)
 	return out
 
 

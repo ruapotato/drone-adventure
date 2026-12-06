@@ -1,0 +1,208 @@
+extends RefCounted
+## Shop logic shared by every shop front (the Hobby shop at home and the Sky
+## City uplink): the classic items, priced, levelled and bought exactly as
+## the old shop_ui.gd did, plus drone parts (features/parts).
+##
+## Items come from node names like "vtx_tier for 250" (see city.tscn and
+## hobby_shop.tscn). Kinds:
+##   extra_power           levelled, price x next level, up to EXTRA_POWER_MAX
+##   CAMPAIGN_LEVELLED     levelled the same way, capped per item
+##   CAMPAIGN_STACKED      bought again and again (carried count)
+##   prop_repair           priced by features/damage, hidden when not needed
+##   chihuahua_restitution only while the dogs are angry
+##   anything else         one-time unlock: inventory[key] = true
+
+const Parts = preload("res://features/parts/parts_data.gd")
+
+const EXTRA_POWER_MAX := 10
+const CAMPAIGN_LEVELLED := {"vtx_tier": 3, "antenna_tier": 2}
+const CAMPAIGN_STACKED := ["relay_beacon"]
+
+const INFO := {
+	"extra_power": ["Extra Power Cell", "A reserve cell that drains first and refills last: +%d charge per level."],
+	"lander_skin": ["Lander Skin", "Fly a Mars-helicopter body instead of the whoop."],
+	"land_making_gun": ["Land-Making Gun", "Lobs blobs of dirt to build ramps and walls. Select: D-pad up or Y."],
+	"weckingball": ["Wrecking Ball", "Hold fire to turn into a heavy ball that smashes through terrain. Select: D-pad left or X."],
+	"laser_gun": ["Laser Gun", "Hold fire for a continuous beam. Select: D-pad right or B."],
+	"vtx_tier": ["Video Transmitter", "More video power: your signal reaches further before the static."],
+	"antenna_tier": ["Antenna Upgrade", "Better antennas: signal reaches deeper underground and further out."],
+	"relay_beacon": ["Relay Beacon", "Drop it underground with Interact to carry your video link down."],
+	"prop_repair": ["Prop Repair", "Fix chipped props so it flies straight again."],
+	"chihuahua_restitution": ["Chihuahua Restitution", "Pay off the angry chihuahuas."],
+}
+
+var drone: Node
+var world: Node
+var tree: SceneTree
+var items := []  # [{key, base}]
+
+
+func _init(p_drone: Node, item_names: Array) -> void:
+	drone = p_drone
+	world = drone.get("world") if drone else null
+	tree = drone.get_tree() if drone else null
+	for n in item_names:
+		var s = str(n)
+		var parts = s.split(" for ")
+		items.append({"key": parts[0], "base": int(parts[-1]) if parts.size() > 1 else 0})
+
+
+# --- Crystals (carried first, then the bank) -------------------------------------
+
+func crystals_total() -> int:
+	return int(drone.inventory.get("crystals", 0)) + int(drone.inventory.get("bank", 0))
+
+
+func has_crystals(n: int) -> bool:
+	return crystals_total() >= n
+
+
+func charge(n: int) -> void:
+	var carried = int(drone.inventory.get("crystals", 0))
+	if n <= carried:
+		drone.inventory["crystals"] = carried - n
+		return
+	drone.inventory["crystals"] = 0
+	drone.inventory["bank"] = int(drone.inventory.get("bank", 0)) - (n - carried)
+
+
+# --- Classic items -----------------------------------------------------------------
+
+func _props():
+	return tree.get_first_node_in_group("prop_damage") if tree else null
+
+
+func _campaign():
+	return world.get_node_or_null("campaign") if world else null
+
+
+func _level(key: String) -> int:
+	return int(drone.inventory.get(key, 0))
+
+
+## Everything that should be on the shelf right now:
+## {key, name, desc, price, level_text, can_buy, reason}.
+func entries() -> Array:
+	var out = []
+	for it in items:
+		var e = entry(it)
+		if not e.is_empty():
+			out.append(e)
+	return out
+
+
+func entry(it: Dictionary) -> Dictionary:
+	var key: String = it.key
+	var price: int = it.base
+	var info = INFO.get(key, [key.capitalize(), ""])
+	var e = {"key": key, "base": it.base, "name": info[0], "desc": info[1], "price": price, "level_text": ""}
+	if key in CAMPAIGN_STACKED:
+		e.level_text = "Carrying %d" % _level(key)
+	elif key in CAMPAIGN_LEVELLED:
+		var level = _level(key)
+		var top = int(CAMPAIGN_LEVELLED[key])
+		if level >= top:
+			return {}
+		e.price = price * (level + 1)
+		e.level_text = "Level %d of %d" % [level + 1, top]
+		var camp = _campaign()
+		var table = "VTX_TIERS" if key == "vtx_tier" else "ANTENNA_TIERS"
+		if camp != null and camp.get(table) is Array and level + 1 < camp.get(table).size():
+			e.level_text += ": " + str(camp.get(table)[level + 1].name)
+	elif key == "extra_power":
+		var level = _level(key)
+		if level >= EXTRA_POWER_MAX:
+			return {}
+		e.price = price * (level + 1)
+		e.level_text = "Level %d of %d" % [level + 1, EXTRA_POWER_MAX]
+		e.desc = info[1] % int(drone.get("extra_power_per_upgrade") if drone.get("extra_power_per_upgrade") != null else 10)
+	elif key == "prop_repair":
+		var props = _props()
+		if props == null or props.shop_price() <= 0:
+			return {}
+		e.price = props.shop_price()
+		e.name = props.shop_label()
+	elif key == "chihuahua_restitution":
+		if world == null or not world.get("dogs_pissed"):
+			return {}
+	elif key in drone.inventory:
+		return {}
+	e["can_buy"] = has_crystals(e.price)
+	e["reason"] = "" if e.can_buy else "Need %d more crystals" % (e.price - crystals_total())
+	return e
+
+
+## Buys a classic item at its current price. Returns a message for the
+## player ("" = not bought).
+func buy(key: String) -> String:
+	var it = null
+	for i in items:
+		if i.key == key:
+			it = i
+	if it == null:
+		return ""
+	var e = entry(it)
+	if e.is_empty() or not has_crystals(e.price):
+		return ""
+	charge(e.price)
+	var msg = "Bought %s for %d crystals." % [e.name, e.price]
+	if key in CAMPAIGN_LEVELLED or key in CAMPAIGN_STACKED or key == "extra_power":
+		drone.inventory[key] = _level(key) + 1
+		if key == "relay_beacon":
+			msg = "Bought a relay beacon (carrying %d)." % _level(key)
+		else:
+			msg = "%s upgraded to level %d." % [e.name, _level(key)]
+	elif key == "chihuahua_restitution":
+		world.dogs_pissed = false
+		msg = "The chihuahuas are paid off. Peace at last."
+	elif key == "prop_repair":
+		var props = _props()
+		if props:
+			props.shop_buy()
+		msg = "Props repaired for %d crystals." % e.price
+	else:
+		drone.inventory[key] = true
+		msg = "Unlocked: %s. %s" % [e.name, e.desc]
+	drone.save_game()
+	return msg
+
+
+# --- Garage value / part tiers -----------------------------------------------------
+
+## Crystals' worth of everything owned from the shop: unlocks, upgrade
+## levels and parts. Consumables (beacons, repairs, restitution) don't count.
+func garage_value(loadout_node) -> int:
+	var total = 0
+	for it in items:
+		var key: String = it.key
+		if key in CAMPAIGN_STACKED or key == "prop_repair" or key == "chihuahua_restitution":
+			continue
+		if key in CAMPAIGN_LEVELLED or key == "extra_power":
+			var level = _level(key)
+			for l in level:
+				total += int(it.base) * (l + 1)
+		elif drone.inventory.get(key, false):
+			total += int(it.base)
+	if loadout_node:
+		total += loadout_node.parts_value()
+	return total
+
+
+func tier_unlocked(tier: int, loadout_node) -> bool:
+	return garage_value(loadout_node) >= int(Parts.TIER_GARAGE[clampi(tier, 0, Parts.TIER_GARAGE.size() - 1)])
+
+
+## Buys a part (unlock). Returns "" if bought, else why not.
+func buy_part(id: String, loadout_node) -> String:
+	var p = Parts.get_part(id)
+	if p.is_empty() or loadout_node == null:
+		return "Unknown part"
+	if loadout_node.owns(id):
+		return "Already owned"
+	if not tier_unlocked(int(p.tier), loadout_node):
+		return "Tier %d unlocks at a garage value of %d" % [p.tier, Parts.TIER_GARAGE[p.tier]]
+	if not has_crystals(int(p.price)):
+		return "Need %d more crystals" % (int(p.price) - crystals_total())
+	charge(int(p.price))
+	loadout_node.add_owned(id)  # saves
+	return ""

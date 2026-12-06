@@ -149,7 +149,7 @@ const OBJECTIVES = [
 	{"id": "meadow_relay", "title": "Restore the Meadow Ridge relay", "reward": 75,
 		"desc": "Follow the red beam north-east, hover over the relay pad and hold [interact] for 2 seconds. The repair costs 20 crystals. Watch your signal on the way: the static is your range limit."},
 	{"id": "antenna", "title": "Upgrade your video link", "reward": 100,
-		"desc": "Visit the shop and buy a vtx_tier or antenna_tier upgrade. A stronger video link reaches further."},
+		"desc": "Visit Umpqua Hobby & Drone by the home pad (or the Sky City uplink) and buy a vtx_tier or antenna_tier upgrade. A stronger video link reaches further."},
 	{"id": "caves", "title": "Light up the caves", "reward": 200,
 		"desc": "Ground eats video signal. Fly down below the dirt layer (under 99 m deep) and drop 2 relay beacons with [interact]. More beacons are sold at the shop."},
 	{"id": "sky_relay", "title": "Restore the Sky City relay", "reward": 300,
@@ -1066,7 +1066,10 @@ func _refresh_ui():
 				target = towers["meadow_ridge"].node.global_position
 				detail = "%s - hold [interact] on its pad" % _dist_text(target)
 			"antenna":
-				detail = "Visit the shop - buy vtx_tier or antenna_tier"
+				detail = "Umpqua Hobby & Drone by the pad - buy vtx_tier or antenna_tier"
+				var shop = get_tree().get_first_node_in_group("hobby_shop")
+				if shop and shop.has_method("counter_position") and shop.counter_position() != Vector3.ZERO and drone.global_position.y < 300.0:
+					target = shop.counter_position()
 			"caves":
 				detail = "Beacons underground: %d / 2   (carrying %d)" % [underground_beacons(), int(drone.inventory["relay_beacon"])]
 			"sky_relay":

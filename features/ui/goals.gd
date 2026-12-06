@@ -421,12 +421,15 @@ func _main(c: Array, hs: Dictionary) -> void:
 		"antenna":
 			if y > 300.0:
 				cand.target = camp.HUB_POS
-				cand.detail = "Buy a vtx_tier or antenna_tier upgrade at the shop."
-				cand.label = "Shop"
+				cand.detail = "Buy a vtx_tier or antenna_tier upgrade at the shop uplink."
+				cand.label = "Shop uplink"
 			else:
-				cand.target = _nearest_cabin()
-				cand.detail = "Fly into a log cabin's rainbow portal to reach the Sky City shop."
-				cand.label = "Portal cabin"
+				# features/shop: the shop is at the home pad now.
+				var shop = get_tree().get_first_node_in_group("hobby_shop")
+				var at = shop.counter_position() if shop and shop.has_method("counter_position") else Vector3.ZERO
+				cand.target = at if at != Vector3.ZERO else world.spawn.global_position
+				cand.detail = "Buy a vtx_tier or antenna_tier upgrade at Umpqua Hobby & Drone, by the pad."
+				cand.label = "Shop"
 		"caves":
 			if y > -99.0:
 				cand.detail = "Dive below 99 m deep (now %d m), then drop 2 relay beacons." % int(y)

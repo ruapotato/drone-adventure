@@ -774,10 +774,61 @@ func update_gun_pos():
 	#var tmp = Quaternion(rotation.x,rotation.x,rotation.x,0)
 	#skeleton.set_bone_pose_rotation(skeleton.find_bone("gun"), tmp)
 
+## A tall pillar of light where you died, so you can fly back and pick your
+## dropped crystals up again. Cleared when you get there (or die again).
+var death_marker: Node3D = null
+
+func _place_death_marker(at: Vector3, amount: int) -> void:
+	if is_instance_valid(death_marker):
+		death_marker.queue_free()
+	var m = Node3D.new()
+	m.name = "death_marker"
+	var beam = MeshInstance3D.new()
+	var cyl = CylinderMesh.new()
+	cyl.top_radius = 0.35
+	cyl.bottom_radius = 0.6
+	cyl.height = 220.0
+	beam.mesh = cyl
+	beam.position = Vector3(0, 110.0, 0)
+	var mat = StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.albedo_color = Color(1.0, 0.75, 0.25, 0.35)
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.disable_fog = true
+	beam.material_override = mat
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.add_child(beam)
+	var lamp = OmniLight3D.new()
+	lamp.light_color = Color(1.0, 0.8, 0.35)
+	lamp.light_energy = 2.0
+	lamp.omni_range = 6.0
+	m.add_child(lamp)
+	world.add_child(m)
+	m.global_position = at
+	m.set_meta("amount", amount)
+	death_marker = m
+	if world.has_method("message"):
+		world.message("You dropped %d crystals - follow the light pillar back to pick them up." % amount)
+
+func _update_death_marker() -> void:
+	if is_instance_valid(death_marker) and not dead:
+		if global_position.distance_to(death_marker.global_position) < 4.0:
+			death_marker.queue_free()
+			death_marker = null
+
 func dead_logic(delta):
 	if dead_reset_counter < 0:
 		if inventory["crystals"] > 0:
-			world.add_crystal_to_world(inventory["crystals"],global_position + Vector3(0,1,0))
+			var drop = global_position + Vector3(0, 1, 0)
+			# Died in (or just above) a river: drop the crystals well clear of
+			# the water so they can be grabbed without drowning again.
+			var water = get_tree().get_first_node_in_group("river_water")
+			if water and drop.y < water.WATER_Y + 1.8 and drop.y > water.WATER_Y - 8.0 and not water.in_hole(drop.x, drop.z):
+				drop.y = water.WATER_Y + 1.8
+			world.add_crystal_to_world(inventory["crystals"], drop)
+			_place_death_marker(drop, int(inventory["crystals"]))
 		global_position = world.spawn.global_position
 		# Come back level and still (you can die mid-flip in acro)
 		rotation = Vector3(0.0, rotation.y, 0.0)
@@ -805,6 +856,7 @@ func _physics_process(delta):
 		return
 	if not tutorial_mode:
 		cooldowns(delta)
+		_update_death_marker()
 		check_water()
 		figure_damage()
 		update_shield()

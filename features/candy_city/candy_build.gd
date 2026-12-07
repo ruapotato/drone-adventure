@@ -131,7 +131,7 @@ func _label(isl: Dictionary, text: String, p: Vector3, yaw: float, px := 0.012, 
 func _base(isl: Dictionary, depth_k := 0.45) -> void:
 	var k: Kit = isl.kit
 	var r: float = isl.r
-	k.disc(Vector3(0, -0.25, 0), r, 0.25, isl.col)
+	k.disc(Vector3(0, -0.25, 0), r, 0.25, isl.col, false, "frost")
 	k.disc(Vector3(0, -1.8, 0), r * 1.015, 1.55, COOKIE, false, "matte")
 	k.col_cyl(Vector3(0, -1.8, 0), r, 1.8)
 	var n = 5

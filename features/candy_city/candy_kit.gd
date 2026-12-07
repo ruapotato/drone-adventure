@@ -187,6 +187,14 @@ func commit() -> void:
 static func material(surf: String) -> Material:
 	if _mats.has(surf):
 		return _mats[surf]
+	# Textured surfaces: one procedural shader, three looks.
+	var modes = {"candy": 0, "matte": 1, "frost": 2}
+	if modes.has(surf):
+		var sm = ShaderMaterial.new()
+		sm.shader = load("res://features/candy_city/candy_surface.gdshader")
+		sm.set_shader_parameter("mode", modes[surf])
+		_mats[surf] = sm
+		return sm
 	var m = StandardMaterial3D.new()
 	m.vertex_color_use_as_albedo = true
 	match surf:

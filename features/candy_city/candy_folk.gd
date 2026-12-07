@@ -124,9 +124,16 @@ func npc(id: String) -> Dictionary:
 	return {}
 
 
-func say(n: Dictionary, text: String, seconds := 0.0) -> void:
+## priority: features/voice (2 = you asked, 0 = small talk as you fly past,
+## which never talks over anyone).
+func say(n: Dictionary, text: String, seconds := 0.0, priority := 2) -> void:
 	if seconds <= 0.0:
 		seconds = clampf(2.5 + text.length() * 0.055, 3.5, 9.0)
+	var voice = get_node_or_null("/root/Voice")
+	if voice != null:
+		var vp = voice.say(str(n.d.id), text, {"priority": priority})
+		if vp != null:
+			seconds = maxf(voice.line_time(vp), 2.0) if priority > 0 else maxf(seconds, voice.line_time(vp))
 	var bl: Label3D = n.bubble_label
 	bl.text = text
 	var font: Font = bl.font if bl.font else ThemeDB.fallback_font
@@ -178,7 +185,7 @@ func tick(delta: float) -> void:
 		# Small talk when you fly past.
 		if dd < CHAT_RANGE and dd > TALK_RANGE and n.chat_cd <= 0.0 and n.left <= 0.0:
 			n.chat_cd = 45.0
-			_line(n)
+			_line(n, 0)
 	if _near != null and city.races.racing == null:
 		city.prompt("candy_folk", "Press [interact] to talk to %s" % _near.d.name)
 		if city.interact_pressed():
@@ -189,9 +196,9 @@ func tick(delta: float) -> void:
 		_run_job(delta, dp)
 
 
-func _line(n: Dictionary) -> void:
+func _line(n: Dictionary, priority := 2) -> void:
 	var lines: Array = n.d.lines
-	say(n, lines[n.line % lines.size()])
+	say(n, lines[n.line % lines.size()], 0.0, priority)
 	n.line += 1
 
 

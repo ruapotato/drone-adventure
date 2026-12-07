@@ -428,7 +428,16 @@ func _build_list() -> void:
 		list_box.add_child(row)
 		_row_controls.append(row)
 	if sel < _row_controls.size():
-		scroll.ensure_control_visible.call_deferred(_row_controls[sel])
+		_scroll_to_selection(_row_controls[sel])
+
+
+## The rows were just rebuilt and have no size yet, so scrolling right away
+## did nothing and the highlight could sit off-screen. Wait for layout first.
+func _scroll_to_selection(row: Control) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_instance_valid(row) and is_instance_valid(scroll) and row.is_inside_tree():
+		scroll.ensure_control_visible(row)
 
 
 func _on_row_input(event: InputEvent, i: int) -> void:

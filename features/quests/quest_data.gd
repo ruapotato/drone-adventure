@@ -117,7 +117,13 @@ const PROPS := {
 }
 
 # --- Cosmetics and perks ---------------------------------------------------------
+## LED kits. "free": everyone has it (the shop's LOADOUT tab lists Off, the
+## free basics, then every kit a side story gave you).
+const FREE_LEDS := ["led_white", "led_blue", "led_red"]
 const COSMETICS := {
+	"led_white": {"name": "Basic White", "color": Color(1.0, 0.97, 0.92), "free": true},
+	"led_blue": {"name": "Basic Blue", "color": Color(0.15, 0.35, 1.0), "free": true},
+	"led_red": {"name": "Basic Red", "color": Color(1.0, 0.12, 0.08), "free": true},
 	"led_parcel": {"name": "Parcel Orange", "color": Color(1.0, 0.55, 0.12)},
 	"led_ribbon": {"name": "Blue Ribbon", "color": Color(0.2, 0.45, 1.0)},
 	"led_corgi": {"name": "Corgi Gold", "color": Color(1.0, 0.8, 0.25)},

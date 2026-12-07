@@ -551,6 +551,56 @@ func _physics_process(delta: float) -> void:
 				_play(step.lines, Callable(self, "complete_step").bind(id, int(cs(id).step)))
 
 
+const HiveLayout = preload("res://features/hive/hive_layout.gd")
+const FLAT_SITE_MAX_RELIEF := 1.5
+
+## Best site within 260 m of `xz` for a footprint that gets levelled: dry,
+## clear of roads, buildings and the hive shafts (levelling must never bury
+## the Sinkhole or a road), and as flat as possible (least terrain relief
+## from the generator, with a small preference for staying close), so the
+## levelling is a small change. Null if nothing qualifies yet.
+func _flat_clear_site(xz: Vector2, half: Vector2):
+	var space = get_world_3d().direct_space_state
+	var reach = half.length()
+	var fps = TQ.building_footprints(world)
+	var holes = HiveLayout.SHAFTS.values().map(func(h): return Vector2(h.x, h.z))
+	holes.append(Vector2(HiveLayout.CAVE_MOUTH.x, HiveLayout.CAVE_MOUTH.z))
+	var best = null
+	var best_score = INF
+	for r in range(0, 261, 15):
+		var n = 1 if r == 0 else 12
+		for k in n:
+			var a = k * TAU / n
+			var c = xz + Vector2(cos(a), sin(a)) * r
+			var ok = true
+			for sh in holes:
+				if c.distance_to(sh) < reach + 18.0:
+					ok = false
+			if not ok:
+				continue
+			if TQ.available() and (TQ.is_wet(c.x, c.y) or TQ.water_distance(c.x, c.y) < reach + 8.0):
+				continue
+			if TQ.road_distance(world, c.x, c.y, reach + 40.0) < reach + 12.0:  # + the flatten blend margin
+				continue
+			for f in fps:
+				var fc: Vector2 = f.xz
+				var fh: Vector2 = f.half
+				if c.distance_to(fc) < reach + fh.length() + 12.0:
+					ok = false
+					break
+			if not ok:
+				continue
+			var fh2 = Ground.footprint_heights(world, space, c, half, 0.0, 4, false)
+			if fh2.is_empty():
+				continue
+			var score = float(fh2.max) - float(fh2.min) + r * 0.01
+			if score < best_score:
+				best_score = score
+				best = c
+		if best != null and best_score < FLAT_SITE_MAX_RELIEF:
+			break  # flat enough and close: stop searching
+	return best
+
 func _place_props() -> void:
 	for id in props:
 		var p = props[id]
@@ -561,7 +611,18 @@ func _place_props() -> void:
 			show = int(cs(sa[0]).step) >= int(sa[1]) or chain_done(sa[0])
 		if not p.placed:
 			var xz: Vector2 = p.xz
-			if TQ.available():
+			if info.get("flatten", false):
+				# Big set pieces that level their ground: pick a site that is
+				# already nearly flat and clear of roads, buildings and hive
+				# shafts, so levelling never buries a road or the Sinkhole.
+				var roads = world.get_node_or_null("roads")
+				if roads and roads.has_method("is_ready") and not roads.is_ready():
+					continue  # wait for the road network before choosing
+				var site = _flat_clear_site(xz, CLEAR_HALF.get(str(info.kind), Vector2(4, 4)))
+				if site == null:
+					continue
+				xz = site
+			elif TQ.available():
 				var dry = TQ.dry_spot(xz, TQ.PROP_MARGIN + 4.0, 60.0)
 				if dry != null:
 					xz = dry
@@ -894,7 +955,7 @@ func _finish_chain(id: String) -> void:
 		S().led = rw.led
 		bits.append("LED kit: " + Data.COSMETICS[rw.led].name)
 		_apply_led()
-		_toast("New LED kit: %s. Press L to switch LEDs." % Data.COSMETICS[rw.led].name, 5.0)
+		_toast("New LED kit: %s. Press L or visit the shop to switch LEDs." % Data.COSMETICS[rw.led].name, 5.0)
 	if rw.has("title") and not (rw.title in S().titles):
 		S().titles.append(rw.title)
 		S().title = rw.title
@@ -1581,18 +1642,40 @@ func _update_led(_delta: float) -> void:
 		m.emission = c
 
 
-func cycle_led() -> void:
-	var owned: Array = S().cosmetics
-	if owned.is_empty():
-		_toast("No LED kits yet. Side stories reward them.", 2.5)
-		return
-	var opts = owned.duplicate()
-	opts.append("")
-	var i = opts.find(str(S().led))
-	S().led = opts[(i + 1) % opts.size()]
+## Every LED choice the pilot has: "" (off), the free basics, then the kits
+## side stories gave. Used by [L] and the shop's LOADOUT tab.
+func led_options() -> Array:
+	var opts: Array = [""]
+	opts.append_array(Data.FREE_LEDS)
+	for id in S().cosmetics:
+		if Data.COSMETICS.has(str(id)) and not (str(id) in opts):
+			opts.append(str(id))
+	return opts
+
+
+func led_name(id: String) -> String:
+	return Data.COSMETICS[id].name if Data.COSMETICS.has(id) else "Off"
+
+
+func current_led() -> String:
+	return str(S().led)
+
+
+## Fit an LED kit ("" = off) and save. False if it isn't one you have.
+func set_led(id: String) -> bool:
+	if not (id in led_options()):
+		return false
+	S().led = id
 	_apply_led()
 	save()
-	_toast("LEDs: " + (Data.COSMETICS[S().led].name if S().led != "" else "off"), 1.8)
+	return true
+
+
+func cycle_led() -> void:
+	var opts = led_options()
+	var i = opts.find(str(S().led))
+	set_led(opts[(i + 1) % opts.size()])
+	_toast("LEDs: " + (led_name(str(S().led)) if S().led != "" else "off"), 1.8)
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -1884,7 +1967,7 @@ func journal_bbcode() -> String:
 	if not S().titles.is_empty():
 		extras.append("Title: %s" % S().title)
 	if not S().cosmetics.is_empty():
-		extras.append("LEDs: %s ([L] to change)" % (Data.COSMETICS[S().led].name if Data.COSMETICS.has(str(S().led)) else "off"))
+		extras.append("LEDs: %s ([L] or the shop to change)" % (Data.COSMETICS[S().led].name if Data.COSMETICS.has(str(S().led)) else "off"))
 	for p in S().perks:
 		if Data.PERKS.has(p):
 			extras.append(Data.PERKS[p].name)

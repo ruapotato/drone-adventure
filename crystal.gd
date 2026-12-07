@@ -82,6 +82,7 @@ func get_drone():
 func _ready():
 	name += "_crystal"
 	_use_convex_shape()
+	_add_near_miss_zone()
 	set_process(false) # only needed while the pickup animation plays
 	drone = get_drone()
 	world = drone.get_parent()
@@ -191,3 +192,96 @@ func _on_body_entered(body):
 	#	if body.name != "wall":
 	#		shatter()
 
+
+
+
+# --- Near misses: the crystal spins, and after three it sticks its tongue out.
+
+const NEAR_MISS_RADIUS = 1.1
+var near_misses := 0
+var _taunting := false
+static var _raspberry: AudioStreamWAV = null
+
+func _add_near_miss_zone() -> void:
+	var zone = Area3D.new()
+	zone.name = "near_miss"
+	zone.collision_layer = 0
+	zone.monitorable = false
+	var cs = CollisionShape3D.new()
+	var sph = SphereShape3D.new()
+	sph.radius = NEAR_MISS_RADIUS
+	cs.shape = sph
+	zone.add_child(cs)
+	add_child(zone)
+	zone.body_exited.connect(_on_near_miss_exit)
+
+func _on_near_miss_exit(body) -> void:
+	if collected or body != drone or not is_inside_tree():
+		return
+	near_misses += 1
+	var tw = create_tween()
+	tw.tween_property(self, "rotation:y", rotation.y + TAU * 2.0, 0.6).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if near_misses >= 3 and not _taunting:
+		near_misses = 0
+		_stick_tongue_out()
+
+func _stick_tongue_out() -> void:
+	_taunting = true
+	var tongue = MeshInstance3D.new()
+	var cap = CapsuleMesh.new()
+	cap.radius = 0.05
+	cap.height = 0.22
+	tongue.mesh = cap
+	var m = StandardMaterial3D.new()
+	m.albedo_color = Color(1.0, 0.35, 0.5)
+	m.roughness = 0.35
+	tongue.material_override = m
+	add_child(tongue)
+	# Poke out of the side facing the drone, tip first.
+	var to = drone.global_position - global_position
+	to.y = 0.0
+	var dir = to.normalized() if to.length() > 0.01 else Vector3.FORWARD
+	tongue.global_position = global_position + Vector3(0, 0.35, 0) + dir * 0.12
+	tongue.look_at(tongue.global_position + dir, Vector3.UP)
+	tongue.rotate_object_local(Vector3.RIGHT, PI / 2.0)
+	tongue.scale = Vector3(1, 0.01, 1)
+	var tw = create_tween()
+	tw.tween_property(tongue, "scale", Vector3.ONE, 0.12)
+	for i in 4:
+		tw.tween_property(tongue, "rotation:z", 0.35, 0.09)
+		tw.tween_property(tongue, "rotation:z", -0.35, 0.09)
+	tw.tween_interval(0.4)
+	tw.tween_property(tongue, "scale", Vector3(1, 0.01, 1), 0.15)
+	tw.tween_callback(func():
+		tongue.queue_free()
+		_taunting = false)
+	var p = AudioStreamPlayer3D.new()
+	p.stream = _raspberry_sound()
+	p.bus = &"SFX"
+	p.unit_size = 3.0
+	add_child(p)
+	p.play()
+	p.finished.connect(p.queue_free)
+
+## A short "pbbbt": a buzzy low tone with a fast flutter, made once.
+static func _raspberry_sound() -> AudioStreamWAV:
+	if _raspberry:
+		return _raspberry
+	var rate = 22050
+	var n = int(rate * 0.55)
+	var data = PackedByteArray()
+	data.resize(n * 2)
+	for i in n:
+		var t = float(i) / rate
+		var env = clampf(t / 0.03, 0.0, 1.0) * clampf((0.55 - t) / 0.15, 0.0, 1.0)
+		var f = 95.0 + 25.0 * sin(t * 9.0)
+		var buzz = fmod(t * f, 1.0) * 2.0 - 1.0
+		var flutter = 0.55 + 0.45 * sin(t * TAU * 38.0)
+		var v = int(clampf(buzz * flutter * env * 0.5, -1.0, 1.0) * 32767.0)
+		data.encode_s16(i * 2, v)
+	var w = AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_16_BITS
+	w.mix_rate = rate
+	w.data = data
+	_raspberry = w
+	return w

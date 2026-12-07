@@ -379,20 +379,32 @@ func _flying() -> bool:
 const MOUSE_STICK_PX := 260.0      # mouse travel for full stick deflection
 var _mouse_stick := Vector2.ZERO   # x roll, y pitch (-1..1)
 var _mouse_fly := false
+var _mouse_look := Vector2.ZERO    # mouse travel (px) since the last tick, in aim mode
+const MOUSE_LOOK_DEG_PER_PX := 0.12
 var _stick_hud: Control = null
 
 func _mouse_input(event: InputEvent) -> bool:
 	if not _kb_active or not _flying():
 		return false
 	if event is InputEventMouseMotion and _mouse_fly:
+		if Input.is_action_pressed("aim"):
+			_mouse_look += event.screen_relative  # aim mode: look around FPS-style
+			return true
 		var sens = 1.0 + clampf(float(get_setting("flight", "sensitivity")), -0.8, 2.0) * 0.5
-		_mouse_stick += event.relative / MOUSE_STICK_PX * sens
+		_mouse_stick += event.screen_relative / MOUSE_STICK_PX * sens
 		if _mouse_stick.length() > 1.0:
 			_mouse_stick = _mouse_stick.normalized()
 		return true
 	if event is InputEventMouseButton:
-		if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+		if event.button_index == MOUSE_BUTTON_RIGHT:
+			# Hold = aim mode (hover and look with the mouse). Either way the
+			# stick is centred, so a short click is just "recentre".
 			_mouse_stick = Vector2.ZERO
+			_mouse_look = Vector2.ZERO
+			var av = InputEventAction.new()
+			av.action = "aim"
+			av.pressed = event.pressed
+			Input.parse_input_event(av)
 			return true
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			var ev = InputEventAction.new()
@@ -475,7 +487,8 @@ func _physics_process(delta: float) -> void:
 		return
 	var zero_centre = bool(get_setting("flight", "throttle_zero_centered"))
 	var up = _pressed("kb_throttle_up") - _pressed("kb_throttle_down")
-	_kb_throttle = clampf(_kb_throttle + up * delta * (0.55 if up > 0 else 0.8), 0.0, 1.0)
+	if not Input.is_action_pressed("aim"):
+		_kb_throttle = clampf(_kb_throttle + up * delta * (0.55 if up > 0 else 0.8), 0.0, 1.0)
 	var targets = {
 		"yaw": (_pressed("kb_yaw_right") - _pressed("kb_yaw_left")) * 0.85,
 		"pitch": (_pressed("kb_pitch_back") - _pressed("kb_pitch_forward")) * 0.8,
@@ -486,10 +499,36 @@ func _physics_process(delta: float) -> void:
 	# The mouse stick adds to the arrow keys (pitch: mouse forward = nose down).
 	var pitch_out = clampf(_kb_axes["pitch"] + _mouse_stick.y, -1.0, 1.0)
 	var roll_out = clampf(_kb_axes["roll"] + _mouse_stick.x, -1.0, 1.0)
+	if Input.is_action_pressed("aim"):
+		# Aim mode: the drone hovers; W/S/A/D strafe, and this tick's mouse
+		# travel becomes a turn rate (roll axis) and a camera pitch rate.
+		_mouse_stick = Vector2.ZERO
+		var sens2 = 1.0 + clampf(float(get_setting("flight", "sensitivity")), -0.8, 2.0) * 0.5
+		var deg = _mouse_look * MOUSE_LOOK_DEG_PER_PX * sens2
+		var yaw_full = maxf(float(drone.get("aim_yaw_rate_deg")) if drone.get("aim_yaw_rate_deg") != null else 170.0, 1.0)
+		var want = Vector2(deg.x / (yaw_full * delta), -deg_to_rad(deg.y) / (2.5 * delta))
+		var got = Vector2(clampf(want.x, -1.0, 1.0), clampf(want.y, -1.0, 1.0))
+		# A flick faster than the top turn rate is carried over, not lost.
+		_mouse_look = Vector2(
+			_mouse_look.x * (1.0 - got.x / want.x) if absf(want.x) > 1.0 else 0.0,
+			_mouse_look.y * (1.0 - got.y / want.y) if absf(want.y) > 1.0 else 0.0)
+		var dz = clampf(float(drone.get("stick_deadzone")) if drone.get("stick_deadzone") != null else 0.05, 0.0, 0.3)
+		roll_out = clampf(_kb_axes["roll"] + _past_deadzone(got.x, dz), -1.0, 1.0)
+		pitch_out = clampf(_kb_axes["pitch"] + _past_deadzone(got.y, dz), -1.0, 1.0)
+		_send_axis("throttle", -(_pressed("kb_throttle_up") - _pressed("kb_throttle_down")))
+		_send_axis("yaw", _kb_axes["yaw"])
+		_send_axis("pitch", pitch_out)
+		_send_axis("roll", roll_out)
+		return
 	_send_axis("throttle", -_kb_throttle if zero_centre else 1.0 - 2.0 * _kb_throttle)
 	_send_axis("yaw", _kb_axes["yaw"])
 	_send_axis("pitch", pitch_out)
 	_send_axis("roll", roll_out)
+
+
+## Pre-compensates the drone's stick deadzone so slow mouse movement still turns.
+func _past_deadzone(v: float, dz: float) -> float:
+	return 0.0 if is_zero_approx(v) else signf(v) * (dz + absf(v) * (1.0 - dz))
 
 
 func _pressed(a: String) -> float:

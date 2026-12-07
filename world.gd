@@ -185,7 +185,6 @@ func add_crystal_to_world(value,pos):
 	drone.get_parent().add_child(new_crystal)
 
 func hurt(body, how_much):
-	print(body.name)
 	if "weak_point" in body.name:
 		body = body.get_parent()
 		how_much *= 3
@@ -203,7 +202,6 @@ func hurt(body, how_much):
 		body.find_child("balloon_mesh").visible = false
 	elif body.name == "dog":
 		dogs_pissed = true
-		print("Pissed on the dogs")
 	elif body.name == "ufo":
 		body.life -= how_much
 		body.fly_ttl = 20

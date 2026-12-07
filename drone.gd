@@ -2,7 +2,6 @@ extends RigidBody3D
 const SaveSlots = preload("res://features/frontend/save_slots.gd")
 
 @onready var bullet = preload("res://bullet.tscn")
-@onready var laser = preload("res://laser.tscn")
 @onready var animation_tree = get_node("mesh/AnimationTree")
 @onready var camera = $Camera3D
 #@onready var target = $Label3D
@@ -17,7 +16,6 @@ const SaveSlots = preload("res://features/frontend/save_slots.gd")
 @onready var mesh = $mesh
 @onready var pause_screen = $"../pause_screen"
 @onready var weckingball_skin = $weckingball_skin
-var laser_obj
 var save_index = null
 var inventory = null
 var save_file = null
@@ -328,14 +326,7 @@ func fire_landgun():
 	return gun.fire_land()
 
 func fire_laser():
-		if laser_obj == null and  power_cell > fire_cost + 1:
-			draw_power(fire_cost)
-			laser_obj = laser.instantiate()
-			laser_obj.name = "laser"
-			camera.find_child("drone_gun").add_child(laser_obj)
-			#laser_obj.rotate_y(PI/2)
-			#laser_obj.rotate_z(PI/2)
-			#laser_obj.rotation = camera.rotation
+	return null   # the beam fires itself while fire is held (features/combat/laser_beam.gd)
 func fire_normal():
 	return gun.fire_round()
 
@@ -714,10 +705,7 @@ func ball_mode(delta):
 	
 func drone_physics(delta):
 	
-	# laser_gun
-	if inventory["using"] == "laser_gun" and Input.is_action_pressed("fire"):
-		fire_laser()
-	
+	# The laser beam is driven by features/combat/gun.gd (laser_beam.gd).
 	if Input.is_action_pressed("aim"):
 		#print("Aim mode")
 		drone_aim_mode(delta)
@@ -729,6 +717,7 @@ func drone_physics(delta):
 	if inventory["using"] == "weckingball" and Input.is_action_pressed("fire"):
 		draw_power(delta)
 		ball_mode(delta)
+		gun.ball_smash(delta)
 		# No thrust as a ball, but keep holding attitude so the view stays put.
 		motor_thrust = 0.0
 		run_attitude(delta, pilot_rates(), true)

@@ -27,8 +27,8 @@ const CAMPAIGN_STACKED := ["relay_beacon", "spare_prop", "emergency_battery"]
 
 const INFO := {
 	"land_making_gun": ["Land-Making Gun", "Lobs blobs of dirt to build ramps and walls. Select: D-pad up or Y."],
-	"weckingball": ["Wrecking Ball", "Hold fire to turn into a heavy ball that smashes through terrain. Select: D-pad left or X."],
-	"laser_gun": ["Laser Gun", "Hold fire for a continuous beam. Select: D-pad right or B."],
+	"weckingball": ["Wrecking Ball", "Hold fire to turn into a heavy ball that smashes through terrain and anything it rolls into. Select: D-pad left or X."],
+	"laser_gun": ["Laser Gun", "Hold fire for a steady beam: dead straight, no recoil, half again the gun's damage, and it bores neat tunnels. Reaches 110 m. Select: D-pad right or B."],
 	"vtx_tier": ["Video Transmitter", "More transmit power = more DISTANCE. Your video reaches further from each relay in the open."],
 	"antenna_tier": ["Antenna Upgrade", "Better antennas PUNCH THROUGH: far less static behind hills and buildings (e.g. low in town) and much deeper underground, plus a little extra range."],
 	"emergency_battery": ["Emergency Battery", "A spare pack: swap it in from the pause menu for a full charge, anywhere."],

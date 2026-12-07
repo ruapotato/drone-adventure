@@ -7,6 +7,8 @@ extends Node
 ## pull; a gun round costs fire_cost * gun_round_cost_scale).
 
 const HitMarker = preload("res://features/combat/hit_marker.gd")
+const LaserBeam = preload("res://features/combat/laser_beam.gd")
+const Bullet = preload("res://bullet.gd")
 const SND_SHOT = [preload("res://import/Audio/laserSmall_000.ogg"), preload("res://import/Audio/laserSmall_002.ogg"), preload("res://import/Audio/laserSmall_004.ogg")]
 const SND_LAND = preload("res://import/Audio/laserLarge_003.ogg")
 const SND_DRY = preload("res://import/Audio/computerNoise_000.ogg")
@@ -26,6 +28,8 @@ var dry_cooldown := 0.0
 var hit_marker
 var shots_fired := 0
 var hits := 0
+var beam               # features/combat/laser_beam.gd
+var ball_t := 0.0
 
 ## Where the tracer appears to come from, in camera space (just under the lens).
 const MUZZLE := Vector3(0.0, -0.03, -0.06)
@@ -71,6 +75,11 @@ func setup(d):
 	hit_marker = HitMarker.new()
 	add_child(hit_marker)
 
+	beam = LaserBeam.new()
+	beam.name = "laser_beam"
+	add_child(beam)
+	beam.setup(self, drone)
+
 func _collect_exclude(n: Node):
 	for c in n.get_children():
 		if c is CollisionObject3D:
@@ -113,8 +122,9 @@ func _physics_process(delta):
 		flash_mesh.visible = false
 
 	var using = drone.inventory.get("using", "gun") if drone.inventory else "gun"
-	hit_marker.crosshair = (using == "gun" or using == "land_making_gun") and not drone.dead and not drone.is_paused()
+	hit_marker.crosshair = (using == "gun" or using == "land_making_gun" or using == "laser_gun") and not drone.dead and not drone.is_paused()
 	var pressed = tap or Input.is_action_pressed("fire")
+	beam.step(delta, using == "laser_gun" and pressed)
 	var was_tap = tap
 	tap = false
 	if not pressed or drone.dead or drone.is_paused() or cooldown > 0.001:
@@ -184,6 +194,35 @@ func fire_land():
 	shot_player.pitch_scale = 1.0
 	shot_player.play()
 	return b
+
+## Wrecking ball: whatever the ball rolls into gets hit, harder the faster it
+## is going (called by the drone while it is a ball).
+func ball_smash(delta: float) -> void:
+	ball_t -= delta
+	var speed = drone.linear_velocity.length()
+	if ball_t > 0.0 or speed < 2.0:
+		return
+	ball_t = 0.12
+	var sq = PhysicsShapeQueryParameters3D.new()
+	var sphere = SphereShape3D.new()
+	sphere.radius = 0.9
+	sq.shape = sphere
+	sq.collision_mask = Bullet.RAY_MASK
+	sq.collide_with_areas = false
+	sq.exclude = exclude
+	sq.transform = Transform3D(Basis.IDENTITY, drone.global_position + drone.linear_velocity.normalized() * 0.4)
+	for r in drone.get_world_3d().direct_space_state.intersect_shape(sq, 6):
+		var body = r.collider
+		if body == null or not is_instance_valid(body) or not Bullet.is_target(body):
+			continue
+		var p: Vector3 = body.global_position if body is Node3D else drone.global_position
+		if body.has_method("airsoft_hit"):
+			body.airsoft_hit(p, drone.global_position, int(r.get("shape", 0)))
+		elif drone.world.has_method("hurt"):
+			drone.world.hurt(body, clampf(speed * 0.25, 1.0, 8.0))
+		get_tree().call_group("wanted", "on_round_impact", body, p, drone)
+		_on_round_hit(body, p, true, Bullet._is_dead(body))
+
 
 func _spawn(velocity: Vector3, add_mode: bool, basis: Basis):
 	var b = drone.bullet.instantiate()

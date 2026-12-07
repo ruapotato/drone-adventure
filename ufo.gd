@@ -817,7 +817,8 @@ func _state_idle(delta):
 	_orbit(delta)
 	_steer_to(_anchor(), MOVE_SPEED, delta)
 	_set_ring(Color(1, 0.15, 0.05) if phase == 3 else COLOR_IDLE, 2.0)
-	if state_time > ATTACK_GAP[phase]:
+	# features/candy_city: no lock on a cloaked drone (meta "ufo_cloak").
+	if state_time > ATTACK_GAP[phase] and not bool(drone.get_meta("ufo_cloak", false)):
 		_start_attack()
 
 func _start_attack():

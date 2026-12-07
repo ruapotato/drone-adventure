@@ -93,11 +93,18 @@ func _physics_process(delta):
 			var target = drone.global_position + ring + Vector3(0, 2.0, 0)
 			var wanted = (target - body.global_position).limit_length(STALK_SPEED)
 			steer(wanted, delta, 2.0)
+			if cloaked():
+				# features/candy_city cloak: it cannot find the drone. Drift off.
+				steer(Vector3(cos(orbit_angle), 0.15, sin(orbit_angle)) * STALK_SPEED * 0.5, delta, 1.0)
+				return
 			if mode_time > 1.5 and dist < STALK_RANGE * 1.6 and attacker == null \
 					and Time.get_ticks_msec() / 1000.0 > next_attack_at:
 				attacker = self
 				set_mode("windup")
 		"windup":
+			if cloaked():
+				set_mode("recover")   # lost the lock
+				return
 			# Stop, glow and whine: this is your warning.
 			steer(Vector3.ZERO, delta, 6.0)
 			warn_light.light_energy = 2.0 + 6.0 * abs(sin(mode_time * 18.0))
@@ -122,6 +129,10 @@ func _physics_process(delta):
 			steer(away, delta, 2.0)
 			if mode_time > RECOVER_TIME:
 				set_mode("stalk")
+
+## features/candy_city: true while the drone's Sugar-Coat Cloak is on.
+func cloaked() -> bool:
+	return drone != null and bool(drone.get_meta("ufo_cloak", false))
 
 func hit_drone():
 	# Knock it away and a little upward - never down into the ground.

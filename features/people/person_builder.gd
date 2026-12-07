@@ -35,7 +35,9 @@ const BONE_PARENTS := [-1, ROOT, HIPS, SPINE, HEAD,
 	SPINE, UA_L, SPINE, UA_R,
 	HIPS, TH_L, SH_L, HIPS, TH_R, SH_R]
 
-const PRESETS := ["townsfolk", "farmer", "courier", "doctor", "coach", "deputy"]
+const PRESETS := ["townsfolk", "farmer", "courier", "doctor", "coach", "deputy", "alien"]
+## features/candy_city: the Sky City researchers.
+const ALIEN_SKIN := [Color(0.55, 0.85, 0.62), Color(0.62, 0.72, 0.95), Color(0.80, 0.66, 0.95), Color(0.95, 0.72, 0.55), Color(0.50, 0.86, 0.86)]
 const DEPUTY_TAN := Color(0.80, 0.70, 0.50)
 const DEPUTY_GREEN := Color(0.27, 0.33, 0.22)
 const BADGE_GOLD := Color(0.95, 0.78, 0.25)
@@ -175,6 +177,23 @@ static func describe(preset: String, seed_value: int) -> Dictionary:
 			look["hair"] = "short"
 			look["glasses"] = true
 			look["props"] = ["bag", "stethoscope"]
+		"alien":
+			# Short, big-headed researchers in lab coats, always with
+			# glasses, never with hair; two antennae (see build()).
+			look["alien"] = true
+			look["h"] = r.randf_range(0.62, 0.74)
+			look["w"] = r.randf_range(1.0, 1.15)
+			look["head"] = r.randf_range(1.55, 1.75)
+			look["skin"] = ALIEN_SKIN[r.randi() % ALIEN_SKIN.size()]
+			look["top"] = "coat"
+			look["shirt_col"] = [Color(1.0, 0.6, 0.75), Color(0.6, 0.9, 0.8), Color(1.0, 0.9, 0.5)][r.randi() % 3]
+			look["bottom"] = "pants"
+			look["pants_col"] = PANTS[r.randi() % 2]
+			look["shoe_col"] = SHOES[2]
+			look["hat"] = ""
+			look["hair"] = "bald"
+			look["beard"] = false
+			look["glasses"] = true
 		"coach":
 			look["top"] = "jacket"
 			look["shirt_col"] = Color(0.80, 0.16, 0.14)
@@ -330,7 +349,12 @@ func build(look: Dictionary) -> Dictionary:
 	if look["beard"]:
 		_head(_sph(0.136, 10, 3, true), _hat(0, 0.125, 0.018, Vector3(180, 0, 0), Vector3(0.98, 0.62, 1.0)), hair_c, true)
 		_head(_box(Vector3(0.085, 0.024, 0.03)), _hat(0, 0.112, 0.13), hair_c)
-	_hair(look, c, hair_c)
+	if look.get("alien", false):
+		for s in [1, -1]:
+			_head(_cyl(0.006, 0.009, 0.13, 5), _hat(0.06 * s, 0.335, 0.0, Vector3(0, 0, -14 * s)), skin_c.darkened(0.25))
+			_head(_sph(0.024, 6, 3), _hat(0.077 * s, 0.40, 0.0), Color(1.0, 0.45, 0.7))
+	else:
+		_hair(look, c, hair_c)
 	_hat_parts(look, c)
 
 	# Props ----------------------------------------------------------------------

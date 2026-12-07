@@ -38,8 +38,8 @@ extends RefCounted
 ## Unlocks are tiered by "garage value": the crystals' worth of everything
 ## you own from the shop (upgrades, unlocks and parts). See TIER_GARAGE.
 
-const SLOTS := ["props", "motors", "battery", "frame", "shield"]
-const SLOT_NAMES := {"props": "Props", "motors": "Motors", "battery": "Battery", "frame": "Frame", "shield": "Shield generator"}
+const SLOTS := ["props", "motors", "battery", "frame", "shield", "cloak"]
+const SLOT_NAMES := {"props": "Props", "motors": "Motors", "battery": "Battery", "frame": "Frame", "shield": "Shield generator", "cloak": "Cloak"}
 
 ## Garage value needed to buy parts of each tier (index = tier).
 const TIER_GARAGE := [0, 0, 500, 1800, 4500]
@@ -55,7 +55,7 @@ const TILT_MARGIN := 3.0
 ## Prop wear never drops below this (frame x shield stacked).
 const MIN_DAMAGE := 0.2
 
-const STOCK := {"props": "props_stock", "motors": "motors_stock", "battery": "bat_stock", "frame": "frame_stock", "shield": "shield_none"}
+const STOCK := {"props": "props_stock", "motors": "motors_stock", "battery": "bat_stock", "frame": "frame_stock", "shield": "shield_none", "cloak": "cloak_none"}
 
 const PARTS := {
 	# --- Props ------------------------------------------------------------------
@@ -141,6 +141,15 @@ const PARTS := {
 	"shield_s4": {"slot": "shield", "name": "Aegis field S4", "tier": 4, "price": 2400,
 		"mass": 0.18, "crash": 0.30, "damage": 0.30,
 		"blurb": "Military-grade field: crashes barely scratch it. Needs strong motors to carry."},
+	# --- Cloak (features/candy_city) ------------------------------------------------
+	# "cloak": true = UFOs and the Mothership cannot target the drone while
+	# it is fitted (loadout.gd sets drone meta "ufo_cloak"). "only": the shop
+	# tag that sells it (catalog.shop_tags); owned parts show everywhere.
+	"cloak_none": {"slot": "cloak", "name": "Cloak off", "tier": 0, "price": 0,
+		"blurb": "No cloak fitted. UFOs can see you."},
+	"cloak_sugar": {"slot": "cloak", "name": "Sugar-Coat Cloak", "tier": 2, "price": 3200,
+		"mass": 0.02, "draw": 1.08, "cloak": true, "only": "candy",
+		"blurb": "A humming shell of spun sugar that scatters alien sensors: mini UFOs and the Mothership cannot lock on to you. Sips extra battery while it is on. Firing a weapon gives you away for a few seconds."},
 }
 
 ## Display order inside each slot.
@@ -150,6 +159,7 @@ const ORDER := [
 	"bat_stock", "bat_micro", "bat_450", "bat_hv", "bat_550", "bat_race", "bat_750",
 	"frame_stock", "frame_light", "frame_tank", "frame_aero", "frame_dart",
 	"shield_none", "shield_s1", "shield_s2", "shield_s3", "shield_s4",
+	"cloak_none", "cloak_sugar",
 ]
 
 
@@ -240,6 +250,8 @@ static func tradeoff_text(id: String) -> String:
 		bits.append(pct.call(p.drag) + " drag")
 	if p.has("damage"):
 		bits.append(pct.call(p.damage) + " crash damage")
+	if p.get("cloak", false):
+		bits.append("hidden from UFOs")
 	if bits.is_empty():
 		return "Stock part: the baseline the others are measured against"
 	return ", ".join(bits)

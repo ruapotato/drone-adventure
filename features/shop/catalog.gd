@@ -42,6 +42,9 @@ var drone: Node
 var world: Node
 var tree: SceneTree
 var items := []  # [{key, base}]
+## Tags of the shop front showing this catalogue: parts with "only" set are
+## sold only where that tag is listed (the Sky City candy shop: "candy").
+var shop_tags := []
 
 
 func _init(p_drone: Node, item_names: Array) -> void:

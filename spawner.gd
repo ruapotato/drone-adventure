@@ -38,9 +38,11 @@ func too_many_minis():
 	return get_tree().get_nodes_in_group("mini_ufos").size() >= mini_ufo_cap()
 
 func spawn_something():
+	# features/candy_city: UFOs do not come looking for a cloaked drone.
+	var cloaked = bool(drone.get_meta("ufo_cloak", false))
 	# On ground
 	if global_position.y > -99:
-		if drone.inventory["crystals"] > 10 and night_spawn and not too_many_minis():
+		if drone.inventory["crystals"] > 10 and night_spawn and not too_many_minis() and not cloaked:
 			spawn_counter = spawn_every
 			# features/hive: every destroyed hive node makes the nights calmer.
 			var hive = get_tree().get_first_node_in_group("hive")
@@ -59,7 +61,7 @@ func spawn_something():
 		# followed by another mothership 40 s later.
 		# Night only + cooldown (see world.mothership_allowed()).
 		var boss_ready = world.has_method("mothership_allowed") and world.mothership_allowed()
-		if len(world.ufos.get_children()) == 0 and boss_ready and not drone.dead:
+		if len(world.ufos.get_children()) == 0 and boss_ready and not drone.dead and not cloaked:
 			print("INIT UFO")
 			var new_ufo = ufo.instantiate()
 			world.ufos.add_child(new_ufo)
@@ -74,7 +76,7 @@ func spawn_something():
 	if global_position.y < -99:
 		# Faster the deeper you go, but never more often than every 3 s.
 		spawn_counter = max(spawn_every / max(abs(drone.global_position.y) / 300.0, 1.0), 3.0)
-		if too_many_minis():
+		if too_many_minis() or cloaked:
 			return
 		# features/hive: minis come out of the hive's nodes. None spawn in a
 		# region whose node is destroyed (or in the Heart's chamber, which

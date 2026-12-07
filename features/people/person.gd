@@ -53,7 +53,7 @@ const Sfx = preload("res://features/wanted/sfx.gd")
 const HIT_MEMORY := 10.0     # a second hit within this many seconds makes them run
 const FLEE_SPEED := 3.3
 
-@export_enum("townsfolk", "farmer", "courier", "doctor", "coach", "deputy") var preset: String = "townsfolk"
+@export_enum("townsfolk", "farmer", "courier", "doctor", "coach", "deputy", "alien") var preset: String = "townsfolk"
 ## Outfit / proportion variation. -1 = random each time.
 @warning_ignore("shadowed_global_identifier")
 @export var seed: int = -1

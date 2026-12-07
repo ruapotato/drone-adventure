@@ -364,6 +364,9 @@ func _collect_rows() -> void:
 				for id in Parts.parts_in_slot(slot):
 					if Parts.is_stock(id):
 						continue
+					var only = str(Parts.get_part(id).get("only", ""))
+					if only != "" and not (only in catalog.shop_tags) and not loadout.owns(id):
+						continue
 					rows.append({"kind": "part", "id": id, "slot": slot})
 		2:
 			for slot in Parts.SLOTS:

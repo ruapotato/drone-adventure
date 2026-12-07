@@ -263,6 +263,9 @@ func apply() -> void:
 	_apply_damage(Parts.combine(get_loadout()).damage)
 	if drone is Node3D:
 		Look.attach(drone).refresh(get_loadout())  # parts show on the model
+		# features/candy_city: the anti-UFO cloak (mini_ufo.gd, ufo.gd and
+		# spawner.gd read drone meta "ufo_cloak").
+		load("res://features/candy_city/cloak_fx.gd").sync(drone, bool(Parts.get_part(str(get_loadout().get("cloak", ""))).get("cloak", false)))
 	loadout_changed.emit()
 
 

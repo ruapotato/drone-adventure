@@ -292,3 +292,22 @@ So the regions add no farm. A decent pilot clears both in about 3-4 hours
 and banks about 3,800 net crystals (about 9-10 more power-cell levels, or
 the tier 3 parts and the laser). That is generous on purpose: exploring them
 should feel rewarding.
+
+## Sky City (the Candy City, features/candy_city)
+
+Added December 2026. Everything up there pays once per save; nothing is
+farmable. State lives in `inventory["candy_city"]`.
+
+| Source | Pays | Rule |
+|---|---|---|
+| Research jobs (5) | 120 / 100 / 150 / 80 / 130 = 580 | once each (`jobs`) |
+| Rival races (4) | 60 / 120 / 200 / 350 = 730 | first win in full; later wins pay 3 per second beaten off your own best, capped at a third of the reward; a win that is no new best, or a loss, pays nothing (`races`) |
+| Easter eggs (18) | 10-40 each, the jawbreaker 250: about 700 | once each (`eggs`, `jaw`) |
+| Prize candy | about 60 props drop one 4-12 crystal (a few 25) | each prop id pays once (`prizes`); props come back after 4 minutes but stay empty |
+
+| Sink | Price |
+|---|---|
+| Sugar-Coat Cloak (part, slot "cloak", candy shop only) | 3,200 (tier 2), +8 % motor draw and +2 % weight while fitted (about 20 s less hover on the stock pack) |
+
+About 2,400 crystals of one-time income against a 3,200 sink, at the point
+where the Sky City relay (700) and tier 3 parts are also waiting.

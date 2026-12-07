@@ -373,8 +373,8 @@ func _shop(isl: Dictionary, p: Vector3, yaw: float, size: Vector3, sign_text := 
 
 
 func _person(isl: Dictionary, p: Vector3, seed_v: int, yaw: float) -> Node3D:
-	var per = Person.instantiate()
-	per.preset = "alien"
+	var per = Node3D.new()
+	per.set_script(preload("res://features/candy_city/gumdrop.gd"))
 	per.seed = seed_v
 	per.position = p
 	per.rotation.y = yaw
@@ -802,7 +802,7 @@ func _small_islands() -> void:
 		k.sph(Vector3(q[0], q[1], q[2]), Vector3(q[3] * 2.0, q[3] * 0.9, q[3] * 2.0), PINK.lightened(0.35))
 	k.col_cyl(Vector3(0, -1.5, 0), 4.6, 1.5)
 	var sleeper = _person(isl, Vector3(-1.0, 0.25, 0.4), 11, 0.0)
-	sleeper.rotation = Vector3(-PI * 0.5, 0.6, 0)
+	sleeper.rotation = Vector3(-PI * 0.5, 0.6, 0)  # a gumdrop tipped onto its back
 	sleeper.auto_greet = false
 	sleeper.look_at_camera = false
 	sleeper.set_animating.call_deferred(false)

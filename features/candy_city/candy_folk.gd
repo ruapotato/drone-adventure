@@ -16,6 +16,7 @@ extends Node3D
 const D = preload("res://features/candy_city/candy_data.gd")
 const Kit = preload("res://features/candy_city/candy_kit.gd")
 const PersonScene = preload("res://features/people/person.tscn")
+const Gumdrop = preload("res://features/candy_city/gumdrop.gd")
 const Trail = preload("res://features/hoops/trail.gd")
 const HoopHud = preload("res://features/hoops/hoop_hud.gd")
 
@@ -52,8 +53,8 @@ func _make(d: Dictionary) -> Dictionary:
 	var f: Vector3 = d.face - d.pos
 	node.rotation.y = atan2(f.x, f.z)
 	add_child(node)
-	var person = PersonScene.instantiate()
-	person.preset = "alien"
+	var person = Node3D.new()
+	person.set_script(Gumdrop)
 	person.seed = int(d.seed)
 	person.look_range = 16.0
 	person.greet_range = 8.0
@@ -73,7 +74,7 @@ func _make(d: Dictionary) -> Dictionary:
 	name_label.font_size = 40
 	name_label.outline_size = 8
 	name_label.text = "%s\n%s" % [d.name, d.sub]
-	name_label.position.y = 2.0
+	name_label.position.y = 1.75
 	name_label.visibility_range_end = 14.0
 	node.add_child(name_label)
 	var mark = Label3D.new()
@@ -82,7 +83,7 @@ func _make(d: Dictionary) -> Dictionary:
 	mark.font_size = 80
 	mark.outline_size = 12
 	mark.modulate = Color(0.35, 0.9, 1.0)
-	mark.position.y = 2.75
+	mark.position.y = 2.4
 	mark.visibility_range_end = 70.0
 	mark.visible = false
 	node.add_child(mark)
@@ -140,7 +141,7 @@ func say(n: Dictionary, text: String, seconds := 0.0, priority := 2) -> void:
 	var sz = font.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, BUBBLE_W, bl.font_size)
 	var h = (sz.y + 34.0) * BUBBLE_PX
 	(n.bubble_bg.mesh as QuadMesh).size = Vector2((minf(sz.x, BUBBLE_W) + 50.0) * BUBBLE_PX, h)
-	n.bubble.position.y = 2.1 + h * 0.5
+	n.bubble.position.y = 1.9 + h * 0.5
 	n.bubble.visible = true
 	n.name_label.visible = false
 	n.left = seconds

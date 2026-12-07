@@ -143,6 +143,7 @@ static func prize_value(id: int) -> int:
 
 ## candy_breakables.gd: a prop broke.
 func on_candy_break(_set, _i: int, it: Dictionary, wpos: Vector3, _bump: bool) -> void:
+	get_tree().call_group("achievements", "add_stat", "CANDY_BROKEN", 1)
 	if int(it.prize) >= 0:
 		var key = str(int(it.prize))
 		var s = st()

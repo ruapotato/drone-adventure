@@ -52,6 +52,12 @@ body if it needs one.
 - `set_animating(on)`: hard on/off switch, for example from your own distance
   check.
 - `is_walking()` and `is_animating()`.
+- `set_pose(name)`: a held pose on top of everything else: `"sit"`,
+  `"sweep"`, `"push"` (a mower), `"carry"` (right forearm up: an umbrella, a
+  leash), `"salute"`, `"sleepwalk"`; `""` lets go. `duck(seconds)` crouches
+  with the arms over the head.
+- `driven = true`: an outside mover (features/townlife) steers the node, so
+  the Person never turns itself.
 
 If something else moves the node, such as an NPC `RigidBody3D` or a path
 follower, the Person reads its speed and walks, or runs above about 2 m/s,

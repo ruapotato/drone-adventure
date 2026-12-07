@@ -1135,6 +1135,10 @@ func _finish_build() -> void:
 	trial = TrialScript.new()
 	trial.setup(self, "town", r.trial)
 	add_child(trial)
+	# Ambient townsfolk with daily routines (features/townlife).
+	var life = load("res://features/townlife/townlife.gd").new()
+	life.name = "townlife"
+	add_child(life)
 	state = "attach"
 	print("[town] built %d blocks, %d gaps, %d crystals, %d secrets in %.0f ms (worker)" % [r.blocks.size(), gaps.size(),
 		crystals.size(), secrets.size(), float(r.stats.get("total_ms", 0.0))])

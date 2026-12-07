@@ -29,6 +29,13 @@ extends Node3D
 ##                         they stood and resume any walk they were on
 ##   point_at(node)        point at a node (null stops); shake_fist()
 ##   startle(from)         buzzed by the drone: a jump and an "eep!"
+##   set_pose(name)        a held pose on top of everything else: "" (none),
+##                         "sit", "sweep", "push" (a mower, a pram), "carry"
+##                         (right forearm up: an umbrella, a leash), "salute",
+##                         "sleepwalk"
+##   duck(seconds)         crouch with the arms over the head
+##   driven = true         an outside mover (features/townlife) owns the
+##                         heading: the Person never turns itself
 ## A small hitbox on the airsoft layer (features/wanted/airsoft_body.gd) makes
 ## the person a gun target; it never blocks the drone or ground rays.
 ## Quest / job-giver characters (a parent script under features/quests or
@@ -76,6 +83,8 @@ const FLEE_SPEED := 3.3
 @export var stay_put := false
 ## Set automatically for quest / job-giver characters (see the header).
 var quest_role := false
+## Set by an outside mover that steers the node itself (features/townlife).
+var driven := false
 var hitbox: StaticBody3D = null
 
 var skeleton: Skeleton3D
@@ -145,6 +154,11 @@ var _w_fist := 0.0
 var _w_point := 0.0
 var _point_target: Node3D = null
 var _voice_pitch := 1.0
+var _pose := ""             # set_pose(): the held pose and its blend weight
+var _pose_cur := ""
+var _w_pose := 0.0
+var _duck_t := 0.0
+var _w_duck := 0.0
 var _flee := 0              # 0 none, 1 running away, 2 walking back
 var _flee_t := 0.0
 var _flee_home := Vector3.ZERO
@@ -316,6 +330,15 @@ func point_at(node: Node3D) -> void:
 
 func shake_fist() -> void:
 	_fist_t = 1.6
+
+
+## A held pose (see the header); "" lets go of it.
+func set_pose(pose_name: String) -> void:
+	_pose = pose_name
+
+
+func duck(seconds := 1.0) -> void:
+	_duck_t = seconds
 
 
 # The longest clear run (chest-height ray, dry ground) away from `from`.
@@ -523,7 +546,7 @@ func _animate(dt: float):
 				_turning = false
 	else:
 		_turning = false
-		if _moving and _walk_target == null:
+		if _moving and _walk_target == null and not driven:
 			# Moved by someone else (an NPC body): face where it faces.
 			rotation.y = lerp_angle(rotation.y, _base_yaw, 1.0 - exp(-dt * 5.0))
 	var glance = 0.18 * sin(_t * 0.31 + _ph) + 0.08 * sin(_t * 0.83 + _ph * 2.0)
@@ -591,6 +614,21 @@ func _animate(dt: float):
 	var head_pitch = _head_pitch - lean * 0.7 + 0.07 * _w_talk * sin(_t * 5.3) - 0.25 * _w_cheer + 0.02 * br
 	var head_roll = -(spine_roll + hips_roll) * 0.7 + 0.14 * _w_wave * sin(_t * 1.7 + 0.5) + 0.06 * _w_talk * sin(_t * 1.3)
 
+	# Held poses (set_pose) and ducking.
+	if _pose != "" and _pose != _pose_cur and _w_pose < 0.05:
+		_pose_cur = _pose
+	_w_pose = lerpf(_w_pose, 1.0 if _pose != "" and _pose == _pose_cur else 0.0, 1.0 - exp(-dt * 5.0))
+	_duck_t = maxf(0.0, _duck_t - dt)
+	_w_duck = lerpf(_w_duck, 1.0 if _duck_t > 0.0 else 0.0, 1.0 - exp(-dt * (14.0 if _duck_t > 0.0 else 5.0)))
+	var sit = _w_pose if _pose_cur == "sit" else 0.0
+	crouch += 0.3 * h * _w_duck + float(rig["thigh"]) * 0.92 * sit
+	spine_pitch += 0.45 * _w_duck - 0.06 * sit
+	head_pitch += 0.3 * _w_duck
+	if _pose_cur == "sweep":
+		spine_yaw += 0.22 * _w_pose * sin(_t * 2.6)
+		spine_pitch += 0.16 * _w_pose
+	elif _pose_cur == "push":
+		spine_pitch += 0.1 * _w_pose
 	spine_pitch -= 0.28 * _w_flinch
 	head_pitch -= 0.3 * _w_flinch
 	spine_roll += 0.12 * _w_flinch * sin(_ph * 3.0)
@@ -669,6 +707,10 @@ func _animate(dt: float):
 	var bs = smoothstep(0.0, 1.0, _blend)
 	for i in 2:
 		var tpos: Vector3 = _blend_from[i].lerp(targets[i], bs) if _blend < 1.0 else targets[i]
+		if sit > 0.001:
+			# Seated: the feet rest a thigh's length in front of the seat.
+			tpos = tpos.lerp(Vector3((1 if i == 0 else -1) * rig["foot_x"], ankle, float(rig["thigh"]) * 0.95), sit)
+			yaws[i] *= 1.0 - sit
 		_foot_out[i] = tpos
 		_yaw_out[i] = yaws[i]
 		targets[i] = tpos + Vector3(0, air, 0)
@@ -741,6 +783,21 @@ func _animate(dt: float):
 		else:
 			pose = pose.lerp(Vector4(clampf(1.5 - _head_pitch, 0.6, 2.7), 0.12, 0.08, 0.0), _w_point)
 			pose = pose.lerp(Vector4(2.45, 0.3, 1.45 + 0.4 * sin(_t * 17.0), 0.0), _w_fist)
+		if _w_pose > 0.001:
+			var hp = pose
+			match _pose_cur:
+				"sit": hp = Vector4(0.3, 0.06, 0.9, -0.1)
+				"sweep": hp = Vector4(0.75 + 0.2 * sin(_t * 2.6 + s), 0.05, 0.7, -0.3)
+				"push": hp = Vector4(0.95, 0.04, 0.45, 0.0)
+				"sleepwalk": hp = Vector4(1.5 + 0.04 * sin(_t * 1.3 + s), 0.03, 0.05, 0.0)
+				"carry":
+					if s == -1:
+						hp = Vector4(0.35, 0.05, 1.55, 0.0)
+				"salute":
+					if s == -1:
+						hp = Vector4(0.35, 1.4, 0.1, 2.8)
+			pose = pose.lerp(hp, _w_pose)
+		pose = pose.lerp(Vector4(1.6, 0.5, 2.3, -0.5), _w_duck)
 		pose = pose.lerp(Vector4(1.0, 0.35, 2.0, -0.2), _w_flinch)
 		var q_ua = Quaternion(Vector3.BACK, s * pose.y) * Quaternion(Vector3.RIGHT, -pose.x)
 		var q_fa = Quaternion(Vector3.BACK, s * pose.w) * Quaternion(Vector3.RIGHT, -pose.z)

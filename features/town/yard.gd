@@ -476,8 +476,8 @@ static func _doghouse(x, ctx: Dictionary, cr, h: Dictionary) -> void:
 	x.wall_z(-0.58, -0.45, 0.45, 0.08, 0.8, 0.05, [], RED)
 	x.wall_z(0.58, -0.45, 0.45, 0.08, 0.8, 0.05, [], RED)
 	x.gable_x(-0.6, 0.6, 0.0, 0.5, 0.8, 1.15, 0.1, 0.12, 0.05, Color("#3d3f42"), true)
-	x.gable_end_x(-0.58, 0.0, 0.5, 0.8, 1.15, 0.05, RED, false)
-	x.gable_end_x(0.58, 0.0, 0.5, 0.8, 1.15, 0.05, RED, false)
+	x.gable_end_x(-0.58, 0.0, 0.5, 0.8, 1.15, 0.05, RED, true)
+	x.gable_end_x(0.58, 0.0, 0.5, 0.8, 1.15, 0.05, RED, true)
 	var l = x.label("BISCUIT" if str(h.enter) == "doggy" else "REX", Vector3(0, 0.66, 0.51), 0.0, 0.0022, Color(1, 1, 0.9))
 	l.outline_size = 0
 	l.visibility_range_end = 10.0
@@ -495,8 +495,8 @@ static func _shed(x) -> void:
 	x.wall_z(-1.46, -1.2, 1.2, 0.08, 2.1, 0.08, [], c)
 	x.wall_z(1.46, -1.2, 1.2, 0.08, 2.1, 0.08, [], c)
 	x.gable_x(-1.5, 1.5, 0.0, 1.25, 2.1, 2.75, 0.15, 0.2, 0.08, Color("#4a5a46"), true)
-	x.gable_end_x(-1.46, 0.0, 1.25, 2.1, 2.75, 0.08, c, false)
-	x.gable_end_x(1.46, 0.0, 1.25, 2.1, 2.75, 0.08, c, false)
+	x.gable_end_x(-1.46, 0.0, 1.25, 2.1, 2.75, 0.08, c, true)
+	x.gable_end_x(1.46, 0.0, 1.25, 2.1, 2.75, 0.08, c, true)
 	x.box(Vector3(1.05, 1.8, 0.05), Vector3(-0.55 - 0.45, 1.0, 1.25 + 0.5), Color("#6b4a2e"), Vector3(0, -80, 0), true)
 	x.cube(-0.4, 0.4, 0.08, 0.5, -0.9, -0.3, RED, false)
 

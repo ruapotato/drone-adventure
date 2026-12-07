@@ -29,6 +29,7 @@ const QuestData = preload("res://features/quests/quest_data.gd")
 const CourseData = preload("res://features/missions/course_data.gd")
 const RegionData = preload("res://features/regions/region_data.gd")
 const CandyData = preload("res://features/candy_city/candy_data.gd")
+const TownFinds = preload("res://features/town/town_finds.gd")
 const AchData = preload("res://features/achievements/achievements_data.gd")
 const StoryData = preload("res://features/story/story_data.gd")
 const HoopRules = preload("res://features/hoops/hoop_rules.gd")
@@ -51,7 +52,7 @@ const KIND_NAMES := {
 	"relay": "Relays", "objective": "Objectives", "race": "Race medals", "quest": "Side stories",
 	"poi": "Points of interest", "trial": "Time trials", "landmark": "Landmarks", "cache": "Caches",
 	"part": "Lost drone parts", "secret": "Secrets", "gap": "Gaps", "hoops": "Hoop trails",
-	"relic": "Relics", "nest": "Alien nests", "find": "Curiosities", "rescue": "Rescues",
+	"relic": "Relics", "nest": "Alien nests", "find": "Curiosities", "oddity": "One-of-a-kind rooms", "rescue": "Rescues",
 	"node": "Hive nodes", "run": "Tunnel runs", "boss": "The Queen", "egg": "Easter eggs",
 	"job": "Glonk jobs", "rival": "Rivals", "species": "Field guide", "wild": "Wildlife moments",
 	"townlife": "Townsfolk met", "achievement": "Achievements", "post": "Post-game",
@@ -206,6 +207,11 @@ static func items(inv: Dictionary, totals: Dictionary = {}) -> Array:
 	for i in sec_total:
 		out.append(_item("town", "secret", "town_secret_%d" % i, i < sec_done))
 	out.append(_item("town", "trial", "sutherlin_loop", _dict(town.get("trial")).has("time")))
+	# One-of-a-kind things inside Sutherlin's houses and shops (the 468 small
+	# stashes are loot, not completion).
+	var one_done = _arr(_dict(inv.get("town_finds")).get("one"))
+	for o in TownFinds.ONEOFFS:
+		out.append(_item("town", "oddity", "town_one_" + str(o.id), str(o.id) in one_done))
 	# --- Regions.
 	var reg = _dict(inv.get("regions"))
 	var rl = _arr(reg.get("landmarks"))

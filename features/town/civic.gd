@@ -96,10 +96,10 @@ static func school(x, found: float) -> Dictionary:
 	x.cube(-w * 0.5 - 0.1, w * 0.5 + 0.1, -found, 0.1, -d * 0.5 - 0.1, d * 0.5 + 0.1, CONCRETE, true)
 	x.cube(-w * 0.5, w * 0.5, 0.1, h, -d * 0.5, d * 0.5, BRICK, true)
 	x.cube(-w * 0.5 - 0.15, w * 0.5 + 0.15, h, h + 0.15, -d * 0.5 - 0.15, d * 0.5 + 0.15, CONCRETE, true)
-	x.cube(-w * 0.5 - 0.15, w * 0.5 + 0.15, h + 0.15, h + 0.75, d * 0.5 - 0.1, d * 0.5 + 0.15, BRICK_D, false)
-	x.cube(-w * 0.5 - 0.15, w * 0.5 + 0.15, h + 0.15, h + 0.75, -d * 0.5 - 0.15, -d * 0.5 + 0.1, BRICK_D, false)
-	x.cube(-w * 0.5 - 0.15, -w * 0.5 + 0.1, h + 0.15, h + 0.75, -d * 0.5, d * 0.5, BRICK_D, false)
-	x.cube(w * 0.5 - 0.1, w * 0.5 + 0.15, h + 0.15, h + 0.75, -d * 0.5, d * 0.5, BRICK_D, false)
+	x.cube(-w * 0.5 - 0.15, w * 0.5 + 0.15, h + 0.15, h + 0.75, d * 0.5 - 0.1, d * 0.5 + 0.15, BRICK_D, true)
+	x.cube(-w * 0.5 - 0.15, w * 0.5 + 0.15, h + 0.15, h + 0.75, -d * 0.5 - 0.15, -d * 0.5 + 0.1, BRICK_D, true)
+	x.cube(-w * 0.5 - 0.15, -w * 0.5 + 0.1, h + 0.15, h + 0.75, -d * 0.5, d * 0.5, BRICK_D, true)
+	x.cube(w * 0.5 - 0.1, w * 0.5 + 0.15, h + 0.15, h + 0.75, -d * 0.5, d * 0.5, BRICK_D, true)
 	# Rooftop units.
 	for ux in [-10.0, 6.0]:
 		x.cube(ux - 1.0, ux + 1.0, h + 0.15, h + 1.25, -1.0, 1.0, STEEL, true)
@@ -619,10 +619,10 @@ static func fire_station(x, found: float) -> Dictionary:
 	var hx = -w * 0.5 + 1.6
 	var hz = -d * 0.5 + 1.6
 	x.slab(eave, eave + 0.3, -w * 0.5 - 0.2, w * 0.5 + 0.2, -d * 0.5 - 0.2, d * 0.5 + 0.2, [[hx - 1.3, hx + 1.3, hz - 1.3, hz + 1.3]], CONCRETE, true)
-	x.cube(-w * 0.5 - 0.2, w * 0.5 + 0.2, eave + 0.3, eave + 0.9, d * 0.5, d * 0.5 + 0.2, BRICK_D, false)
+	x.cube(-w * 0.5 - 0.2, w * 0.5 + 0.2, eave + 0.3, eave + 0.9, d * 0.5, d * 0.5 + 0.2, BRICK_D, true)
 	x.cube(4.2, 5.4, 1.2, 2.6, d * 0.5 - 0.05, d * 0.5, GLASS, true)
 	# Bay door rolled up, lit bay, the engine.
-	x.cube(-3.2, 3.2, 4.0, 4.6, d * 0.5 - 0.6, d * 0.5 - 0.1, TRIM, false)
+	x.cube(-3.2, 3.2, 4.0, 4.6, d * 0.5 - 0.6, d * 0.5 - 0.1, TRIM, true)
 	x.glow(-0.4, 0.4, eave - 0.1, eave - 0.05, -1.0, 1.0, LAMP, "lamp")
 	var t = Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(-0.2, 0.08, -0.6))
 	var e = x.at(t)

@@ -323,3 +323,13 @@ where the Sky City relay (700) and tier 3 parts are also waiting.
 | Meteor shower leftovers | events/ev_meteors.gd | at most 6 ordinary crystals of 2-5 | per shower |
 
 Ghosts (features/replay/ghosts.gd) pay nothing.
+
+## Sutherlin finds (features/town/town_finds.gd)
+
+Added December 2026. All one-time, saved in `inventory["town_finds"]`.
+
+| Source | Crystals | Notes |
+|---|---|---|
+| House stashes (379) | 4-20 each, 3,792 in total | 36% of houses; jar, tin, wall safe or attic box |
+| Shop stashes (89) | 4-20 each, 906 in total | 62% of shop rooms; till, top shelf or safe |
+| One-of-a-kind rooms (51) | 30 each, 1,530 in total | count toward Sutherlin's completion |

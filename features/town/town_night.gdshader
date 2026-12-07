@@ -9,6 +9,7 @@ uniform float night = 0.0;
 uniform bool is_lamp = false;
 uniform float lit_fraction = 0.6;
 uniform float energy = 2.2;
+// (No blending: curtains are cut out with discard, so the material stays opaque.)
 
 varying vec3 v_world;
 
@@ -29,6 +30,13 @@ void fragment() {
 		EMISSION = COLOR.rgb * night * energy;
 	} else {
 		float on = step(hash12(floor(v_world.xz / 1.7) + floor(v_world.y / 2.6) * 7.0), lit_fraction);
+		// A curtain (vertex alpha 0: house_kit _open_walls) stands behind an
+		// open-able window: it only exists as the glow of a lit room seen
+		// from the street at night. By day, when dark, and from close by
+		// (where the house's real interior is streamed in) it is not there.
+		if (COLOR.a < 0.5 && (night * on < 0.3 || distance(CAMERA_POSITION_WORLD, v_world) < 22.0)) {
+			discard;
+		}
 		ALBEDO = vec3(0.09, 0.11, 0.13) + COLOR.rgb * 0.03;
 		ROUGHNESS = 0.12;
 		METALLIC = 0.25;

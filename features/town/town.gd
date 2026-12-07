@@ -9,9 +9,14 @@ extends Node3D
 ## porches, fences, trees and cars); empty frontage is filled with lots.
 ## Every house has real door and window openings and can be entered: its
 ## interior and wall collision are built on demand when the drone is near
-## (_update_interiors). Shops and offices are their real OSM outlines with a
+## (_update_interiors), and every house is somebody's: a household
+## archetype, floor plan, palette and clutter from its lot id
+## (home_kit.gd). Shops and offices are their real OSM outlines with a
 ## storefront per business along the street (OSM shop / amenity names on
-## the signs). The old town's special houses keep their lot ids: four of
+## the signs, made-up Sutherlin businesses on the unnamed ones); each
+## storefront with room behind it is a real shop you can fly into, themed
+## by its business (shop_kit.gd). Houses and shops hide one-time stashes
+## and hand-made one-off secrets (town_finds.gd, "Finds" below). The old town's special houses keep their lot ids: four of
 ## them have the hand-made interiors (an open garage, a doggy door, an open
 ## window, a farmhouse's open front door and upstairs window), others have
 ## the backyard toys with gaps and crystals. Sutherlin
@@ -45,9 +50,18 @@ extends Node3D
 ##              (features/hoops/hoop_rules.gd)
 ##   discovery  flying into town discovers the Main Street POI ("Sutherlin")
 ##              through features/poi (no duplicate discovery)
+##   finds      stashes (a jar on a shelf, a tin under the bed, a safe
+##              behind a picture, an attic box, the till) and one-off
+##              secrets inside the streamed houses and shops: once each
 ## Saved in drone.inventory["town"]: {"found": [crystal ids], "secrets":
 ## [house ids], "gaps": {gap id: best km/h}, "trial": {"time", "saved"},
-## "entered": [house ids]}.
+## "entered": [house ids]}; the finds in drone.inventory["town_finds"]
+## (town_finds.gd: two bitsets and the one-off ids).
+##
+## Finds for other features: finds_summary() -> {"ready", "found", "total",
+## "stashes_found", "stashes_total", "oneoffs_found", "oneoffs_total",
+## "oneoffs": [ids found]}; every find also calls group "achievements"
+## on_town_find(kind ("stash" / "oneoff"), id, finds_summary()).
 ##
 ## Status (group "town"): get_status() -> Dictionary
 ##   "ready": bool               built and attached
@@ -79,6 +93,11 @@ const PaintShader = preload("res://features/town/town_paint.gdshader")
 const NightShader = preload("res://features/town/town_night.gdshader")
 const PoolShader = preload("res://features/town/light_pool.gdshader")
 const AnimalKit = preload("res://features/animals/animal_mesh.gd")
+const Home = preload("res://features/town/home_kit.gd")
+const Shop = preload("res://features/town/shop_kit.gd")
+const Finds = preload("res://features/town/town_finds.gd")
+const Breakable = preload("res://features/wanted/breakable.gd")
+const Graphics = preload("res://graphics.gd")
 
 const SAVE_KEY := "town"
 const TICK := 0.25
@@ -99,6 +118,10 @@ const BOX_DETAIL := 260.0         # shop / office boxes: full detail inside this
 const STREET_DISTRICT := 3.0      # street meshes and lights: one set per 3 x 3 tiles
 const INTERIOR_IN := 24.0         # a house's interior (and real wall collision) is built inside this
 const INTERIOR_OUT := 40.0        # ... and dropped again beyond this
+const INTERIOR_LIVE := [4, 5, 6, 6]   # interiors alive at once, by graphics level (the nearest)
+const INTERIOR_DRAW := 70.0       # interior meshes drawn inside this (x graphics detail)
+const BODY_CHUNK := 90            # collision shapes (boxes' worth) per body: one body enters the tree a frame
+const BREAK_CHUNK := 12           # breakables per set (one set enters the tree a frame)
 
 @export var threaded := true
 
@@ -157,6 +180,13 @@ var stat_interiors_built := 0
 var _interiors_live: Array = []
 var _interior_task := -1
 var _interior_job = null
+var finds_totals := {"house": 0, "shop": 0, "one": 0}
+var _work_q: Array = []           # main-thread chores, a few hundred microseconds a frame: [name, Callable]
+var stat_work := {}               # chore name -> [count, total usec, max usec]
+var _one_live: Array = []         # one-off secrets in the live interiors: {"e", "t" (trigger), "def", "found", ...}
+var _safe_live: Array = []        # stashes behind a picture: [interior entry]
+var _greeted := {}                # houses greeted this session
+var stat_finds_usec := 0
 
 
 func _ready() -> void:
@@ -177,10 +207,22 @@ func _ready() -> void:
 	for k in ["picket", "chain", "privacy", "post_white", "post_steel", "post_wood", "mailbox", "streetlight",
 			"streetlight_lens", "hydrant", "tree_shade", "tree_fir", "tree_small"]:
 		Yard.unit_mesh(k)
+	# The breakables' shared meshes and materials too (each costs a
+	# millisecond or three the first time: not while an interior streams in).
+	for k in ["cup", "mug", "plate", "pot", "pot_broken", "vase", "bottle", "lamp", "pane", "broken_pane", "broken_frame", "crack",
+			"picture:0", "picture:1", "picture:2"]:
+		Breakable._mesh(k)
+	for k in ["solid", "glass", "shard"]:
+		Breakable._material(k)
+	for k in ["jar", "tin", "box"]:
+		_stash_mesh(k)
 
 
 func _exit_tree() -> void:
 	_abort = true   # the build worker stops at its next block instead of finishing the town
+	_stash_meshes.clear()
+	_stash_sphere = null
+	_work_q.clear()
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
@@ -194,7 +236,15 @@ func _exit_tree() -> void:
 		_interior_task = -1
 		if _interior_job != null and _interior_job.node != null:
 			_interior_job.node.free()
+			for c in _interior_job.get("parts", []):
+				c.free()
 		_interior_job = null
+	for e in _interiors_live:
+		for c in e.get("parts", []):
+			if is_instance_valid(c):
+				c.free()
+		if e.node != null and is_instance_valid(e.node) and not e.node.is_inside_tree():
+			e.node.free()
 	for bl in blocks:
 		for b in bl.bodies:
 			if is_instance_valid(b) and not b.is_inside_tree():
@@ -262,6 +312,11 @@ func _process(delta: float) -> void:
 				_finish_build()
 		"attach", "ready":
 			_attach_some()
+			_work_some(delta)
+			# An interior finished on the worker: take it now and start the
+			# next (the tick below only comes round every TICK seconds).
+			if _interior_task >= 0 and WorkerThreadPool.is_task_completed(_interior_task) and is_instance_valid(drone):
+				_update_interiors(xform.affine_inverse() * drone.global_position)
 			_tick -= delta
 			if _tick <= 0.0:
 				_tick = TICK
@@ -337,20 +392,52 @@ func _worker(job: Dictionary) -> void:
 	res.stats["ground_ms"] = (t1 - t0) / 1000.0
 	# --- Houses, shops and civic buildings, by tile --------------------------------------
 	var by_block = {}
+	var n_stash = 0
+	var li = 0
 	for lot in L.LOTS:
 		var h = L.house_plan(lot)
 		var fl = _floor_for(h, gy)
 		h["floor"] = fl.floor
 		h["found"] = fl.found
+		h["idx"] = li
+		li += 1
+		if not Finds.house_stash(str(lot.id), str(lot.kit), str(lot.enter)).is_empty():
+			n_stash += 1
 		if not by_block.has(h.block):
 			by_block[h.block] = []
 		by_block[h.block].append([h, _lot_array(lot)])
 	var boxes_by = {}
+	# The rooms behind the storefronts (shop_kit.plan_box), and which of
+	# them holds each shop one-off (the first storefront with that sign
+	# that has a room).
+	var shop_plans = {}
+	var shop_one = {}
+	var n_shop_stash = 0
 	for bx in L.BOXES:
 		var id = L.tile_id(Vector2(float(bx.u), float(bx.v)))
 		if not boxes_by.has(id):
 			boxes_by[id] = []
 		boxes_by[id].append(bx)
+		var plans = Shop.plan_box(bx)
+		shop_plans[bx.id] = plans
+		for u in plans:
+			if float(u.depth) <= 0.0:
+				continue
+			if not Finds.shop_stash(str(u.key)).is_empty():
+				n_shop_stash += 1
+			var od = Finds.oneoff_at("shop:" + str(u.sign))
+			if not od.is_empty() and not shop_one.has(od.id):
+				shop_one[od.id] = true
+				u["oneoff"] = od.id
+	var n_one = shop_one.size()
+	var lot_ids = {}
+	for lot in L.LOTS:
+		lot_ids[str(lot.id)] = str(lot.enter)
+	for od in Finds.ONEOFFS:
+		if lot_ids.get(str(od.at), "x") == "":
+			n_one += 1
+	res["shop_plans"] = shop_plans
+	res["finds"] = {"house": n_stash, "shop": n_shop_stash, "one": n_one}
 	var civic_by = {}
 	for k in L.CIVIC:
 		var c = L.CIVIC[k]
@@ -435,6 +522,16 @@ func _worker(job: Dictionary) -> void:
 	res.stats["total_ms"] = (Time.get_ticks_usec() - t0) / 1000.0
 	res.stats["houses"] = L.LOTS.size()
 	res.stats["boxes"] = L.BOXES.size()
+	var rooms = 0
+	var fronts = 0
+	for k in shop_plans:
+		for u in shop_plans[k]:
+			fronts += 1
+			if float(u.depth) > 0.0:
+				rooms += 1
+	res.stats["storefronts"] = fronts
+	res.stats["shop_rooms"] = rooms
+	res.erase("shop_plans")
 	job.result = res
 
 
@@ -513,7 +610,7 @@ func _finish_group(blk: Dictionary, g: Dictionary) -> void:
 			c.visibility_range_end_margin = 40.0
 	blk.node.add_child(g.root)
 	if g.body.get_child_count() > 0:
-		blk.bodies.append(g.body)
+		_add_body(blk, g.body)
 	else:
 		g.body.free()
 	# Group coordinates -> town frame.
@@ -526,6 +623,34 @@ func _finish_group(blk: Dictionary, g: Dictionary) -> void:
 		blk.crystals.append(c)
 	for p in g.out.people:
 		blk.people.append(p)
+
+
+## A collision body for the block. A body enters the tree in one go
+## (_work_some), so a big one is cut into bodies of BODY_CHUNK shapes
+## (about a third of a millisecond each). The houses' coarse boxes
+## ("hc_<lot>", looked up by name in the first body) stay where they are.
+func _add_body(blk: Dictionary, body: StaticBody3D) -> void:
+	blk.bodies.append(body)
+	var extra: StaticBody3D = null
+	var k = 0
+	var ek = 0
+	for c in body.get_children():
+		if str(c.name).begins_with("hc_"):
+			continue
+		# (A hull or a mesh shape costs about four boxes to add.)
+		var cost = 1 if (c as CollisionShape3D).shape is BoxShape3D or (c as CollisionShape3D).shape is SphereShape3D else 4
+		k += cost
+		if k <= BODY_CHUNK:
+			continue
+		if extra == null or ek >= BODY_CHUNK:
+			extra = StaticBody3D.new()
+			extra.name = "%s_%d" % [body.name, blk.bodies.size()]
+			extra.position = body.position
+			blk.bodies.append(extra)
+			ek = 0
+		ek += cost
+		body.remove_child(c)
+		extra.add_child(c)
 
 
 func _house(res: Dictionary, blk: Dictionary, grp: Dictionary, h: Dictionary, lot: Array, gy: Callable) -> void:
@@ -546,9 +671,10 @@ func _house(res: Dictionary, blk: Dictionary, grp: Dictionary, h: Dictionary, lo
 	# close (_update_interiors).
 	if spec.has("shell"):
 		var hxf = Transform3D(hx.basis, hx.origin + Vector3(0, grp.y, 0))
-		blk.interiors.append({"id": h.lot, "xf": hxf, "inv": hxf.affine_inverse(), "shell": spec.shell, "group": "body_" + grp.gid,
-			"plan": {"lot": h.lot, "kit": h.kit, "seed": h.seed, "rng_seed": h.rng_seed, "w": h.w, "d": h.d, "garage": h.garage},
-			"node": null})
+		blk.interiors.append({"id": h.lot, "kind": "house", "xf": hxf, "inv": hxf.affine_inverse(), "shell": spec.shell, "group": "body_" + grp.gid,
+			"plan": {"lot": h.lot, "kit": h.kit, "seed": h.seed, "rng_seed": h.rng_seed, "w": h.w, "d": h.d, "garage": h.garage,
+				"idx": int(h.idx)},
+			"box": AABB(Vector3(-h.w * 0.5, -0.3, -h.d * 0.5), Vector3(h.w, float(spec.shell.eave) + 4.0, h.d)), "node": null})
 	for gp in spec.gaps:
 		grp.out.gaps.append(gp)
 	for c in spec.crystals:
@@ -758,13 +884,16 @@ func _civic_trees(blk: Dictionary, c: Dictionary, gy: Callable, offs: Array, kin
 ## Shops, offices and warehouses (OSM footprints): flat-roofed boxes with a
 ## parapet, a storefront (door, display windows, an awning on the street
 ## side), windows round the sides, the business's name if OSM has one.
-## Closed shells: one collision box each.
 ## Shops and offices (town_layout BOXES): the real OSM outline extruded,
 ## with a flat roof and a parapet, and along the street side(s) separate
 ## storefronts (bx.units: [edge, t0, t1, name]): each its own false front
 ## colour and height, pilasters between them, display windows, a door, an
 ## awning and a sign board with the business's real name (OSM shop /
-## amenity names). One merged group per tile.
+## amenity names; unnamed units get a made-up business: shop_kit.gd). A
+## storefront with room behind it is a real shop: the wall has a hole for
+## the door (it stands open) and for each display window (glazed with
+## breakable panes), and a room behind it whose interior is streamed in
+## like a house's (shop_kit.shell / furnish). One merged group per tile.
 func _boxes(res: Dictionary, blk: Dictionary, bxs: Array, gy: Callable) -> void:
 	var floors = []
 	var lo = INF
@@ -807,11 +936,13 @@ func _box_poly(res: Dictionary, blk: Dictionary, grp: Dictionary, bx: Dictionary
 	var far = XB.new(blk.far, Transform3D(Basis(), Vector3(0, fl, 0)))
 	far.collide_default = false
 	var units_by_edge = {}
-	for un in bx.get("units", []):
-		var k = int(un[0])
+	var plans: Array = res.shop_plans.get(bx.id, [])
+	var us: Array = bx.get("units", [])
+	for i in us.size():
+		var k = int(us[i][0])
 		if not units_by_edge.has(k):
 			units_by_edge[k] = []
-		units_by_edge[k].append(un)
+		units_by_edge[k].append([us[i], plans[i]])
 	var j = 0
 	for k in n:
 		var a = Vector3(poly[k][0], 0, -poly[k][1])
@@ -824,14 +955,21 @@ func _box_poly(res: Dictionary, blk: Dictionary, grp: Dictionary, bx: Dictionary
 		var ef = Transform3D(Basis(dir, Vector3.UP, nrm), (a + c) * 0.5)
 		var ex = x0.at(ef)
 		ex.cube(-L * 0.5, L * 0.5, -found, 0.12, -0.3, 0.02, House.FOUND)
-		ex.cube(-L * 0.5, L * 0.5, 0.12, hgt, -0.3, 0.0, wall, true)
+		var holes = []
+		for pr in units_by_edge.get(k, []):
+			if float(pr[1].depth) > 0.0:
+				holes.append_array(pr[1].holes)
+		if holes.is_empty():
+			ex.cube(-L * 0.5, L * 0.5, 0.12, hgt, -0.3, 0.0, wall, true)
+		else:
+			ex.wall_x(-0.15, -L * 0.5, L * 0.5, 0.12, hgt, 0.3, holes, wall, true)
 		ex.cube(-L * 0.5, L * 0.5, hgt, hgt + 0.6, -0.3, 0.0, wall, true)            # parapet
-		ex.cube(-L * 0.5 - 0.02, L * 0.5 + 0.02, hgt + 0.6, hgt + 0.72, -0.36, 0.06, trim)
+		ex.cube(-L * 0.5 - 0.02, L * 0.5 + 0.02, hgt + 0.6, hgt + 0.72, -0.36, 0.06, trim, true)
 		x0.cube(a.x - 0.18, a.x + 0.18, 0.0, hgt + 0.72, a.z - 0.18, a.z + 0.18, trim)
 		far.at(ef).cube(-L * 0.5, L * 0.5, -1.0, hgt + 0.6, -0.3, 0.0, wall)
 		if units_by_edge.has(k):
-			for un in units_by_edge[k]:
-				_storefront(blk, grp, ex, L, un, hgt, j, rng, trim, dark, nrm)
+			for pr in units_by_edge[k]:
+				_storefront(blk, grp, ex, L, pr[0], pr[1], hgt, j, rng, trim, dark, nrm, ef, fl)
 				j += 1
 		elif L >= 4.0:
 			var nw = int(L / 5.0)
@@ -868,38 +1006,72 @@ func _box_poly(res: Dictionary, blk: Dictionary, grp: Dictionary, bx: Dictionary
 
 
 ## One storefront on a street-side wall (edge frame ex: x along the wall,
-## +z out of it): false front, pilasters, windows, door, awning, sign.
-func _storefront(blk: Dictionary, grp: Dictionary, ex, L: float, un: Array, hgt: float, j: int, rng: RandomNumberGenerator,
-		trim: Color, dark: Color, nrm: Vector3) -> void:
+## +z out of it): false front, pilasters, windows, door, awning, sign. u:
+## its shop_kit.plan_box entry (depth > 0: a real shop behind it); ef: the
+## edge frame in the town frame (y = 0), fl: the box's floor height.
+func _storefront(blk: Dictionary, grp: Dictionary, ex, L: float, un: Array, u: Dictionary, hgt: float, j: int, rng: RandomNumberGenerator,
+		trim: Color, dark: Color, nrm: Vector3, ef: Transform3D, fl: float) -> void:
 	var u0 = -L * 0.5 + float(un[1]) * L
 	var u1 = -L * 0.5 + float(un[2]) * L
 	var lu = u1 - u0
 	var cx = (u0 + u1) * 0.5
-	var name = str(un[3])
+	var name = str(u.sign)
+	var room = float(u.depth) > 0.0
 	var col = Color(BOX_WALLS[(rng.randi() + j * 3) % BOX_WALLS.size()])
 	var hu = hgt + [0.0, 0.7, 1.4, 0.35, 1.9][(j + rng.randi()) % 5]
-	ex.cube(u0 + 0.05, u1 - 0.05, 0.12, hu, 0.0, 0.07, col)
+	if room:
+		ex.wall_x(0.035, u0 + 0.05, u1 - 0.05, 0.12, hu, 0.07, u.holes, col, false)
+	else:
+		ex.cube(u0 + 0.05, u1 - 0.05, 0.12, hu, 0.0, 0.07, col)
 	if hu > hgt + 0.6:
 		ex.cube(u0, u1, hgt + 0.6, hu, -0.3, 0.0, col, true)
-	ex.cube(u0 + 0.02, u1 - 0.02, hu, hu + 0.16, -0.36, 0.16, trim)
+	ex.cube(u0 + 0.02, u1 - 0.02, hu, hu + 0.16, -0.36, 0.16, trim, true)
 	for px in [u0, u1]:
 		ex.cube(px - 0.2, px + 0.2, 0.12, hu + 0.16, -0.05, 0.18, trim)
-	# Door and display windows (dark glass, lit at night).
 	var door_x = cx if lu < 5.5 else u0 + minf(1.6, lu * 0.25)
-	ex.cube(door_x - 0.6, door_x + 0.6, 0.12, 2.45, 0.07, 0.12, Color("#3a2a20"))
-	ex.cube(door_x - 0.45, door_x + 0.45, 0.25, 2.3, 0.12, 0.13, dark, false, "night")
-	for seg in [[u0 + 0.4, door_x - 0.75], [door_x + 0.75, u1 - 0.4]]:
-		if seg[1] - seg[0] > 0.6:
-			ex.cube(seg[0], seg[1], 0.6, 2.7, 0.07, 0.11, dark, false, "night")
-			ex.cube(seg[0], seg[1], 0.45, 0.6, 0.07, 0.2, trim)
+	var door_col = Color("#3a2a20")
+	if room:
+		# A real doorway (the leaf stands open inside: shop_kit.shell) with
+		# its frame, and the shingle the OPEN / CLOSED sign hangs on
+		# (features/townlife puts its label 17 cm in front of the door).
+		for sx in [door_x - 0.6, door_x + 0.5]:
+			ex.cube(sx, sx + 0.1, 0.12, 2.45, 0.0, 0.14, door_col)
+		ex.cube(door_x - 0.6, door_x + 0.6, 2.45, 2.57, 0.0, 0.14, door_col)
+		ex.cube(door_x - 0.42, door_x + 0.42, 1.2, 1.8, 0.115, 0.15, Color("#22262b"), true)
+		for sx in [door_x - 0.36, door_x + 0.34]:
+			ex.cube(sx, sx + 0.02, 1.8, 2.45, 0.125, 0.145, House.STEEL)
+		for hi in range(1, u.holes.size()):
+			var hh: Array = u.holes[hi]
+			ex.cube(float(hh[0]) - 0.04, float(hh[1]) + 0.04, 0.45, 0.6, 0.07, 0.2, trim)
+		var rf: Transform3D = Shop.shell(ex, u, hgt, trim)
+		var txf = Transform3D(ef.basis, ef * rf.origin + Vector3(0, fl, 0))
+		var W = float(u.x1) - float(u.x0)
+		var H = Shop.room_h(hgt)
+		var wins = []
+		for hi in range(1, u.holes.size()):
+			var hh: Array = u.holes[hi]
+			wins.append([float(hh[0]) - rf.origin.x, float(hh[1]) - rf.origin.x, float(hh[2]) - rf.origin.y, float(hh[3]) - rf.origin.y])
+		blk.interiors.append({"id": "s%d" % int(u.ord), "kind": "shop", "xf": txf, "inv": txf.affine_inverse(), "group": "",
+			"shell": {"w": W, "d": float(u.depth), "h": H, "door": [door_x - rf.origin.x, 1.0, 2.33], "wins": wins},
+			"plan": {"key": str(u.key), "theme": str(u.theme), "sign": name, "idx": int(u.ord), "oneoff": str(u.get("oneoff", ""))},
+			"box": AABB(Vector3(-W * 0.5 - 0.05, -0.2, -float(u.depth) - 0.05), Vector3(W + 0.1, H + 0.3, float(u.depth) + 0.3)), "node": null})
+	else:
+		# A closed front: door and display windows painted on (dark glass, lit at night).
+		ex.cube(door_x - 0.6, door_x + 0.6, 0.12, 2.45, 0.07, 0.12, door_col)
+		ex.cube(door_x - 0.45, door_x + 0.45, 0.25, 2.3, 0.12, 0.13, dark, false, "night")
+		for seg in [[u0 + 0.4, door_x - 0.75], [door_x + 0.75, u1 - 0.4]]:
+			if seg[1] - seg[0] > 0.6:
+				ex.cube(seg[0], seg[1], 0.6, 2.7, 0.07, 0.11, dark, false, "night")
+				ex.cube(seg[0], seg[1], 0.45, 0.6, 0.07, 0.2, trim)
 	ex.cube(u0 + 0.25, u1 - 0.25, 2.7, 2.86, 0.07, 0.16, trim)
 	if hgt > 6.0:
 		var nw = maxi(1, int(lu / 2.6))
 		for q in nw:
 			var wx = u0 + lu * (q + 0.5) / nw
 			ex.cube(wx - 0.55, wx + 0.55, 4.2, 5.7, 0.07, 0.11, dark, false, "night" if rng.randf() < 0.5 else "solid")
+	# The awning (solid: it used to be drawn only, the drone flew through it).
 	var awn = Color(BOX_AWNINGS[(j * 2 + rng.randi()) % BOX_AWNINGS.size()])
-	ex.box(Vector3(maxf(lu - 0.7, 0.8), 0.06, 1.5), Vector3(cx, 3.05, 0.82), awn, Vector3(-12, 0, 0), false)
+	ex.box(Vector3(maxf(lu - 0.7, 0.8), 0.06, 1.5), Vector3(cx, 3.05, 0.82), awn, Vector3(-12, 0, 0), true)
 	# Sign board with the business's name.
 	if name != "":
 		var wb = clampf(name.length() * 0.27 + 0.8, 1.6, lu - 0.7)
@@ -1033,7 +1205,7 @@ func _finish_block(res: Dictionary, blk: Dictionary) -> void:
 			cs.shape = sh
 			cs.position = sp[0]
 			body.add_child(cs)
-		blk.bodies.append(body)
+		_add_body(blk, body)
 	# Interior probes (warm ambient indoors instead of the blue sky).
 	for pb in blk.probes:
 		var aabb: AABB = pb.aabb
@@ -1074,6 +1246,15 @@ func _finish_block(res: Dictionary, blk: Dictionary) -> void:
 		res.people.append(p)
 	var r: Rect2 = blk.rect
 	blk["center_local"] = Vector3(r.get_center().x, 0, -r.get_center().y)
+	# How far an interior of this block lies outside its tile (a long shop
+	# block's far storefronts): _update_interiors looks that much further.
+	var pad = 0.0
+	for e in blk.interiors:
+		var o: Vector3 = e.xf.origin
+		var uv = Vector2(o.x, -o.z)
+		var reach = maxf((e.box as AABB).size.x, (e.box as AABB).size.z)
+		pad = maxf(pad, Vector2(clampf(uv.x, r.position.x, r.end.x), clampf(uv.y, r.position.y, r.end.y)).distance_to(uv) + reach)
+	blk["int_pad"] = pad
 	# Drop the builder references (not needed on the main thread).
 	blk.erase("far")
 	blk.erase("paint")
@@ -1146,6 +1327,7 @@ func _finish_build() -> void:
 	people = r.people
 	openings = r.openings
 	dogs = r.dogs
+	finds_totals = r.get("finds", finds_totals)
 	_clear_spheres = r.clear
 	# The hoop line (town frame = this node's frame).
 	trial = TrialScript.new()
@@ -1178,6 +1360,49 @@ func _attach_some() -> void:
 	stat_attach_max_usec = maxi(stat_attach_max_usec, Time.get_ticks_usec() - t0)
 
 
+## A few main-thread chores a frame: collision bodies entering the tree,
+## the parts of a streamed interior. Always one; more while they fit in
+## about 3% of the frame (a quarter of a millisecond at 120 fps).
+func _work_some(delta: float) -> void:
+	var t0 = Time.get_ticks_usec()
+	var budget = clampi(int(delta * 30000.0), 250, 1500)
+	while not _work_q.is_empty():
+		var w: Array = _work_q.pop_front()
+		var t1 = Time.get_ticks_usec()
+		(w[1] as Callable).call()
+		var us = Time.get_ticks_usec() - t1
+		var st: Array = stat_work.get(w[0], [0, 0, 0])
+		stat_work[w[0]] = [int(st[0]) + 1, int(st[1]) + us, maxi(int(st[2]), us)]
+		if w[0] == "body":
+			stat_body_max_usec = maxi(stat_body_max_usec, us)
+		else:
+			stat_interior_max_usec = maxi(stat_interior_max_usec, us)
+		if Time.get_ticks_usec() - t0 > budget:
+			break
+
+
+func _body_in(bl: Dictionary, b: Node) -> void:
+	if not bl.body_in or not is_instance_valid(b) or b.is_inside_tree():
+		return
+	var t0 = Time.get_ticks_usec()
+	add_child(b)
+	b.position.y += bl.dy
+	var us = Time.get_ticks_usec() - t0
+	if us > int(stats.get("body_worst_usec", 0)):
+		stats["body_worst_usec"] = us
+		stats["body_worst"] = "%s (%d shapes)" % [b.name, b.get_child_count()]
+
+
+## True once every collision body of the block is in the tree.
+func _bodies_ready(bl: Dictionary) -> bool:
+	if not bl.body_in:
+		return false
+	for b in bl.bodies:
+		if not b.is_inside_tree():
+			return false
+	return true
+
+
 func _town_pos(p: Vector3) -> Vector3:
 	return xform * p
 
@@ -1201,7 +1426,8 @@ func _tick_all() -> void:
 	if far and _clear_handed and not _any_body_in():
 		_near_gaps.clear()
 		return
-	var attached_body = false
+	var body_next = null          # the nearest block still without collision
+	var body_d = BODY_IN
 	for bl in blocks:
 		var r: Rect2 = bl.rect
 		var cx = clampf(luv.x, r.position.x, r.end.x)
@@ -1209,18 +1435,14 @@ func _tick_all() -> void:
 		var d = Vector2(cx, cy).distance_to(luv)
 		bl["dist"] = d
 		# Collision near the drone only (one block attach per tick).
-		if not bl.body_in and d < BODY_IN and not attached_body:
-			var tb = Time.get_ticks_usec()
-			for b in bl.bodies:
-				add_child(b)
-				b.position.y += bl.dy
-			bl.body_in = true
-			attached_body = true
-			stat_body_max_usec = maxi(stat_body_max_usec, Time.get_ticks_usec() - tb)
+		if not bl.body_in and d < body_d:
+			body_d = d
+			body_next = bl
 		elif bl.body_in and d > BODY_OUT:
 			for b in bl.bodies:
-				b.position.y -= bl.dy
-				remove_child(b)
+				if b.is_inside_tree():
+					b.position.y -= bl.dy
+					remove_child(b)
 			bl.body_in = false
 		if not bl.snapped and d < SNAP_RANGE:
 			_try_snap(bl)
@@ -1228,8 +1450,16 @@ func _tick_all() -> void:
 			_spawn_items(bl)
 		if (bl.snapped or bl.snap_tries > 6) and not bl.people_spawned and d < PEOPLE_RANGE:
 			_spawn_people(bl)
+	if body_next != null:
+		# One block a tick, one body a frame (_work_some): a block's
+		# collision is a few hundred shapes, too much for one frame.
+		for b in body_next.bodies:
+			_work_q.append(["body", _body_in.bind(body_next, b)])
+		body_next.body_in = true
 	_people_near = not far
 	_update_interiors(lp)
+	if not _safe_live.is_empty():
+		_finds_tick()
 	# Gaps near the drone.
 	_near_gaps.clear()
 	for g in gaps:
@@ -1269,43 +1499,68 @@ func _tick_all() -> void:
 
 ## Every house has real openings (house_kit _open_walls) but collides as one
 ## box until the drone comes within INTERIOR_IN: then its real walls (with
-## the door and window holes), floor, ceiling and furniture are built (one
-## house at a time, the nearest, on a worker thread) and the box is switched
-## off; beyond INTERIOR_OUT the interior is freed again.
+## the door and window holes), floor, ceiling and the household's rooms and
+## furniture are built (one building at a time, the nearest, on a worker
+## thread) and the box is switched off; beyond INTERIOR_OUT the interior is
+## freed again. Shops (shop_kit.gd) collide through their real walls all
+## the time: only their furniture is streamed. At most INTERIOR_LIVE
+## interiors exist at once (the nearest).
 func _update_interiors(lp: Vector3) -> void:
 	if _interior_task >= 0 and WorkerThreadPool.is_task_completed(_interior_task):
 		WorkerThreadPool.wait_for_task_completion(_interior_task)
 		_interior_task = -1
 		_attach_interior(_interior_job, lp)
 		_interior_job = null
+	var far_d = -1.0
+	var far_i = -1
 	for i in range(_interiors_live.size() - 1, -1, -1):
 		var e = _interiors_live[i]
 		var bl: Dictionary = e.blk
-		if not bl.body_in or (e.xf.origin as Vector3).distance_to(lp - Vector3(0, bl.dy, 0)) > INTERIOR_OUT:
+		var dl = _interior_dist(e, lp - Vector3(0, bl.dy, 0))
+		if not bl.body_in or dl > INTERIOR_OUT:
 			_free_interior(e)
 			_interiors_live.remove_at(i)
+			if far_i > i:
+				far_i -= 1
+		elif dl > far_d:
+			far_d = dl
+			far_i = i
 	var best = null
 	var bd = INTERIOR_IN
 	for bl in blocks:
-		if not bl.body_in or float(bl.get("dist", INF)) > INTERIOR_IN or bl.interiors.is_empty():
+		if not bl.body_in or float(bl.get("dist", INF)) > INTERIOR_IN + float(bl.get("int_pad", 0.0)) or bl.interiors.is_empty() or not _bodies_ready(bl):
 			continue
 		var q = lp - Vector3(0, bl.dy, 0)
 		for e in bl.interiors:
 			if e.node != null or e.get("pending", false):
 				continue
-			var d = (e.xf.origin as Vector3).distance_to(q)
+			var d = _interior_dist(e, q)
 			if d < bd:
 				bd = d
 				best = [bl, e]
 	if best != null and _interior_task < 0:
+		if _interiors_live.size() >= int(Graphics.pick(INTERIOR_LIVE)):
+			# Full: the farthest makes way, if it is clearly farther than this one.
+			if far_i < 0 or far_d < bd + 3.0:
+				return
+			_free_interior(_interiors_live[far_i])
+			_interiors_live.remove_at(far_i)
 		best[1]["pending"] = true
-		_interior_job = {"bl": best[0], "e": best[1], "node": null, "usec": 0}
+		_interior_job = {"bl": best[0], "e": best[1], "node": null, "info": {}, "parts": [], "usec": 0}
 		if threaded:
 			_interior_task = WorkerThreadPool.add_task(_build_interior.bind(_interior_job), false, "town interior")
 		else:
 			_build_interior(_interior_job)
 			_attach_interior(_interior_job, lp)
 			_interior_job = null
+
+
+## Distance from a town-frame point to an interior's box (0 inside): a
+## 50 m storefront is "near" all along it, not only at its middle.
+func _interior_dist(e: Dictionary, q: Vector3) -> float:
+	var l: Vector3 = (e.inv as Transform3D) * q
+	var b: AABB = e.box
+	return l.distance_to(l.clamp(b.position, b.end))
 
 
 ## Worker: the interior's nodes, off-tree.
@@ -1319,19 +1574,107 @@ func _build_interior(job: Dictionary) -> void:
 	body.name = "walls"
 	node.add_child(body)
 	var b = Builder.new(node, body, hash(str(e.id)) + 11)
-	b.visibility_end = 70.0
+	b.visibility_end = INTERIOR_DRAW * Graphics.detail()
 	House.kinds(b)
-	House.interior(XB.new(b, Transform3D.IDENTITY), e.plan, e.shell)
+	var info: Dictionary
+	if str(e.get("kind", "house")) == "shop":
+		var od = Finds.oneoff_def(str(e.plan.oneoff)) if str(e.plan.oneoff) != "" else {}
+		info = Shop.furnish(XB.new(b, Transform3D.IDENTITY), e.plan, e.shell, {"stash": Finds.shop_stash(str(e.plan.key)), "oneoff": od})
+	else:
+		info = House.interior(XB.new(b, Transform3D.IDENTITY), e.plan, e.shell,
+			{"stash": Finds.house_stash(str(e.plan.lot), str(e.plan.kit)), "oneoff": Finds.oneoff_at(str(e.plan.lot))})
 	b.finish()
 	for c in node.get_children():
 		if c is MeshInstance3D and c.name == "mesh_lamp":
 			c.mesh.surface_set_material(0, materials.lamp)
 			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		elif c is MeshInstance3D and c.name == "mesh_solid":
+			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # (indoors: nothing to cast on)
+	# A warm lamp or two, so that the rooms read (no shadows).
+	var lights: Array = info.get("lights", [])
+	for k in mini(lights.size(), int(Graphics.pick([1, 2, 3, 3]))):
+		var l = OmniLight3D.new()
+		l.position = lights[lights.size() - 1 - k]
+		l.light_color = Color(1.0, 0.9, 0.74)
+		l.omni_range = 6.5
+		l.light_energy = 0.75
+		l.shadow_enabled = false
+		l.distance_fade_enabled = true
+		l.distance_fade_begin = 30.0
+		l.distance_fade_length = 8.0
+		node.add_child(l)
+	# The collision body and the breakables go in on later frames
+	# (_attach_interior): take them off the node again.
+	node.remove_child(body)
+	var parts = [body]
+	parts.append_array(_split_breakables(node, info))
+	job.parts = parts
+	job.info = info
 	job.node = node
 	job.usec = Time.get_ticks_usec() - t0
 
 
-## Main thread: hang a finished interior in (or drop it if the drone left).
+## Worker: the interior's one set of breakables (features/wanted: about 30
+## microseconds a prop when it enters the tree) as several sets of about
+## BREAK_CHUNK, detached. Each kind of prop stays in one set where it can,
+## so the split costs no draw calls (a set draws one MultiMesh per kind).
+func _split_breakables(node: Node3D, info: Dictionary) -> Array:
+	var set = node.get_node_or_null("breakables")
+	if set == null:
+		return []
+	node.remove_child(set)
+	var items: Array = set.items
+	if items.size() <= BREAK_CHUNK + 3:
+		return [set]
+	var by_kind = {}
+	for it in items:
+		var key = "%s:%d" % [str(it.kind), int(it.variant)]
+		if not by_kind.has(key):
+			by_kind[key] = []
+		by_kind[key].append(it)
+	var groups: Array = []
+	for key in by_kind:
+		var list: Array = by_kind[key]
+		while list.size() > BREAK_CHUNK + 4:
+			groups.append(list.slice(0, BREAK_CHUNK))
+			list = list.slice(BREAK_CHUNK)
+		groups.append(list)
+	groups.sort_custom(func(a, b): return a.size() > b.size())
+	var bins: Array = []
+	for i in ceili(items.size() / float(BREAK_CHUNK)):
+		bins.append([])
+	for g in groups:
+		var best = 0
+		for i in bins.size():
+			if bins[i].size() < bins[best].size():
+				best = i
+		bins[best].append_array(g)
+	var want = null
+	var st: Dictionary = info.get("stash", {})
+	if int(st.get("picture", -1)) >= 0 and int(st.picture) < items.size():
+		want = items[int(st.picture)]
+	var sets: Array = []
+	for b in bins:
+		if b.is_empty():
+			continue
+		var s2 = StaticBody3D.new()
+		s2.set_script(Breakable)
+		s2.name = "breakables_%d" % sets.size()
+		s2.items = b
+		sets.append(s2)
+		if want != null:
+			for i in b.size():
+				if is_same(b[i], want):
+					st["set"] = s2
+					st["picture"] = i
+	set.free()
+	return sets
+
+
+## Main thread: hang a finished interior in (or drop it if the drone left),
+## a part a frame (_work_some): the meshes and lamps, the wall and furniture
+## collision (then the house's coarse box goes off), the breakables, the
+## stash and the secret.
 func _attach_interior(job: Dictionary, lp: Vector3) -> void:
 	var e: Dictionary = job.e
 	var bl: Dictionary = job.bl
@@ -1339,36 +1682,348 @@ func _attach_interior(job: Dictionary, lp: Vector3) -> void:
 	var node: Node3D = job.node
 	if node == null:
 		return
-	if not bl.body_in or (e.xf.origin as Vector3).distance_to(lp - Vector3(0, bl.dy, 0)) > INTERIOR_OUT:
+	if not bl.body_in or _interior_dist(e, lp - Vector3(0, bl.dy, 0)) > INTERIOR_OUT:
 		node.free()
+		for c in job.parts:
+			c.free()
 		return
-	var t0 = Time.get_ticks_usec()
-	bl.node.add_child(node)
 	e.node = node
 	e["blk"] = bl
-	var cs = _coarse_shape(bl, e)
-	if cs != null:
-		cs.disabled = true
+	e["info"] = job.info
+	e["parts"] = job.parts
 	_interiors_live.append(e)
+	_work_q.append(["interior_mesh", _interior_part.bind(e, node, null)])
+	for c in job.parts:
+		_work_q.append(["interior_walls" if c == job.parts[0] else "interior_breakables", _interior_part.bind(e, node, c)])
+	_work_q.append(["interior_finds", _interior_part.bind(e, node, self)])
 	stat_interiors_built += 1
-	stat_interior_max_usec = maxi(stat_interior_max_usec, Time.get_ticks_usec() - t0)
 	stat_interior_worker_usec = maxi(stat_interior_worker_usec, int(job.usec))
+	stats["interior_worker_usec"] = int(stats.get("interior_worker_usec", 0)) + int(job.usec)
+
+
+## One part of a streamed interior entering the tree. part: null = the
+## node itself, self = the finds, else a detached child (walls first).
+func _interior_part(e: Dictionary, node, part) -> void:
+	if not is_instance_valid(node) or e.node != node or (part != null and not is_instance_valid(part)):
+		return          # freed again meanwhile (_free_interior frees the parts)
+	if part == null:
+		(e.blk as Dictionary).node.add_child(node)
+	elif part is Node and part == self:
+		e.erase("parts")
+		_finds_attach(e)
+	else:
+		node.add_child(part)
+		(e.parts as Array).erase(part)
+		if part.name == "walls":
+			var cs = _coarse_shape(e.blk, e)
+			if cs != null:
+				cs.disabled = true
+			e["walls_in"] = true
+
+
+## True when the interior is all there (walls, breakables, finds).
+func interior_ready(e: Dictionary) -> bool:
+	return e.get("node") != null and is_instance_valid(e.node) and e.node.is_inside_tree() and not e.has("parts")
 
 
 func _free_interior(e: Dictionary) -> void:
 	if e.node != null and is_instance_valid(e.node):
-		e.node.queue_free()
+		if e.node.is_inside_tree():
+			e.node.queue_free()
+		else:
+			e.node.free()
+	for c in e.get("parts", []):
+		if is_instance_valid(c):
+			c.free()
+	e.erase("parts")
+	e.erase("walls_in")
 	e.node = null
+	e.erase("stash_node")
+	_safe_live.erase(e)
+	for i in range(_one_live.size() - 1, -1, -1):
+		if _one_live[i].e == e:
+			_one_live.remove_at(i)
 	var cs = _coarse_shape(e.blk, e)
 	if cs != null:
 		cs.disabled = false
 
 
 func _coarse_shape(bl: Dictionary, e: Dictionary) -> CollisionShape3D:
+	if str(e.group) == "":
+		return null
 	for b in bl.bodies:
 		if b.name == e.group:
 			return b.get_node_or_null("hc_" + str(e.id)) as CollisionShape3D
 	return null
+
+
+# --- Finds: stashes and one-off secrets (town_finds.gd) ---------------------------------
+
+func _finds_save() -> Dictionary:
+	return Finds.save_of(drone.inventory)
+
+
+## Counts for other features (completion, achievements).
+func finds_summary() -> Dictionary:
+	var out = {"ready": state == "ready", "found": 0, "total": 0, "stashes_found": 0,
+		"stashes_total": int(finds_totals.house) + int(finds_totals.shop), "oneoffs_found": 0, "oneoffs_total": int(finds_totals.one),
+		"oneoffs": []}
+	out.total = out.stashes_total + out.oneoffs_total
+	if not is_instance_valid(drone) or not (drone.get("inventory") is Dictionary):
+		return out
+	var t = _finds_save()
+	out.stashes_found = Finds.bit_count(str(t.h)) + Finds.bit_count(str(t.s))
+	out.oneoffs = (t.one as Array).duplicate()
+	out.oneoffs_found = out.oneoffs.size()
+	out.found = out.stashes_found + out.oneoffs_found
+	return out
+
+
+func _stash_taken(e: Dictionary) -> bool:
+	var t = _finds_save()
+	return Finds.bit_get(str(t.s if str(e.kind) == "shop" else t.h), int(e.plan.idx))
+
+
+## A fresh interior: its stash (if still there) and its one-off secret.
+func _finds_attach(e: Dictionary) -> void:
+	var info: Dictionary = e.info
+	var st: Dictionary = info.get("stash", {})
+	if not st.is_empty() and not _stash_taken(e):
+		var a = Area3D.new()
+		a.name = "stash"
+		a.collision_layer = 0
+		a.collision_mask = 0xFFFFFFFF
+		var cs = CollisionShape3D.new()
+		cs.shape = _stash_shape()
+		a.add_child(cs)
+		var mi = MeshInstance3D.new()
+		mi.mesh = _stash_mesh("jar" if str(st.spot) in ["jar", "till"] else ("box" if str(st.spot) in ["attic", "backroom"] else "tin"))
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_end = 45.0
+		mi.position.y = -0.1
+		a.add_child(mi)
+		a.position = st.pos
+		e.node.add_child(a)
+		a.body_entered.connect(_on_stash_body.bind(e))
+		e["stash_node"] = a
+		if int(st.get("picture", -1)) >= 0:
+			# In the wall safe: only once the picture in front of it is broken.
+			a.monitoring = false
+			_safe_live.append(e)
+	var tr: Dictionary = info.get("oneoff", {})
+	if not tr.is_empty():
+		var def = Finds.oneoff_def(str(tr.id))
+		var found = str(tr.id) in (_finds_save().one as Array)
+		var o = {"e": e, "t": tr, "def": def, "found": found, "hinted": false, "next": 0, "seq": [], "hold": 0.0, "last": 0.0, "cool": 0.0}
+		_one_live.append(o)
+		if found and str(tr.get("anim_when", "")) == "found":
+			_one_anim(o, true)
+
+
+static var _stash_meshes := {}
+static var _stash_sphere: SphereShape3D = null
+
+
+static func _stash_shape() -> SphereShape3D:
+	if _stash_sphere == null:
+		_stash_sphere = SphereShape3D.new()
+		_stash_sphere.radius = 0.24
+	return _stash_sphere
+
+
+## The pick-up's look: a jar of crystals, a coin tin, a taped-up box (one
+## small shared mesh each, a bright unshaded material: easy to spot).
+static func _stash_mesh(kind: String) -> Mesh:
+	if _stash_meshes.has(kind):
+		return _stash_meshes[kind]
+	var st = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var T = func(x, y, z): return Transform3D(Basis(), Vector3(x, y, z))
+	var gem = Color(0.55, 0.95, 1.0)
+	match kind:
+		"jar":
+			Breakable._prim(st, Breakable._cyl(0.07, 0.07, 0.02), T.call(0, 0.01, 0), Color(0.75, 0.85, 0.9))
+			for k in 5:
+				var a = k * TAU / 5.0
+				Breakable._prim(st, Breakable._bx(Vector3(0.035, 0.07 + (k % 3) * 0.03, 0.035)),
+					Transform3D(Basis(Vector3(0.3, 1, 0.2).normalized(), a), Vector3(cos(a) * 0.03, 0.07, sin(a) * 0.03)), gem if k % 2 else Color(0.75, 0.6, 1.0))
+			Breakable._prim(st, Breakable._cyl(0.075, 0.075, 0.025), T.call(0, 0.165, 0), Color(0.85, 0.7, 0.3))
+			for k in 6:
+				var a = k * TAU / 6.0
+				Breakable._prim(st, Breakable._bx(Vector3(0.006, 0.15, 0.03)), Transform3D(Basis(Vector3.UP, -a), Vector3(cos(a) * 0.07, 0.09, sin(a) * 0.07)), Color(0.8, 0.92, 0.96))
+		"box":
+			Breakable._prim(st, Breakable._bx(Vector3(0.24, 0.16, 0.18)), T.call(0, 0.08, 0), Color(0.72, 0.55, 0.34))
+			Breakable._prim(st, Breakable._bx(Vector3(0.245, 0.02, 0.05)), T.call(0, 0.155, 0), Color(0.85, 0.8, 0.6))
+			Breakable._prim(st, Breakable._bx(Vector3(0.05, 0.08, 0.05)), Transform3D(Basis(Vector3(0.4, 1, 0.3).normalized(), 0.6), Vector3(0.03, 0.2, 0.0)), gem)
+		_:
+			Breakable._prim(st, Breakable._cyl(0.09, 0.09, 0.07), T.call(0, 0.035, 0), Color(0.75, 0.2, 0.2))
+			Breakable._prim(st, Breakable._cyl(0.093, 0.093, 0.015), T.call(0, 0.07, 0), Color(0.9, 0.78, 0.3))
+			Breakable._prim(st, Breakable._bx(Vector3(0.04, 0.06, 0.04)), Transform3D(Basis(Vector3(0.3, 1, 0.5).normalized(), 0.8), Vector3(0.0, 0.11, 0.0)), gem)
+	var m: ArrayMesh = st.commit()
+	var mat = StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.surface_set_material(0, mat)
+	_stash_meshes[kind] = m
+	return m
+
+
+func _on_stash_body(body, e: Dictionary) -> void:
+	if body != drone or not e.has("stash_node") or drone.get("dead"):
+		return
+	if _stash_taken(e):
+		return
+	var shop = str(e.kind) == "shop"
+	var def = Finds.shop_stash(str(e.plan.key)) if shop else Finds.house_stash(str(e.plan.lot), str(e.plan.kit))
+	var t = _finds_save()
+	if shop:
+		t.s = Finds.bit_set(str(t.s), int(e.plan.idx))
+	else:
+		t.h = Finds.bit_set(str(t.h), int(e.plan.idx))
+	var pay = int(def.get("value", 5))
+	_pay(pay)
+	_save()
+	sound("pickup")
+	var sum = finds_summary()
+	var where = str(e.plan.sign) if shop else "the %s house" % _family(str(e.plan.lot))
+	if shop and where == "":
+		where = "the shop"
+	toast("STASH: %s in %s. +%d crystals  (%d/%d town stashes)" % [str(Finds.STASH_TEXT.get(str(e.info.stash.spot), "a little treasure")), where, pay,
+		sum.stashes_found, sum.stashes_total], 3.5)
+	var a = e.stash_node
+	e.erase("stash_node")
+	_safe_live.erase(e)
+	if is_instance_valid(a):
+		a.queue_free()
+	get_tree().call_group("achievements", "on_town_find", "stash", str(e.id), sum)
+
+
+func _one_anim(o: Dictionary, on: bool) -> void:
+	var nm = str(o.t.get("anim", ""))
+	if nm == "" or not is_instance_valid(o.e.node):
+		return
+	var n = o.e.node.get_node_or_null(nm)
+	if n != null and n.has_method("set_active"):
+		n.set_active(on)
+
+
+func _one_found(o: Dictionary) -> void:
+	if o.found:
+		return
+	o.found = true
+	var t = _finds_save()
+	var id = str(o.t.id)
+	if not (id in t.one):
+		t.one.append(id)
+	_pay(Finds.ONEOFF_REWARD)
+	_save()
+	sound("gap")
+	var sum = finds_summary()
+	toast("SECRET: %s\n%s  +%d crystals  (%d/%d)" % [str(o.def.get("name", id)), str(o.def.get("text", "")), Finds.ONEOFF_REWARD,
+		sum.oneoffs_found, sum.oneoffs_total], 6.0)
+	if str(o.t.get("anim_when", "")) == "found":
+		_one_anim(o, true)
+	get_tree().call_group("achievements", "on_town_find", "oneoff", id, sum)
+
+
+## The one-off secrets and house greetings in the live interiors (physics
+## rate: a handful of distance checks; nothing when no interior is live).
+func _finds_physics(lp: Vector3, delta: float) -> void:
+	for o in _one_live:
+		var e: Dictionary = o.e
+		var q: Vector3 = (e.inv as Transform3D) * (lp - Vector3(0, e.blk.dy, 0))
+		var tr: Dictionary = o.t
+		var inside = (e.box as AABB).has_point(q)
+		var d = q.distance_to(tr.pos)
+		var near = inside and d < float(tr.r)
+		if str(tr.get("anim_when", "")) == "near":
+			_one_anim(o, inside and d < float(tr.r) + 2.5)
+		if o.found:
+			continue
+		if inside and not o.hinted and d < float(tr.get("hint_r", float(tr.r) + 1.5)) and str(o.def.get("hint", "")) != "":
+			o.hinted = true
+			toast(str(o.def.hint), 3.5)
+		match str(tr.type):
+			"near":
+				if near:
+					_one_found(o)
+			"hover":
+				o.hold = (float(o.hold) + delta) if near else 0.0
+				if float(o.hold) >= float(tr.get("hold", 2.0)):
+					_one_found(o)
+			"swat":
+				o.cool = maxf(0.0, float(o.cool) - delta)
+				if near and float(o.cool) <= 0.0:
+					o.cool = 1.5
+					var away = (q - (tr.pos as Vector3))
+					away.y = 0.0
+					away = (e.xf as Transform3D).basis * (away.normalized() if away.length() > 0.01 else Vector3(0, 0, 1))
+					if "linear_velocity" in drone:
+						drone.linear_velocity = xform.basis * (away * 3.0) + Vector3(0, 1.2, 0)
+					sound("gap")
+					_one_found(o)
+			"gates":
+				var pts: Array = tr.pts
+				if float(o.last) > 0.0:
+					o.last = float(o.last) - delta
+					if float(o.last) <= 0.0:
+						o.next = 0
+				if inside and q.distance_to(pts[int(o.next)]) < float(tr.get("pr", 0.3)):
+					o.next = int(o.next) + 1
+					o.last = 12.0
+					if int(o.next) >= pts.size():
+						_one_found(o)
+					else:
+						toast("Gate %d/%d" % [int(o.next), pts.size()], 1.2)
+			"loop":
+				# All the way round the track, in either direction, from any corner.
+				var pts: Array = tr.pts
+				if float(o.last) > 0.0:
+					o.last = float(o.last) - delta
+					if float(o.last) <= 0.0:
+						o.seq = []
+				if inside:
+					for i in pts.size():
+						if q.distance_to(pts[i]) > float(tr.get("pr", 0.4)):
+							continue
+						var seq: Array = o.seq
+						if not seq.is_empty() and int(seq[-1]) == i:
+							break
+						var n = pts.size()
+						if seq.is_empty():
+							seq.append(i)
+						elif (i == (int(seq[-1]) + 1) % n or i == (int(seq[-1]) + n - 1) % n) and (not (i in seq) or (seq.size() == n and i == int(seq[0]))):
+							seq.append(i)
+						else:
+							seq = [i]
+						o.seq = seq
+						o.last = 10.0
+						if seq.size() > n:
+							_one_found(o)
+						break
+	# "The Okafor house: a ham-radio operator's." (once a session per house)
+	for e in _interiors_live:
+		if str(e.kind) != "house" or _greeted.has(e.id) or e.has("parts"):
+			continue
+		var q: Vector3 = (e.inv as Transform3D) * (lp - Vector3(0, e.blk.dy, 0))
+		if absf(q.x) < float(e.shell.w) * 0.5 - 0.3 and absf(q.z) < float(e.shell.d) * 0.5 - 0.3 and q.y > 0.0 and q.y < float(e.shell.eave):
+			_greeted[e.id] = true
+			toast("The %s house. %s" % [_family(str(e.id)), str(Home.WHO.get(str(e.info.get("arch", "")), ""))], 3.0)
+
+
+## Stashes in a wall safe unlock when the picture in front is broken.
+func _finds_tick() -> void:
+	for i in range(_safe_live.size() - 1, -1, -1):
+		var e: Dictionary = _safe_live[i]
+		var a = e.get("stash_node")
+		if a == null or not is_instance_valid(a) or not is_instance_valid(e.node):
+			_safe_live.remove_at(i)
+			continue
+		var set = e.info.stash.get("set")
+		var idx = int(e.info.stash.picture)
+		if set == null or not is_instance_valid(set) or idx >= set.items.size() or bool(set.items[idx].get("broken", false)):
+			a.monitoring = true
+			_safe_live.remove_at(i)
 
 
 func _any_body_in() -> bool:
@@ -1414,7 +2069,8 @@ func _try_snap(bl: Dictionary) -> void:
 	bl.node.position.y += dy
 	if bl.body_in:
 		for b in bl.bodies:
-			b.position.y += dy
+			if b.is_inside_tree():
+				b.position.y += dy
 	for g in gaps:
 		if g.block == bl.id:
 			g.xf = Transform3D(g.xf.basis, g.xf.origin + Vector3(0, dy, 0))
@@ -1647,6 +2303,10 @@ func _physics_process(_delta: float) -> void:
 		_last_pos = null
 		return
 	var p = xform.affine_inverse() * drone.global_position
+	if not _interiors_live.is_empty():
+		var tf = Time.get_ticks_usec()
+		_finds_physics(p, _delta)
+		stat_finds_usec = maxi(stat_finds_usec, Time.get_ticks_usec() - tf)
 	if _last_pos != null and p.distance_to(_last_pos) < 4.0:
 		var now = Time.get_ticks_msec() / 1000.0
 		for g in _near_gaps:
@@ -1849,6 +2509,7 @@ func get_status() -> Dictionary:
 			out.gaps_flown += 1
 	out.trial = trial_record()
 	out.racing = trial != null and is_instance_valid(trial) and trial.state == "racing"
+	out["finds"] = finds_summary()
 	var best = INF
 	for s in secrets:
 		if s.id in t.secrets:

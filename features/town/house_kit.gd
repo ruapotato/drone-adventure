@@ -19,6 +19,7 @@ extends RefCounted
 const XB = preload("res://features/town/xb.gd")
 const Kit = preload("res://features/poi/poi_kit.gd")
 const Breakable = preload("res://features/wanted/breakable.gd")
+const Builder = preload("res://features/indoor/builder.gd")
 
 const WALLS := ["#f2efe6", "#efe3c4", "#e9d98f", "#a9bfa3", "#9fb8cc", "#b9b6ae", "#c8b28a", "#b7d1c2",
 	"#7d8e9c", "#d9c3a5", "#8a9a72", "#e7c9b0", "#c26a4a"]
@@ -158,6 +159,48 @@ static func col_box(x, center: Vector3, size: Vector3) -> CollisionShape3D:
 	return cs
 
 
+## Collision for a triangular gable end (gable_end_x / gable_end_z strips
+## only draw: a strip each would be a dozen boxes): one prism per convex
+## piece of the triangle minus the window holes. along_x: the gable stands
+## in the plane x = `plane` (it spans z), else in the plane z = `plane`.
+## holes: [a0, a1, y0, y1] along the wall. Gable ends used to have no
+## collision at all: the drone flew straight through them into the roof.
+static func gable_col(x, along_x: bool, plane: float, c: float, half: float, eave: float, ridge: float, t: float, holes := []) -> void:
+	var body = x.b.body
+	if body == null or half <= 0.05 or ridge - eave <= 0.05:
+		return
+	var tri = PackedVector2Array([Vector2(c - half, eave), Vector2(c + half, eave), Vector2(c, ridge)])
+	var pieces = [tri]
+	for hh in holes:
+		var a0 = float(hh[0])
+		var a1 = float(hh[1])
+		var y0 = float(hh[2])
+		var y1 = float(hh[3])
+		var big = half + 2.0
+		var cuts = [
+			PackedVector2Array([Vector2(c - big, eave - 1.0), Vector2(a0, eave - 1.0), Vector2(a0, ridge + 1.0), Vector2(c - big, ridge + 1.0)]),
+			PackedVector2Array([Vector2(a1, eave - 1.0), Vector2(c + big, eave - 1.0), Vector2(c + big, ridge + 1.0), Vector2(a1, ridge + 1.0)]),
+			PackedVector2Array([Vector2(a0, eave - 1.0), Vector2(a1, eave - 1.0), Vector2(a1, y0), Vector2(a0, y0)]),
+			PackedVector2Array([Vector2(a0, y1), Vector2(a1, y1), Vector2(a1, ridge + 1.0), Vector2(a0, ridge + 1.0)])]
+		var next = []
+		for pc in pieces:
+			for ct in cuts:
+				for q in Geometry2D.intersect_polygons(pc, ct):
+					if q.size() >= 3:
+						next.append(q)
+		pieces = next
+	for pc in pieces:
+		var pts = PackedVector3Array()
+		for q in pc:
+			for o in [-t * 0.5, t * 0.5]:
+				pts.append(x.base * (Vector3(plane + o, q.y, q.x) if along_x else Vector3(q.x, q.y, plane + o)))
+		var sh = ConvexPolygonShape3D.new()
+		sh.points = pts
+		var cs = CollisionShape3D.new()
+		cs.shape = sh
+		body.add_child(cs)
+
+
 ## A closed window on the wall plane z = zw (normal sign nz = +1 front / -1
 ## back): glass, frame, sill, muntins, optional shutters.
 static func win_z(x, zw: float, nz: float, cx: float, y0: float, y1: float, wdt: float, st: Dictionary, lit := false, collide := false) -> void:
@@ -211,6 +254,8 @@ static func _gable_win(x, sx: float, w: float, d: float, eave: float, ridge: flo
 		wdt: float, st: Dictionary, lit: bool, enter: bool) -> void:
 	var holes = [[cz - wdt * 0.5, cz + wdt * 0.5, y0, y1]]
 	x.gable_end_x(sx * (w * 0.5 - 0.1), 0.0, d * 0.5, eave, ridge, 0.2, st.wall, true if enter else false, holes)
+	if not enter:
+		gable_col(x, true, sx * (w * 0.5 - 0.1), 0.0, d * 0.5, eave, ridge, 0.2, holes)
 	win_x(x, sx * (w * 0.5 - 0.1), sx, cz, y0, y1, wdt, st, lit, true)
 
 
@@ -221,13 +266,16 @@ static func trim_box(x, w: float, d: float, eave: float, st: Dictionary) -> void
 			x.cube(cx - 0.07, cx + 0.07, 0.0, eave, cz - 0.07, cz + 0.07, st.trim, false)
 
 
-## Foundation: concrete / stone skirt from below ground to just over the floor.
+## Foundation: concrete / stone skirt from below ground to the floor. (Its
+## top used to stand 6 cm proud, over the whole footprint: every enterable
+## house showed the foundation's stone instead of its floorboards.)
 static func foundation(x, w: float, d: float, found: float, col := FOUND) -> void:
-	x.cube(-w * 0.5 - 0.08, w * 0.5 + 0.08, -found, 0.06, -d * 0.5 - 0.08, d * 0.5 + 0.08, col, true)
+	x.cube(-w * 0.5 - 0.08, w * 0.5 + 0.08, -found, 0.0, -d * 0.5 - 0.08, d * 0.5 + 0.08, col, true)
 
 
 static func chimney(x, cx: float, cz: float, y0: float, top: float, st: Dictionary) -> void:
 	x.cube(cx - 0.38, cx + 0.38, y0, top, cz - 0.38, cz + 0.38, st.brick, false)
+	col_box(x, Vector3(cx, (y0 + top) * 0.5 + 0.06, cz), Vector3(0.82, top - y0 + 0.12, 0.82))
 	x.cube(cx - 0.44, cx + 0.44, top, top + 0.12, cz - 0.44, cz + 0.44, CONCRETE, false)
 	x.cube(cx - 0.2, cx + 0.2, top + 0.12, top + 0.2, cz - 0.2, cz + 0.2, DARK, false)
 
@@ -245,7 +293,7 @@ static func door_z(x, zw: float, cx: float, st: Dictionary, wdt := 0.95, hgt := 
 static func steps(x, cx: float, wdt: float, z0: float, found: float) -> void:
 	var n = clampi(int(ceil(found / 0.2)), 1, 4)
 	for k in n:
-		x.cube(cx - wdt * 0.5, cx + wdt * 0.5, -found, -0.18 * k + 0.05, z0 + k * 0.3, z0 + (k + 1) * 0.3, CONCRETE, k == 0)
+		x.cube(cx - wdt * 0.5, cx + wdt * 0.5, -found, -0.18 * k + 0.05, z0 + k * 0.3, z0 + (k + 1) * 0.3, CONCRETE, true)
 
 
 # =====================================================================================
@@ -296,7 +344,10 @@ static func _open_walls(x, h: Dictionary, st: Dictionary, w: float, d: float, ea
 			var cx = -float(g[0]) if k in ["back", "right"] else float(g[0])
 			win_z(wx, 0.0, 1.0, cx, g[1], g[2], g[3], st, g[4], true)
 			if g[4]:
-				wx.cube(cx - g[3] * 0.5, cx + g[3] * 0.5, g[1], g[2], -0.36, -0.33, GLASS_LIT, false, NIGHT)
+				# The night glow: a curtain that only shows after dusk and from a
+				# distance (alpha 0 = "curtain" to town_night.gdshader), so by
+				# day and from close by you see the room behind the glass.
+				wx.cube(cx - g[3] * 0.5, cx + g[3] * 0.5, g[1], g[2], -0.36, -0.33, Color(GLASS_LIT, 0.0), false, NIGHT)
 	# Door: frame outside, the leaf open inside on its hinge.
 	var zf = d * 0.5
 	var dx = float(dr[0])
@@ -343,11 +394,15 @@ static func wing(x, h: Dictionary, x0: float, x1: float, z0: float, z1: float, f
 		wx.gable_x(-w * 0.5, w * 0.5, 0.0, d * 0.5, eave, ridge, 0.35, 0.4, 0.12, st.roof, true)
 		wx.gable_end_x(-w * 0.5 + 0.1, 0.0, d * 0.5, eave, ridge, 0.2, st.wall, false)
 		wx.gable_end_x(w * 0.5 - 0.1, 0.0, d * 0.5, eave, ridge, 0.2, st.wall, false)
+		gable_col(wx, true, -w * 0.5 + 0.1, 0.0, d * 0.5, eave, ridge, 0.2)
+		gable_col(wx, true, w * 0.5 - 0.1, 0.0, d * 0.5, eave, ridge, 0.2)
 	else:
 		var ridge = eave + minf(w * 0.3, 1.8)
 		wx.gable_z(-d * 0.5, d * 0.5, 0.0, w * 0.5, eave, ridge, 0.35, 0.4, 0.12, st.roof, true)
 		wx.gable_end_z(d * 0.5 - 0.1, 0.0, w * 0.5, eave, ridge, 0.2, st.wall, false)
 		wx.gable_end_z(-d * 0.5 + 0.1, 0.0, w * 0.5, eave, ridge, 0.2, st.wall, false)
+		gable_col(wx, false, d * 0.5 - 0.1, 0.0, w * 0.5, eave, ridge, 0.2)
+		gable_col(wx, false, -d * 0.5 + 0.1, 0.0, w * 0.5, eave, ridge, 0.2)
 	# Windows on the outer faces (not the one against the body).
 	var bw = float(h.w)
 	var bd = float(h.d)
@@ -384,13 +439,13 @@ static func _stairwell(w: float, d: float) -> Array:
 
 ## The inside of a house, built on demand when the drone comes close
 ## (town.gd): collision for the real walls with their openings (the shell
-## already draws them), the floor and ceiling, a partition with a doorway,
-## and simple furniture: a sofa and a TV, a kitchen counter and a table, a
-## bed, lamps (two-storey houses: an upstairs floor and stairs). b: a
-## builder whose target and body are this interior's own nodes; x: an XB
-## on it in the house frame.
-static func interior(x, h: Dictionary, sh: Dictionary) -> void:
-	var st = style(h)
+## already draws them), the floor and ceiling (two-storey houses: the
+## upstairs floor and the stairs), then the household's rooms, furniture,
+## clutter, stash and secret: features/town/home_kit.gd, different in every
+## house. x: an XB on the interior's own builder, in the house frame.
+## finds: {"stash": {} or town_finds.house_stash(), "oneoff": {} or a
+## town_finds ONEOFFS entry}. Returns home_kit.furnish()'s info.
+static func interior(x, h: Dictionary, sh: Dictionary, finds := {}) -> Dictionary:
 	var w: float = sh.w
 	var d: float = sh.d
 	var eave: float = sh.eave
@@ -401,7 +456,7 @@ static func interior(x, h: Dictionary, sh: Dictionary) -> void:
 		[Transform3D(Basis(Vector3(0, 0, 1), Vector3.UP, Vector3(-1, 0, 0)), Vector3(-w * 0.5 + 0.1, 0, 0)), -d * 0.5 + 0.2, d * 0.5 - 0.2, holes.left],
 		[Transform3D(Basis(Vector3(0, 0, 1), Vector3.UP, Vector3(-1, 0, 0)), Vector3(w * 0.5 - 0.1, 0, 0)), -d * 0.5 + 0.2, d * 0.5 - 0.2, holes.right]]
 	for wl in walls:
-		for r in x.b.subtract_rects(wl[1], wl[2], 0.0, eave, wl[3]):
+		for r in Builder.subtract_rects(wl[1], wl[2], 0.0, eave, wl[3]):
 			var xf: Transform3D = x.base * wl[0]
 			var cs = CollisionShape3D.new()
 			var bs = BoxShape3D.new()
@@ -421,54 +476,22 @@ static func interior(x, h: Dictionary, sh: Dictionary) -> void:
 	lc.shape = lb
 	lc.transform = x.base * leaf
 	body.add_child(lc)
-	var rng = RandomNumberGenerator.new()
-	rng.seed = int(h.seed) * 31 + 7
-	var room_h = eave if float(sh.upper) <= 0.0 else float(sh.upper)
-	# Partition: the bedroom on the side away from the garage, a doorway in it.
-	var side = 1.0 if float(sh.gside) >= 0.0 else -1.0
-	var px = -side * (w * 0.5 - minf(3.8, w * 0.4))
-	if w >= 7.5:
-		x.wall_z(px, -d * 0.5 + 0.2, d * 0.5 - 0.2, 0.0, room_h - 0.14, 0.12, [[-1.2, -0.3, 0.0, 2.05]], Color("#e8e2d4"), true)
-	var lx0 = minf(px, side * (w * 0.5 - 0.2)) + 0.1
-	var lx1 = maxf(px, side * (w * 0.5 - 0.2)) - 0.1
-	var lcx = (lx0 + lx1) * 0.5
-	var lw = lx1 - lx0
-	# Living room at the front, kitchen at the back.
-	if lw > 2.6:
-		x.cube(lcx - minf(1.5, lw * 0.4), lcx + minf(1.5, lw * 0.4), 0.02, 0.03, 0.3, d * 0.5 - 1.3, RUG, false)
-		sofa(x, lcx, 0.7, minf(2.2, lw - 0.6), 1.0)
-		table(x, lcx - 0.5, lcx + 0.5, 1.8, 2.4, 0.42, WOOD_D)
-		x.cube(lcx - 0.55, lcx + 0.55, 0.0, 0.5, d * 0.5 - 0.7, d * 0.5 - 0.3, WOOD_D, true)
-		x.cube(lcx - 0.5, lcx + 0.5, 0.5, 1.1, d * 0.5 - 0.55, d * 0.5 - 0.49, Color("#202226"), false)
-		if lw > 3.4:
-			kitchen(x, lx0 + 0.2, lx1 - 0.2, -d * 0.5 + 0.2, 1.0)
-		table(x, lcx - 0.7, lcx + 0.7, -1.7, -0.8, 0.76)
-		lamp_glow(x, lcx, 0.6, room_h - 0.15)
-	# Bedroom.
-	if w >= 7.5:
-		var bx0 = minf(px, -side * (w * 0.5 - 0.2))
-		var bx1 = maxf(px, -side * (w * 0.5 - 0.2))
-		var bxc = (bx0 + bx1) * 0.5
-		bed(x, bxc, -d * 0.5 + 1.4, false)
-		x.cube(bxc - 0.55, bxc + 0.55, 0.0, 0.85, d * 0.5 - 0.7, d * 0.5 - 0.25, WOOD, true)
-		lamp_glow(x, bxc, 0.0, room_h - 0.15)
 	# Two-storey houses: the upstairs floor (with a stairwell) and stairs.
 	if float(sh.upper) > 0.0:
 		var uy = float(sh.upper)
 		var stair = _stairwell(w, d)
 		col_box(x, Vector3((-w * 0.5 + 0.2 + stair[0]) * 0.5, uy + 0.075, 0), Vector3(stair[0] - (-w * 0.5 + 0.2), 0.15, d - 0.4))
+		# (The floor beyond both ends of the stairwell drew but did not collide.)
+		col_box(x, Vector3((stair[0] + w * 0.5 - 0.2) * 0.5, uy + 0.075, (-d * 0.5 + 0.2 + stair[2]) * 0.5),
+			Vector3(w * 0.5 - 0.2 - stair[0], 0.15, stair[2] - (-d * 0.5 + 0.2)))
+		col_box(x, Vector3((stair[0] + w * 0.5 - 0.2) * 0.5, uy + 0.075, (stair[3] + d * 0.5 - 0.2) * 0.5),
+			Vector3(w * 0.5 - 0.2 - stair[0], 0.15, d * 0.5 - 0.2 - stair[3]))
 		var n = 12
 		for i in n:
 			var z_hi = stair[3] - i * (stair[3] - stair[2]) / n
 			var top = (i + 1) * uy / n
 			x.cube(stair[0], stair[1], top - 0.05, top, z_hi - (stair[3] - stair[2]) / n - 0.02, z_hi, WOOD, true)
-		bed(x, -w * 0.25, -d * 0.5 + 1.4, false)
-		lamp_glow(x, 0.0, 0.0, eave - 0.15)
-	# A few breakables on the counter and the coffee table.
-	if lw > 3.4:
-		var sd = int(h.seed)
-		Breakable.counter(x, Vector3(lx0 + 0.5, 0.92, -d * 0.5 + 0.55), Vector3(lx1 - 0.5, 0.92, -d * 0.5 + 0.55), sd)
-		Breakable.add(x, "mug", Transform3D(Basis(), Vector3(lcx + 0.2, 0.42, 2.1)), {"color": Color("#c0453a")})
+	return load("res://features/town/home_kit.gd").furnish(x, h, sh, finds)
 
 
 static func _ranch(x, h: Dictionary, st: Dictionary, found: float, out: Dictionary) -> void:
@@ -501,10 +524,12 @@ static func _ranch(x, h: Dictionary, st: Dictionary, found: float, out: Dictiona
 	x.gable_x(-w * 0.5, w * 0.5, 0.0, d * 0.5, eave, ridge, 0.55, 0.6, 0.14, st.roof, true)
 	x.gable_end_x(-w * 0.5 + 0.1, 0.0, d * 0.5, eave, ridge, 0.2, st.wall, false)
 	x.gable_end_x(w * 0.5 - 0.1, 0.0, d * 0.5, eave, ridge, 0.2, st.wall, false)
+	gable_col(x, true, -w * 0.5 + 0.1, 0.0, d * 0.5, eave, ridge, 0.2)
+	gable_col(x, true, w * 0.5 - 0.1, 0.0, d * 0.5, eave, ridge, 0.2)
 	x.cube(-w * 0.5 - 0.6, w * 0.5 + 0.6, ridge + 0.02, ridge + 0.14, -0.12, 0.12, st.roof, false)
 	for sz in [-1.0, 1.0]:
 		var zf = sz * (d * 0.5 + 0.6)
-		x.cube(-w * 0.5 - 0.6, w * 0.5 + 0.6, eave - 0.2, eave - 0.02, zf - 0.04, zf + 0.04, st.trim, false)
+		x.cube(-w * 0.5 - 0.6, w * 0.5 + 0.6, eave - 0.2, eave - 0.02, zf - 0.04, zf + 0.04, st.trim, true)
 	# Front: door off-centre, a big picture window, two smaller windows
 	# (real openings: _open_walls).
 	var zf = d * 0.5
@@ -514,7 +539,7 @@ static func _ranch(x, h: Dictionary, st: Dictionary, found: float, out: Dictiona
 	for px in [door_x - 1.0, door_x + 1.0]:
 		x.cube(px - 0.07, px + 0.07, 0.05, eave - 0.15, zf + 1.35, zf + 1.49, st.trim, true)
 	if st.chimney:
-		chimney(x, w * 0.3, -d * 0.18, eave - 0.5, ridge + 0.9, st)
+		chimney(x, w * 0.3, -d * 0.18, eave - 0.1, ridge + 0.9, st)
 	out.porch = Vector3(door_x + 0.6, 0.05, zf + 0.9)
 
 
@@ -566,6 +591,7 @@ static func _farm(x, h: Dictionary, st: Dictionary, found: float, out: Dictionar
 		for k in n:
 			var bx = minf(xa, xb) + 0.07 + k * 0.14
 			x.cube(bx - 0.02, bx + 0.02, 0.0, 0.86, zf + pd - 0.18, zf + pd - 0.14, st.trim, false)
+		col_box(x, Vector3((xa + xb) * 0.5, 0.46, zf + pd - 0.16), Vector3(absf(xb - xa), 0.92, 0.08))
 	x.box(Vector3(w + 0.5, 0.1, pd + 0.4), Vector3(0, 2.95, zf + pd * 0.5 + 0.1), st.roof, Vector3(-8.0, 0, 0), true)
 	steps(x, door_x, 1.8, zf + pd, maxf(found, 0.2))
 	if st.chimney:
@@ -597,6 +623,9 @@ static func _bungalow(x, h: Dictionary, st: Dictionary, found: float, out: Dicti
 	var gh = [[-0.6, 0.6, eave + 0.5, eave + 1.2]]
 	x.gable_end_z(d * 0.5 - 0.1, 0.0, w * 0.5, eave, ridge, 0.2, st.wall, true if enter else false, gh)
 	x.gable_end_z(-d * 0.5 + 0.1, 0.0, w * 0.5, eave, ridge, 0.2, st.wall, true if enter else false)
+	if not enter:
+		gable_col(x, false, d * 0.5 - 0.1, 0.0, w * 0.5, eave, ridge, 0.2, gh)
+		gable_col(x, false, -d * 0.5 + 0.1, 0.0, w * 0.5, eave, ridge, 0.2)
 	x.cube(-0.12, 0.12, ridge + 0.02, ridge + 0.14, -d * 0.5 - 0.5, d * 0.5 + 0.5, st.roof, false)
 	win_z(x, d * 0.5 - 0.1, 1.0, 0.0, eave + 0.5, eave + 1.2, 1.2, st, false, true)
 	for sx in [-1.0, 1.0]:
@@ -613,13 +642,14 @@ static func _bungalow(x, h: Dictionary, st: Dictionary, found: float, out: Dicti
 		x.cube(px - 0.12, px + 0.12, 2.35, 2.55, zf + pd - 0.42, zf + pd - 0.18, st.trim, false)
 		# Low porch wall
 		var xa = sx * 0.85
-		x.cube(minf(xa, px), maxf(xa, px), 0.0, 0.8, zf + pd - 0.5, zf + pd - 0.1, st.brick, false)
+		x.cube(minf(xa, px), maxf(xa, px), 0.0, 0.8, zf + pd - 0.5, zf + pd - 0.1, st.brick, true)
 	var pr = 2.55 + (w * 0.5) * 0.45
 	x.gable_z(zf, zf + pd + 0.3, 0.0, w * 0.5, 2.55, pr, 0.0, 0.35, 0.12, st.roof, true)
 	x.gable_end_z(zf + pd - 0.05, 0.0, w * 0.5 - 0.1, 2.55, pr, 0.12, st.trim, false)
+	gable_col(x, false, zf + pd - 0.05, 0.0, w * 0.5 - 0.1, 2.55, pr, 0.12)
 	steps(x, 0.0, 1.7, zf + pd, maxf(found, 0.2))
 	if st.chimney:
-		x.cube(-w * 0.5 - 0.55, -w * 0.5 - 0.05, -found, ridge - 0.6, -d * 0.1 - 0.45, -d * 0.1 + 0.45, st.brick, false)
+		x.cube(-w * 0.5 - 0.55, -w * 0.5 - 0.05, -found, ridge - 0.6, -d * 0.1 - 0.45, -d * 0.1 + 0.45, st.brick, true)
 		x.cube(-w * 0.5 - 0.6, -w * 0.5, ridge - 0.6, ridge - 0.48, -d * 0.1 - 0.5, -d * 0.1 + 0.5, CONCRETE, false)
 	out.porch = Vector3(w * 0.2, 0.02, zf + 1.3)
 
@@ -650,12 +680,14 @@ static func _cape(x, h: Dictionary, st: Dictionary, found: float, out: Dictionar
 		var dh = 1.5
 		# Hollow dormer: front wall with a real window hole, two cheeks.
 		var dw = [[cx - 0.375, cx + 0.375, yb + 0.15, yb + dh - 0.15]]
-		x.wall_x(z0 - 0.1, cx - 0.75, cx + 0.75, yb - 0.4, yb + dh, 0.2, dw, st.wall, false)
+		# (Solid: the dormers used to draw only, the drone flew through them.)
+		x.wall_x(z0 - 0.1, cx - 0.75, cx + 0.75, yb - 0.4, yb + dh, 0.2, dw, st.wall, true)
 		for ex in [cx - 0.7, cx + 0.7]:
-			x.cube(ex - 0.05, ex + 0.05, yb - 0.4, yb + dh, z0 - 1.6, z0 - 0.2, st.wall, false)
+			x.cube(ex - 0.05, ex + 0.05, yb - 0.4, yb + dh, z0 - 1.6, z0 - 0.2, st.wall, true)
 		x.cube(cx - 0.65, cx + 0.65, yb - 0.42, yb - 0.38, z0 - 1.6, z0 - 0.2, WOOD_D, false)
-		x.gable_z(z0 - 1.6, z0 + 0.15, cx, 0.75, yb + dh, yb + dh + 0.6, 0.0, 0.15, 0.1, st.roof, false)
+		x.gable_z(z0 - 1.6, z0 + 0.15, cx, 0.75, yb + dh, yb + dh + 0.6, 0.0, 0.15, 0.1, st.roof, true)
 		x.gable_end_z(z0, cx, 0.75, yb + dh, yb + dh + 0.6, 0.1, st.wall, false)
+		gable_col(x, false, z0, cx, 0.75, yb + dh, yb + dh + 0.6, 0.1)
 		win_z(x, z0 - 0.1, 1.0, cx, yb + 0.15, yb + dh - 0.15, 0.75, st, st.lit > 0.5, true)
 	# Centre door with a little portico, windows each side.
 	var zf = d * 0.5
@@ -663,7 +695,7 @@ static func _cape(x, h: Dictionary, st: Dictionary, found: float, out: Dictionar
 	steps(x, 0.0, 1.4, zf + 1.3, maxf(found - 0.3, 0.2))
 	for px in [-0.8, 0.8]:
 		x.cube(px - 0.07, px + 0.07, 0.05, 2.45, zf + 1.1, zf + 1.24, st.trim, true)
-	x.gable_x(-1.0, 1.0, zf + 0.7, 0.75, 2.45, 2.95, 0.05, 0.05, 0.08, st.roof, false)
+	x.gable_x(-1.0, 1.0, zf + 0.7, 0.75, 2.45, 2.95, 0.05, 0.05, 0.08, st.roof, true)
 	if st.chimney:
 		chimney(x, w * 0.5 - 0.7, 0.0, eave, ridge + 0.7, st)
 	out.porch = Vector3(1.4, 0.05, zf + 0.8)
@@ -748,6 +780,8 @@ static func _garage(x, h: Dictionary, st: Dictionary, found: float, gl: Vector3,
 	gx.collide_default = false
 	gx.gable_end_z(gd * 0.5 - 0.1, 0.0, gw * 0.5, eave, ridge, 0.2, c, false)
 	gx.gable_end_z(-gd * 0.5 + 0.1, 0.0, gw * 0.5, eave, ridge, 0.2, c, false)
+	gable_col(gx, false, gd * 0.5 - 0.1, 0.0, gw * 0.5, eave, ridge, 0.2)
+	gable_col(gx, false, -gd * 0.5 + 0.1, 0.0, gw * 0.5, eave, ridge, 0.2)
 	gx.cube(-0.1, 0.1, ridge + 0.02, ridge + 0.12, -gd * 0.5 - 0.35, gd * 0.5 + 0.35, st.roof, false)
 	gx.glow(-0.12, 0.12, eave - 0.3, eave - 0.1, gd * 0.5 + 0.05, gd * 0.5 + 0.15, LAMP, "lamp")
 

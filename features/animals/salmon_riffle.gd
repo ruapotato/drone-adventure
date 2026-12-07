@@ -65,6 +65,7 @@ var babble: AudioStreamPlayer3D
 var _next_splash := 0
 var _sleep_t := 0.0
 var _spot_tries := 0
+var fish_scale := 1.0          # chinook ~0.95 m; coho and steelhead ~0.75 m
 var leaps := 0                 # for tests
 var runs := 0
 var _run_cd := 0.0
@@ -93,6 +94,7 @@ func _ready() -> void:
 	count = 4 + int(round(intensity * 4.0))
 	var coho: bool = "Coho" in str(Guide.run_info()[0])
 	var steel: bool = "steelhead" in str(Guide.run_info()[0])
+	fish_scale = 0.8 if (coho or steel) else 1.0
 	var side := Color(0.78, 0.4, 0.36) if coho else (Color(0.86, 0.79, 0.8) if steel else Color(0.83, 0.79, 0.75))
 	var back := Color(0.4, 0.46, 0.42) if not coho else Color(0.42, 0.38, 0.32)
 	var key := "salmon_" + side.to_html()
@@ -214,7 +216,7 @@ func _physics_process(delta: float) -> void:
 			continue
 		var fwd := v.normalized()
 		var b := Basis.looking_at(fwd, Vector3.UP) if absf(fwd.y) < 0.97 else Basis.looking_at(fwd, flow)
-		mm.set_instance_transform(i, Transform3D(b, p - origin))
+		mm.set_instance_transform(i, Transform3D(b.scaled(Vector3.ONE * fish_scale), p - origin))
 		mm.set_instance_custom_data(i, Color(f_phase[i], 1.0, 0, 0))
 
 

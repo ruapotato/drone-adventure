@@ -1,7 +1,7 @@
 extends RefCounted
 ## Synthesized Umpqua wildlife calls (no audio assets): an elk bugle, cow
 ## barks, turkey gobbles and alarm putts, eagle chitters, osprey whistles,
-## splashes, a bear's huff and jaw pop, a camera shutter, and a looping riffle.
+## splashes, a bear's huff, jaw pop and roar, a moo, a snort, a hiss, a caw, a camera shutter, and a looping riffle.
 ##
 ## Each sound is a piecewise-linear pitch curve over a few harmonics, plus
 ## low-passed noise, vibrato and tremolo, under a piecewise envelope.
@@ -44,6 +44,19 @@ const DEFS := {
 			"env": [[0.0, 1.0], [1.0, 0.0]]}],
 	"riffle": [2.0, [[0.0, 0.0], [1.0, 0.0]],
 			{"harm": [], "noise": 1.0, "lp": 0.12, "loop": true, "env": [[0.0, 1.0], [1.0, 1.0]]}],
+	"roar": [1.25, [[0.0, 150.0], [0.2, 128.0], [0.7, 100.0], [1.0, 72.0]],
+			{"harm": [1.0, 0.7, 0.5, 0.3, 0.2], "noise": 0.5, "lp": 0.16, "vib": [11.0, 0.05],
+			"trem": [31.0, 0.5, 0.0], "env": [[0.0, 0.0], [0.08, 1.0], [0.7, 0.9], [1.0, 0.0]]}],
+	"moo": [1.4, [[0.0, 135.0], [0.15, 185.0], [0.7, 172.0], [1.0, 118.0]],
+			{"harm": [1.0, 0.75, 0.5, 0.3, 0.15], "noise": 0.05, "lp": 0.4, "vib": [5.0, 0.015],
+			"env": [[0.0, 0.0], [0.12, 0.8], [0.6, 1.0], [1.0, 0.0]]}],
+	"snort": [0.28, [[0.0, 210.0], [1.0, 120.0]],
+			{"harm": [0.4, 0.2], "noise": 1.0, "lp": 0.3, "env": [[0.0, 0.0], [0.06, 1.0], [0.3, 0.5], [1.0, 0.0]]}],
+	"hiss": [0.75, [[0.0, 3000.0], [1.0, 2600.0]],
+			{"harm": [0.05], "noise": 1.0, "lp": 0.9, "env": [[0.0, 0.0], [0.08, 1.0], [0.6, 0.8], [1.0, 0.0]]}],
+	"caw": [0.3, [[0.0, 640.0], [0.3, 600.0], [1.0, 470.0]],
+			{"harm": [1.0, 0.8, 0.6, 0.4], "noise": 0.35, "lp": 0.6, "trem": [55.0, 0.5, 0.0],
+			"env": [[0.0, 0.0], [0.06, 1.0], [0.7, 0.8], [1.0, 0.0]]}],
 	"wingbeats": [0.7, [[0.0, 260.0], [1.0, 110.0]],
 			{"harm": [0.2], "noise": 0.9, "lp": 0.25, "trem": [22.0, 1.0, 0.0]}],
 }

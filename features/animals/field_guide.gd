@@ -29,6 +29,7 @@ const SPECIES := {
 	"blackbird": ["Blackbird flock", 40.0, "Fly gently alongside a flock and it follows your lead."],
 	"barn_cat": ["Barn cat", 20.0, "Stalks low drones. Watch for the wiggle before the pounce."],
 	"mallard": ["Mallard family", 25.0, "A mother duck who keeps losing her ducklings."],
+	"cattle": ["Hereford cattle", 40.0, "Unimpressed by drones. Do not hover right behind one."],
 }
 
 ## Manager kind -> species id
@@ -36,6 +37,7 @@ const KIND_SPECIES := {
 	"eagle": "bald_eagle", "osprey": "osprey", "salmon": "salmon", "elk": "roosevelt_elk",
 	"deer": "black_tailed_deer", "turkey": "wild_turkey", "bear": "black_bear",
 	"rabbit": "brush_rabbit", "flock": "blackbird", "cat": "barn_cat", "ducks": "mallard",
+	"roofcat": "barn_cat", "cow": "cattle",
 }
 
 ## id -> [title, species id]
@@ -50,6 +52,15 @@ const INTERACTIONS := {
 	"bear_respect": ["Gave a black bear its space", "black_bear"],
 	"flock_lead": ["Led a flock of blackbirds", "blackbird"],
 	"duck_family": ["Reunited a duck family", "mallard"],
+}
+
+## Hidden one-offs: not listed anywhere until found. id -> journal line.
+const SECRETS := {
+	"turkey_friend": "Adopted by a turkey hen",
+	"bear_fishing": "Watched a black bear catch a salmon",
+	"roof_cat": "Slow-blinked at by a cat on a roof",
+	"white_stag": "Met the white stag",
+	"duchess_lick": "Licked by Duchess the heifer",
 }
 
 ## Umpqua runs by month (real calendar): [name, leap intensity 0..1].
@@ -148,7 +159,7 @@ func complete(id: String, text: String, as_banner := false) -> int:
 	var sp: String = INTERACTIONS.get(id, ["", ""])[1]
 	if sp != "":
 		discover(sp)
-	last = INTERACTIONS.get(id, [text])[0]
+	last = INTERACTIONS.get(id, [SECRETS.get(id, text)])[0]
 	_save_t = 2.0
 	var row: Array = Rewards.TABLE.get(id, [0, 0.0])
 	var crystals := int(row[0])
@@ -226,4 +237,8 @@ func journal_bbcode() -> String:
 	out += "\n"
 	for e in s.interactions:
 		out += ("[color=#ffd24d]x%d[/color] " % e.count if e.count > 0 else "[color=#888888]-[/color] ") + e.title + "\n"
+	var r := _record()
+	for id in SECRETS:
+		if int(r["done"].get(id, 0)) > 0:
+			out += "[color=#c9a0ff]*[/color] " + SECRETS[id] + "\n"
 	return out

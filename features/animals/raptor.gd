@@ -17,12 +17,27 @@ extends Node3D
 ## OSPREY_CATCH reward. An osprey never hunts while you are on its wing, so
 ## following it can't lead you into the water.
 ##
+## Wingspans: bald eagle ~2.2 m, osprey ~1.65 m.
+##
+## Airsoft hits (gun-only hitbox, reactions.gd): the first makes the bird
+## scream and leave its thermal. The second and it comes for the drone: it
+## kites overhead screaming under a red "!" for STOOP_TELL seconds (the
+## tell), then stoops at where you are heading. Change course and the talons
+## miss; a snatch is a SNATCH_KNOCK m/s jolt up and along its dive (about
+## that much power, never a kill). Then it climbs away and forgets.
+##
 ## One MultiMesh instance (creature shader: soaring dihedral, flapping and the
 ## wing tuck for the dive). No physics body.
 
 const Kit = preload("res://features/animals/animal_mesh.gd")
 const Audio = preload("res://features/animals/wild_audio.gd")
 const TQ = preload("res://features/terrain/terrain_query.gd")
+const React = preload("res://features/animals/reactions.gd")
+
+const STOOP_TELL := 1.5
+const STOOP_SPEED := 17.0
+const STOOP_REACH := 0.8
+const SNATCH_KNOCK := 6.0
 
 const SPECIES := {
 	"eagle": {"scale": 1.0, "speed": 7.5, "alt_min": 18.0, "alt_max": 32.0, "wing_s": 10.0},
@@ -71,10 +86,16 @@ var _fish_t := 0.0
 var _dive_from := Vector3.ZERO
 var _dive_to := Vector3.ZERO
 var _retarget_tries := 0
+var shot := 0
+var stoops := 0                # for tests
+var snatches := 0
+var tell: Label3D
+var _snatched := false
+var _shapes: Array = []
 
 
 func keep_alive() -> bool:
-	return on_wing > 0.0 or state in ["hover", "dive", "splash"]
+	return on_wing > 0.0 or state in ["hover", "dive", "splash", "stoop_tell", "stoop"]
 
 
 ## p: a point above the thermal centre (y = the altitude to soar at).
@@ -117,6 +138,10 @@ func _ready() -> void:
 		add_child(splash_snd)
 	call_snd = Kit.player(Audio.stream("eagle" if species == "eagle" else "osprey"), -2.0, 140.0)
 	add_child(call_snd)
+	_shapes = React.hitbox(self, 0.7 * float(cfg["scale"]), Vector3.ZERO, _on_hit)[1]
+	tell = Kit.marker("!", Color(1, 0.2, 0.15))
+	tell.position = Vector3(0, 0.9, 0)
+	add_child(tell)
 
 
 func _eagle_mesh() -> ArrayMesh:
@@ -171,6 +196,27 @@ func hear_noise(_from: Vector3) -> void:
 		thermal_t = minf(thermal_t, 0.5)
 
 
+## An airsoft round landed: scream and leave; the second time, stoop.
+func _on_hit(_point: Vector3, _from: Vector3, _shape := 0) -> void:
+	if state in ["stoop_tell", "stoop", "dive", "splash"]:
+		return
+	shot += 1
+	call_snd.pitch_scale = 1.2
+	call_snd.play()
+	on_wing = 0.0
+	var bird := "eagle" if species == "eagle" else "osprey"
+	if shot < 2:
+		hear_noise(global_position)
+		manager.toast("The %s screams and wheels away. It got a good look at you." % bird)
+		return
+	shot = 0
+	stoops += 1
+	_snatched = false
+	tell.visible = true
+	_go("stoop_tell", STOOP_TELL)
+	manager.toast("The %s has had enough - it's coming for you! Change course!" % bird)
+
+
 func _physics_process(delta: float) -> void:
 	if manager == null or not manager.drone_ok():
 		return
@@ -195,6 +241,8 @@ func _physics_process(delta: float) -> void:
 		fish.visible = false
 
 	var dv: Vector3 = manager.drone_velocity()
+	if dist < 6.0:
+		React.clear_of_drone(_shapes, manager.drone)
 	_update_wing(delta, p, dp, dv, dist)
 
 	var want_flap := 0.0
@@ -274,6 +322,37 @@ func _physics_process(delta: float) -> void:
 				var tang := _circle_dir(p, THERMAL_R)
 				vel = Vector3(tang.x, 0.3, tang.z).normalized() * 2.0
 				_go("climb", 6.0)
+		"stoop_tell":
+			# Kiting over the drone, screaming: the warning.
+			var over := Vector3(dp.x - p.x, 0, dp.z - p.z)
+			desired = over.normalized()
+			want_speed = clampf(over.length() * 0.8, 0.5, cfg["speed"])
+			vy = clampf((dp.y + 9.0 - p.y) * 1.2, -4.0, 3.0)
+			want_flap = 0.95
+			tell.scale = Vector3.ONE * (1.2 + 0.3 * sin(state_t * 22.0))
+			if state_t <= 0.0:
+				tell.visible = false
+				_dive_from = p
+				_dive_to = dp + dv * 0.3
+				_dive_to.y = maxf(_dive_to.y, TQ.WATER_Y + 1.5)
+				call_snd.play()
+				_go("stoop", clampf(p.distance_to(_dive_to) / STOOP_SPEED, 0.45, 4.0))
+				_stoop_time = state_t
+		"stoop":
+			var u := clampf(1.0 - state_t / _stoop_time, 0.0, 1.0)
+			global_position = _dive_from.lerp(_dive_to, u)
+			vel = (_dive_to - _dive_from).normalized() * STOOP_SPEED
+			want_tuck = 1.0 if u < 0.75 else 0.1
+			if not _snatched and global_position.distance_to(dp) < STOOP_REACH:
+				_snatched = true
+				snatches += 1
+				React.knock(manager.drone, Vector3(vel.x, 0, vel.z).normalized() * 0.5 + Vector3.UP, SNATCH_KNOCK)
+				manager.toast("Snatched at by an %s! You are, it turns out, not a fish." % ("eagle" if species == "eagle" else "osprey"))
+			if u >= 1.0:
+				if not _snatched:
+					manager.toast("Talons whistle past. It missed - this time.")
+				vel = Vector3(vel.x, 0.3, vel.z).normalized() * 4.0
+				_go("climb", 6.0)
 		"climb":
 			desired = Vector3(vel.x, 0, vel.z).normalized()
 			vy = 2.6
@@ -284,7 +363,7 @@ func _physics_process(delta: float) -> void:
 				hunt_t = randf_range(HUNT_EVERY.x, HUNT_EVERY.y)
 				_go("soar", 0.0)
 
-	if state != "dive" and state != "splash":
+	if state != "dive" and state != "splash" and state != "stoop":
 		speed = move_toward(speed, want_speed, delta * 2.5)
 		var hv := Vector3(vel.x, 0, vel.z)
 		var heading := hv.normalized() if hv.length() > 0.01 else Vector3.FORWARD
@@ -325,6 +404,9 @@ func _physics_process(delta: float) -> void:
 	global_transform.basis = b
 	_phase = fmod(_phase + delta * 0.1, 1.0)
 	mmi.multimesh.set_instance_custom_data(0, Color(_phase, 0.0, tuck, flap))
+
+
+var _stoop_time := 1.0
 
 
 func _go(s: String, t: float) -> void:

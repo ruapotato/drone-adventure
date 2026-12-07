@@ -682,6 +682,7 @@ func touching_ground():
 	var space = get_world_3d().direct_space_state
 	var query = PhysicsRayQueryParameters3D.create(global_position, global_position + Vector3(0, -0.09, 0))
 	query.exclude = [get_rid()]
+	query.collision_mask = collision_mask  # only what the drone can stand on (not gun-only hitboxes)
 	return not space.intersect_ray(query).is_empty()
 
 # Normal of the surface just below the frame (Vector3.UP if nothing is there).

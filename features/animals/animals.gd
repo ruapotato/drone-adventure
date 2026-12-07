@@ -3,7 +3,10 @@ extends Node3D
 ## Spawns animals around the drone (habitat-aware, time-sliced), despawns
 ## them when far, and caps counts. Everything is code-built (merged primitive
 ## meshes, MultiMeshes animated in a shared vertex shader, no physics bodies),
-## so bullets pass through and nothing costs much.
+## so nothing costs much. Each animal carries a gun-only hitbox
+## (reactions.gd -> features/wanted/airsoft_body.gd, collision layer 11): the
+## drone flies through, airsoft rounds land and every species answers back
+## in its own way (see each script's header; nothing is ever hurt).
 ##
 ##   birds   - boid flocks that scatter when buzzed; fly with them for a reward
 ##   rabbits - graze, notice you, hop away (sneak up slowly to get close)
@@ -25,6 +28,13 @@ extends Node3D
 ##   bear    - black bear at the forest edge; stands up and huffs when you are
 ##             close (tell), a scripted upward knock if you crowd it; back off
 ##             for a reward (bear.gd)
+##   cow     - a few Hereford cattle in open pasture, Duchess among them.
+##             Unimpressed (cow_herd.gd)
+##
+## Hidden one-offs (field_guide.gd SECRETS): the white stag (a rare deer
+## spawn), the fishing bear (a bear spawn on the bank by a salmon riffle),
+## the roof cat (kind "roofcat": a cat on a roof watching the flocks), the
+## turkey hen that adopts you, Duchess's lick.
 ##
 ## Habitat comes from features/terrain/terrain_query.gd (surface-function
 ## samples, no streaming needed): river species walk down the d_river
@@ -63,6 +73,8 @@ const SalmonRiffle = preload("res://features/animals/salmon_riffle.gd")
 const ElkHerd = preload("res://features/animals/elk_herd.gd")
 const TurkeyFlock = preload("res://features/animals/turkey_flock.gd")
 const Bear = preload("res://features/animals/bear.gd")
+const CowHerd = preload("res://features/animals/cow_herd.gd")
+const React = preload("res://features/animals/reactions.gd")
 const FieldGuide = preload("res://features/animals/field_guide.gd")
 const WildAudio = preload("res://features/animals/wild_audio.gd")
 const Rewards = preload("res://features/animals/rewards.gd")
@@ -92,7 +104,13 @@ var rules := {
 	"elk":    {"max": 1, "min_d": 70.0, "max_d": 300.0, "despawn": 450.0, "cooldown": 60.0, "habitat": "elk"},
 	"turkey": {"max": 1, "min_d": 40.0, "max_d": 120.0, "despawn": 230.0, "cooldown": 30.0, "habitat": "turkey"},
 	"bear":   {"max": 1, "min_d": 60.0, "max_d": 280.0, "despawn": 380.0, "cooldown": 150.0, "habitat": "bear"},
+	"cow":    {"max": 1, "min_d": 55.0, "max_d": 200.0, "despawn": 300.0, "cooldown": 90.0, "habitat": "cow"},
+	"roofcat": {"max": 1, "min_d": 14.0, "max_d": 45.0, "despawn": 130.0, "cooldown": 240.0, "habitat": "roof"},
 }
+
+const WHITE_STAG_CHANCE := 0.06     # per deer group
+const FISHING_BEAR_CHANCE := 0.5    # per bear spawn attempt while a riffle is live
+const ROOF_MIN_HEIGHT := 2.2        # a "roof": this far above the terrain
 
 ## Only accept VoxelLodTerrain hits as ground (keeps rabbits off roofs and
 ## out of other features' rooms). The smoke test turns this off.
@@ -130,6 +148,8 @@ func _ready() -> void:
 	cooldowns["turkey"] = 2.0
 	cooldowns["elk"] = 5.0
 	cooldowns["bear"] = 40.0
+	cooldowns["cow"] = 6.0
+	cooldowns["roofcat"] = 25.0
 
 
 func _exit_tree() -> void:
@@ -258,8 +278,9 @@ func _spawn(kind: String, pos: Vector3) -> void:
 		"flock":
 			var f := Flock.new()
 			f.manager = self
+			# Before add_child: the flock reads its home in _ready().
+			f.position = to_local(pos + Vector3(0, 10, 0))
 			add_child(f)
-			f.global_position = pos + Vector3(0, 10, 0)
 			live[kind].append(f)
 		"rabbit", "deer":
 			var n := randi_range(2, 3)
@@ -268,6 +289,7 @@ func _spawn(kind: String, pos: Vector3) -> void:
 				var g := Grazer.new()
 				g.manager = self
 				g.species = kind
+				g.white = kind == "deer" and i == 0 and randf() < WHITE_STAG_CHANCE
 				add_child(g)
 				var off := Vector3(randf_range(-3, 3), 0, randf_range(-3, 3))
 				g.place(pos + off)
@@ -296,6 +318,7 @@ func finished(kind: String, cooldown: float) -> void:
 func ray(from: Vector3, to: Vector3, terrain_only := true) -> Dictionary:
 	var space := get_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.create(from, to)
+	q.collision_mask = 0xFFFFFFFF & ~React.AirsoftBody.LAYER     # never the gun-only hitboxes
 	if drone != null and is_instance_valid(drone) and drone is CollisionObject3D:
 		q.exclude = [(drone as CollisionObject3D).get_rid()]
 	var hit := space.intersect_ray(q)
@@ -405,8 +428,71 @@ func _habitat(kind: String, r: Dictionary):
 		"turkey":
 			return _ground_spot(near, r, -1.0, 0.25, 15.0)
 		"bear":
+			if randf() < FISHING_BEAR_CHANCE:
+				var bank = _fishing_spot()
+				if bank != null:
+					return bank
 			return _ground_spot(near, r, 0.3, 0.8, 25.0)
+		"cow":
+			var s = _ground_spot(near, r, -1.0, 0.1, 22.0)
+			if s == null or _near_building(s["pos"], 30.0):
+				return null
+			return s
+		"roof":
+			return _roof_spot(r)
 	return null
+
+
+## The bank beside a live salmon riffle (for the fishing bear), or null.
+func _fishing_spot():
+	var dp := drone.global_position
+	for s in live["salmon"]:
+		if not is_instance_valid(s) or s.global_position.distance_to(dp) < 45.0:
+			continue
+		var c: Vector3 = s.global_position
+		var side: Vector3 = (s.flow as Vector3).cross(Vector3.UP).normalized() * (1.0 if randf() < 0.5 else -1.0)
+		for k in range(2, 40):
+			var p := c + side * float(k)
+			if TerrainQuery.is_wet(p.x, p.z):
+				continue
+			p += side * 0.8
+			var h := TerrainQuery.surface_height(p.x, p.z)
+			if is_nan(h) or h > TerrainQuery.WATER_Y + 1.6:
+				return null
+			return {"pos": Vector3(p.x, h, p.z), "fish": -side}
+	return null
+
+
+var _footprints = null
+
+
+func _near_building(p: Vector3, pad: float) -> bool:
+	if _footprints == null:
+		_footprints = TerrainQuery.building_footprints(world) if world != null else []
+	return not (_footprints as Array).is_empty() and TerrainQuery.point_in_building(p, _footprints, pad)
+
+
+## A perch for the roof cat: one ray per call. Something solid and fairly
+## level that is not terrain and sits well above the ground, while a flock is
+## about to be watched.
+func _roof_spot(r: Dictionary):
+	if count("flock") == 0 or count("cat") > 0:
+		return null
+	var dp := drone.global_position
+	var a := randf() * TAU
+	var d := randf_range(r["min_d"], r["max_d"])
+	var x := dp.x + cos(a) * d
+	var z := dp.z + sin(a) * d
+	var h := TerrainQuery.surface_height(x, z)
+	if is_nan(h):
+		return null
+	var hit := ray(Vector3(x, h + 30.0, z), Vector3(x, h + ROOF_MIN_HEIGHT, z), false)
+	if hit.is_empty() or hit["normal"].y < 0.5:
+		return null
+	var c = hit.get("collider")
+	if not (c is StaticBody3D) or (c as Node).is_in_group("no_roof_cat"):
+		return null
+	return {"pos": hit["position"]}
 
 
 ## A dry, gentle spot whose forest mask is within [f_min, f_max]. Up to three
@@ -516,9 +602,25 @@ func _spawn_wild(kind: String, spot: Dictionary) -> void:
 		"bear":
 			var b := Bear.new()
 			b.manager = self
+			b.fishing = spot.has("fish")
 			add_child(b)
 			b.place(pos)
+			if b.fishing:
+				b.face(spot["fish"])
 			node = b
+		"cow":
+			var cw := CowHerd.new()
+			cw.manager = self
+			cw.place(pos)
+			add_child(cw)
+			node = cw
+		"roofcat":
+			var rc := Cat.new()
+			rc.manager = self
+			rc.roof = true
+			add_child(rc)
+			rc.place(pos)
+			node = rc
 	if node != null:
 		live[kind].append(node)
 

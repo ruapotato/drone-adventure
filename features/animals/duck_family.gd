@@ -5,9 +5,26 @@ extends Node3D
 ## each one back to the mother: +10 power per duckling, and when the family is
 ## complete she gives you a crystal and +20 power.
 ## A duckling that loses sight of you (>30 m) stops and waits to be picked up.
+##
+## The mother is a mallard hen, ~0.55 m long (MOTHER_SCALE).
+##
+## Gunfire nearby: the lost ducklings scatter for a moment. Hit the mother or
+## a duckling with an airsoft round (gun-only hitboxes, reactions.gd) and any
+## followers lose their trust in you, and the drake arrives, once per family:
+## he circles overhead quacking under a red "QUACK!" for DRAKE_TELL seconds
+## (the tell), then dive-bombs where you are heading. Move and he misses; a
+## hit is a DRAKE_KNOCK m/s bonk (about that much power). Then he leaves.
 
 const Kit = preload("res://features/animals/animal_mesh.gd")
 const Rewards = preload("res://features/animals/rewards.gd")
+const React = preload("res://features/animals/reactions.gd")
+const TQ = preload("res://features/terrain/terrain_query.gd")
+
+const MOTHER_SCALE := 1.15
+const DRAKE_TELL := 1.3
+const DRAKE_SPEED := 13.0
+const DRAKE_KNOCK := 5.0
+const DRAKE_REACH := 0.55
 
 const LOSE_DIST := 30.0
 const PICKUP_DIST := 1.8
@@ -29,10 +46,22 @@ var _sleep_t := 0.0
 var _half := false
 var _thanks_t := 0.0
 var _t := 0.0
+var hits := 0
+var scatters := 0              # for tests
+var drake: Node3D = null
+var drake_used := false
+var drake_state := ""           # "tell", "dive", "leave"
+var drake_hit := false
+var _drake_t := 0.0
+var _drake_vel := Vector3.ZERO
+var _drake_mark: Label3D
+var _scatter_t := 0.0
+var _scatter_from := Vector3.ZERO
+var _shapes: Array = []
 
 
 func keep_alive() -> bool:
-	return not followers.is_empty()
+	return not followers.is_empty() or drake != null
 
 
 func _ready() -> void:
@@ -40,6 +69,8 @@ func _ready() -> void:
 	mother = Node3D.new()
 	add_child(mother)
 	mother.rotation.y = randf() * TAU
+	mother.scale = Vector3.ONE * MOTHER_SCALE
+	_shapes = React.hitbox(self, 0.24, Vector3(0, 0.17, 0), _on_hit)[1]
 	var brown := Color(0.5, 0.38, 0.25)
 	mother.add_child(Kit.instance("duck_mother", func():
 		return [
@@ -80,9 +111,114 @@ func _make_duckling(p: Vector3) -> void:
 	n.add_child(mark)
 	var peep := Kit.player(Kit.chirp("peep", 2600, 3400, 0.12), -6.0, 35.0)
 	n.add_child(peep)
+	_shapes.append(React.hitbox(n, 0.12, Vector3(0, 0.06, 0), _on_hit)[1][0])
 	ducklings.append({"node": n, "body": body, "mark": mark, "peep": peep, "state": "lost",
 			"ty": p.y, "probe": 0.0, "peep_t": randf_range(0.5, 3.0), "dir": Vector3.FORWARD,
 			"wander_t": 0.0, "phase": randf() * TAU, "slot": ducklings.size()})
+
+
+## Gunfire: the ducklings that are not following you dash about.
+func hear_noise(from: Vector3) -> void:
+	if _scatter_t <= 0.0:
+		scatters += 1
+		quack.pitch_scale = 1.3
+		quack.play()
+	_scatter_t = 2.5
+	_scatter_from = from
+
+
+## An airsoft round landed on the mother or a duckling.
+func _on_hit(_point: Vector3, from: Vector3, _shape := 0) -> void:
+	hits += 1
+	hear_noise(from)
+	if not followers.is_empty():
+		for d in followers:
+			d["state"] = "lost"
+		followers.clear()
+		manager.say("The ducklings don't trust you any more. You'll have to win them back.", true)
+	if drake_used:
+		return
+	drake_used = true
+	_spawn_drake()
+	manager.toast("An outraged QUACK from above. The drake has seen everything.")
+
+
+func _spawn_drake() -> void:
+	drake = Node3D.new()
+	drake.top_level = true
+	add_child(drake)
+	var a := randf() * TAU
+	drake.global_position = global_position + Vector3(cos(a) * 9.0, 7.0, sin(a) * 9.0)
+	drake.scale = Vector3.ONE * MOTHER_SCALE
+	drake.add_child(Kit.instance("duck_drake", func():
+		var grey := Color(0.72, 0.7, 0.68)
+		var green := Color(0.05, 0.35, 0.2)
+		return [
+			[Kit.sphere(0.12), Kit.xf(Vector3(0, 0, 0.02), Vector3.ZERO, Vector3(0.85, 0.75, 1.5)), grey],
+			[Kit.sphere(0.09), Kit.xf(Vector3(0, -0.01, -0.09)), Color(0.4, 0.22, 0.16)],
+			[Kit.box(Vector3(0.05, 0.03, 0.08)), Kit.xf(Vector3(0, 0.03, 0.2), Vector3(-25, 0, 0)), Color(0.08, 0.08, 0.08)],
+			[Kit.cyl(0.03, 0.04, 0.12), Kit.xf(Vector3(0, 0.04, -0.19), Vector3(-70, 0, 0)), Color(0.95, 0.95, 0.92)],
+			[Kit.sphere(0.055), Kit.xf(Vector3(0, 0.07, -0.26)), green],
+			[Kit.box(Vector3(0.04, 0.015, 0.07)), Kit.xf(Vector3(0, 0.06, -0.33)), Color(0.9, 0.8, 0.15)],
+			[Kit.box(Vector3(0.3, 0.012, 0.13)), Kit.xf(Vector3(0.2, 0.05, 0.0), Vector3(0, 0, 14)), Color(0.5, 0.48, 0.47)],
+			[Kit.box(Vector3(0.3, 0.012, 0.13)), Kit.xf(Vector3(-0.2, 0.05, 0.0), Vector3(0, 0, -14)), Color(0.5, 0.48, 0.47)],
+			[Kit.box(Vector3(0.1, 0.014, 0.05)), Kit.xf(Vector3(0.18, 0.055, 0.03)), Color(0.2, 0.3, 0.8)],
+			[Kit.box(Vector3(0.1, 0.014, 0.05)), Kit.xf(Vector3(-0.18, 0.055, 0.03)), Color(0.2, 0.3, 0.8)],
+		]))
+	_drake_mark = Kit.marker("QUACK!", Color(1, 0.2, 0.15))
+	_drake_mark.position = Vector3(0, 0.5, 0)
+	_drake_mark.visible = true
+	drake.add_child(_drake_mark)
+	drake_state = "tell"
+	drake_hit = false
+	_drake_t = DRAKE_TELL
+	quack.pitch_scale = 0.7
+	quack.play()
+
+
+func _drake_update(delta: float, dp: Vector3) -> void:
+	_drake_t -= delta
+	var p := drake.global_position
+	match drake_state:
+		"tell":
+			# Circling overhead, quacking: the warning.
+			var to := Vector3(dp.x - p.x, 0, dp.z - p.z)
+			var want := dp + Vector3(0, 6.0, 0) - to.normalized() * 7.0
+			_drake_vel = _drake_vel.lerp((want - p).limit_length(8.0) + to.normalized().cross(Vector3.UP) * 3.0, minf(delta * 3.0, 1.0))
+			_drake_mark.scale = Vector3.ONE * (1.0 + 0.25 * sin(_t * 22.0))
+			if not quack.playing:
+				quack.pitch_scale = randf_range(0.65, 0.8)
+				quack.play()
+			if _drake_t <= 0.0:
+				var aim: Vector3 = dp + manager.drone_velocity() * 0.3
+				_drake_vel = (aim - p).normalized() * DRAKE_SPEED
+				drake_state = "dive"
+				_drake_t = p.distance_to(aim) / DRAKE_SPEED + 0.5
+				_drake_mark.visible = false
+		"dive":
+			if not drake_hit and p.distance_to(dp) < DRAKE_REACH:
+				drake_hit = true
+				React.knock(manager.drone, Vector3(_drake_vel.x, 0, _drake_vel.z).normalized() + Vector3(0, 0.5, 0), DRAKE_KNOCK)
+				manager.toast("BONK. Dive-bombed by a furious drake.")
+				_drake_t = 0.0
+			if _drake_t <= 0.0 or p.y < TQ.WATER_Y + 0.3:
+				if not drake_hit:
+					manager.toast("The drake missed. He will be telling everyone he didn't.")
+				drake_state = "leave"
+				_drake_t = 4.0
+				_drake_vel = Vector3(_drake_vel.x, 0, _drake_vel.z).normalized() * 7.0 + Vector3(0, 3.5, 0)
+		"leave":
+			if _drake_t <= 0.0:
+				drake.queue_free()
+				drake = null
+				drake_state = ""
+				return
+	p += _drake_vel * delta
+	drake.global_position = p
+	var f := _drake_vel.normalized()
+	if absf(f.y) < 0.98 and f.length() > 0.5:
+		drake.global_transform.basis = Basis.looking_at(f, Vector3.UP).scaled(Vector3.ONE * MOTHER_SCALE) \
+				* Basis(Vector3.FORWARD, sin(_t * 30.0) * 0.25)
 
 
 func _place_ducklings() -> void:
@@ -107,6 +243,9 @@ func _physics_process(delta: float) -> void:
 		_place_ducklings()
 	var dp: Vector3 = manager.drone.global_position
 	var mdist := global_position.distance_to(dp)
+	if drake != null:
+		_drake_update(delta, dp)
+	_scatter_t -= delta
 	if mdist > 120.0 and followers.is_empty():
 		_sleep_t -= delta
 		if _sleep_t > 0.0:
@@ -119,6 +258,8 @@ func _physics_process(delta: float) -> void:
 			return
 		delta *= 2.0
 	_t += delta
+	if mdist < 40.0:
+		React.clear_of_drone(_shapes, manager.drone)
 
 	# Mother: quack now and then, marker while she is missing someone.
 	mother_mark.visible = (not done and mdist < 70.0 and not ducklings.is_empty()) or _thanks_t > 0.0
@@ -173,7 +314,11 @@ func _update_duckling(d: Dictionary, delta: float, dp: Vector3, interact: bool) 
 				d["dir"] = Vector3.FORWARD.rotated(Vector3.UP, randf() * TAU)
 			goal = p + d["dir"]
 			speed = 0.25
-			if dist < PICKUP_DIST or (interact and dist < INTERACT_DIST):
+			if _scatter_t > 0.0:
+				var away := Vector3(p.x - _scatter_from.x, 0, p.z - _scatter_from.z)
+				goal = p + (away.normalized() if away.length() > 0.1 else d["dir"]).rotated(Vector3.UP, sin(_t * 9.0 + d["phase"]) * 0.8)
+				speed = 2.2
+			elif dist < PICKUP_DIST or (interact and dist < INTERACT_DIST):
 				d["state"] = "follow"
 				(d["mark"] as Label3D).visible = false
 				(d["peep"] as AudioStreamPlayer3D).play()

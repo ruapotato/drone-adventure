@@ -4,9 +4,29 @@ extends Node3D
 ## - Buzz the flock (fly through fast) or shoot near it and it scatters.
 ## - Fly gently alongside it and it starts to follow your heading; keep it up
 ##   for a few seconds for a reward.
+## - Blackbirds hold grudges. Hit the flock with an airsoft round (one gun-only
+##   hitbox around the flock, reactions.gd) and it scatters as usual - then
+##   wheels round cawing and mobs the drone for MOB_TIME seconds: swirling
+##   around you, pecking (PECK_POWER power and a tiny bump, at most one every
+##   PECK_EVERY s, never below reactions.gd MIN_LEFT). Outfly them (they top
+##   out at MOB_SPEED m/s) or sit it out. For GRUDGE seconds afterwards every
+##   other flock you come near has heard about it and mobs you once too
+##   (shorter). grudge() is also what the old valley crows (crow.gd) call.
 
 const Kit = preload("res://features/animals/animal_mesh.gd")
 const Rewards = preload("res://features/animals/rewards.gd")
+const Audio = preload("res://features/animals/wild_audio.gd")
+const React = preload("res://features/animals/reactions.gd")
+
+const MOB_TIME := 20.0
+const MOB_TIME_HEARSAY := 10.0
+const MOB_SPEED := 9.5
+const PECK_POWER := 1.0
+const PECK_EVERY := 0.9
+const GRUDGE := 120.0
+
+## Seconds (ticks) until the valley's birds forget; shared by every flock.
+static var grudge_until := 0.0
 
 const FLAP_SHADER := """
 shader_type spatial;
@@ -57,6 +77,15 @@ var _ground_t := 0.0
 var _far_skip := 0
 var _parity := 0
 var acc_cache := PackedVector3Array()   # boid steering, refreshed for half the birds per frame
+var mob_t := 0.0
+var mob_wait := 0.0             # the scatter before they come back (the tell)
+var mobs := 0                   # for tests
+var pecks := 0
+var caw: AudioStreamPlayer3D
+var _peck_cd := 0.0
+var _caw_t := 0.0
+var _grudge_seen := 0.0
+var _shapes: Array = []
 
 const MAX_SPEED := 7.5
 const MIN_SPEED := 3.5
@@ -98,6 +127,10 @@ func _ready() -> void:
 	add_child(mmi)
 	sound = Kit.player(Kit.chirp("flutter", 300, 140, 0.6, 0.85, 30.0), -4.0, 50.0)
 	add_child(sound)
+	caw = Kit.player(Audio.stream("caw"), -3.0, 60.0)
+	add_child(caw)
+	_shapes = React.hitbox(self, 2.0, Vector3.ZERO, _on_hit)[1]
+	_grudge_seen = grudge_until if _now() > grudge_until else 0.0
 	home = global_position
 	ground = home.y - 10.0
 	target = home
@@ -127,7 +160,36 @@ func keep_alive() -> bool:
 
 
 func hear_noise(_from: Vector3) -> void:
+	if mob_t <= 0.0:
+		_scatter()
+
+
+static func _now() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+
+## The valley's birds are told (a flock was hit, or one of the old crows).
+static func grudge() -> void:
+	grudge_until = _now() + GRUDGE
+
+
+## An airsoft round went through the flock.
+func _on_hit(_point: Vector3, _from: Vector3, _shape := 0) -> void:
+	if mob_t > 0.0 or mob_wait > 0.0:
+		return
 	_scatter()
+	grudge()
+	_grudge_seen = grudge_until
+	_begin_mob(MOB_TIME, "The flock scatters... and wheels back round. Blackbirds hold grudges!")
+
+
+func _begin_mob(seconds: float, text: String) -> void:
+	mobs += 1
+	mob_wait = 2.0
+	mob_t = seconds
+	along = 0.0
+	_caw_t = 0.0
+	manager.toast(text)
 
 
 func _scatter() -> void:
@@ -163,12 +225,38 @@ func _physics_process(delta: float) -> void:
 	if _retarget <= 0.0 or centroid.distance_to(target) < 6.0:
 		_pick_target()
 	scatter = maxf(scatter - delta, 0.0)
+	var dist_c := centroid.distance_to(dp)
+	# Word gets round: a flock that hears of a grudge mobs you once too.
+	if _grudge_seen < grudge_until and mob_t <= 0.0 and dist_c < 30.0:
+		_grudge_seen = grudge_until
+		if _now() < grudge_until:
+			_scatter()
+			_begin_mob(MOB_TIME_HEARSAY, "More blackbirds. They've heard about you.")
+	var mobbing := false
+	if mob_t > 0.0:
+		mob_wait -= delta
+		_peck_cd -= delta
+		_caw_t -= delta
+		if _caw_t <= 0.0:
+			_caw_t = randf_range(0.5, 1.3)
+			caw.global_position = centroid
+			caw.pitch_scale = randf_range(0.9, 1.25)
+			caw.play()
+		if mob_wait <= 0.0:
+			mobbing = true
+			mob_t -= delta
+			target = dp + Vector3(0, 0.2, 0)
+			_retarget = 3.0
+			if mob_t <= 0.0 or dist_c > 80.0:
+				mob_t = 0.0
+				mobbing = false
+				_pick_target()
+				manager.toast("The blackbirds lose interest. You are forgiven. Probably.")
 
 	# Fly-along check: near the flock, moving with it, not too fast.
-	var dist_c := centroid.distance_to(dp)
 	var dspeed := dv.length()
 	var leading := false
-	if scatter <= 0.0 and dist_c < 9.0 and dspeed > 2.5 and avg_vel.length() > 0.5 \
+	if mob_t <= 0.0 and scatter <= 0.0 and dist_c < 9.0 and dspeed > 2.5 and avg_vel.length() > 0.5 \
 			and dv.normalized().dot(avg_vel.normalized()) > 0.7:
 		along = minf(along + delta, 8.0)
 	else:
@@ -220,7 +308,7 @@ func _physics_process(delta: float) -> void:
 		var acc := acc_cache[i]
 		acc += (target - p).normalized() * 2.5
 		# Keep off the ground and out of the treetops
-		var floor_y := ground + 4.0
+		var floor_y := ground + (0.6 if mobbing else 4.0)
 		if p.y < floor_y:
 			acc.y += (floor_y - p.y) * 4.0
 		var to_d := p - dp
@@ -229,6 +317,17 @@ func _physics_process(delta: float) -> void:
 		if scatter > 0.0:
 			acc += to_d.normalized() * 14.0 + Vector3(0, 5, 0)
 			top = 12.0
+		elif mobbing:
+			acc += (target - p).normalized() * 9.0
+			top = MOB_SPEED
+			if dd < 0.7 and _peck_cd <= 0.0:
+				_peck_cd = PECK_EVERY
+				pecks += 1
+				React.nip(drone, PECK_POWER)
+				React.knock(drone, -to_d + Vector3(0, 0.3, 0), 1.2)
+				manager.intro("bird_peck", "Pecked by a blackbird! Outfly them, or wait for them to get bored.")
+		elif mob_t > 0.0:
+			pass      # regrouping after the scatter: no new scatter
 		else:
 			# Being buzzed: drone close and moving fast relative to the bird
 			# (flying alongside is fine), or practically touching it.
@@ -254,6 +353,8 @@ func _physics_process(delta: float) -> void:
 	centroid = sum / n
 	avg_vel = sumv / n
 	global_position = centroid  # so despawn/noise distances use the real flock position
+	if dist_c < 8.0:
+		React.clear_of_drone(_shapes, drone)
 	if far:
 		return
 	var origin := centroid

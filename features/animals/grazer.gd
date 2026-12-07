@@ -3,14 +3,36 @@ extends Node3D
 ## How close you can get depends on how fast you are flying: creep in slowly
 ## and they let you near; race in and they bolt early. Gunfire scares them.
 ## No physics body: it follows the ground with short downward raycasts.
+##
+## Sizes (BASE_SCALE): a black-tailed deer stands ~0.9 m at the shoulder, a
+## brush rabbit is ~0.3 m long.
+##
+## Hit by an airsoft round (gun-only hitbox, reactions.gd): a rabbit thumps
+## and does a startled straight-up jump before it bolts; a deer stamps and
+## snorts at you (STAMP_TIME, the tell), then bolts. A buck may instead make
+## a short bluff charge: it runs at you with a "!" and veers off at the last
+## moment (a harmless bump if you sit still low in its path - climb or move).
+##
+## One-off: the white stag (set `white` before add_child). Calm, lets you
+## close; hover slowly within ADMIRE_DIST for ADMIRE_TIME for a field-guide
+## secret.
 
 const Kit = preload("res://features/animals/animal_mesh.gd")
+const Audio = preload("res://features/animals/wild_audio.gd")
+const React = preload("res://features/animals/reactions.gd")
+
+const BASE_SCALE := {"rabbit": 1.0, "deer": 0.78}
+const STAMP_TIME := 0.9
+const BLUFF_TIME := 1.8
+const BLUFF_BUMP := 3.0       # m/s, harmless
+const ADMIRE_DIST := 12.0
+const ADMIRE_TIME := 4.0
 
 const SPECIES := {
 	"rabbit": {"walk": 0.5, "run": 6.0, "notice": 7.0, "flee": 4.0, "hop": 0.12, "stride": 2.2,
 			"graze_head": -0.55, "eye": 0.15, "zigzag": true},
 	"deer": {"walk": 0.8, "run": 9.0, "notice": 20.0, "flee": 11.0, "hop": 0.35, "stride": 0.9,
-			"graze_head": -1.0, "eye": 1.3, "zigzag": false},
+			"graze_head": -1.0, "eye": 1.0, "zigzag": false},
 }
 
 var manager = null
@@ -31,6 +53,18 @@ var _zig := 0.0
 var _phase := 0.0
 var _sleep_t := 0.0
 var _half := false
+var stag := false
+var white := false             # the white stag (one-off)
+var hits := 0
+var size := 1.0
+var bluffs := 0                # for tests
+var bumped := false
+var _charge := false
+var _admire_t := 0.0
+var _admired := false
+var _snd: AudioStreamPlayer3D
+var _tell: Label3D
+var _shapes: Array = []
 
 
 func place(p: Vector3) -> void:
@@ -53,8 +87,12 @@ func _ready() -> void:
 		_build_rabbit()
 	else:
 		_build_deer()
-	var s := randf_range(0.85, 1.15)
-	model.scale = Vector3.ONE * s
+	size = float(BASE_SCALE[species]) * randf_range(0.93, 1.07) * (1.08 if stag else 1.0)
+	model.scale = Vector3.ONE * size
+	if species == "deer":
+		_shapes = React.hitbox(self, 0.5 * size, Vector3(0, 0.95 * size, 0), _on_hit)[1]
+	else:
+		_shapes = React.hitbox(self, 0.16, Vector3(0, 0.1, 0), _on_hit)[1]
 
 
 func _build_rabbit() -> void:
@@ -81,11 +119,15 @@ func _build_rabbit() -> void:
 
 
 func _build_deer() -> void:
-	var stag := randf() < 0.35
+	stag = white or randf() < 0.35
 	var fur := Color(0.31, 0.21, 0.13)   # darker brown (read too light in game)
 	var belly := Color(0.6, 0.5, 0.38)
 	var hoof := Color(0.15, 0.12, 0.1)
-	model.add_child(Kit.instance("deer_body_blacktail", func():
+	if white:
+		fur = Color(0.93, 0.92, 0.88)
+		belly = Color(0.98, 0.97, 0.94)
+	var tag := "_white" if white else ""
+	model.add_child(Kit.instance("deer_body_blacktail" + tag, func():
 		var legs := []
 		for x in [-0.12, 0.12]:
 			for z in [-0.38, 0.38]:
@@ -102,7 +144,7 @@ func _build_deer() -> void:
 	head = Node3D.new()
 	head.position = Vector3(0, 1.1, -0.42)
 	model.add_child(head)
-	head.add_child(Kit.instance("deer_head_stag" if stag else "deer_head", func():
+	head.add_child(Kit.instance(("deer_head_stag" if stag else "deer_head") + tag, func():
 		var parts := [
 			[Kit.cyl(0.07, 0.1, 0.5), Kit.xf(Vector3(0, 0.2, -0.08), Vector3(-25, 0, 0)), fur],
 			[Kit.box(Vector3(0.14, 0.15, 0.3)), Kit.xf(Vector3(0, 0.45, -0.25), Vector3(15, 0, 0)), fur],
@@ -119,7 +161,29 @@ func _build_deer() -> void:
 
 
 func hear_noise(_from: Vector3) -> void:
+	if state in ["stamp", "bluff", "thump"]:
+		return
 	_set_state("flee", randf_range(3.0, 5.0))
+
+
+## An airsoft round landed (reactions.gd hitbox).
+func _on_hit(_point: Vector3, _from: Vector3, _shape := 0) -> void:
+	hits += 1
+	if state in ["stamp", "bluff", "thump"]:
+		return
+	if _snd == null:
+		_snd = Kit.player(Audio.stream("snort"), 0.0, 40.0)
+		_snd.position = Vector3(0, 0.8 * size, 0)
+		add_child(_snd)
+	_snd.pitch_scale = randf_range(0.9, 1.1) * (1.7 if species == "rabbit" else 1.0)
+	_snd.play()
+	if species == "rabbit":
+		_set_state("thump", 0.55)
+		return
+	_charge = stag and not white and (hits >= 2 or randf() < 0.5)
+	_set_state("stamp", STAMP_TIME)
+	if manager != null:
+		manager.toast("The buck stamps and snorts. He looks cross." if _charge else "The deer stamps a hoof and snorts at you.")
 
 
 func _set_state(s: String, t: float) -> void:
@@ -149,16 +213,20 @@ func _physics_process(delta: float) -> void:
 		speed = 0.0
 		return
 	# Mid range: half rate (nobody sees a rabbit's hop at 30 Hz from 30 m).
-	if dist > 30.0 and state != "flee":
+	if dist > 30.0 and not (state in ["flee", "stamp", "bluff", "thump"]):
 		_half = not _half
 		if _half:
 			return
 		delta *= 2.0
 
+	if dist < 4.0:
+		React.clear_of_drone(_shapes, manager.drone)
 	var dspeed: float = manager.drone_velocity().length()
 	var wary := clampf(dspeed / 3.0, 0.4, 1.5)
-	var notice: float = cfg["notice"] * wary
-	var flee_r: float = cfg["flee"] * wary
+	var notice: float = cfg["notice"] * wary * (0.4 if white else 1.0)
+	var flee_r: float = cfg["flee"] * wary * (0.4 if white else 1.0)
+	if white and not _admired:
+		_admire(delta, dist, dspeed)
 	var overhead: bool = to_d.y > cfg["notice"]  # far above: not a threat
 	state_t -= delta
 
@@ -183,6 +251,28 @@ func _physics_process(delta: float) -> void:
 			if state_t <= 0.0 and dist > cfg["notice"] * 1.8:
 				home = global_position
 				_set_state("alert", 1.0)
+		"thump":
+			if state_t <= 0.0:
+				_set_state("flee", randf_range(3.0, 5.0))
+		"stamp":
+			if state_t <= 0.0:
+				if _charge and dist < 30.0 and to_d.y < 3.5:
+					bluffs += 1
+					bumped = false
+					_set_state("bluff", BLUFF_TIME)
+				else:
+					_set_state("flee", randf_range(3.0, 5.0))
+		"bluff":
+			var hd := Vector2(to_d.x, to_d.z).length()
+			if not bumped and hd < 1.2 and to_d.y > -0.5 and to_d.y < 1.7 * size:
+				bumped = true
+				React.knock(manager.drone, Vector3(dir.x, 0.5, dir.z), BLUFF_BUMP)
+				manager.toast("The buck bluff-charged right through you!")
+			if state_t <= 0.0 or hd < 2.2:
+				_charge = false
+				_set_state("flee", randf_range(3.0, 5.0))
+	if _tell != null or state == "bluff":
+		_show_tell(state == "bluff")
 
 	var want_speed := 0.0
 	var head_x := 0.0
@@ -191,11 +281,17 @@ func _physics_process(delta: float) -> void:
 			head_x = cfg["graze_head"] + sin(Time.get_ticks_msec() * 0.008) * 0.05
 		"wander":
 			want_speed = cfg["walk"]
-		"alert":
-			head_x = 0.25
+		"alert", "stamp":
+			head_x = 0.25 if state == "alert" else 0.4
 			var flat := Vector3(to_d.x, 0, to_d.z)
 			if flat.length() > 0.1:
 				dir = dir.slerp(flat.normalized(), minf(delta * 4.0, 1.0)).normalized()
+		"bluff":
+			want_speed = cfg["run"]
+			head_x = -0.5     # head and antlers down
+			var at := Vector3(to_d.x, 0, to_d.z)
+			if at.length() > 0.1:
+				dir = dir.slerp(at.normalized(), minf(delta * 2.5, 1.0)).normalized()
 		"flee":
 			want_speed = cfg["run"]
 			var away := Vector3(-to_d.x, 0, -to_d.z)
@@ -222,10 +318,35 @@ func _physics_process(delta: float) -> void:
 		var amp: float = cfg["hop"] * clampf(speed / cfg["run"] + 0.3, 0.3, 1.0)
 		model.position.y = absf(sin(_phase)) * amp
 		model.rotation.x = cos(_phase) * 0.12 * (speed / cfg["run"])
+	elif state == "thump":
+		# The startled straight-up jump.
+		model.position.y = sin(clampf(1.0 - state_t / 0.55, 0.0, 1.0) * PI) * 0.45
+	elif state == "stamp":
+		model.position.y = 0.0
+		model.rotation.x = -absf(sin(state_t * 14.0)) * 0.07
 	else:
 		model.position.y = move_toward(model.position.y, 0.0, delta)
 		model.rotation.x = move_toward(model.rotation.x, 0.0, delta)
 	head.rotation.x = lerp(head.rotation.x, head_x, minf(delta * 6.0, 1.0))
+
+
+func _show_tell(on: bool) -> void:
+	if _tell == null:
+		_tell = Kit.marker("!", Color(1, 0.2, 0.15))
+		_tell.position = Vector3(0, 2.1 * size, 0)
+		add_child(_tell)
+	_tell.visible = on
+
+
+## The white stag: hold still nearby and it looks right at you.
+func _admire(delta: float, dist: float, dspeed: float) -> void:
+	if dist < ADMIRE_DIST and dspeed < 1.5 and state != "flee" and hits == 0:
+		_admire_t += delta
+		if _admire_t >= ADMIRE_TIME:
+			_admired = true
+			manager.guide.complete("white_stag", "The white stag of the Umpqua looked right at you.", true)
+	else:
+		_admire_t = maxf(_admire_t - delta, 0.0)
 
 
 func _move(delta: float) -> void:

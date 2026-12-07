@@ -1,26 +1,51 @@
 extends RigidBody3D
+## One of the old valley crows: about 0.4 m long (crow.tscn scales the model).
+## It sits until the drone comes within run_range, then flies off.
+##
+## Hit one with an airsoft round and it drops the shiny thing it was hoarding
+## (crystals, once per crow), flaps off cawing - and tells every blackbird in
+## the valley (features/animals/flock.gd grudge()): the flocks mob you for a
+## while. (The node is still called "crow", so features/wanted still counts
+## the hit as "animal" mischief.)
+
+const Flock = preload("res://features/animals/flock.gd")
 
 @onready var animation_tree = get_node("mesh/AnimationTree")
 
 var drone
-#var run_range = 20
 var run_range = 20
 var mode = "sit"
 var speed = 20
 
 var max_range = 200
 var init_pos
-# Called when the node enters the scene tree for the first time.
+var robbed := false
+var _sleep_t := 0.0
+
 func _ready():
 	init_pos = global_position
 	drone = get_drone()
-	#scale = randf_range(1,5) * Vector3(1,1,1)
-	
+
 func get_drone():
 	var root_i_hope = get_parent()
 	while root_i_hope.name != "world":
 		root_i_hope = root_i_hope.get_parent()
 	return(root_i_hope.find_child("drone"))
+
+## bullet.gd: an airsoft round landed.
+func airsoft_hit(_point: Vector3, _from_pos: Vector3, _shape_index := 0) -> void:
+	Flock.grudge()
+	mode = "run"
+	animation_tree.set("parameters/fly/blend_position", 1.0)
+	var world = drone.world if drone else null
+	if world == null:
+		return
+	if not robbed:
+		robbed = true
+		if world.has_method("add_crystal_to_world"):
+			world.add_crystal_to_world(randi_range(20, 100), global_position)
+		if world.has_method("message"):
+			world.message("The crow dropped its shiny hoard. It will be telling the other birds about this.")
 
 func _physics_process(delta):
 	if mode == "run":
@@ -30,15 +55,21 @@ func _physics_process(delta):
 		wanted_speed.y = abs(wanted_speed.y)
 		linear_velocity = linear_velocity.lerp(wanted_speed,delta)
 
-# Called every frame. 'delta' is the elapsed time since the previous frame.
 func _process(delta):
-	if global_position.distance_to(drone.global_position) > max_range:
+	# Sitting: look up twice a second, no more.
+	if mode == "sit":
+		_sleep_t -= delta
+		if _sleep_t > 0.0:
+			return
+		_sleep_t = 0.5
+	var dist = global_position.distance_to(drone.global_position)
+	if dist > max_range:
 		if mode == "run":
 			mode = "sit"
 			animation_tree.set("parameters/fly/blend_position", 0.0)
+			linear_velocity = Vector3.ZERO
 			global_position = init_pos
-			#print("Bird reset")
-	if global_position.distance_to(drone.global_position) < run_range:
+	if dist < run_range:
 		mode = "run"
 	if mode == "run":
 		animation_tree.set("parameters/fly/blend_position", 1.0)

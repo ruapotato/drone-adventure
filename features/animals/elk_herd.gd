@@ -1,7 +1,16 @@
 extends Node3D
 ## A herd of Roosevelt elk grazing a meadow by the forest edge: one bull
 ## (antlers, bugles), several cows, and calves that keep to their mothers.
-## About 2.5 m nose to tail (the bull a bit more).
+## The bull stands ~1.6 m at the shoulder and is ~2.7 m nose to tail, cows
+## ~1.45 m, calves ~0.9 m (SCALE).
+##
+## Airsoft hits (one gun-only hitbox, a sphere per elk, reactions.gd): any
+## hit stampedes the herd as gunfire does. Hit the bull BULL_HITS times (or
+## the herd HERD_HITS times) and he turns on you: CHARGE_TELL seconds of
+## lowered antlers, pawing and an angry bugle under a red "!", then a charge
+## (CHARGE_SPEED m/s, wide turns, up to CHARGE_TIME s). Antlers that connect
+## toss the drone (TOSS m/s, about that much power; never a kill). Climb
+## above CHARGE_SAFE_H or sidestep; he never follows onto the river bank.
 ##
 ## Don't spook them. Nerves build when the drone is within NOTICE and flying
 ## faster than CALM_SPEED, or closer than PERSONAL at any speed; gunfire
@@ -24,6 +33,17 @@ const Kit = preload("res://features/animals/animal_mesh.gd")
 const Audio = preload("res://features/animals/wild_audio.gd")
 const TQ = preload("res://features/terrain/terrain_query.gd")
 const Guide = preload("res://features/animals/field_guide.gd")
+const React = preload("res://features/animals/reactions.gd")
+
+const SCALE := [1.0, 0.9, 0.56]      # bull, cow, calf
+const BULL_HITS := 2
+const HERD_HITS := 4
+const CHARGE_TELL := 1.6
+const CHARGE_TIME := 5.0
+const CHARGE_SPEED := 11.0
+const CHARGE_TURN := 1.8             # rad/s: sidestep and he runs past
+const CHARGE_SAFE_H := 3.0
+const TOSS := 8.0
 
 const NOTICE := 38.0
 const PERSONAL := 8.0
@@ -73,10 +93,20 @@ var _skip := 0
 var _goal_t := 10.0
 var _bark_t := 0.0
 var _mew_t := 8.0
+var bull_hits := 0
+var herd_hits := 0
+var charge := 0                 # 0 no, 1 the tell, 2 charging
+var charge_t := 0.0
+var charges := 0                # for tests
+var tosses := 0
+var tell: Label3D
+var _charge_cd := 0.0
+var _shapes: Array = []
+var _bolt := false
 
 
 func keep_alive() -> bool:
-	return photo_t > 0.0
+	return photo_t > 0.0 or charge > 0
 
 
 func place(p: Vector3) -> void:
@@ -124,6 +154,9 @@ func _ready() -> void:
 	mew = Kit.player(Audio.stream("calf_mew"), -6.0, 50.0)
 	add_child(mew)
 	bugle_t = randf_range(4.0, 12.0)
+	_shapes = React.hitbox(self, 0.62, Vector3(0, 1.1, 0), _on_hit, n)[1]
+	tell = Kit.marker("!", Color(1, 0.2, 0.15))
+	add_child(tell)
 	_upload(true)
 
 
@@ -180,6 +213,69 @@ func _mesh(bull: bool) -> ArrayMesh:
 func hear_noise(_from: Vector3) -> void:
 	if global_position.distance_to(_from) < 70.0:
 		nerves = 1.0
+		_bolt = true
+
+
+## An airsoft round landed on an elk: the herd bolts; the bull keeps count.
+func _on_hit(point: Vector3, _from: Vector3, _shape := 0) -> void:
+	var i := React.nearest(pos, point)
+	herd_hits += 1
+	if role[i] == 0:
+		bull_hits += 1
+	nerves = 1.0
+	_bolt = true
+	bark.global_position = pos[i] + Vector3(0, 1.6, 0)
+	bark.pitch_scale = randf_range(1.1, 1.3)
+	bark.play()
+	if charge == 0 and _charge_cd <= 0.0 and (bull_hits >= BULL_HITS or herd_hits >= HERD_HITS):
+		charge = 1
+		charge_t = CHARGE_TELL
+		charges += 1
+		tell.visible = true
+		tell.position = pos[0] - anchor + Vector3(0, 3.3, 0)
+		bugle_left = CHARGE_TELL
+		bugle.global_position = pos[0] + Vector3(0, 2.0, 0)
+		bugle.pitch_scale = 0.78
+		bugle.play()
+		manager.toast("The bull has had enough. Antlers down - he's going to charge!")
+	elif charge == 0:
+		manager.toast("The elk flinch and bolt." if role[i] != 0 else "The bull shakes his antlers at you. Once more and he means it.")
+
+
+## The bull's charge: he leaves the herd's formation until it is over.
+## Returns his speed limit; sets his heading in yaw[0].
+func _charge_update(delta: float, dp: Vector3) -> float:
+	charge_t -= delta
+	var p := pos[0]
+	var to := Vector3(dp.x - p.x, 0, dp.z - p.z)
+	var want_yaw := atan2(-to.x, -to.z)
+	tell.visible = true
+	tell.position = p - anchor + Vector3(0, 3.3, 0)
+	if charge == 1:
+		yaw[0] = lerp_angle(yaw[0], want_yaw, minf(delta * 4.0, 1.0))
+		tell.scale = Vector3.ONE * (1.2 + 0.3 * sin(charge_t * 22.0))
+		if charge_t <= 0.0:
+			charge = 2
+			charge_t = CHARGE_TIME
+		return 0.0
+	yaw[0] += clampf(angle_difference(yaw[0], want_yaw), -CHARGE_TURN * delta, CHARGE_TURN * delta)
+	var fwd := Vector3(-sin(yaw[0]), 0, -cos(yaw[0]))
+	var antlers := p + fwd * 1.5 + Vector3(0, 1.4, 0)
+	var done := charge_t <= 0.0 or to.length() > 70.0
+	if TQ.near_water(p.x + fwd.x * 4.0, p.z + fwd.z * 4.0, 3.0):
+		done = true
+	if antlers.distance_to(dp) < 1.3:
+		tosses += 1
+		React.knock(manager.drone, fwd * 0.5 + Vector3.UP, TOSS)
+		manager.toast("Tossed by a bull elk! He looks very pleased with himself.")
+		done = true
+	if done:
+		charge = 0
+		_charge_cd = 25.0
+		bull_hits = 0
+		herd_hits = 0
+		tell.visible = false
+	return CHARGE_SPEED
 
 
 func _physics_process(delta: float) -> void:
@@ -188,7 +284,8 @@ func _physics_process(delta: float) -> void:
 	var dp: Vector3 = manager.drone.global_position
 	var cdist := anchor.distance_to(dp)
 	var far := cdist > 130.0
-	if cdist > 35.0 and photo_t <= 0.0 and state != "flee":
+	_charge_cd -= delta
+	if cdist > 35.0 and photo_t <= 0.0 and state != "flee" and charge == 0:
 		var k := 4 if far else 2
 		_skip = (_skip + 1) % k
 		if _skip != 0:
@@ -214,6 +311,10 @@ func _physics_process(delta: float) -> void:
 		nerves = minf(nerves + threat * delta * 1.2, 1.0)
 	else:
 		nerves = maxf(nerves - delta * 0.12, 0.0)
+	if _bolt:
+		# Gunfire or a hit: no calming down on the way to the stampede.
+		_bolt = false
+		nerves = 1.0
 	if nerves > NERVES_ALERT * 0.6 and near_d < NOTICE + 10.0:
 		manager.intro("elk_alert", "The elk have their heads up - slow down or back off before they bolt.")
 
@@ -264,7 +365,18 @@ func _physics_process(delta: float) -> void:
 		ty[pi] = gy
 	var watch := state == "alert"
 	var to_drone := Vector3(dp.x, 0, dp.z)
+	var charge_max := _charge_update(delta, dp) if charge > 0 else -1.0
 	for i in n:
+		if i == 0 and charge_max >= 0.0:
+			# Charging (or pawing the ground before it).
+			spd[0] = move_toward(spd[0], charge_max, delta * 9.0)
+			var cf := Vector3(-sin(yaw[0]), 0, -cos(yaw[0]))
+			var cp := pos[0] + cf * spd[0] * delta
+			cp.y = move_toward(cp.y, ty[0], delta * maxf(1.5, spd[0]))
+			pos[0] = cp
+			phase[0] = fmod(phase[0] + delta * (1.6 if charge_max <= 0.0 else spd[0] * 0.32), 1.0)
+			head[0] = move_toward(head[0], 0.55, delta * 3.0)
+			continue
 		var target: Vector3
 		if role[i] == 2 and mother[i] >= 0:
 			var m := mother[i]
@@ -276,6 +388,8 @@ func _physics_process(delta: float) -> void:
 		to.y = 0
 		var dist := to.length()
 		var max_s := RUN * (1.05 if role[i] == 2 else 1.0) if state == "flee" else WALK * (1.6 if role[i] == 2 else 1.0)
+		if dist > 15.0:
+			max_s = maxf(max_s, RUN * 0.7)     # a straggler (the bull after a charge) trots back
 		var want := 0.0
 		if dist > 0.7:
 			want = minf(dist * (0.6 if state != "flee" else 2.0), max_s)
@@ -316,9 +430,14 @@ func _physics_process(delta: float) -> void:
 
 func _upload(_force: bool) -> void:
 	var origin := anchor
+	if manager != null:
+		React.clear_of_drone(_shapes, manager.drone)
 	for i in n:
 		var stride := clampf(spd[i] / 1.0, 0.0, 1.0) if spd[i] < 2.0 else 1.25
-		var s := 1.12 if role[i] == 0 else (0.6 if role[i] == 2 else 1.0)
+		if i == 0 and charge == 1:
+			stride = 0.5      # pawing the ground
+		var s: float = SCALE[role[i]]
+		(_shapes[i] as CollisionShape3D).position = pos[i] - origin + Vector3(0, 1.15 * s, 0)
 		var bob := absf(sin(phase[i] * TAU)) * 0.12 * clampf(spd[i] / RUN, 0.0, 1.0)
 		var b := Basis(Vector3.UP, yaw[i]).scaled(Vector3.ONE * s)
 		if spd[i] > 3.0:

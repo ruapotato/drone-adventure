@@ -47,6 +47,13 @@ const DUCK_FAMILY_POWER := 20.0
 const DUCK_FAMILY_CRYSTALS_MIN := 30
 const DUCK_FAMILY_CRYSTALS_MAX := 60
 
+# --- Hidden one-offs (field_guide.gd SECRETS) --------------------------------
+const TURKEY_FRIEND_CRYSTALS := 10   # hovered calmly by a flock until a hen adopted you
+const BEAR_FISHING_CRYSTALS := 20    # watched the bear catch a salmon
+const ROOF_CAT_CRYSTALS := 10        # the roof cat slow-blinked at you
+const WHITE_STAG_CRYSTALS := 25      # held still near the white stag
+const DUCHESS_LICK_CRYSTALS := 8     # hovered at Duchess's nose
+
 ## interaction id -> [crystals, power] for the field-guide award path.
 const TABLE := {
 	"eagle_wing": [EAGLE_WING_CRYSTALS, EAGLE_WING_POWER],
@@ -57,4 +64,9 @@ const TABLE := {
 	"elk_bugle": [ELK_BUGLE_CRYSTALS, 0.0],
 	"turkey_flight": [TURKEY_FLIGHT_CRYSTALS, TURKEY_FLIGHT_POWER],
 	"bear_respect": [BEAR_RESPECT_CRYSTALS, BEAR_RESPECT_POWER],
+	"turkey_friend": [TURKEY_FRIEND_CRYSTALS, 5.0],
+	"bear_fishing": [BEAR_FISHING_CRYSTALS, 0.0],
+	"roof_cat": [ROOF_CAT_CRYSTALS, 0.0],
+	"white_stag": [WHITE_STAG_CRYSTALS, 10.0],
+	"duchess_lick": [DUCHESS_LICK_CRYSTALS, 5.0],
 }

@@ -4,11 +4,18 @@ extends Node3D
 var drone
 var spawn_range = 80
 var spawned = false
+## The instance library scatters these thickly: only KEEP_OF of them have a
+## dog at home (picked by position, so it is the same ones every run).
+const KEEP_NUM := 2
+const KEEP_OF := 5
 
 
 func _ready():
 	tmp_mesh.hide()
 	drone = get_drone()
+	if posmod(hash(Vector3i(global_position.round())), KEEP_OF) >= KEEP_NUM:
+		spawned = true      # nobody home
+		set_process(false)
 	
 func get_drone():
 	var root_i_hope = get_parent()
@@ -23,3 +30,4 @@ func _process(delta):
 		if not spawned:
 			add_child(dog.instantiate())
 			spawned = true
+			set_process(false)

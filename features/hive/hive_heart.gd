@@ -1,8 +1,9 @@
 extends Node3D
-## The Hive Heart: the set-piece at the bottom of the hive.
+## The Hive Queen (the "Hive Heart"): the set-piece at the bottom of the hive.
 ##
-## A huge pulsing core hangs in a ribbed cathedral chamber, wrapped in a
-## shield while its three guard pods orbit it. Shoot the guards to drop the
+## The Queen sits on her throne in a ribbed cathedral chamber; her heart is
+## the huge pulsing jewel in her chest, wrapped in a shield while three
+## guard pods orbit it. Shoot the guards to drop the
 ## shield for a while, then shoot the core. It fights back with telegraphed,
 ## dodgeable attacks in the style of mini_ufo.gd / ufo.gd:
 ##   volley  (all phases)  the core glows and whines for 1 s, then spits a fan
@@ -11,6 +12,10 @@ extends Node3D
 ##                         1.4 s, then a shock ring expands at that height -
 ##                         climb or drop out of its band.
 ##   brood   (below 1/3)   it births two mini UFOs (within the mini caps).
+##   lunge   (all phases)  like the mini UFO's lunge: she rears back, a red
+##                         lane lights up towards where you are for 1.3 s,
+##                         then she lunges straight down it and can't steer -
+##                         side-step out of the lane.
 ## Hits are controlled knocks (never downward into the floor) that
 ## drone.figure_damage() turns into moderate power loss.
 ## Beating it pays the rarest crystals and installs the Heart Cell perk.
@@ -22,7 +27,7 @@ const MiniUfo = preload("res://mini_ufo.tscn")
 const CORE_HP := 48.0           # 40 gun rounds
 const GUARD_HP := 6.0           # 5 rounds each
 const GUARD_COUNT := 3
-const GUARD_ORBIT := 9.0
+const GUARD_ORBIT := 11.0
 const SHIELD_DOWN_TIME := 14.0
 const GUARD_REGROW_TIME := 2.5
 const WAKE_RANGE := 42.0
@@ -39,6 +44,12 @@ const RING_HALF_HEIGHT := 1.3
 const RING_HALF_WIDTH := 0.9
 const RING_KNOCK := 6.0
 const BROOD_WINDUP := 1.2
+const LUNGE_WINDUP := 1.3
+const LUNGE_SPEED := 15.0
+const LUNGE_REACH := 20.0
+const LUNGE_RETURN := 1.4
+const LUNGE_HIT_RANGE := 3.4
+const LUNGE_KNOCK := 7.0
 const ATTACK_GAP_MIN := 2.2
 const ATTACK_GAP_MAX := 3.6
 
@@ -86,6 +97,16 @@ var guards := []           # {node, mesh, mat, body, hp, angle, alive}
 var orbs := []             # {node, vel, ttl}
 var guard_angle := 0.0
 var _hurt := 0.0
+var queen: Node3D
+var queen_eyes: Array = []
+var lane: MeshInstance3D
+var lane_mat: StandardMaterial3D
+var lunge_aim := Vector3.FORWARD
+var lunge_off := Vector3.ZERO     # core offset from its rest point while lunging
+var lunge_phase := ""             # "" / windup / go / back
+var lunge_t := 0.0
+var lunge_len := 0.0
+var lunge_hit := false
 
 
 func setup(owner_hive, c: Vector3, fy: float, defeated: bool) -> void:
@@ -140,6 +161,17 @@ func _ready() -> void:
 	ring_mesh.visible = false
 	add_child(ring_mesh)
 
+	_build_queen()
+	lane_mat = Fx.add_mat(Color(1.0, 0.15, 0.15, 0.0), 1.0).duplicate()
+	lane = MeshInstance3D.new()
+	var lb = BoxMesh.new()
+	lb.size = Vector3(3.2, 0.12, 1.0)
+	lane.mesh = lb
+	lane.material_override = lane_mat
+	lane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lane.visible = false
+	add_child(lane)
+
 	core_light = Fx.light(Color(1.0, 0.25, 0.5), 3.0, 34.0, 140.0)
 	add_child(core_light)
 
@@ -163,6 +195,80 @@ func _ready() -> void:
 		_set_dead_look()
 	else:
 		_set_shield(true)
+
+
+## The Queen herself, built around the core (her chest jewel), so she bobs
+## and lunges with it: a crowned head, arms, and an abdomen trailing back to
+## the throne. One batched mesh (hive_kit.gd) plus glowing eyes.
+func _build_queen() -> void:
+	var Kit = load("res://features/hive/hive_kit.gd")
+	var k = Kit.new()
+	var shell = Color(0.22, 0.1, 0.24, 0.0)
+	var shell_lt = Color(0.4, 0.2, 0.42, 0.0)
+	var gold = Color(1.0, 0.8, 0.25, 0.45)
+	var back = Vector3(0, 0, -1)
+	# thorax around the jewel (open at the front so the jewel shows)
+	for i in 7:
+		var a = PI * 0.15 + i * PI * 0.7 / 6.0
+		var p = Vector3(cos(a + PI * 0.5) * 3.3, 0.0, -sin(a + PI * 0.5) * 3.3 - 0.4)
+		k.add(Kit.sphere(1.3, 10, 5, 3.6), Kit.at(p + Vector3(0, 0.3, 0)), shell)
+	# abdomen: a chain of swelling segments back and down to the throne
+	for i in 5:
+		var t = float(i) / 4.0
+		var p = back * (4.5 + t * 7.0) + Vector3(0, -2.0 - t * 5.0, 0)
+		var r = lerp(2.4, 3.8, sin(t * PI * 0.8))
+		k.add(Kit.sphere(r, 14, 7, r * 1.6), Kit.at(p), shell if i % 2 == 0 else shell_lt)
+		k.add(Kit.torus(r * 0.95, r * 1.08, 18), Kit.at(p, Vector3(90, 0, 0)), Color(1.0, 0.25, 0.6, 0.8))
+	# neck and head
+	k.strut(Vector3(0, 2.2, -0.8), Vector3(0, 4.6, 0.2), 1.0, shell, 0.7, 8)
+	var head = Vector3(0, 5.4, 0.6)
+	k.add(Kit.sphere(1.7, 14, 7, 2.6), Kit.at(head, Vector3(20, 0, 0)), shell_lt)
+	k.add(Kit.sphere(1.1, 12, 5, 1.2), Kit.at(head + Vector3(0, -0.9, 1.0)), shell)
+	# crown
+	k.add(Kit.torus(1.15, 1.45, 18), Kit.at(head + Vector3(0, 1.2, -0.1)), gold)
+	for i in 7:
+		var a = TAU * i / 7.0
+		k.add(Kit.cyl(0.0, 0.22, 1.0 + (0.5 if i == 0 else 0.0), 5), Kit.at(head + Vector3(cos(a) * 1.3, 1.75, sin(a) * 1.3 - 0.1)), gold)
+	# antennae
+	for sx in [-1.0, 1.0]:
+		k.strut(head + Vector3(sx * 0.6, 1.0, 0.6), head + Vector3(sx * 2.2, 3.2, 1.4), 0.12, shell, 0.06, 5)
+		k.add(Kit.sphere(0.25, 8, 4), Kit.at(head + Vector3(sx * 2.2, 3.2, 1.4)), Color(1.0, 0.3, 0.7, 1.0))
+		# arms: shoulder, elbow, claw
+		var sh = Vector3(sx * 3.4, 1.4, 0.0)
+		var el = Vector3(sx * 5.6, -0.6, 2.0)
+		var cl = Vector3(sx * 4.2, -1.8, 4.0)
+		k.strut(sh, el, 0.55, shell_lt, 0.4, 7)
+		k.strut(el, cl, 0.4, shell, 0.15, 7)
+		k.strut(cl, cl + Vector3(sx * -0.8, 0.6, 0.8), 0.15, shell_lt, 0.02, 5)
+		k.strut(cl, cl + Vector3(sx * 0.2, -0.5, 1.0), 0.15, shell_lt, 0.02, 5)
+		# lower legs gripping the throne
+		k.strut(Vector3(sx * 2.4, -2.0, -2.5), Vector3(sx * 5.0, -6.5, -0.5), 0.45, shell, 0.3, 6)
+		k.strut(Vector3(sx * 5.0, -6.5, -0.5), Vector3(sx * 5.5, -12.0, -2.0), 0.3, shell_lt, 0.15, 6)
+	queen = MeshInstance3D.new()
+	queen.mesh = k.mesh()
+	queen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	queen.visibility_range_end = 170.0
+	core.add_child(queen)
+	for sx in [-1.0, 1.0]:
+		var eye = MeshInstance3D.new()
+		eye.mesh = Fx.sphere(0.38, 10, 5)
+		eye.material_override = Fx.glow_mat(Color(1.0, 0.85, 0.2), 4.0).duplicate()
+		eye.position = head + Vector3(sx * 0.65, 0.2, 1.35)
+		eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		core.add_child(eye)
+		queen_eyes.append(eye)
+	# Her collision (the jewel keeps its own shootable body): the head and
+	# abdomen block the drone but are armour.
+	var armour = StaticBody3D.new()
+	armour.name = "hive_queen_armour"
+	for spec in [[head, 1.7], [back * 6.0 + Vector3(0, -3.0, 0), 3.0], [back * 10.0 + Vector3(0, -6.0, 0), 3.5]]:
+		var cs = CollisionShape3D.new()
+		var sp = SphereShape3D.new()
+		sp.radius = spec[1]
+		cs.shape = sp
+		cs.position = spec[0]
+		armour.add_child(cs)
+	core.add_child(armour)
 
 
 ## Ribs arching over the chamber, floor pods and glow - all one mesh + a few lights.
@@ -220,6 +326,24 @@ func _build_chamber() -> void:
 	glows.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	glows.visibility_range_end = 160.0
 	add_child(glows)
+	# The throne behind her (she faces the way in, +Z): a dais and a tall back.
+	var Kit = load("res://features/hive/hive_kit.gd")
+	var tk = Kit.new()
+	var dais_c = Vector3(0, base_y, -9.0)
+	tk.add(Kit.cyl(9.0, 10.0, 3.0, 24), Kit.at(dais_c + Vector3(0, -0.5, 0)), Color(0.3, 0.14, 0.3, 0.0))
+	tk.add(Kit.torus(8.9, 9.5, 28), Kit.at(dais_c + Vector3(0, 1.05, 0)), Color(1.0, 0.8, 0.25, 0.6))
+	tk.add(Kit.box(Vector3(14.0, 22.0, 2.5)), Kit.at(dais_c + Vector3(0, 11.0, -7.5)), Color(0.22, 0.1, 0.24, 0.0))
+	for i in 9:
+		var a = PI * (0.15 + 0.7 * i / 8.0)
+		tk.add(Kit.cyl(0.0, 0.9, 5.0 + (3.0 if i == 4 else 0.0), 6), Kit.at(dais_c + Vector3(cos(a) * 7.5, 22.0 + sin(a) * 3.0, -7.5)), Color(1.0, 0.8, 0.25, 0.45))
+	tk.add(Kit.box(Vector3(12.5, 0.5, 2.6)), Kit.at(dais_c + Vector3(0, 17.0, -7.4)), Color(1.0, 0.3, 0.7, 0.9))
+	tk.add(Kit.box(Vector3(12.5, 0.5, 2.6)), Kit.at(dais_c + Vector3(0, 6.0, -7.4)), Color(1.0, 0.3, 0.7, 0.9))
+	tk.cyl_shape(9.5, 3.0, Kit.at(dais_c + Vector3(0, -0.5, 0)))
+	tk.box_shape(Vector3(14.0, 22.0, 2.5), Kit.at(dais_c + Vector3(0, 11.0, -7.5)))
+	var throne = tk.instance(170.0)
+	add_child(throne)
+	var tb = tk.body("hive_throne")
+	add_child(tb)
 	for i in 2:
 		var a = PI * i + 0.6
 		var l = Fx.light(Color(0.9, 0.2, 0.7), 1.6, 22.0, 120.0)
@@ -267,7 +391,7 @@ func on_hit(amount: float, from) -> void:
 		var old_phase = phase
 		phase = 1 if core_hp > CORE_HP * 0.66 else (2 if core_hp > CORE_HP * 0.33 else 3)
 		if phase != old_phase and hive:
-			hive.banner("The Heart convulses!", ["", "", "It sends out shock rings - climb or dive out of their band.", "It is birthing minis - finish it!"][phase])
+			hive.banner("The Queen shrieks!", ["", "", "She sends out shock rings - climb or dive out of their band.", "She is birthing minis - finish her!"][phase])
 		if core_hp <= 0.0:
 			_start_dying()
 		return
@@ -311,7 +435,7 @@ func _wake() -> void:
 	state = "fight"
 	next_attack = 2.5
 	if hive:
-		hive.banner("THE HIVE HEART AWAKENS", "Shoot the green guard pods to drop its shield, then the core.")
+		hive.banner("THE HIVE QUEEN AWAKENS", "Shoot the green guard pods to drop her shield, then the jewel in her chest. When a red lane lights up, side-step: she lunges!")
 		hive.on_heart_state(state)
 
 
@@ -319,6 +443,7 @@ func _start_dying() -> void:
 	state = "dying"
 	dying_t = 0.0
 	attack = ""
+	_end_lunge()
 	ring_live = false
 	ring_mesh.visible = false
 	whine.stop()
@@ -338,6 +463,10 @@ func _set_dead_look() -> void:
 	core_mat.set_shader_parameter("alive", 0.0)
 	core_mat.set_shader_parameter("hurt", 0.0)
 	core.scale = Vector3.ONE * 0.7
+	if queen:
+		queen.rotation_degrees = Vector3(28, 0, 8)    # slumped on her throne
+	for e in queen_eyes:
+		e.visible = false
 	shield.visible = false
 	shield_up = false
 	core_light.light_color = Color(0.2, 0.9, 0.8)
@@ -379,7 +508,7 @@ func set_active(on: bool) -> void:
 func _process(delta: float) -> void:
 	guard_angle += delta * 0.5
 	var t = Time.get_ticks_msec() / 1000.0
-	core.position = Vector3(0, sin(t * 0.7) * 0.6, 0)
+	core.position = Vector3(0, sin(t * 0.7) * 0.6, 0) + lunge_off
 	if _hurt > 0.0:
 		_hurt = max(0.0, _hurt - delta * 3.0)
 		core_mat.set_shader_parameter("hurt", _hurt)
@@ -425,7 +554,7 @@ func _physics_process(delta: float) -> void:
 	if attack == "":
 		next_attack -= delta
 		if next_attack <= 0.0:
-			var pool = ["volley"]
+			var pool = ["volley", "lunge"]
 			if phase >= 2:
 				pool.append("ring")
 			if phase >= 3 and get_tree().get_nodes_in_group("mini_ufos").size() < 3:
@@ -455,6 +584,8 @@ func _physics_process(delta: float) -> void:
 				ring_hit = false
 				ring_r = 3.4
 				_end_attack()
+		"lunge":
+			_update_lunge(delta, dp)
 		"brood":
 			_telegraph(attack_t / BROOD_WINDUP, Color(0.3, 1.0, 0.5))
 			if attack_t >= BROOD_WINDUP:
@@ -463,6 +594,69 @@ func _physics_process(delta: float) -> void:
 						hive.spawn_defender(core.global_position + Vector3(randf_range(-4, 4), 3.5, randf_range(-4, 4)))
 				_end_attack()
 	_update_ring(delta, dp)
+
+
+# --- Lunge (after mini_ufo.gd: aim once, wind up, go straight, no steering) ----
+
+func _update_lunge(delta: float, dp: Vector3) -> void:
+	var home = global_position
+	match lunge_phase:
+		"":
+			# Lock the aim now; the lane shows exactly where she will go.
+			var target = dp
+			target.y = maxf(target.y, floor_y + 4.0)
+			var to = target - home
+			lunge_aim = to.normalized() if to.length() > 0.5 else Vector3.BACK
+			lunge_len = clampf(to.length() + 4.0, 6.0, LUNGE_REACH)
+			lunge_phase = "windup"
+			lunge_t = 0.0
+			lunge_hit = false
+			lane.visible = true
+			var mid = home + lunge_aim * (lunge_len * 0.5 + 1.5)
+			var up = Vector3.UP if absf(lunge_aim.y) < 0.95 else Vector3.RIGHT
+			lane.global_transform = Transform3D(Basis.looking_at(lunge_aim, up), mid)
+			lane.scale = Vector3(1.0, 1.0, lunge_len + 3.0)
+		"windup":
+			lunge_t += delta
+			var k = clampf(lunge_t / LUNGE_WINDUP, 0.0, 1.0)
+			_telegraph(k, Color(1.0, 0.1, 0.1))
+			lunge_off = -lunge_aim * 2.0 * k    # rears back
+			lane_mat.albedo_color = Color(1.0, 0.15, 0.15, 0.15 + 0.45 * k * (0.6 + 0.4 * sin(lunge_t * 30.0)))
+			for e in queen_eyes:
+				e.scale = Vector3.ONE * (1.0 + k * 0.6)
+			if lunge_t >= LUNGE_WINDUP:
+				lunge_phase = "go"
+				lunge_t = 0.0
+				Fx.sfx(self, FIRE_SFX, core.global_position, 2.0, 0.4, 90.0)
+		"go":
+			lunge_t += delta
+			var d = minf(lunge_t * LUNGE_SPEED, lunge_len) - 2.0
+			lunge_off = lunge_aim * d
+			lane_mat.albedo_color.a = 0.6 * (1.0 - d / lunge_len)
+			if not lunge_hit and core.global_position.distance_to(dp) < LUNGE_HIT_RANGE:
+				lunge_hit = true
+				_knock(lunge_aim + Vector3(0, 0.3, 0), LUNGE_KNOCK)
+			if d >= lunge_len - 2.01:
+				lunge_phase = "back"
+				lunge_t = 0.0
+				lane.visible = false
+		"back":
+			lunge_t += delta
+			var k2 = clampf(lunge_t / LUNGE_RETURN, 0.0, 1.0)
+			lunge_off = lunge_aim * (lunge_len - 2.0) * (1.0 - k2 * k2 * (3.0 - 2.0 * k2))
+			for e in queen_eyes:
+				e.scale = Vector3.ONE * (1.6 - 0.6 * k2)
+			if k2 >= 1.0:
+				_end_lunge()
+				_end_attack()
+
+
+func _end_lunge() -> void:
+	lunge_phase = ""
+	lunge_off = Vector3.ZERO
+	lane.visible = false
+	for e in queen_eyes:
+		e.scale = Vector3.ONE
 
 
 func _telegraph(k: float, c: Color) -> void:
@@ -497,6 +691,7 @@ func _reset() -> void:
 	# The pilot left (or died): calm down, keep the core's wounds.
 	state = "dormant"
 	attack = ""
+	_end_lunge()
 	whine.stop()
 	ring_live = false
 	ring_mesh.visible = false

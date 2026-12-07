@@ -334,7 +334,10 @@ func _process(delta: float) -> void:
 	if _forecast_pending > 0.0:
 		_forecast_pending -= delta
 		if _forecast_pending <= 0.0:
-			_message(forecast_text())
+			if drone.global_position.y < -60.0:
+				_forecast_pending = 5.0  # underground: hold the forecast until back on the surface
+			else:
+				_message(forecast_text())
 
 	var dh = _day_hour()
 	var k_cloud = 1.0 - exp(-delta / 12.0)

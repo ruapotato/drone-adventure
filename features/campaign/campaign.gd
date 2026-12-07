@@ -503,7 +503,19 @@ func relay_range(r, p: Vector3, mult: float, dscale: float) -> float:
 	if r.depth:
 		var depth = max(0.0, SURFACE_Y - p.y)
 		rng /= 1.0 + depth / dscale
+	elif r.kind == "beacon" and p.y < UNDERGROUND_Y:
+		# features/hive: the alien city's deeper layers jam cheap video links.
+		rng *= _hive_jam(p)
 	return rng
+
+
+var _hive_node = null
+func _hive_jam(p: Vector3) -> float:
+	if _hive_node == null or not is_instance_valid(_hive_node):
+		_hive_node = get_tree().get_first_node_in_group("hive")
+		if _hive_node == null:
+			return 1.0
+	return _hive_node.signal_jam(p) if _hive_node.has_method("signal_jam") else 1.0
 
 
 func link_quality(r, p: Vector3, mult: float, dscale: float) -> float:

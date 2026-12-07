@@ -88,6 +88,7 @@ func update() -> void:
 		c.append(ui.suggestions[src])
 	_main(c, hs)
 	_nearby(c)
+	_hive(c)
 	_quests(c)
 	_hints(c)
 	# Stable sort, highest tier first.
@@ -565,6 +566,20 @@ func _quests(c: Array) -> void:
 	for d in q.goal_candidates():
 		if d is Dictionary:
 			c.append(_cand(int(d.get("tier", TIER_NEARBY)), "quest_" + str(d.get("key", "")), str(d.get("head", "SIDE STORY")),
+				str(d.get("title", "")), str(d.get("detail", "")), d.get("target"), str(d.get("label", ""))))
+
+
+# --- The hive (features/hive: node in group "hive") ----------------------------------
+# Underground only: the next signal lock down (and what opens it), captives
+# to free in the deep layers, and a nudge towards a nearby curiosity.
+
+func _hive(c: Array) -> void:
+	var h = get_tree().get_first_node_in_group("hive")
+	if h == null or not h.has_method("goal_candidates"):
+		return
+	for d in h.goal_candidates():
+		if d is Dictionary:
+			c.append(_cand(int(d.get("tier", TIER_NEARBY)), str(d.get("key", "hive")), str(d.get("head", "HIVE")),
 				str(d.get("title", "")), str(d.get("detail", "")), d.get("target"), str(d.get("label", ""))))
 
 

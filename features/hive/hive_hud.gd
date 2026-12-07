@@ -132,4 +132,4 @@ func _process(delta: float) -> void:
 	if fighting:
 		heart_bar.max_value = h.CORE_HP
 		heart_bar.value = max(h.core_hp, 0.0)
-		heart_label.text = "HIVE HEART" + ("  -  SHIELDED (%d guards)" % h._guards_alive() if h.shield_up else "  -  SHIELD DOWN %d s" % int(ceil(h.shield_timer)))
+		heart_label.text = "HIVE QUEEN" + ("  -  SHIELDED (%d guards)" % h._guards_alive() if h.shield_up else "  -  SHIELD DOWN %d s" % int(ceil(h.shield_timer)))

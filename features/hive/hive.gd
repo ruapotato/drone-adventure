@@ -1,5 +1,8 @@
 extends Node3D
-## The alien hive under the crust: where the mini UFOs come from.
+## The alien hive under the crust: where the mini UFOs come from. It is a
+## layered ALIEN CITY (hive_layout.gd): L1 the Entrance Warren, L2 Hive City
+## and its districts, L3 the Breeding Halls & Prisons, L4 the Queen's Throne.
+## Signal locks between the layers (hive_gates.gd) want a better video link.
 ##
 ## The cave SHAPE comes from the terrain generator (hive_terrain_builder.gd,
 ## from the table in hive_layout.gd). This node adds everything that lives in
@@ -7,7 +10,7 @@ extends Node3D
 ##   - 6 hive nodes (glowing organs in cavern walls). Destroying one pays big
 ##     crystals, stops underground minis in its region for good and makes the
 ##     surface nights calmer (spawner.gd asks us).
-##   - the Hive Heart, a guarded boss core in the deepest chamber, which
+##   - the Hive Queen (hive_heart.gd), the guarded boss on her throne, which
 ##     drops the rarest crystals and the Heart Cell perk.
 ##   - 3 tunnel hoop runs (pay = difficulty x seconds under par).
 ##   - bioluminescence: fungus clusters and guide blisters (emissive
@@ -16,6 +19,10 @@ extends Node3D
 ##   - glowing markers on the entrance shafts, and deep geodes.
 ##   - relay beacons (features/campaign) placed underground make the veins
 ##     around them blaze and brighten their chamber.
+##   - the city's architecture (hive_city.gd), destructible pods / egg sacs /
+##     tech panels / crystal growths (hive_props.gd), Easter eggs
+##     (hive_finds.gd), captives to free (hive_captives.gd) and the signal
+##     locks (hive_gates.gd), all built when their chamber first streams in.
 ##   - the global river water plane (y = -48) for the Umpqua surface, with
 ##     holes where the entrance shafts cross it (add_water).
 ##
@@ -31,6 +38,8 @@ extends Node3D
 ##   hive_heart_defeated   bool
 ##   hive_runs             {run_id: {"best": seconds|null, "runs": int}}
 ##   hive_geodes           {geode_id: unix time last spawned}
+##   hive_finds            Array of find ids (Easter eggs found)
+##   hive_rescued          Array of captive ids freed
 ##
 ## HUD contract (group "hive"): get_status() -> Dictionary
 ##   objective        String   current hive objective, one line
@@ -46,6 +55,12 @@ extends Node3D
 ##   run              null or {id, name, time, par, gate, gates, difficulty, next_gate_pos}
 ##   entrances        Array of {name, position: Vector3}
 ##   perk             bool     Heart Cell installed
+##   layer            int      0 on the surface, 1..4 underground
+##   layer_name       String
+##   finds            {found, total}
+##   rescued          {freed, total}
+## goal_candidates() feeds features/ui/goals.gd (next lock, captives, finds).
+## signal_jam(p) is asked by features/campaign for relay beacon range.
 ## show_hud = false hides this feature's own small HUD (run timer, banners,
 ## Heart bar) once the unified HUD draws get_status().
 
@@ -57,6 +72,11 @@ const RunScript = preload("res://features/hive/hive_run.gd")
 const HudScript = preload("res://features/hive/hive_hud.gd")
 const MiniUfo = preload("res://mini_ufo.tscn")
 const WaterScript = preload("res://features/hive/hive_water.gd")
+const CityScript = preload("res://features/hive/hive_city.gd")
+const PropsScript = preload("res://features/hive/hive_props.gd")
+const FindsScript = preload("res://features/hive/hive_finds.gd")
+const CaptivesScript = preload("res://features/hive/hive_captives.gd")
+const GatesScript = preload("res://features/hive/hive_gates.gd")
 const GENERATOR_PATH := "res://features/hive/hive_terrain_generator.tres"
 
 const TICK := 0.25
@@ -98,6 +118,12 @@ var _space: PhysicsDirectSpaceState3D
 var _gen: VoxelGenerator = null
 var _defender_index := 0
 var _was_in_chamber := ""
+var city = null
+var props = null
+var finds = null
+var captives = null
+var gates = null
+var _populate := []        # chamber / tunnel dicts waiting for their furniture
 
 
 func _ready() -> void:
@@ -171,12 +197,22 @@ func _try_setup() -> void:
 # --- Build -----------------------------------------------------------------------
 
 func _build_all() -> void:
+	city = CityScript.new(self)
+	props = PropsScript.new(self)
+	add_child(props)
+	finds = FindsScript.new(self)
+	add_child(finds)
+	captives = CaptivesScript.new(self)
+	add_child(captives)
+	gates = GatesScript.new(self)
+	add_child(gates)
+	gates.build()
 	for k in Layout.CHAMBERS:
 		var ch = Layout.CHAMBERS[k]
 		var jobs = []
 		for dir in _fib_dirs(44):
 			jobs.append({"from": ch.c, "to": ch.c + dir * ((dir * ch.r).length() * 1.9 + 3.0), "tries": 0})
-		var c = {"id": k, "data": ch, "active": false, "jobs": jobs, "hits": [],
+		var c = {"id": k, "data": ch, "active": false, "jobs": jobs, "hits": [], "populated": false,
 			"dressed": false, "root": null, "light": null, "geodes": [], "rng": RandomNumberGenerator.new()}
 		c.rng.seed = hash(k)
 		var root = Node3D.new()
@@ -194,7 +230,7 @@ func _build_all() -> void:
 		var tjobs = []
 		for smp in _tunnel_samples(t):
 			tjobs.append({"from": smp.p, "to": smp.p + smp.dir * (t.r * 3.0 + 2.0), "tries": 0})
-		tunnels[k] = {"id": k, "data": t, "jobs": tjobs, "hits": [], "dressed": false,
+		tunnels[k] = {"id": k, "data": t, "jobs": tjobs, "hits": [], "dressed": false, "populated": false,
 			"root": null, "active": false, "tier": max(Layout.CHAMBERS[t.from].tier, Layout.CHAMBERS[t.to].tier)}
 		var root = Node3D.new()
 		root.name = "tunnel_" + k
@@ -449,6 +485,8 @@ func _tick(dp: Vector3) -> void:
 			in_chamber = k
 		if on and not c.dressed:
 			dressing.append([max(d, 0.0), c, true])
+		if on and not c.populated and not (c in _populate):
+			_populate.append(c)
 		if on and c.dressed:
 			_tick_geodes(c, dp)
 	if in_chamber != _was_in_chamber:
@@ -461,6 +499,14 @@ func _tick(dp: Vector3) -> void:
 			t.root.visible = near
 		if near and not t.dressed:
 			dressing.append([_polyline_distance(dp, t.data.pts), t, false])
+		if near and not t.populated and t.data.get("street", false) and not (t in _populate):
+			_populate.append(t)
+	# Furniture: one chamber (or street tunnel) per tick, nearest first.
+	if not _populate.is_empty():
+		_populate.sort_custom(func(a, b): return _item_dist(a, dp) < _item_dist(b, dp))
+		_populate_one(_populate.pop_front())
+	finds.tick(dp, _space, [drone.get_rid()])
+	captives.tick(dp, _space, [drone.get_rid()])
 	# Raycast the nearest undressed places first (their collision is there).
 	dressing.sort_custom(func(a, b): return a[0] < b[0])
 	var budget = RAYS_PER_TICK
@@ -498,6 +544,23 @@ func _tick(dp: Vector3) -> void:
 				m.root.global_position = Vector3(m.x, m.top, m.z)
 				m.bottom_light.global_position = Vector3(m.x, m.hall_floor + 3.0, m.z)
 				m.refined = true
+
+
+func _item_dist(item: Dictionary, dp: Vector3) -> float:
+	if item.data.has("pts"):
+		return _polyline_distance(dp, item.data.pts)
+	return dp.distance_to(item.data.c)
+
+
+func _populate_one(item: Dictionary) -> void:
+	item.populated = true
+	if item.data.has("pts"):
+		city.build_tunnel(item.data, item.root)
+		return
+	var spots = city.build(item.id, item.root)
+	props.add_spots(item.root, spots)
+	finds.build_chamber(item.id, item.root)
+	captives.build_chamber(item.id, item.root)
 
 
 static func _polyline_distance(p: Vector3, pts: Array) -> float:
@@ -596,6 +659,7 @@ func _grow_chamber(c: Dictionary) -> void:
 		floors.shuffle()
 		for i in min(n_geo, floors.size()):
 			_make_geode(c, "%s_%d" % [c.id, i], floors[i][0])
+	props.dress_from_hits(c)
 
 
 func _make_geode(c: Dictionary, id: String, pos: Vector3) -> void:
@@ -677,7 +741,7 @@ func _grow_tunnel(t: Dictionary) -> void:
 	# drone is within 45 m of this tunnel and fade out at 45 m.
 	var last = null
 	for h in t.hits:
-		if last == null or h[0].distance_to(last) > 16.0:
+		if last == null or h[0].distance_to(last) > (24.0 if t.data.r >= 2.0 else 16.0):
 			last = h[0]
 			var l = Fx.light(col, 4.0, 14.0, 40.0)
 			l.position = h[0] + h[1] * 0.9
@@ -696,7 +760,17 @@ func underground_beacons() -> Array:
 	return out
 
 
+## Relay beacon range multiplier at p (features/campaign asks): the deeper
+## layers jam cheap video links (hive_gates.gd).
+func signal_jam(p: Vector3) -> float:
+	if gates == null:
+		return 1.0
+	return gates.signal_jam(p)
+
+
 func _update_beacons(dp: Vector3) -> void:
+	if gates:
+		gates.refresh(dp)
 	var list = underground_beacons()
 	list.sort_custom(func(a, b): return a.distance_squared_to(dp) < b.distance_squared_to(dp))
 	if terrain_mat:
@@ -766,7 +840,7 @@ func on_node_destroyed(n) -> void:
 	if left > 0:
 		banner("Hive node destroyed  (%d/%d)" % [destroyed_count(), Layout.NODES.size()], sub)
 	else:
-		banner("Every hive node is dead!", "The hive is weakened. Descend to the Heart.")
+		banner("Every hive node is dead!", "The hive is weakened. Descend to the Queen's throne.")
 	toast("Hive node destroyed: the surface nights will be calmer.")
 
 
@@ -780,7 +854,7 @@ func on_heart_defeated(h) -> void:
 		world.add_crystal_to_world(h.REWARD_VALUE, p)
 	_apply_perk()
 	_save()
-	banner("THE HIVE HEART IS DEAD", "Installed %s: %s" % [h.PERK.name, h.PERK.desc], 8.0)
+	banner("THE HIVE QUEEN IS DEFEATED", "Her heart is still. Installed %s: %s" % [h.PERK.name, h.PERK.desc], 8.0)
 	toast("Installed %s: %s" % [h.PERK.name, h.PERK.desc])
 
 
@@ -906,17 +980,21 @@ func get_status() -> Dictionary:
 	var total = Layout.NODES.size()
 	var underground = dp.y < Layout.CRUST_TOP
 	var objective = ""
+	var layer = Layout.layer_of(dp)
+	var lock = _next_lock(dp, layer)
 	if hs.defeated:
-		objective = "The hive is quiet. Hunt the deep geodes and beat par in the tunnel runs."
+		objective = "The hive is quiet. Free the captives, find its curiosities, beat par in the tunnel runs."
 	elif hs.state == "fight":
-		objective = "Destroy the Hive Heart: guards first, then the core."
+		objective = "Defeat the Hive Queen: guards first, then the jewel in her chest. Side-step her lunges."
+	elif underground and lock != null and not lock.open:
+		objective = "Signal lock to layer %d: needs %s, or %d relay beacons beside it." % [lock.layer, GatesScript.need_text(int(Layout.LAYERS[lock.layer - 1].need)), Layout.BEACONS_TO_OPEN]
 	elif done < total:
 		if underground and nearest:
 			objective = "Destroy the hive nodes (%d/%d) - nearest in the %s, %d m" % [done, total, nearest.name, int(nearest.distance)]
 		else:
 			objective = "Find a way into the hive (the Sinkhole east of spawn, the West Rift, the Glowing Cave Mouth) and destroy its nodes (%d/%d)" % [done, total]
 	else:
-		objective = "Descend to the Hive Heart and destroy it."
+		objective = "Descend through the alien city to the Queen's throne and defeat her."
 	var entrances = []
 	for m in shaft_markers:
 		entrances.append({"name": m.name, "position": Vector3(m.x, m.top, m.z)})
@@ -931,4 +1009,50 @@ func get_status() -> Dictionary:
 		"run": current_run.status() if current_run != null else null,
 		"entrances": entrances,
 		"perk": bool(drone.get_meta("hive_perk_applied", false)),
+		"layer": layer,
+		"layer_name": Layout.LAYERS[layer - 1].name if layer > 0 else "",
+		"finds": {"found": finds.found_count(), "total": Layout.FINDS.size()},
+		"rescued": {"freed": captives.rescued_count(), "total": Layout.CAPTIVES.size()},
 	}
+
+
+## The signal lock that leads below the drone's layer (nearest), or null.
+func _next_lock(dp: Vector3, layer: int):
+	if gates == null or layer <= 0 or layer >= Layout.LAYERS.size():
+		return null
+	return gates.nearest_lock(dp, layer + 1)
+
+
+## HUD goals (features/ui/goals.gd): only underground. Dicts of
+## {tier, key, head, title, detail, target, label}.
+func goal_candidates() -> Array:
+	var out = []
+	if not _setup_done or drone == null:
+		return out
+	var dp = drone.global_position
+	var layer = Layout.layer_of(dp)
+	if layer <= 0:
+		return out
+	var head = "HIVE  ·  LAYER %d: %s" % [layer, Layout.LAYERS[layer - 1].name.to_upper()]
+	var lock = _next_lock(dp, layer)
+	if lock != null and not bool(drone.inventory.get("hive_heart_defeated", false)):
+		var need = int(Layout.LAYERS[lock.layer - 1].need)
+		var nm = Layout.LAYERS[lock.layer - 1].name
+		if lock.open:
+			out.append({"tier": 24, "key": "hive_down", "head": head, "title": "Descend to %s" % nm,
+				"detail": "The signal lock to layer %d is open." % lock.layer, "target": lock.position, "label": "Way down"})
+		else:
+			var score = gates.link_score()
+			out.append({"tier": 24, "key": "hive_lock", "head": head, "title": "Signal lock to %s" % nm,
+				"detail": "Link score %d/%d (VTX tier + antenna tier, at the shop) - or drop %d relay beacons beside the lock (%d there)." % [score, need, Layout.BEACONS_TO_OPEN, gates.beacons_near(lock.position)],
+				"target": lock.position, "label": "Signal lock"})
+	if layer >= 3:
+		var cap = captives.nearest_captive(dp)
+		if cap != null:
+			out.append({"tier": 23, "key": "hive_captive", "head": head, "title": "Free %s (%d/%d freed)" % [cap.name, captives.rescued_count(), Layout.CAPTIVES.size()],
+				"detail": "Shoot the glowing red lock on the cage.", "target": cap.position, "label": cap.name})
+	var f = finds.nearest_unfound(dp)
+	if f != null and dp.distance_to(f.node.global_position) < 45.0:
+		out.append({"tier": 21, "key": "hive_find", "head": "CURIOSITY", "title": "Something odd nearby...",
+			"detail": "Curiosities found: %d/%d" % [finds.found_count(), Layout.FINDS.size()], "target": f.node.global_position + Vector3(0, 1.0, 0), "label": "?"})
+	return out

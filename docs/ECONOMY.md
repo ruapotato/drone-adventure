@@ -304,7 +304,7 @@ farmable. State lives in `inventory["candy_city"]`.
 |---|---|---|
 | Research jobs (5) | 120 / 100 / 150 / 80 / 130 = 580 | once each (`jobs`) |
 | Rival races (4) | 60 / 120 / 200 / 350 = 730 | first win in full; later wins pay 3 per second beaten off your own best, capped at a third of the reward; a win that is no new best, or a loss, pays nothing (`races`) |
-| Easter eggs (18) | 10-40 each, the jawbreaker 250: about 700 | once each (`eggs`, `jaw`) |
+| Easter eggs (63) | 10-40 each, the jawbreaker 250: about 1,190 (18 originals about 700, 45 house and toy finds 492) | once each (`eggs`, `jaw`) |
 | Prize candy | about 60 props drop one 4-12 crystal (a few 25) | each prop id pays once (`prizes`); props come back after 4 minutes but stay empty |
 
 | Sink | Price |

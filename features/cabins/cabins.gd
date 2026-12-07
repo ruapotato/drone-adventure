@@ -528,6 +528,37 @@ func _land_on_porch(e: Dictionary) -> void:
 		drone.reset_physics_interpolation()
 
 
+## The Candy City's return arch (features/candy_city/candy_city.gd
+## return_home): puts the drone on the porch of the cabin it went up from;
+## failing that (a reload in the city, the cabin long forgotten) the known
+## cabin nearest the landing pad, loaded on the spot. False if no cabin is
+## known at all.
+func return_from_city() -> bool:
+	if drone == null:
+		return false
+	var s = _pinned
+	if s == null:
+		var from: Vector3 = world.spawn.global_position if world.get("spawn") is Node3D else Vector3.ZERO
+		var best = INF
+		for cell in sites:
+			var c = sites[cell]
+			if c != null and Vector2(c.pos.x - from.x, c.pos.z - from.z).length() < best:
+				best = Vector2(c.pos.x - from.x, c.pos.z - from.z).length()
+				s = c
+	if s == null:
+		return false
+	if s.near == null:
+		_run_job(["build", s])
+	if s.near == null:
+		return false
+	if not s.near.root.is_inside_tree():
+		_run_job(["add", s])
+	_pinned = s
+	_update_portals()
+	_land_on_porch(s.near)
+	return true
+
+
 ## Only one cabin's city-side portal (TP4) listens, so the way back from the
 ## sky city always leads to the cabin you came from (or the newest one).
 func _update_portals() -> void:

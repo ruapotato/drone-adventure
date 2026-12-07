@@ -13,6 +13,8 @@ var look_range := 16.0
 var greet_range := 8.0
 var auto_greet := true
 var look_at_camera := true
+## How far away it is drawn (the ones indoors: much nearer).
+var see := 120.0
 var _animating := true
 
 func set_animating(on: bool) -> void:
@@ -87,6 +89,7 @@ func _ready() -> void:
 	var mmi = MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.material_override = sugar
+	mmi.visibility_range_end = minf(see, 60.0)
 	_body.add_child(mmi)
 	# Eye stalks.
 	var dark = StandardMaterial3D.new()
@@ -160,7 +163,7 @@ func _add(parent: Node3D, mesh: Mesh, pos: Vector3, mat: Material) -> MeshInstan
 	mi.mesh = mesh
 	mi.position = pos
 	mi.material_override = mat
-	mi.visibility_range_end = 120.0
+	mi.visibility_range_end = see
 	parent.add_child(mi)
 	return mi
 

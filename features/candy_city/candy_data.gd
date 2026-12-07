@@ -4,8 +4,8 @@ extends RefCounted
 ## "city" node under world/city_loader: world = city + (0, 450, 0)).
 ##
 ## Economy (docs/ECONOMY.md): everything here pays ONCE per save. Jobs 580,
-## first race wins 730, Easter eggs ~700 (250 of it the jawbreaker), prize
-## candy ~400. Race repeats pay only for seconds beaten off your own best.
+## first race wins 730, Easter eggs ~1200 (250 of it the jawbreaker; the 13
+## toys ~200, the 32 house secrets ~300), prize candy ~500. Race repeats pay only for seconds beaten off your own best.
 
 # --- Islands: id -> [centre of the deck top, radius, frosting colour, name] ----------
 const ISLANDS := {
@@ -32,6 +32,11 @@ const RELAY_POS := Vector3(-160, -9, -100)           # campaign.gd TOWERS "sky_c
 const PORTAL_POS := Vector3(0, 1.35, -7.14)          # portal_home.tscn TP4 (the way back down)
 const GEYSER_POS := Vector3(-30, -10, 30)
 const TELESCOPE_POS := Vector3(71, 2, 26)
+
+## Licorice zip lines (candy_toys.gd): [foot of the top post, foot of the
+## bottom post], city space, both on a deck.
+const ZIP_PICNIC := [Vector3(13.9, -4, 15.4), Vector3(27.5, -22, 36.2)]     # Sprinkle Square -> Picnic Crumb
+const ZIP_DECK := [Vector3(-17.8, 44, 32.4), Vector3(43.7, 2, 24.4)]        # Cloud Nine -> the Observation Deck
 
 const SHOP_ITEMS := ["chihuahua_restitution for 100", "land_making_gun for 600", "weckingball for 1000", "laser_gun for 2000",
 	"vtx_tier for 250", "antenna_tier for 400", "relay_beacon for 60", "spare_prop for 20", "emergency_battery for 40",
@@ -186,7 +191,7 @@ const EGGS := {
 		"text": "Chewed gum under Sprinkle Square. Somebody signed it: 'Blip woz ere'."},
 	"telescope": {"name": "Hive Watch", "pos": Vector3(69.2, 5.4, 23.6), "r": 1.3, "pay": 15,
 		"text": "Through the telescope: the hive, 500 m down. Two saucers are fighting over one parking space."},
-	"model": {"name": "The City in Miniature", "pos": Vector3(-121, -11.7, 14), "r": 1.5, "pay": 15,
+	"model": {"name": "The City in Miniature", "pos": Vector3(-126, -11.7, 8.5), "r": 1.5, "pay": 15,
 		"text": "A tiny candy model of the candy city. There is a tinier you on it."},
 	"nap": {"name": "Cloud Nine", "pos": Vector3(-22, 45, 33), "r": 4.5, "pay": 30,
 		"text": "An intern asleep on a cloud, filed under 'field work'. Ride the geyser to get here."},
@@ -204,6 +209,66 @@ const EGGS := {
 		"text": "A plush cow in a specimen jar. Label: 'Recovered from hive. Do not return.'"},
 	"moon": {"name": "Sugar High", "pos": Vector3(-30, 78, 30), "r": 6.0, "pay": 30,
 		"text": "Higher than the clouds. That is a cookie moon, and somebody took a bite."},
+	# --- Toys (candy_toys.gd). All "custom": their own code finds them.
+	"gong": {"name": "Dinner Is Served", "pay": 12, "kind": "custom",
+		"text": "You rang the dinner gong on Peppermint Point. Every Glonk in the city ducked."},
+	"chute": {"name": "The Great Gumball Run", "pay": 12, "kind": "custom",
+		"text": "Six gumballs, two and three quarter turns, one satisfying pop."},
+	"seesaw": {"name": "Low Orbit", "pay": 12, "kind": "custom",
+		"text": "You landed on the see-saw. The gummy bear on the other end has left the island."},
+	"pinwheels": {"name": "Wind Farm", "pay": 15, "kind": "custom",
+		"text": "Every pinwheel on the Observation Deck spinning at once. Nib's forecast: breezy, locally."},
+	"floss": {"name": "Cloud Maker", "pay": 12, "kind": "custom",
+		"text": "The Floss-O-Matic spun you a cloud. Fly through it. It is delicious."},
+	"zipline": {"name": "The Licorice Line", "pay": 15, "kind": "custom",
+		"text": "You rode a licorice zip line all the way down."},
+	"trampoline": {"name": "Boing", "pay": 12, "kind": "custom",
+		"text": "Three bounces in a row on the marshmallow. A personal best for an insect."},
+	"grotto": {"name": "The Sugar Geode", "pay": 30, "kind": "custom",
+		"text": "A hanging geode of rock candy under Gingerbread Row, and a hermit who wanted some quiet."},
+	"crypt": {"name": "The Original Recipe", "pay": 25, "kind": "custom",
+		"text": "The lever behind the tombstone opens the crypt. The Original Recipe: sugar, more sugar, see step one."},
+	"organ": {"name": "Soda Organ Recital", "pay": 15, "kind": "custom",
+		"text": "All eight bottles of the soda organ in one pass. Nearly a tune."},
+	"bubbles": {"name": "Pop Star", "pay": 12, "kind": "custom",
+		"text": "Ten bubblegum bubbles popped. Your rotors are sticky now."},
+	"dance": {"name": "Disco Insecto", "pay": 15, "kind": "custom",
+		"text": "All nine tiles of the dance floor lit at once."},
+	"jelly": {"name": "It Wobbles", "pay": 8, "kind": "custom",
+		"text": "You poked the jelly on Picnic Crumb. It will wobble for some time."},
+	# --- One secret per house (candy_homes.gd).
+	"h_nap": {"name": "Sleep Talker", "pay": 8, "kind": "custom", "text": "A Glonk asleep at home, mumbling about peer review."},
+	"h_earth": {"name": "Earth Samples", "pay": 8, "kind": "custom", "text": "A fridge of Earth samples: kale, tap water and one left sock."},
+	"h_wafer_wall": {"name": "Nothing Behind This Wall", "pay": 10, "kind": "custom", "text": "The hoard behind the wafer wall that said there was nothing behind it."},
+	"h_aquarium": {"name": "Do Not Tap the Glass", "pay": 8, "kind": "custom", "text": "You tapped the glass. The gummy fish are free."},
+	"h_bakery": {"name": "Fresh Batch", "pay": 8, "kind": "custom", "text": "You rang the oven bell at the bakery. Ding."},
+	"h_music": {"name": "Sweet Music", "pay": 8, "kind": "custom", "text": "Every bar of the rock-candy xylophone, played by a drone."},
+	"h_gym": {"name": "Float Like a Gumdrop", "pay": 8, "kind": "custom", "text": "Three rounds with the punching bag at the Glonk gym."},
+	"h_greenhouse": {"name": "Green Rotors", "pay": 8, "kind": "custom", "text": "Your downwash watered the sprout. It is a jelly beanstalk now."},
+	"h_laundry": {"name": "Spin Cycle", "pay": 8, "kind": "custom", "text": "You started the washing machine. One sock is missing. It is in the fridge."},
+	"h_arcade": {"name": "High Score", "pay": 8, "kind": "custom", "text": "New high score on Hive Invaders: INSECT, LOUD 999999."},
+	"h_post": {"name": "Ring Once", "pay": 8, "kind": "custom", "text": "You rang the post office bell three times. The sign said once."},
+	"h_fortune": {"name": "Madame Gloop Sees All", "pay": 8, "kind": "custom", "text": "The crystal ball told your fortune. It was mostly about crashing."},
+	"h_bath": {"name": "Rubber Duck", "pay": 8, "kind": "custom", "text": "You squeaked the rubber duck in the bath house."},
+	"h_trophy": {"name": "Participation", "pay": 8, "kind": "custom", "text": "You broke Gummi Gus's participation trophy. It was his only one."},
+	"h_clock": {"name": "Cuckoo. Sorry: Glonk", "pay": 8, "kind": "custom", "text": "You knocked on the cuckoo clock and something answered."},
+	"h_gallery": {"name": "Feng Shui", "pay": 8, "kind": "custom", "text": "You straightened the crooked painting in the gallery."},
+	"h_dentist": {"name": "Open Wide", "pay": 8, "kind": "custom", "text": "The city's dentist. Nobody here has teeth. Appointments ever: 0."},
+	"h_pantry": {"name": "Not Cookies", "pay": 8, "kind": "custom", "text": "The jar marked NOT COOKIES was full of cookies."},
+	"h_chess": {"name": "Checkmate, Sort Of", "pay": 8, "kind": "custom", "text": "You took the king with a drone. Nobody knew the rules anyway."},
+	"h_beans": {"name": "The Odd Bean Out", "pay": 10, "kind": "custom", "text": "The one liquorice bean in the counting room. The count was wrong all along."},
+	"h_choclab": {"name": "Unstable Fudge", "pay": 10, "kind": "custom", "text": "Mint, pink and lemon, all at once. The chocolate lab needs repainting."},
+	"h_vault": {"name": "The Gobstopper Vault", "pay": 25, "kind": "custom", "text": "Mint, lemon, cherry: the vault combination, as written down in the Relay Hut."},
+	"h_taffy": {"name": "Jammed It", "pay": 10, "kind": "custom", "text": "You jammed the taffy-pulling machine. For science."},
+	"h_sherbet": {"name": "Dip Dab", "pay": 8, "kind": "custom", "text": "Straight through the sherbet tub. You fizz."},
+	"h_library": {"name": "The Reading Nook", "pay": 20, "kind": "custom", "text": "The red book opens the bookcase. Behind it: a cushion, a lamp and a banned cookbook."},
+	"h_mint": {"name": "No Longer Mint", "pay": 8, "kind": "custom", "text": "Condition: was mint. You break it, you bought it."},
+	"h_travel": {"name": "You Are Here, Roughly", "pay": 8, "kind": "custom", "text": "You spun the globe at Bon Bon Voyage."},
+	"h_radio": {"name": "Glonk FM", "pay": 8, "kind": "custom", "text": "You retuned the radio in the Relay Hut. All whale song, all the time."},
+	"h_valley": {"name": "The Valley in Miniature", "pay": 10, "kind": "custom", "text": "The Department's model of the valley below. You are not on it."},
+	"h_teaparty": {"name": "A Seat at the Table", "pay": 10, "kind": "custom", "text": "The gummy bears' tea party inside the Grand Gateau. They saved you a seat."},
+	"h_mayor": {"name": "The Mayor Is Out", "pay": 8, "kind": "custom", "text": "The mayor's office at the top of the Grand Gateau. The mayor is the cherry."},
+	"h_stockroom": {"name": "No Licking", "pay": 8, "kind": "custom", "text": "You bumped the display model in Glorp's stock room. That counts as licking."},
 }
 
 const DIARY := [

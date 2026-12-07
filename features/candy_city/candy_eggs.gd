@@ -1,6 +1,8 @@
 extends Node3D
-## Easter eggs: eighteen one-off finds (candy_data.gd EGGS). Most are found
-## by flying to them; a few have their own trick:
+## Easter eggs: the one-off finds (candy_data.gd EGGS). The original
+## eighteen are mostly found by flying to them; the toys (candy_toys.gd) and
+## the secret in every house (candy_homes.gd) call find() themselves. A few
+## have their own trick here:
 ##   jawbreaker  takes 50 hits (rounds or bumps), then gives up its prize
 ##   button      the DO NOT PRESS gumdrop on the square: a sprinkle storm
 ##   golden      the one golden gumball machine in the market

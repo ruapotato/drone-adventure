@@ -8,7 +8,10 @@ extends RefCounted
 ##   var k = CandyKit.new(island_root)
 ##   k.cyl(base, radius, height, color)          # far set (seen from the ground)
 ##   k.sph(centre, Vector3 size, color, true)    # detail set (hidden past DETAIL_RANGE)
+##   k.inside = true ... k.inside = false         # interior set (hidden past INTERIOR_RANGE)
 ##   k.col_cyl(base, radius, height)             # collision, one StaticBody3D
+##   k.col_hull("sph", xf)                       # exact convex collider of any primitive
+##   k.col_shell("dome", xf)                     # hollow (two-sided trimesh) collider
 ##   k.commit()
 ## Coordinates are local to the root. Cylinders, cones, tapers and domes are
 ## placed by the centre of their BASE; boxes, spheres, tori and prisms by
@@ -16,13 +19,17 @@ extends RefCounted
 ## "glass" (see-through), "glow" (unshaded).
 
 const DETAIL_RANGE := 170.0
+const INTERIOR_RANGE := 55.0     # furniture inside the houses: only up close
 const FAR_RANGE := 2600.0
 
 static var _meshes := {}
 static var _mats := {}
+static var _points := {}
 
 var root: Node3D
 var body: StaticBody3D = null
+## While true every piece goes into the interior set, whatever `detail` says.
+var inside := false
 var _inst := {}     # "mesh|surf|d" -> [[xf...], [color...]]
 
 
@@ -33,7 +40,7 @@ func _init(target: Node3D) -> void:
 # --- Primitives ---------------------------------------------------------------------
 
 func add(mesh: String, xf: Transform3D, col: Color, detail := false, surf := "candy") -> void:
-	var key = mesh + "|" + surf + ("|d" if detail else "|f")
+	var key = mesh + "|" + surf + ("|i" if inside else ("|d" if detail else "|f"))
 	var e = _inst.get(key)
 	if e == null:
 		e = [[], []]
@@ -120,9 +127,10 @@ static func yaw(a: float) -> Basis:
 
 func _body() -> StaticBody3D:
 	if body == null:
+		# Joins the tree in commit(): adding shapes to a body that is already
+		# in the physics world rebuilds it every time.
 		body = StaticBody3D.new()
 		body.name = "solid"
-		root.add_child(body)
 	return body
 
 
@@ -158,9 +166,56 @@ func col_tube(p0: Vector3, p1: Vector3, r: float) -> void:
 		col_cyl(p0, r, d.length(), up_basis(d.normalized()))
 
 
+## The exact convex collider of a primitive placed with `xf` (the same
+## transform add() takes): squashed spheres, cones, tapers, prisms, domes.
+func col_hull(mesh_key: String, xf: Transform3D) -> void:
+	if not _points.has(mesh_key):
+		var seen := {}
+		var pts := PackedVector3Array()
+		for v in mesh(mesh_key).get_mesh_arrays()[Mesh.ARRAY_VERTEX]:
+			var q = (v as Vector3).snapped(Vector3.ONE * 0.001)
+			if not seen.has(q):
+				seen[q] = true
+				pts.append(v)
+		_points[mesh_key] = pts
+	var out := PackedVector3Array()
+	for v in _points[mesh_key]:
+		out.append(xf.basis * v)
+	var s = ConvexPolygonShape3D.new()
+	s.points = out
+	_shape(s, Transform3D(Basis(), xf.origin))
+
+
+func col_sph3(c: Vector3, size: Vector3, bs := Basis()) -> void:
+	col_hull("sph", Transform3D(bs.scaled_local(size), c))
+
+
+func col_prism(c: Vector3, size: Vector3, bs := Basis()) -> void:
+	col_hull("prism", Transform3D(bs.scaled_local(size), c))
+
+
+func col_based(mesh_key: String, base: Vector3, r: float, h: float, bs := Basis()) -> void:
+	col_hull(mesh_key, Transform3D(bs.scaled_local(Vector3(r * 2.0, h, r * 2.0)), base + bs.y * (h * 0.5)))
+
+
+## A hollow, two-sided collider from a primitive's triangles (dome shells).
+func col_shell(mesh_key: String, xf: Transform3D) -> void:
+	var arr = mesh(mesh_key).get_mesh_arrays()
+	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var faces := PackedVector3Array()
+	for i in arr[Mesh.ARRAY_INDEX]:
+		faces.append(xf.basis * v[i])
+	var s = ConcavePolygonShape3D.new()
+	s.backface_collision = true
+	s.set_faces(faces)
+	_shape(s, Transform3D(Basis(), xf.origin))
+
+
 # --- Commit -------------------------------------------------------------------------
 
 func commit() -> void:
+	if body != null and not body.is_inside_tree():
+		root.add_child(body)
 	for key in _inst:
 		var bits = key.split("|")
 		var e = _inst[key]
@@ -176,8 +231,9 @@ func commit() -> void:
 		mi.name = key.replace("|", "_")
 		mi.multimesh = mm
 		mi.material_override = material(bits[1])
-		var detail = bits[2] == "d"
-		mi.visibility_range_end = DETAIL_RANGE * preload("res://graphics.gd").detail() if detail else FAR_RANGE
+		var detail = bits[2] != "f"
+		var scale = preload("res://graphics.gd").detail()
+		mi.visibility_range_end = (INTERIOR_RANGE * scale if bits[2] == "i" else DETAIL_RANGE * scale) if detail else FAR_RANGE
 		mi.visibility_range_end_margin = 10.0
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if detail or bits[1] in ["glass", "glow"] else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		root.add_child(mi)
@@ -256,6 +312,21 @@ static func mesh(key: String) -> Mesh:
 			m = t
 		"prism":
 			m = PrismMesh.new()
+		"dome_in":
+			# The dome seen from inside (the lining of a hollow dome).
+			var arr = mesh("dome").get_mesh_arrays()
+			var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
+			var flipped := PackedInt32Array()
+			for i in range(0, idx.size(), 3):
+				flipped.append_array([idx[i], idx[i + 2], idx[i + 1]])
+			var nrm: PackedVector3Array = arr[Mesh.ARRAY_NORMAL]
+			for i in nrm.size():
+				nrm[i] = -nrm[i]
+			arr[Mesh.ARRAY_NORMAL] = nrm
+			arr[Mesh.ARRAY_INDEX] = flipped
+			var am = ArrayMesh.new()
+			am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+			m = am
 		_:
 			m = BoxMesh.new()
 	_meshes[key] = m

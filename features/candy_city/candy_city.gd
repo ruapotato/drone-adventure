@@ -16,7 +16,13 @@ extends Node3D
 ##   candy_folk.gd   the Glonk researchers and their five research jobs
 ##   candy_races.gd  the rival candy drones and the gumdrop-hoop races
 ##   candy_eggs.gd   the Easter eggs
+##   candy_toys.gd   the toys and everything that reacts in the houses
 ## Save state: drone.inventory["candy_city"] (see st()).
+##
+## The way back down: the arch on Sprinkle Square. This script watches the
+## whole opening of the arch itself (_check_portal): the old Area3D that
+## rides along with a cabin (tp_city.gd TP4) is a 2 x 2.7 m window 4 m above
+## the deck, 18 cm thick, and only exists while a cabin is loaded.
 
 const D = preload("res://features/candy_city/candy_data.gd")
 const Builder = preload("res://features/candy_city/candy_build.gd")
@@ -24,6 +30,7 @@ const Kit = preload("res://features/candy_city/candy_kit.gd")
 const Folk = preload("res://features/candy_city/candy_folk.gd")
 const Races = preload("res://features/candy_city/candy_races.gd")
 const Eggs = preload("res://features/candy_city/candy_eggs.gd")
+const Toys = preload("res://features/candy_city/candy_toys.gd")
 const Shop = preload("res://features/candy_city/candy_shop.gd")
 const HoopHud = preload("res://features/hoops/hoop_hud.gd")
 const Sfx = preload("res://features/wanted/sfx.gd")
@@ -43,6 +50,7 @@ var active := false
 var folk = null
 var races = null
 var eggs = null
+var toys = null
 var hud = null
 
 var _steps: Array = []
@@ -51,6 +59,8 @@ var _fallback := {}
 var _save_t := 0.0
 var _active_t := 0.0
 var _last_pos := Vector3.ZERO
+var _last_vel := Vector3.ZERO
+var _cabins: Node = null
 var _flow_mat: ShaderMaterial = null
 var _sprinkles: GPUParticles3D = null
 var _weather_t := 20.0
@@ -62,12 +72,20 @@ var geyser_on := false
 
 ## Stats (tests).
 var stat_build_usec := 0
+var stat_max_step_usec := 0
+var stat_max_step := ""
 var stat_prizes := 0
+var stat_houses: Array = []     # {key, theme, isl, rooms: [{key, c, openings: [{p, out, brk, i, kind}]}]}
+var stat_returns := 0
 
 
 func _ready() -> void:
 	drone = _find_drone()
 	world = drone.get_parent() if drone else null
+	toys = Toys.new()
+	toys.name = "toys"
+	toys.city = self
+	add_child(toys)
 	_builder = Builder.new(self)
 	_steps = _builder.steps()
 
@@ -157,6 +175,7 @@ func on_candy_break(_set, _i: int, it: Dictionary, wpos: Vector3, _bump: bool) -
 		folk.on_break(it)
 	if eggs:
 		eggs.on_break(it, wpos)
+	toys.on_break(it, wpos)
 
 
 func broken_total() -> int:
@@ -171,10 +190,14 @@ func broken_total() -> int:
 func _process(delta: float) -> void:
 	if not _steps.is_empty():
 		var t0 = Time.get_ticks_usec()
+		var step_name = str(_steps[0].get_method())
 		var more = _steps[0].call()
 		if not (more is bool and more):
 			_steps.pop_front()
 		stat_build_usec += Time.get_ticks_usec() - t0
+		if Time.get_ticks_usec() - t0 > stat_max_step_usec:
+			stat_max_step_usec = Time.get_ticks_usec() - t0
+			stat_max_step = step_name
 		if _steps.is_empty():
 			_finish_build()
 		return
@@ -204,6 +227,7 @@ func _process(delta: float) -> void:
 	races.tick(delta)
 	folk.tick(delta)
 	eggs.tick(delta)
+	toys.tick(delta)
 
 
 func _physics_process(delta: float) -> void:
@@ -212,14 +236,27 @@ func _physics_process(delta: float) -> void:
 	var p = drone.global_position
 	var v: Vector3 = drone.linear_velocity
 	var speed = v.length()
-	if speed > 0.4:
+	if _check_portal(_last_pos - global_position, p - global_position):
+		_last_pos = drone.global_position
+		_last_vel = Vector3.ZERO
+		return
+	# What it hits, it hits at the speed it arrived with: a solid door or
+	# pane has already stopped the drone by the time we look.
+	var bv = v
+	var bspeed = speed
+	if _last_vel.length() > speed:
+		bv = _last_vel
+		bspeed = _last_vel.length()
+	if bspeed > 0.4:
 		for id in islands:
-			islands[id].brk.bump(p, v, speed)
-			if speed > 9.0:
-				islands[id].brk.bump((p + _last_pos) * 0.5, v, speed)
+			islands[id].brk.bump(p, bv, bspeed)
+			if bspeed > 9.0:
+				islands[id].brk.bump((p + _last_pos) * 0.5, bv, bspeed)
 	races.physics_tick(_last_pos - global_position, p - global_position)
 	folk.physics_tick(_last_pos - global_position, p - global_position)
+	toys.physics_tick(_last_pos - global_position, p - global_position, delta)
 	_last_pos = p
+	_last_vel = v
 	# The soda geyser: a column of fizz that throws the drone at the clouds.
 	if geyser_on and not drone.dead:
 		var g = to_world(D.GEYSER_POS)
@@ -232,6 +269,47 @@ func _physics_process(delta: float) -> void:
 			v.x = lerpf(v.x, -flat.x * 3.0, k)
 			v.z = lerpf(v.z, -flat.y * 3.0, k)
 			drone.linear_velocity = v
+
+
+# --- The way back down ------------------------------------------------------------------
+
+## True (and the drone is gone) if the flight from p0 to p1 (city space)
+## went through the arch on Sprinkle Square, in either direction.
+func _check_portal(p0: Vector3, p1: Vector3) -> bool:
+	var pz: float = D.PORTAL_POS.z
+	var s0 = p0.z - pz
+	var s1 = p1.z - pz
+	if s0 * s1 > 0.0 or s0 == s1 or p0.distance_to(p1) > 6.0 or drone.dead or float(drone.get("tp_cooldown")) > 0.0:
+		return false
+	var hit = p0.lerp(p1, s0 / (s0 - s1))
+	var deck: float = D.ISLANDS.plaza[0].y
+	var spring: float = D.PORTAL_POS.y + 1.2      # where the arch starts to curve
+	var inside = absf(hit.x) < 1.5 and hit.y > deck and hit.y <= spring
+	if hit.y > spring:
+		inside = Vector2(hit.x, hit.y - spring).length() < 1.3
+	if not inside:
+		return false
+	return_home()
+	return true
+
+
+## Back down to the cabin the drone came up from (features/cabins: the one
+## whose portal it used), else the cabin nearest the landing pad, else the
+## landing pad. The same instant hop the cabin portals make.
+func return_home() -> void:
+	drone.set("tp_cooldown", 1)
+	stat_returns += 1
+	if _cabins == null and world != null:
+		_cabins = world.find_child("cabins", true, false)
+	if _cabins != null and _cabins.has_method("return_from_city") and _cabins.return_from_city():
+		return
+	var spawn = world.get("spawn") if world != null else null
+	if spawn is Node3D:
+		drone.global_position = spawn.global_position + Vector3(0, 1.0, 0)
+		drone.linear_velocity = Vector3.ZERO
+		drone.angular_velocity = Vector3.ZERO
+		drone.reset_physics_interpolation()
+		toast("No cabin in range: the portal sets you down at the landing pad.")
 
 
 func _finish_build() -> void:

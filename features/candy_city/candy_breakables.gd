@@ -13,7 +13,8 @@ extends StaticBody3D
 ## Props sit with their origin at the bottom centre ("pane" and "wafer": the
 ## centre, sized by "half"). opts: "s" uniform scale, "half", "solid" (blocks
 ## the drone until broken), "prize" (id: drops crystals once per save, see
-## candy_city.gd), "tag" (free text for jobs and Easter eggs), "hp".
+## candy_city.gd), "tag" (free text for jobs and Easter eggs), "hp", "bump"
+## (the drone speed that breaks it, instead of the kind's).
 ## Broken props come back after RESET_TIME once the drone is away; prizes
 ## never pay twice.
 
@@ -58,6 +59,11 @@ const KINDS := {
 	"bear": {"half": Vector3(0.3, 0.42, 0.26), "cy": 0.42, "hp": 1, "bump": 1.2, "snd": "pop", "fx": "bounce1"},
 	"cookie": {"half": Vector3(0.5, 0.06, 0.5), "cy": 0.05, "hp": 1, "bump": 1.5, "snd": "clatter", "fx": "shatter", "col": WAFER},
 	"rock": {"half": Vector3(0.2, 0.36, 0.2), "cy": 0.36, "hp": 1, "bump": 1.6, "snd": "glass", "fx": "shatter"},
+	# Indoor things (candy_homes.gd).
+	"beaker": {"half": Vector3(0.13, 0.19, 0.13), "cy": 0.19, "hp": 1, "bump": 1.2, "snd": "glass", "fx": "shatter"},
+	"bottle": {"half": Vector3(0.11, 0.3, 0.11), "cy": 0.3, "hp": 1, "bump": 1.3, "snd": "glass", "fx": "shatter"},
+	"teacup": {"half": Vector3(0.11, 0.08, 0.11), "cy": 0.08, "hp": 1, "bump": 0.9, "snd": "ceramic", "fx": "shatter", "col": WHITE},
+	"bean": {"half": Vector3(0.11, 0.07, 0.08), "cy": 0.07, "hp": 1, "bump": 0.8, "snd": "pop", "fx": "splat"},
 }
 
 static var _meshes := {}
@@ -95,7 +101,8 @@ func put(kind: String, xf: Transform3D, tint := Color.WHITE, opts := {}) -> int:
 	var half: Vector3 = opts.get("half", def.half * s)
 	items.append({"kind": kind, "xf": xf, "tint": tint, "s": s, "half": half, "cy": float(def.cy) * s,
 		"hp": int(opts.get("hp", def.hp)), "hp0": int(opts.get("hp", def.hp)), "solid": bool(opts.get("solid", false)),
-		"prize": int(opts.get("prize", -1)), "tag": str(opts.get("tag", "")), "broken": false, "t": 0.0})
+		"prize": int(opts.get("prize", -1)), "tag": str(opts.get("tag", "")), "broken": false, "t": 0.0,
+		"bump": float(opts.get("bump", def.bump))})
 	return items.size() - 1
 
 
@@ -430,7 +437,7 @@ func bump(pos: Vector3, vel: Vector3, speed: float) -> int:
 	var n = 0
 	for i in cell:
 		var it: Dictionary = items[i]
-		if it.broken or speed < float(KINDS[it.kind].bump):
+		if it.broken or speed < float(it.bump):
 			continue
 		var q: Vector3 = (it.inv as Transform3D) * lp
 		var h: Vector3 = it.half
@@ -643,6 +650,24 @@ class MeshBits:
 					var a = i * 2.3
 					var r = 0.12 + 0.045 * i
 					sph(Vector3(cos(a) * r, 0.09, sin(a) * r), Vector3(0.11, 0.06, 0.11), CHOC)
+			"beaker":
+				cyl(Vector3.ZERO, 0.12, 0.2, Color(0.85, 0.95, 1.0), "taper", true)
+				cyl(Vector3(0, 0.2, 0), 0.05, 0.16, Color(0.85, 0.95, 1.0), "cyl", true)
+				cyl(Vector3(0, 0.01, 0), 0.1, 0.11, T, "taper")
+				sph(Vector3(0.03, 0.14, 0.02), Vector3.ONE * 0.05, T)
+			"bottle":
+				cyl(Vector3.ZERO, 0.1, 0.36, T, "cyl", true)
+				cyl(Vector3(0, 0.36, 0), 0.1, 0.12, T, "taper", true)
+				cyl(Vector3(0, 0.48, 0), 0.045, 0.1, T, "cyl", true)
+				cyl(Vector3(0, 0.02, 0), 0.085, 0.24, Color(0.45, 0.24, 0.1))
+				cyl(Vector3(0, 0.57, 0), 0.055, 0.03, RED)
+			"teacup":
+				cyl(Vector3(0, 0.15, 0), 0.11, 0.13, WHITE, "taper", false, Basis(Vector3.RIGHT, PI))
+				cyl(Vector3(0, 0.125, 0), 0.09, 0.02, T)
+				cyl(Vector3.ZERO, 0.13, 0.015, WHITE)
+			"bean":
+				sph(Vector3(0, 0.07, 0), Vector3(0.22, 0.14, 0.15), T)
+				sph(Vector3(0.03, 0.11, 0.02), Vector3(0.07, 0.03, 0.05), Color(1.4, 1.4, 1.4, 0))
 			"rock":
 				cyl(Vector3.ZERO, 0.17, 0.72, T, "cone", true)
 				cyl(Vector3(0.1, 0, 0.05), 0.11, 0.45, T, "cone", true, Basis(Vector3.FORWARD, 0.35))

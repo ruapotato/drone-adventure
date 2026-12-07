@@ -182,6 +182,7 @@ func _build_ui() -> void:
 	_menu_button("new", "New Game", func(): _open_slots("new"))
 	_menu_button("load", "Load Game", func(): _open_slots("load"))
 	_menu_button("tutorial", "Flight School", _on_tutorial)
+	_menu_button("training", "Replay Training", _on_replay_training)
 	_menu_button("settings", "Settings", func(): _open_settings(0))
 	_menu_button("controls", "Controls", func(): _open_settings(3))
 	_menu_button("credits", "Credits", _on_credits)
@@ -255,6 +256,9 @@ func _refresh_menu() -> void:
 		bits.append(SaveSlots.fmt_date(s.get("last_played", 0)))
 		continue_sub.text = "   ·   ".join(bits)
 	menu_buttons["load"].disabled = latest < 0
+	menu_buttons["training"].visible = latest >= 0
+	# Nine rows with a save: start a little higher so "Quit" clears the footer.
+	menu.position.y = 350 if latest >= 0 else 380
 	var vis = []
 	for id in menu_buttons:
 		var b = menu_buttons[id]
@@ -647,6 +651,16 @@ func _on_continue() -> void:
 		start_game(s)
 
 
+## Features/training: load the latest save and run its training course again.
+var _training_request := ""
+
+func _on_replay_training() -> void:
+	var s = SaveSlots.latest_slot()
+	if s > 0:
+		_training_request = "replay"
+		start_game(s)
+
+
 func _on_tutorial() -> void:
 	_start_session(-1)
 
@@ -689,6 +703,7 @@ func _start_session(slot: int) -> void:
 	var session = load("res://startup_screen.tscn").instantiate()
 	if slot > 0:
 		session.begin_game(slot)
+		session.training_request = _training_request
 	else:
 		session.begin_tutorial()
 	var tw = create_tween()

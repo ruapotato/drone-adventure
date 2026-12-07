@@ -102,11 +102,13 @@ static func slot_from_path(p: String) -> int:
 	return int(n) if n.is_valid_int() else -1
 
 
-## A fresh save, exactly as the old startup screen made it.
+## A fresh save, as the old startup screen made it, plus pending training.
 static func create(slot: int, player_name: String) -> bool:
 	if player_name.strip_edges() == "":
 		player_name = "Tiny Drone"
-	var ok = write_json_atomic(path(slot), {"crystals": 0, "name": player_name.strip_edges()})
+	# "training": features/training starts its welcome dialog on a new save.
+	var ok = write_json_atomic(path(slot), {"crystals": 0, "name": player_name.strip_edges(),
+		"training": {"state": "pending", "step": 0}})
 	if _m().has_section(_sec(slot)):
 		_m().erase_section(_sec(slot))
 	touch(slot)

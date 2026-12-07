@@ -52,11 +52,12 @@ const MIX_RATE := 22050
 var world: Node = null
 var drone: Node3D = null
 var goals: Node = null
-## True while the "getting started" steps are still running (other features
+## True while flight training (features/training) or the "getting started"
+## steps are still running (other features
 ## use this to stay quiet, e.g. the job-givers' "!" markers).
 var tour_active: bool:
 	get:
-		return goals != null and goals.tour_index() < goals.TOUR.size()
+		return goals != null and (goals.training() != null or goals.tour_index() < goals.TOUR.size())
 
 # Pushed state
 var activities := {}
@@ -629,9 +630,16 @@ func _chime_stream() -> AudioStreamWAV:
 
 # --- API -----------------------------------------------------------------------------
 
+## Flight training (features/training) is the only voice while it runs: it
+## sets this around its own calls, everyone else's messages are dropped.
+var training_voice := false
+
+
 func toast(text: String, seconds := 0.0) -> void:
 	text = text.strip_edges()
 	if text == "":
+		return
+	if not training_voice and goals != null and goals.training() != null:
 		return
 	# Same message already up or waiting: just keep it up longer.
 	if current != null and current.title == text:
@@ -656,6 +664,8 @@ func toast(text: String, seconds := 0.0) -> void:
 
 
 func banner(title: String, sub := "") -> void:
+	if not training_voice and goals != null and goals.training() != null:
+		return
 	for q in queue:
 		if q.title == title and q.sub == sub:
 			return

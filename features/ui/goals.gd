@@ -77,6 +77,24 @@ func _cand(tier: int, key: String, head: String, title: String, detail := "", ta
 func update() -> void:
 	if drone == null or not is_instance_valid(drone):
 		return
+	# Flight training (features/training) owns the card while it runs: one
+	# lesson, nothing else to chase.
+	var tr = training()
+	if tr != null:
+		_hoops_status()
+		var g: Dictionary = tr.goal()
+		secondary = []
+		if g.is_empty():
+			primary = null
+			return
+		primary = _cand(TIER_ACTIVITY, "training", str(g.get("head", "TRAINING")), str(g.get("title", "")),
+			str(g.get("detail", "")), g.get("target"), str(g.get("label", "")))
+		primary.progress = float(g.get("progress", -1.0))
+		primary.timer = str(g.get("timer", ""))
+		primary.timer_sub = str(g.get("timer_sub", ""))
+		primary.urgent = bool(g.get("urgent", false))
+		primary.calm = true
+		return
 	var c: Array = []
 	_boss(c)
 	_wanted(c)
@@ -114,6 +132,14 @@ func update() -> void:
 			continue
 		seen[k.key] = true
 		secondary.append(k)
+
+
+## The training node (group "training") while its lessons or test are running.
+func training() -> Node:
+	var tr = get_tree().get_first_node_in_group("training") if is_inside_tree() else null
+	if tr != null and tr.has_method("goal") and tr.has_method("is_active") and tr.is_active():
+		return tr
+	return null
 
 
 # --- Wanted (features/wanted: node in group "wanted") ----------------------------
@@ -398,7 +424,12 @@ func _main(c: Array, hs: Dictionary) -> void:
 	if _tour_active():
 		var i = tour_index()
 		var step = TOUR[i]
-		var cand = _cand(TIER_MAIN, "tour", "GETTING STARTED  %d/%d" % [_tour_number(i), _tour_total()], step.title, step.detail, null, step.label)
+		# A save that went through flight training already learned to fly:
+		# these are places to see, not more lessons.
+		var head = "GETTING STARTED  %d/%d" % [_tour_number(i), _tour_total()]
+		if _inv().has("training"):
+			head = "EXPLORE NEARBY  %d/%d" % [_tour_number(i) - 1, _tour_total() - 1]
+		var cand = _cand(TIER_MAIN, "tour", head, step.title, step.detail, null, step.label)
 		cand.calm = true
 		match step.id:
 			"barn", "silo":

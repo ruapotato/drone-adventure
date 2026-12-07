@@ -129,6 +129,8 @@ func _build() -> void:
 	beacon_button = _add_button("beacon", "Drop relay beacon", _on_drop_beacon)
 	prop_button = _add_button("spare_prop", "Replace a prop", _on_replace_prop)
 	battery_button = _add_button("emergency_battery", "Use emergency battery", _on_use_battery)
+	cloak_button = _add_button("ufo_cloak", "Sugar-Coat Cloak", _on_toggle_cloak)
+	training_button = _add_button("training", "Replay training", _on_training)
 	_add_button("exit", "Quit to title", func(): _ask("title"))
 	_add_button("quit", "Quit game", func(): _ask("quit"))
 	var spacer = Control.new()
@@ -268,6 +270,18 @@ func _close_fast_travel() -> void:
 var beacon_button: Button
 var prop_button: Button
 var battery_button: Button
+var cloak_button: Button
+
+## features/candy_city: the anti-UFO cloak is a part in the "cloak" slot;
+## this switches it on (fitted) or off anywhere.
+func _on_toggle_cloak() -> void:
+	var lo = get_tree().get_first_node_in_group("drone_loadout")
+	if lo == null or not lo.owns("cloak_sugar"):
+		return
+	var why = lo.equip("cloak_none" if lo.equipped("cloak_sugar") else "cloak_sugar")
+	if why != "":
+		_toast(why, false)
+	_refresh_field_items()
 
 ## Swap in a spare pack: full charge, anywhere.
 func _on_use_battery() -> void:
@@ -280,6 +294,23 @@ func _on_use_battery() -> void:
 	if world and world.has_method("message"):
 		world.message("Swapped in an emergency battery: full charge.")
 	_refresh_field_items()
+
+## Flight training (features/training): skip it while it runs, replay it after.
+var training_button: Button
+
+func _training() -> Node:
+	var tr = get_tree().get_first_node_in_group("training")
+	return tr if tr != null and tr.has_method("is_active") else null
+
+func _on_training() -> void:
+	var tr = _training()
+	set_paused(false)
+	if tr == null:
+		return
+	if tr.is_active():
+		tr.skip()
+	else:
+		tr.replay()
 
 func _refresh_field_items() -> void:
 	var inv = drone.inventory if drone and drone.get("inventory") is Dictionary else {}
@@ -296,7 +327,15 @@ func _refresh_field_items() -> void:
 	var packs = int(inv.get("emergency_battery", 0))
 	battery_button.text = "Use emergency battery (%d)" % packs
 	battery_button.disabled = packs <= 0 or (drone != null and drone.power_cell >= drone.max_power_cell - 0.5)
+	var lo = get_tree().get_first_node_in_group("drone_loadout")
+	cloak_button.visible = lo != null and lo.owns("cloak_sugar")
+	if cloak_button.visible:
+		cloak_button.text = "Sugar-Coat Cloak: " + ("ON  (switch off)" if lo.equipped("cloak_sugar") else "OFF  (switch on)")
 	var tut = _tutorial()
+	var tr = _training()
+	training_button.visible = tr != null and not tut
+	if tr != null:
+		training_button.text = "Skip training" if tr.is_active() else "Replay training"
 	battery_button.visible = not tut
 	beacon_button.visible = not tut
 	prop_button.visible = not tut and dmg != null

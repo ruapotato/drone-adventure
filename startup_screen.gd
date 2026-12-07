@@ -17,6 +17,7 @@ const SaveSlots = preload("res://features/frontend/save_slots.gd")
 
 const WORLD_SCENE := "res://world.tscn"
 const TUTORIAL_SCENE := "res://tutorial_mode.tscn"
+const TRAINING_SCENE := "res://features/training/training.tscn"
 ## Ground readiness: VoxelEngine work below this many tasks for QUIET_TIME s,
 ## terrain under the probe points, then SETTLE_TIME s more. Never longer than
 ## MAX_WAIT s, never shorter than MIN_SHOW s.
@@ -30,6 +31,9 @@ const PROBE_OFFSETS := [Vector3(16, 0, 0), Vector3(-16, 0, 0), Vector3(0, 0, 16)
 var game_index = null          # kept for old callers
 var slot := -1
 var tutorial := false
+## "replay": features/training restarts its course once the world is up
+## (title screen "Replay Training").
+var training_request := ""
 var new_game = null            # the world node (old name)
 var loading
 var _phase := "idle"           # loading -> instancing -> ground -> playing
@@ -126,6 +130,10 @@ func _instance_world() -> void:
 	# This host node processes always (loading screen, menus); the game world
 	# must NOT inherit that, or pausing never stops it (sun, weather, boss...).
 	new_game.process_mode = Node.PROCESS_MODE_PAUSABLE
+	# Flight training (features/training) for new saves, unless world.tscn
+	# already instances it.
+	if not tutorial and new_game.get_node_or_null("training") == null and ResourceLoader.exists(TRAINING_SCENE):
+		new_game.add_child(load(TRAINING_SCENE).instantiate())
 	add_child(new_game)
 	timings["instance"] = _t
 	_t = 0.0

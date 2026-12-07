@@ -373,7 +373,76 @@ func _flying() -> bool:
 	return in_game() and not get_tree().paused and not bool(drone.get("dead"))
 
 
+## Keyboard + mouse flying: W/S throttle, A/D yaw, and the mouse is the
+## right stick (pitch / roll). Moving the mouse pushes a virtual stick that
+## stays where you leave it; right click recentres it; left click fires.
+const MOUSE_STICK_PX := 260.0      # mouse travel for full stick deflection
+var _mouse_stick := Vector2.ZERO   # x roll, y pitch (-1..1)
+var _mouse_fly := false
+var _stick_hud: Control = null
+
+func _mouse_input(event: InputEvent) -> bool:
+	if not _kb_active or not _flying():
+		return false
+	if event is InputEventMouseMotion and _mouse_fly:
+		var sens = 1.0 + clampf(float(get_setting("flight", "sensitivity")), -0.8, 2.0) * 0.5
+		_mouse_stick += event.relative / MOUSE_STICK_PX * sens
+		if _mouse_stick.length() > 1.0:
+			_mouse_stick = _mouse_stick.normalized()
+		return true
+	if event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_RIGHT and event.pressed:
+			_mouse_stick = Vector2.ZERO
+			return true
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			var ev = InputEventAction.new()
+			ev.action = "fire"
+			ev.pressed = event.pressed
+			Input.parse_input_event(ev)
+			return true
+	return false
+
+
+func _update_mouse_fly() -> void:
+	var want = _kb_active and _flying()
+	if want != _mouse_fly:
+		_mouse_fly = want
+		_mouse_stick = Vector2.ZERO
+		if want:
+			Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		elif Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	elif want and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if _stick_hud == null:
+		var layer = CanvasLayer.new()
+		layer.layer = 5
+		add_child(layer)
+		_stick_hud = Control.new()
+		_stick_hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_stick_hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_stick_hud.draw.connect(_draw_stick_hud)
+		layer.add_child(_stick_hud)
+	_stick_hud.visible = _mouse_fly
+	if _mouse_fly:
+		_stick_hud.queue_redraw()
+
+
+## A small stick gauge at the bottom centre: ring = full deflection, dot =
+## where the virtual stick is.
+func _draw_stick_hud() -> void:
+	var c = Vector2(_stick_hud.size.x * 0.5, _stick_hud.size.y - 90.0)
+	var r = 46.0
+	_stick_hud.draw_arc(c, r, 0.0, TAU, 40, Color(1, 1, 1, 0.35), 2.0, true)
+	_stick_hud.draw_line(c - Vector2(6, 0), c + Vector2(6, 0), Color(1, 1, 1, 0.3), 1.0)
+	_stick_hud.draw_line(c - Vector2(0, 6), c + Vector2(0, 6), Color(1, 1, 1, 0.3), 1.0)
+	_stick_hud.draw_circle(c + _mouse_stick * r, 6.0, Color(0.4, 1.0, 0.6, 0.9))
+
+
 func _input(event: InputEvent) -> void:
+	if _mouse_input(event):
+		get_viewport().set_input_as_handled()
+		return
 	if not (event is InputEventJoypadMotion) or not _flying():
 		return
 	if event.device != SYNTH_DEVICE and _kb_active:
@@ -388,6 +457,7 @@ func _input(event: InputEvent) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_update_mouse_fly()
 	if not _flying():
 		if in_game() and bool(drone.get("dead")):
 			_kb_throttle = 0.0
@@ -413,9 +483,13 @@ func _physics_process(delta: float) -> void:
 	}
 	for k in targets:
 		_kb_axes[k] = move_toward(_kb_axes[k], targets[k], delta * 5.0)
+	# The mouse stick adds to the arrow keys (pitch: mouse forward = nose down).
+	var pitch_out = clampf(_kb_axes["pitch"] + _mouse_stick.y, -1.0, 1.0)
+	var roll_out = clampf(_kb_axes["roll"] + _mouse_stick.x, -1.0, 1.0)
 	_send_axis("throttle", -_kb_throttle if zero_centre else 1.0 - 2.0 * _kb_throttle)
-	for k in _kb_axes:
-		_send_axis(k, _kb_axes[k])
+	_send_axis("yaw", _kb_axes["yaw"])
+	_send_axis("pitch", pitch_out)
+	_send_axis("roll", roll_out)
 
 
 func _pressed(a: String) -> float:

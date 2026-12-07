@@ -313,6 +313,8 @@ func update_music():
 		music_director.update(get_process_delta_time())
 
 func update_mouse(delta):
+	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		return  # keyboard + mouse flying owns the pointer (features/frontend)
 	last_mouse_move += delta
 	if last_mouse_move > 3:
 		if Input.mouse_mode != Input.MOUSE_MODE_HIDDEN:

@@ -987,7 +987,7 @@ func get_status() -> Dictionary:
 	elif hs.state == "fight":
 		objective = "Defeat the Hive Queen: guards first, then the jewel in her chest. Side-step her lunges."
 	elif underground and lock != null and not lock.open:
-		objective = "Signal lock to layer %d: needs %s, or %d relay beacons beside it." % [lock.layer, GatesScript.need_text(int(Layout.LAYERS[lock.layer - 1].need)), Layout.BEACONS_TO_OPEN]
+		objective = "Signal lock to layer %d: needs %s, or %d relay beacons beside it." % [lock.layer, GatesScript.need_text(gates.need_of(lock.layer)), Layout.BEACONS_TO_OPEN]
 	elif done < total:
 		if underground and nearest:
 			objective = "Destroy the hive nodes (%d/%d) - nearest in the %s, %d m" % [done, total, nearest.name, int(nearest.distance)]
@@ -1036,7 +1036,7 @@ func goal_candidates() -> Array:
 	var head = "HIVE  ·  LAYER %d: %s" % [layer, Layout.LAYERS[layer - 1].name.to_upper()]
 	var lock = _next_lock(dp, layer)
 	if lock != null and not bool(drone.inventory.get("hive_heart_defeated", false)):
-		var need = int(Layout.LAYERS[lock.layer - 1].need)
+		var need = gates.need_of(lock.layer)
 		var nm = Layout.LAYERS[lock.layer - 1].name
 		if lock.open:
 			out.append({"tier": 24, "key": "hive_down", "head": head, "title": "Descend to %s" % nm,

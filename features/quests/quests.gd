@@ -100,6 +100,10 @@ var rt := {}
 var rt_key := ""
 var rt_retry := 0.0
 var near_npc = null
+## features/story: voices it adds to the cast (id -> display name), and a
+## Callable(npc_id) -> Array of idle lines that replace Data.IDLE when not empty.
+var extra_names := {}
+var idle_provider = null
 # Dialogue queue: [speaker, text] entries and Callables (run when reached).
 var lines: Array = []
 var line = null
@@ -802,6 +806,10 @@ func talk_to(npc) -> bool:
 	if npc.attached:
 		return false
 	var idle = Data.IDLE.get(nid, [])
+	if idle_provider is Callable and idle_provider.is_valid():
+		var extra = idle_provider.call(nid)
+		if extra is Array and not extra.is_empty():
+			idle = extra
 	if not idle.is_empty():
 		_play([[nid, idle[_rng.randi_range(0, idle.size() - 1)]]])
 	return true
@@ -841,7 +849,7 @@ func _track(id: String) -> void:
 func _name(sid: String) -> String:
 	if Data.CHARACTERS.has(sid):
 		return Data.CHARACTERS[sid].name
-	return Data.VOICES.get(sid, "")
+	return Data.VOICES.get(sid, str(extra_names.get(sid, "")))
 
 
 func _fmt(text: String) -> String:

@@ -109,6 +109,7 @@ func update() -> void:
 	_hive(c)
 	_quests(c)
 	_hints(c)
+	_story(c)
 	# Stable sort, highest tier first.
 	for i in c.size():
 		c[i]["order"] = i
@@ -583,6 +584,16 @@ func _nearby(c: Array) -> void:
 			var pd = _dist(pp)
 			var pt = str(ps.get("nearest_title", "Point of interest"))
 			c.append(_cand(TIER_NEARBY if pd < NEARBY_DIST else TIER_HINT + 1, "poi", "DISCOVER", pt + "?", "Somewhere worth flying to.", pp, pt + "?"))
+
+
+# --- The main storyline (features/story: node in group "story") ---------------------
+# It shapes the list itself: its goal goes in ahead of the campaign objective
+# at TIER_MAIN, or just re-heads the campaign card when both are the same task.
+
+func _story(c: Array) -> void:
+	var s = get_tree().get_first_node_in_group("story")
+	if s != null and s.has_method("shape_goals"):
+		s.shape_goals(c)
 
 
 # --- Side stories (features/quests: node in group "quests") ------------------------

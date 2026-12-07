@@ -48,6 +48,10 @@ func spawn_something():
 			var hive = get_tree().get_first_node_in_group("hive")
 			if hive and hive.has_method("night_spawn_chance") and randf() > hive.night_spawn_chance():
 				return
+			# features/story: raids are rare once the Queen is gone (none during the party).
+			var story = get_tree().get_first_node_in_group("story")
+			if story and story.has_method("raid_chance") and randf() > story.raid_chance():
+				return
 			var new_mini_ufo = mini_ufo.instantiate()
 			new_mini_ufo.name = "mini_ufo_" + str(spawn_index)
 			spawn_index += 1

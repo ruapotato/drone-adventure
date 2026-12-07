@@ -53,9 +53,19 @@ func beacons_near(p: Vector3) -> int:
 	return n
 
 
+## The link score a layer's locks ask for. features/story (group "story"):
+## the Glonk's thesis key takes one off the Queen's throne lock.
+func need_of(layer: int) -> int:
+	var need = int(Layout.LAYERS[layer - 1].need)
+	var story = hive.get_tree().get_first_node_in_group("story") if hive != null and hive.is_inside_tree() else null
+	if story != null and story.has_method("lock_bonus"):
+		need = maxi(need - int(story.lock_bonus(layer)), 0)
+	return need
+
+
 func gate_open(id: String) -> bool:
 	var g = gates[id]
-	var need = int(Layout.LAYERS[g.data.layer - 1].need)
+	var need = need_of(g.data.layer)
 	return link_score() >= need or beacons_near(g.pos) >= Layout.BEACONS_TO_OPEN
 
 
@@ -75,7 +85,7 @@ func signal_jam(p: Vector3) -> float:
 	if l <= 1:
 		return 1.0
 	var spec = Layout.LAYERS[l - 1]
-	return 1.0 if link_score() >= int(spec.need) else float(spec.jam)
+	return 1.0 if link_score() >= need_of(l) else float(spec.jam)
 
 
 func build() -> void:
@@ -151,7 +161,7 @@ func _apply(id: String, open: bool, fx: bool) -> void:
 	if open:
 		g.label.text = "SIGNAL LOCK OPEN\nLayer %d: %s" % [g.data.layer, spec.name]
 	else:
-		g.label.text = "SIGNAL LOCK - Layer %d: %s\nNeeds %s\nor %d relay beacons dropped right here" % [g.data.layer, spec.name, need_text(int(spec.need)), Layout.BEACONS_TO_OPEN]
+		g.label.text = "SIGNAL LOCK - Layer %d: %s\nNeeds %s\nor %d relay beacons dropped right here" % [g.data.layer, spec.name, need_text(need_of(g.data.layer)), Layout.BEACONS_TO_OPEN]
 	if fx:
 		Fx.burst(self, g.pos, LAYER_COLORS[g.data.layer], 70, 6.0, 1.6)
 		Fx.sfx(self, "res://import/Audio/forceField_004.ogg", g.pos, 0.0, 0.8, 60.0)
@@ -172,6 +182,9 @@ func refresh(dp: Vector3) -> void:
 					hive.banner("Signal lock open", "Layer %d: %s lies below." % [g.data.layer, Layout.LAYERS[g.data.layer - 1].name])
 		if not g.open:
 			g.mat.albedo_color.a = 0.28 + 0.12 * sin(t * 2.0 + g.pos.x)
+			if int(g.get("need", -1)) != need_of(g.data.layer):
+				g["need"] = need_of(g.data.layer)   # features/story's thesis key changed it
+				_apply(id, false, false)
 
 
 ## The lock nearest to p of a layer: {id, position, open, distance} or null.

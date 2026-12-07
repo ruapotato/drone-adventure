@@ -375,6 +375,7 @@ func _report(it: Dictionary, wpos: Vector3, bump: bool) -> void:
 		return
 	var cat: String = CATEGORY.get(it.ctx, "clutter")
 	get_tree().call_group("wanted", "report_mischief", cat, wpos, {"kind": it.kind, "bump": bump, "ctx": it.ctx})
+	get_tree().call_group("achievements", "on_mischief", cat)
 
 
 func _break(i: int, wpos: Vector3, dir: Vector3, quiet := false) -> void:

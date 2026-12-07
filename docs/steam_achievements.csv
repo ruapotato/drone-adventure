@@ -1,0 +1,61 @@
+api_name,display_name,description,hidden,category,trigger,stat,goal,icon_hint
+HIP_SHOT_1,"Hip Shot","Hit 25 targets without aim mode.",0,"Shooting",stat,HIP_HITS,25,holster
+HIP_SHOT_2,"From the Hip","Hit 150 targets without aim mode.",0,"Shooting",stat,HIP_HITS,150,holster_silver
+HIP_SHOT_3,"Spray and Pray, Ph.D.","Hit 500 targets without aim mode. Aiming is for people with time.",0,"Shooting",stat,HIP_HITS,500,holster_gold
+SHARPSHOOTER_1,"Sharpshooter","Hit 25 targets in aim mode.",0,"Shooting",stat,AIM_HITS,25,crosshair
+SHARPSHOOTER_2,"Steady Thumbs","Hit 150 targets in aim mode.",0,"Shooting",stat,AIM_HITS,150,crosshair_silver
+SHARPSHOOTER_3,"Dead-Eye Whoop","Hit 500 targets in aim mode.",0,"Shooting",stat,AIM_HITS,500,crosshair_gold
+LONG_SHOT,"Long Shot","Hit a target from more than 40 metres away.",0,"Shooting",event:long_shot,,,scope
+UFO_KILL_1,"Close Encounter","Shoot down a UFO.",0,"Shooting",stat,UFO_KILLS,1,ufo_smoke
+UFO_KILL_25,"Saucer Sweeper","Shoot down 25 UFOs.",0,"Shooting",stat,UFO_KILLS,25,ufo_pile
+UFO_STREAK,"Three of a Kind","Shoot down three UFOs within 20 seconds.",0,"Shooting",event:ufo_streak,,,ufo_three
+DISTANCE_1KM,"The First Kilometre","Fly one kilometre. On a 9 cm drone, that is a road trip.",0,"Flying",stat,DISTANCE_M,1000,odometer
+DISTANCE_MARATHON,"Whoop Marathon","Fly 42.195 kilometres.",0,"Flying",stat,DISTANCE_M,42195,medal_ribbon
+TOP_SPEED,"Tiny Rocket","Reach 54 km/h. Gravity is allowed to help.",0,"Flying",stat,TOP_SPEED_KMH,54,speedometer
+PERFECT_LANDING,"Butter","Touch down upright, slower than 1 m/s, after a proper flight.",0,"Flying",event:perfect_landing,,,landing_pad
+LAND_MOTHERSHIP,"Permission to Come Aboard","Land on the Mothership.",1,"Flying",event:land_mothership,,,mothership_deck
+HOUSE_FLYTHROUGH,"Just Passing Through","Fly into a house through one opening and out through another.",0,"Flying",event:house_flythrough,,,house_arrow
+COVERED_BRIDGE,"Thread the Needle","Fly the Rochester Covered Bridge from portal to portal.",0,"Flying",event:covered_bridge,,,covered_bridge
+ACRO_TIME,"No Training Wheels","Spend 10 minutes in the air in acro mode.",0,"Flying",stat,ACRO_SECONDS,600,flip
+ACT_1,"Act I: Signal","Finish the first act of the story.",0,"Story",event:act_1,,,antenna
+ACT_2,"Act II: Underground","Finish the second act of the story.",0,"Story",event:act_2,,,cave
+ACT_3,"Act III: Sky","Finish the third act of the story.",0,"Story",event:act_3,,,cloud_city
+FIRST_RELAY,"Back on the Air","Restore a relay tower.",0,"Story",stat,RELAYS,1,relay_tower
+CLOUD_MAST,"Head in the Clouds","Restore the Cloud Mast relay.",0,"Story",event:cloud_mast,,,floating_mast
+ALL_RELAYS,"Every Light in the Valley","Restore all 14 relays.",0,"Story",stat,RELAYS,14,relay_map
+MOTHERSHIP_DOWN,"No Parking","Ground the harvester Mothership.",0,"Story",event:mothership_down,,,mothership_crash
+QUEEN_DOWN,"Long Live Nobody","Defeat the Hive Queen.",1,"Story",event:queen_down,,,crown_cracked
+THE_END,"Pilot Day","See the ending. Everybody is home.",1,"Story",event:the_end,,,fireworks
+POSTGAME_ALL,"Encore","Complete all 5 post-game challenges.",0,"Story",stat,POST_DONE,5,statue
+RESCUE_1,"Search and Rescue","Free a captive from the hive.",0,"The Hive",stat,RESCUED,1,open_cage
+RESCUE_ALL,"Nobody Left Behind","Free all 8 captives. Yes, the cows count.",0,"The Hive",stat,RESCUED,8,family
+HIVE_FINDS_ALL,"Curator of the Hive","Discover all 20 finds in the hive.",0,"The Hive",stat,HIVE_FINDS,20,museum
+SIGNAL_LOCK_1,"Knock Knock","Pass a signal lock into Hive City.",0,"The Hive",stat,SIGNAL_LOCKS,1,membrane
+SIGNAL_LOCKS_ALL,"Five Bars Underground","Pass all three signal locks, down to the Queen's Throne.",0,"The Hive",stat,SIGNAL_LOCKS,3,signal_bars
+RIVAL_GUS,"Wake Up, Gus","Beat Gummi Gus on the Plaza Lap.",0,"Candy City",event:rival_gus,,,gummy_green
+RIVAL_PROBE7,"31.4 Percent","Beat Lolli Probe 7. It had calculated your odds.",0,"Candy City",event:rival_probe7,,,lolli_pink
+RIVAL_SOUR,"Sweet Victory","Beat Sour Patch.",0,"Candy City",event:rival_sour,,,gummy_yellow
+RIVAL_FIZZ,"Tenure Denied","Beat Professor Fizz, the fastest thing on Gumdrop Speedway.",0,"Candy City",event:rival_fizz,,,lolli_blue
+JAWBREAKER,"Fifty Licks","Crack open the Great Jawbreaker.",1,"Candy City",event:jawbreaker,,,jawbreaker
+CANDY_SMASH,"Sugar Rush","Break 100 candy props.",0,"Candy City",stat,CANDY_BROKEN,100,lollipop_broken
+GLONK_JOBS_ALL,"Honorary Glonk, First Class","Finish all 5 Glonk research jobs.",0,"Candy City",stat,GLONK_JOBS,5,glonk_diploma
+CLOAK,"Sugar-Coated","Buy the Sugar-Coat Cloak.",0,"Candy City",event:cloak,,,cloak
+WANTED_1,"Public Nuisance","Earn a sheriff's star.",0,"Town",stat,WANTED_STARS,1,star_one
+WANTED_5,"Most Wanted Whoop","Reach five stars. They sent the helicopter. For you.",0,"Town",stat,WANTED_STARS,5,star_five
+ESCAPE_SHERIFF,"Nothing to See Here","Lose the sheriff and let the heat die down.",0,"Town",event:escape_sheriff,,,sheriff_hat
+MET_SALUTE_KID,"At Ease, Cadet","Get saluted by the kid who salutes drones.",0,"Town",event:met_salute_kid,,,salute
+MET_SLEEPWALKER,"Night Shift","Find the only soul out in Sutherlin after bedtime.",1,"Town",event:met_sleepwalker,,,nightcap
+MET_HAT_MAN,"Hold On to Your Hat","Watch the hat man lose his hat. Again.",1,"Town",event:met_hat_man,,,flying_hat
+TURKEY_MOB,"Gobbled Up","Get mobbed by a flock of turkeys. You did start it.",1,"Animals",event:turkey_mob,,,turkey_angry
+BEAR_SWAT,"WHAP","Get swatted by a black bear.",1,"Animals",event:bear_swat,,,bear_paw
+WHITE_STAG,"The White Stag","Meet the white stag of the Umpqua.",1,"Animals",event:white_stag,,,stag_white
+DUCHESS_LICK,"Slightly Sticky","Get licked by Duchess the heifer.",1,"Animals",event:duchess_lick,,,cow_tongue
+TURKEY_FRIEND,"Birds of a Feather","Get adopted by a turkey hen.",1,"Animals",event:turkey_friend,,,turkey_heart
+HOOP_TRAIL_1,"Hoop Dreams","Finish a hoop trail.",0,"Hoops & Missions",stat,HOOP_TRAILS,1,hoop
+DELIVERIES_10,"Special Delivery","Make 10 deliveries.",0,"Hoops & Missions",stat,DELIVERIES,10,parcel
+TIER4_PART,"Top Shelf","Buy your first tier-4 part.",0,"Parts",event:tier4_part,,,motor_gold
+TIER4_BUILD,"Endgame Build","Fly with tier-4 props, motors, battery, frame and shield at once.",0,"Parts",event:tier4_build,,,drone_gold
+TRAINING_DONE,"Wings","Complete flight training, or test out of it.",0,"Training",event:training_done,,,wings
+CRYSTAL_TONGUE,"Rude Rock","Miss a crystal so often that it sticks its tongue out at you.",1,"Silly",event:crystal_tongue,,,crystal_tongue
+DROWN_10,"Not Waterproof","Drown in the river 10 times.",0,"Silly",stat,DROWNINGS,10,snorkel
+WINDOWS_25,"The Glazier's Best Customer","Break 25 windows.",0,"Silly",stat,WINDOWS_BROKEN,25,broken_window

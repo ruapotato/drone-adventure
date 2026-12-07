@@ -231,6 +231,7 @@ func _on_hit(point: Vector3, from: Vector3, _shape := 0) -> void:
 
 func _start_mob() -> void:
 	mobs += 1
+	get_tree().call_group("achievements", "event", "turkey_mob")
 	mob_t = MOB_TIME
 	for i in n:
 		if st[i] != 2:

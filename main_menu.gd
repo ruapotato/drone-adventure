@@ -185,6 +185,7 @@ func _build_ui() -> void:
 	_menu_button("training", "Replay Training", _on_replay_training)
 	_menu_button("settings", "Settings", func(): _open_settings(0))
 	_menu_button("controls", "Controls", func(): _open_settings(3))
+	_menu_button("achievements", "Achievements", _on_achievements)
 	_menu_button("credits", "Credits", _on_credits)
 	_menu_button("quit", "Quit", _on_quit)
 
@@ -220,9 +221,9 @@ func _build_ui() -> void:
 
 
 func _menu_button(id: String, text: String, cb: Callable) -> Button:
-	var b = UiTheme.button(text, 34)
+	var b = UiTheme.button(text, 30)
 	b.name = id
-	b.custom_minimum_size = Vector2(480, 60)
+	b.custom_minimum_size = Vector2(480, 56)
 	b.pressed.connect(func():
 		if _starting:
 			return
@@ -258,7 +259,7 @@ func _refresh_menu() -> void:
 	menu_buttons["load"].disabled = latest < 0
 	menu_buttons["training"].visible = latest >= 0
 	# Nine rows with a save: start a little higher so "Quit" clears the footer.
-	menu.position.y = 350 if latest >= 0 else 380
+	menu.position.y = 330 if latest >= 0 else 380
 	var vis = []
 	for id in menu_buttons:
 		var b = menu_buttons[id]
@@ -667,6 +668,18 @@ func _on_tutorial() -> void:
 
 func _open_settings(tab: int) -> void:
 	settings_screen.open(tab, _last_menu_focus)
+	menu.visible = false
+	chrome.visible = false
+
+
+var achievements_page: Control
+
+func _on_achievements() -> void:
+	if achievements_page == null:
+		achievements_page = load("res://features/achievements/achievements_page.gd").new()
+		root.add_child(achievements_page)
+		achievements_page.closed.connect(_on_overlay_closed)
+	achievements_page.open(_last_menu_focus)
 	menu.visible = false
 	chrome.visible = false
 

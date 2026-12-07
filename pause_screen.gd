@@ -46,6 +46,9 @@ func _ready() -> void:
 	drone = world.find_child("drone", false) if world else null
 	startup_screen = world.get_parent() if world else null
 	_build()
+	var ach = load("res://features/achievements/achievements.gd").new()  # the manager (group "achievements")
+	ach.name = "achievements"
+	add_child(ach)
 	_was_visible = visible
 	visibility_changed.connect(_on_visibility_changed)
 	if visible:
@@ -124,6 +127,7 @@ func _build() -> void:
 	_add_button("settings", "Settings", func(): _open_settings(0))
 	_add_button("controls", "Controls", func(): _open_settings(3))
 	journal_button = _add_button("journal", "Journal", _open_journal)
+	_add_button("achievements_page", "Achievements", _open_achievements)
 	travel_button = _add_button("fast_travel", "Fast travel (map)", _open_fast_travel)
 	save_button = _add_button("save", "Save game", _on_save)
 	beacon_button = _add_button("beacon", "Drop relay beacon", _on_drop_beacon)
@@ -159,7 +163,7 @@ func _build() -> void:
 
 
 func _add_button(node_name: String, text: String, cb: Callable) -> Button:
-	var b = UiTheme.button(text)
+	var b = UiTheme.button(text, 26)
 	b.name = node_name
 	b.custom_minimum_size.y = 50
 	b.pressed.connect(func():
@@ -408,6 +412,17 @@ func _open_settings(tab: int) -> void:
 func _on_settings_closed() -> void:
 	panel.visible = true
 	_refresh()
+
+
+var achievements_page: Control
+
+func _open_achievements() -> void:
+	if achievements_page == null:
+		achievements_page = load("res://features/achievements/achievements_page.gd").new()
+		root.add_child(achievements_page)
+		achievements_page.closed.connect(func(): panel.visible = true)
+	panel.visible = false
+	achievements_page.open(menu.get_node("achievements_page"))
 
 
 func _open_journal() -> void:

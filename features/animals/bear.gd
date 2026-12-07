@@ -373,6 +373,7 @@ func _swat(dp: Vector3) -> void:
 		return
 	swatted = true
 	swats += 1
+	get_tree().call_group("achievements", "event", "bear_swat")
 	var drone = manager.drone
 	var side := Vector3(dp.x - global_position.x, 0, dp.z - global_position.z)
 	side = side.normalized() if side.length() > 0.1 else Vector3.ZERO

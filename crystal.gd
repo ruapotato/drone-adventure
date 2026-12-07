@@ -226,6 +226,7 @@ func _on_near_miss_exit(body) -> void:
 		_stick_tongue_out()
 
 func _stick_tongue_out() -> void:
+	get_tree().call_group("achievements", "event", "crystal_tongue")
 	_taunting = true
 	var tongue = MeshInstance3D.new()
 	var cap = CapsuleMesh.new()

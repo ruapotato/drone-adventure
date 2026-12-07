@@ -226,6 +226,7 @@ func _on_round_hit(body, point: Vector3, target: bool, killed: bool):
 	if not target:
 		return
 	hits += 1
+	get_tree().call_group("achievements", "on_round_hit", body, point, killed)
 	var sp = null
 	if is_instance_valid(camera) and not camera.is_position_behind(point):
 		sp = camera.unproject_position(point)

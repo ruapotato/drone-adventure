@@ -19,9 +19,10 @@ signal part_collected(part_id: String)
 const PARTS := {
 	"rail_coil": {"name": "Rail Coil", "desc": "+12% bullet speed",
 		"field": "shoot_speed", "op": "mul", "value": 1.12, "color": Color(1.0, 0.45, 0.2)},
-	"alien_capacitor": {"name": "Alien Capacitor", "desc": "+3 charge per extra power cell level",
-		"field": "extra_power_per_upgrade", "op": "add", "value": 3, "color": Color(0.4, 1.0, 0.4),
-		"also": {"field": "max_power_cell", "op": "mul", "value": 1.05}},
+	# Was "+3 charge per extra power cell level" (+5% capacity); the extra
+	# power cell is gone (capacity is batteries now), so it is all capacity.
+	"alien_capacitor": {"name": "Alien Capacitor", "desc": "+8% battery capacity",
+		"field": "max_power_cell", "op": "mul", "value": 1.08, "color": Color(0.4, 1.0, 0.4)},
 	"focusing_lens": {"name": "Focusing Lens", "desc": "-15% gun power cost",
 		"field": "fire_cost", "op": "mul", "value": 0.85, "color": Color(1.0, 0.95, 0.5)},
 	"solar_film": {"name": "Solar Film", "desc": "+20% recharge when landed",

@@ -1,6 +1,7 @@
 extends CanvasLayer
-## The shop window: UPGRADES (the classic shop items), PARTS (buy drone
-## parts) and LOADOUT (equip the parts you own), with a live flight-stats
+## The shop window: UPGRADES (permanent perks and gear, plus consumables),
+## PARTS (buy swappable hardware: props, motors, batteries, frames, shield
+## generators) and LOADOUT (fit the parts you own), with a live flight-stats
 ## panel computed by features/parts/loadout.gd from the same formulas the
 ## flight model uses.
 ##
@@ -35,12 +36,19 @@ const ROW_BG := Color(1, 1, 1, 0.04)
 const ROW_SEL := Color(1.0, 0.82, 0.3, 0.2)
 
 const TABS := ["UPGRADES", "PARTS", "LOADOUT"]
+## One line under the tabs saying what each one is for.
+const TAB_HINTS := [
+	"Permanent perks and gear: video, antenna, guns, skins. Plus spares and repairs.",
+	"Swappable hardware: props, motors, batteries, frames, shield generators. Buy here, fit in LOADOUT.",
+	"Fit the parts you own. Faster builds lean further and cut drag, at the cost of flight time.",
+]
 
 ## [label, stats key, format, higher is better]
 const STAT_ROWS := [
 	["Thrust / weight", "twr", "ratio", true],
 	["Hover throttle", "hover_throttle", "pct", false],
-	["Top speed", "top_speed", "speed", true],
+	["Top speed (level)", "top_speed", "speed", true],
+	["Max lean (angle mode)", "level_tilt", "deg", true],
 	["Climb rate", "climb", "speed", true],
 	["Flight time (hover)", "flight_time", "time", true],
 	["Power capacity", "capacity", "int", true],
@@ -48,6 +56,8 @@ const STAT_ROWS := [
 	["Motor spool-up", "spool_ms", "ms", false],
 	["Weight", "weight_pct", "pct100", false],
 	["Thrust / weight, empty pack", "twr_empty", "ratio", true],
+	["Crash protection", "crash_protect", "pct", true],
+	["Prop wear", "prop_wear", "pct", false],
 ]
 
 var catalog = null
@@ -361,6 +371,10 @@ func _build_list() -> void:
 		list_box.remove_child(c)
 		c.queue_free()
 	_row_controls.clear()
+	var hint = _label(18, FAINT)
+	hint.text = TAB_HINTS[tab]
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	list_box.add_child(hint)
 	if rows.is_empty():
 		var l = _label(22, FAINT)
 		l.text = "Nothing on the shelf right now." if tab == 0 else "No parts yet."
@@ -484,17 +498,17 @@ func _fill_stats(current: Dictionary, preview: Dictionary) -> void:
 	if current.is_empty():
 		return
 	for s in STAT_ROWS:
-		var name_l = _label(20, DIM)
+		var name_l = _label(18, DIM)
 		name_l.text = s[0]
 		name_l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		stats_grid.add_child(name_l)
-		var now_l = _label(20, WHITE)
+		var now_l = _label(18, WHITE)
 		now_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		now_l.custom_minimum_size.x = 120
 		now_l.text = _fmt(current, s[1], s[2])
 		stats_grid.add_child(now_l)
 		if compare:
-			var new_l = _label(20, WHITE)
+			var new_l = _label(18, WHITE)
 			new_l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 			new_l.custom_minimum_size.x = 130
 			new_l.text = _fmt(preview, s[1], s[2])
@@ -531,6 +545,8 @@ func _fmt(st: Dictionary, key: String, kind: String) -> String:
 			return "%.2f /s" % v
 		"ms":
 			return "%d ms" % int(round(v))
+		"deg":
+			return "%d°" % int(round(v))
 	return str(v)
 
 

@@ -3,9 +3,14 @@ extends RefCounted
 ## City uplink): the classic items, priced, levelled and bought exactly as
 ## the old shop_ui.gd did, plus drone parts (features/parts).
 ##
+## UPGRADES are permanent perks and gear (VTX, antenna, guns, skin) and
+## consumables (beacons, spare props, emergency batteries, repairs). PARTS
+## are the swappable hardware: props, motors, batteries, frames, shield
+## generators. Battery capacity is only ever a battery part: the old
+## levelled "extra_power" cell was retired (loadout.gd refunds old saves).
+##
 ## Items come from node names like "vtx_tier for 250" (see city.tscn and
 ## hobby_shop.tscn). Kinds:
-##   extra_power           levelled, price x next level, up to EXTRA_POWER_MAX
 ##   CAMPAIGN_LEVELLED     levelled the same way, capped per item
 ##   CAMPAIGN_STACKED      bought again and again (carried count)
 ##   prop_repair           priced by features/damage, hidden when not needed
@@ -14,12 +19,12 @@ extends RefCounted
 
 const Parts = preload("res://features/parts/parts_data.gd")
 
-const EXTRA_POWER_MAX := 10
+## Retired keys: ignored if an old scene still lists them.
+const RETIRED := ["extra_power"]
 const CAMPAIGN_LEVELLED := {"vtx_tier": 3, "antenna_tier": 2}
 const CAMPAIGN_STACKED := ["relay_beacon", "spare_prop", "emergency_battery"]
 
 const INFO := {
-	"extra_power": ["Extra Power Cell", "A reserve cell that drains first and refills last: +%d charge per level."],
 	"lander_skin": ["Lander Skin", "Fly a Mars-helicopter body instead of the whoop."],
 	"land_making_gun": ["Land-Making Gun", "Lobs blobs of dirt to build ramps and walls. Select: D-pad up or Y."],
 	"weckingball": ["Wrecking Ball", "Hold fire to turn into a heavy ball that smashes through terrain. Select: D-pad left or X."],
@@ -46,6 +51,8 @@ func _init(p_drone: Node, item_names: Array) -> void:
 	for n in item_names:
 		var s = str(n)
 		var parts = s.split(" for ")
+		if parts[0] in RETIRED:
+			continue
 		items.append({"key": parts[0], "base": int(parts[-1]) if parts.size() > 1 else 0})
 
 
@@ -111,13 +118,6 @@ func entry(it: Dictionary) -> Dictionary:
 		var table = "VTX_TIERS" if key == "vtx_tier" else "ANTENNA_TIERS"
 		if camp != null and camp.get(table) is Array and level + 1 < camp.get(table).size():
 			e.level_text += ": " + str(camp.get(table)[level + 1].name)
-	elif key == "extra_power":
-		var level = _level(key)
-		if level >= EXTRA_POWER_MAX:
-			return {}
-		e.price = price * (level + 1)
-		e.level_text = "Level %d of %d" % [level + 1, EXTRA_POWER_MAX]
-		e.desc = info[1] % int(drone.get("extra_power_per_upgrade") if drone.get("extra_power_per_upgrade") != null else 10)
 	elif key == "prop_repair":
 		var props = _props()
 		if props == null or props.shop_price() <= 0:
@@ -148,7 +148,7 @@ func buy(key: String) -> String:
 		return ""
 	charge(e.price)
 	var msg = "Bought %s for %d crystals." % [e.name, e.price]
-	if key in CAMPAIGN_LEVELLED or key in CAMPAIGN_STACKED or key == "extra_power":
+	if key in CAMPAIGN_LEVELLED or key in CAMPAIGN_STACKED:
 		drone.inventory[key] = _level(key) + 1
 		if key == "relay_beacon":
 			msg = "Bought a relay beacon (carrying %d)." % _level(key)
@@ -177,13 +177,14 @@ func buy(key: String) -> String:
 
 ## Crystals' worth of everything owned from the shop: unlocks, upgrade
 ## levels and parts. Consumables (beacons, repairs, restitution) don't count.
+## garage_credit: what a retired upgrade was worth (see loadout.gd).
 func garage_value(loadout_node) -> int:
-	var total = 0
+	var total = int(drone.inventory.get("garage_credit", 0))
 	for it in items:
 		var key: String = it.key
 		if key in CAMPAIGN_STACKED or key == "prop_repair" or key == "chihuahua_restitution":
 			continue
-		if key in CAMPAIGN_LEVELLED or key == "extra_power":
+		if key in CAMPAIGN_LEVELLED:
 			var level = _level(key)
 			for l in level:
 				total += int(it.base) * (l + 1)

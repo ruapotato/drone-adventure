@@ -35,6 +35,9 @@ const SURFACE_Y := -55.0     # below this the drone is underground (campaign.gd 
 const SNOW_LINE := 300.0     # precipitation above this height falls as snow
 const COVER_DIST := 80.0     # anything solid this close overhead keeps the rain off
 const LEE_DIST := 25.0
+const ROOF_DIST := 16.0      # indoor test: a roof this close straight overhead...
+const SIDE_DIST := 18.0      # ...and walls/eaves this close up-and-out to the sides
+const INDOOR_TIME := 0.35    # smoothing (s) so doorways don't flicker
 const DAWN_HOUR := 5.0
 const CLOUD_LEAD := 1.5      # in-game hours the clouds build before rain starts
 const RAIN_RAMP := 0.6       # in-game hours for the rain to reach full strength
@@ -111,6 +114,16 @@ var height_above_ground := 10.0
 var alt_factor := 1.0
 var shelter := 0.0
 var covered := false
+## Indoors / under a roof (inside a building, the barn, the covered bridge):
+## 0..1, smoothed. 1 = no wind on the drone, no rain or snow visuals, muffled
+## ambience. indoor_drone is at the drone, indoor_cam at the camera, indoor
+## the larger of the two (visuals follow the camera). See _cast_cover().
+var indoor := 0.0
+var indoor_drone := 0.0
+var indoor_cam := 0.0
+var _indoor_drone_target := 0.0
+var _indoor_cam_target := 0.0
+var _cover_tick := 0
 var underground := false
 var draining := false
 var drain_rate := 0.0
@@ -351,6 +364,11 @@ func _physics_process(delta: float) -> void:
 		return
 	_t += delta
 	_cast_ray()
+	_cast_cover()
+	var k_in = 1.0 - exp(-delta / INDOOR_TIME)
+	indoor_drone = lerpf(indoor_drone, _indoor_drone_target, k_in)
+	indoor_cam = lerpf(indoor_cam, _indoor_cam_target, k_in)
+	indoor = maxf(indoor_drone, indoor_cam)
 	shelter = lerpf(shelter, _shelter_target, 1.0 - exp(-delta * 2.0))
 	height_above_ground = lerpf(height_above_ground, _h_target, 1.0 - exp(-delta * 4.0))
 	_update_wind()
@@ -384,6 +402,7 @@ func _update_wind() -> void:
 		w = world_wind() # the override is the wind at the drone
 	if underground:
 		w = Vector3.ZERO
+	w *= indoor_wind_scale()
 	wind = w.limit_length(wind_max)
 	wind_speed = wind.length()
 
@@ -416,7 +435,7 @@ func _apply_rain(delta: float) -> void:
 	# Not drone.landed: that is also true for a slow, low-throttle hover.
 	var airborne = not drone.touching_ground()
 	drain_rate = rain_drain * precip * (snow_scale if is_snow else 1.0)
-	draining = drain_rate > 0.02 and airborne and not covered
+	draining = drain_rate > 0.02 and airborne and not covered and indoor_drone < 0.5
 	if not draining:
 		return
 	var amount = drain_rate * delta
@@ -493,6 +512,51 @@ func _message(text: String) -> void:
 
 # --- Status -------------------------------------------------------------------------------
 
+## Indoor test, alternating the drone and the camera each tick: one short
+## ray straight up plus four rays up-and-out (N/E/S/W at ~50 deg). A roof
+## overhead alone (an open shed, a bridge deck) is 0.6; a roof plus walls or
+## eaves on at least two sides (a building, the barn, the covered bridge) is
+## 1.0. No roof: 0. Smoothed in _physics_process.
+func _cast_cover() -> void:
+	_cover_tick += 1
+	var on_cam = _cover_tick % 2 == 1
+	var p = drone.global_position
+	if on_cam:
+		var cam = get_viewport().get_camera_3d()
+		if cam == null:
+			_indoor_cam_target = _indoor_drone_target
+			return
+		p = cam.global_position
+	var target = cover_at(p)
+	if on_cam:
+		_indoor_cam_target = target
+	else:
+		_indoor_drone_target = target
+
+
+## 0 (open sky), 0.6 (roof only) or 1 (roof and walls) at a point.
+func cover_at(p: Vector3) -> float:
+	var space = get_world_3d().direct_space_state
+	var ex: Array[RID] = [drone.get_rid()]
+	var hit = func(dir: Vector3, dist: float) -> bool:
+		var q = PhysicsRayQueryParameters3D.create(p + dir * 0.05, p + dir * dist)
+		q.exclude = ex
+		q.hit_back_faces = true
+		return not space.intersect_ray(q).is_empty()
+	if not hit.call(Vector3.UP, ROOF_DIST):
+		return 0.0
+	var sides = 0
+	for d in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
+		if hit.call((d + Vector3(0, 1.2, 0)).normalized(), SIDE_DIST):
+			sides += 1
+	return 1.0 if sides >= 2 else 0.6
+
+
+## Wind multiplier at the drone: 0 indoors, 1 in the open.
+func indoor_wind_scale() -> float:
+	return clampf(1.0 - indoor_drone * 1.15, 0.0, 1.0)
+
+
 ## Contract (all keys always present):
 ##   day            int, in-game day number (saved as inventory["weather_day"])
 ##   type           "calm" | "breezy" | "windy" | "showers" | "rainy" | "storm" | "snow"
@@ -514,6 +578,7 @@ func _message(text: String) -> void:
 ##   precip         "none" | "rain" | "snow"    precip_intensity 0..1
 ##   cloud_cover    0..1
 ##   covered        bool, roof overhead      underground  bool
+##   indoor         0..1, inside / under a roof (no wind, no rain visuals)
 ##   draining       bool, the shield is draining now    drain_rate  power/s
 ##   warning        "" or "Water is shorting your electronics, land or find cover!"
 ##   summary        "Wind 4.2 m/s from SW · Rain (shield draining)"
@@ -522,7 +587,7 @@ func get_status() -> Dictionary:
 		return {"day": 0, "type": "calm", "forecast": "", "wind": Vector3.ZERO, "wind_speed": 0.0,
 			"wind_from_deg": 0.0, "wind_from": "N", "wind_rel_angle": 0.0, "gust": 0.0, "shelter": 0.0,
 			"height_above_ground": 0.0, "precip": "none", "precip_intensity": 0.0, "cloud_cover": 0.0,
-			"covered": false, "underground": false, "draining": false, "drain_rate": 0.0, "warning": "", "summary": "",
+			"covered": false, "indoor": 0.0, "underground": false, "draining": false, "drain_rate": 0.0, "warning": "", "summary": "",
 			"wind_dir": Vector3.ZERO, "gust_factor": 0.0, "condition": "calm", "shield_warning": ""}
 	var from_deg = fposmod(rad_to_deg(atan2(-wind.x, wind.z)), 360.0) if wind_speed > 0.01 else base_wind_from
 	var kind = "none"
@@ -537,7 +602,7 @@ func get_status() -> Dictionary:
 		var word = ("Snow" if kind == "snow" else ("Heavy rain" if precip > 0.8 else ("Rain" if precip > 0.3 else "Drizzle")))
 		if draining:
 			word += " (shield draining)"
-		elif covered:
+		elif covered or indoor > 0.5:
 			word += " (sheltered)"
 		parts.append(word)
 	return {
@@ -560,6 +625,7 @@ func get_status() -> Dictionary:
 		"precip_intensity": precip,
 		"cloud_cover": cloud_cover,
 		"covered": covered,
+		"indoor": indoor,
 		"underground": underground,
 		"draining": draining,
 		"drain_rate": drain_rate if draining else 0.0,
@@ -569,7 +635,7 @@ func get_status() -> Dictionary:
 
 
 func gust_peak() -> float:
-	var local = alt_factor * (1.0 - lee_strength * shelter)
+	var local = alt_factor * (1.0 - lee_strength * shelter) * indoor_wind_scale()
 	if underground:
 		return 0.0
 	return minf(base_wind_speed * (1.0 + plan.get("gust", 0.3)) * local, wind_max)

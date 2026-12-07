@@ -13,8 +13,6 @@ stream = ExtResource("2_sell")
 
 [node name="prop_repair for 0" type="Node3D" parent="items"]
 
-[node name="extra_power for 300" type="Node3D" parent="items"]
-
 [node name="vtx_tier for 250" type="Node3D" parent="items"]
 
 [node name="antenna_tier for 400" type="Node3D" parent="items"]

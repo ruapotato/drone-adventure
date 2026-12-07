@@ -26,8 +26,11 @@ signal loadout_changed
 const Parts = preload("res://features/parts/parts_data.gd")
 
 ## Drone fields the loadout scales (see Parts.field_mults).
+## crash_damage_scale only once drone.gd has that hook (fields the drone
+## lacks are skipped).
 const FIELDS := ["thrust_to_weight", "flight_mass", "power_cost", "motor_spool_up_time", "motor_spool_down_time",
-	"power_sag_at_empty", "max_power_cell", "quadratic_drag", "linear_drag"]
+	"power_sag_at_empty", "max_power_cell", "quadratic_drag", "linear_drag", "angle_max_tilt_deg",
+	"rate_response_time", "angle_level_gain", "crash_damage_scale"]
 const META := "loadout_mults"
 const DAMAGE_META := "loadout_damage_mult"
 
@@ -87,11 +90,39 @@ func _ensure_keys() -> void:
 		inv["parts_owned"] = []
 	if not (inv.get("loadout") is Dictionary):
 		inv["loadout"] = {}
+	_migrate_extra_power(inv)
 	var lo: Dictionary = inv["loadout"]
 	for slot in Parts.SLOTS:
 		var id = str(lo.get(slot, ""))
 		if Parts.get_part(id).is_empty() or Parts.get_part(id).slot != slot or not owns(id):
 			lo[slot] = Parts.STOCK[slot]
+
+
+## The levelled "Extra Power Cell" upgrade is gone: capacity is batteries
+## now. Old saves get every crystal they paid back in the bank (level n cost
+## EXTRA_POWER_BASE * n), and the same amount as garage credit so no part
+## tier they had unlocked locks again. Removing the key also retires
+## drone.gd's reserve-cell code path (it only runs with "extra_power" set).
+const EXTRA_POWER_BASE := 300
+
+func _migrate_extra_power(inv: Dictionary) -> void:
+	if not inv.has("extra_power"):
+		return
+	var levels = maxi(int(inv["extra_power"]), 0)
+	var refund = 0
+	for l in levels:
+		refund += EXTRA_POWER_BASE * (l + 1)
+	inv.erase("extra_power")
+	inv["bank"] = int(inv.get("bank", 0)) + refund
+	inv["garage_credit"] = int(inv.get("garage_credit", 0)) + refund
+	if "extra_power_cell" in drone:
+		drone.extra_power_cell = 0
+	if refund > 0:
+		var msg = "Extra Power Cell retired: %d crystals refunded to your bank. Bigger batteries are in the shop's PARTS." % refund
+		print(msg)
+		if world and world.has_method("message"):
+			world.message(msg)
+	drone.save_game()
 
 
 # --- Inventory ------------------------------------------------------------------
@@ -234,17 +265,16 @@ func effective_fields(loadout: Dictionary) -> Dictionary:
 	var want = Parts.field_mults(loadout)
 	var e = {}
 	for f in FIELDS:
-		var cur = float(drone.get(f)) if drone and f in drone else 0.0
+		var cur = float(drone.get(f)) if drone and f in drone else 1.0
 		e[f] = cur / float(applied.get(f, 1.0)) * float(want[f])
 	e["thrust_curve_expo"] = float(drone.thrust_curve_expo) if drone else 0.45
 	e["max_throttle"] = float(drone.max_throttle) if drone else 3.9
 	e["power_gain"] = float(drone.power_gain) if drone else 1.0
 	e["gravity"] = float(drone.gravity) if drone else 9.8
-	e["angle_max_tilt_deg"] = float(drone.angle_max_tilt_deg) if drone else 50.0
-	var extra = 0.0
-	if drone and drone.get("inventory") is Dictionary and "extra_power" in drone.inventory:
-		extra = float(drone.extra_power_per_upgrade) * float(drone.inventory["extra_power"])
-	e["extra_capacity"] = extra
+	if not (drone and "angle_max_tilt_deg" in drone):
+		e["angle_max_tilt_deg"] = Parts.STOCK_TILT * float(want.angle_max_tilt_deg)
+	e["crash"] = e.crash_damage_scale
+	e["damage"] = Parts.combine(loadout).damage
 	e["stock_mass"] = e.flight_mass / float(want.flight_mass)
 	return e
 
@@ -263,9 +293,11 @@ func current_stats() -> Dictionary:
 ##   run_motors()       draw/s = sqrt(motor_thrust) * max_throttle * power_cost
 ##   drone_physics()    in-flight recharge power_gain/s
 ##   add_wind_push()    drag accel = (linear + quadratic * v) * v
-## Flight time: hovering from full (extra cell first) until the motors cut.
-## Climb: full throttle, straight up. Top speed: full stick at the angle-mode
-## tilt limit on a full pack.
+## Flight time: hovering from full until the motors cut.
+## Climb: full throttle, straight up. Top speed: level flight in angle mode
+## on a full pack. Holding height at tilt a takes thrust g / cos(a), and
+## then the horizontal push is g * tan(a): the tilt limit (or acos(1/twr)
+## if the thrust runs out first) sets the speed, not the thrust.
 static func compute_stats(e: Dictionary) -> Dictionary:
 	var twr: float = e.thrust_to_weight
 	var expo: float = e.thrust_curve_expo
@@ -284,11 +316,10 @@ static func compute_stats(e: Dictionary) -> Dictionary:
 	out["can_hover"] = needed < 1.0
 	out["hover_draw"] = sqrt(minf(needed, 1.0)) * e.max_throttle * e.power_cost
 	out["full_draw"] = e.max_throttle * e.power_cost
-	out["capacity"] = e.max_power_cell + e.extra_capacity
+	out["capacity"] = e.max_power_cell
 	# Flight time at hover.
 	var cap: float = e.max_power_cell
 	var main = cap
-	var extra: float = e.extra_capacity
 	var t = 0.0
 	var dt = 0.1
 	var limit = 1800.0
@@ -304,14 +335,7 @@ static func compute_stats(e: Dictionary) -> Dictionary:
 			if drain <= 0.0:
 				t = limit
 				break
-			var d = drain * dt
-			if extra > 0.0:
-				extra -= d
-				if extra < 0.0:
-					main += extra
-					extra = 0.0
-			else:
-				main -= d
+			main -= drain * dt
 			if main <= 1.0:
 				break
 			t += dt
@@ -327,7 +351,11 @@ static func compute_stats(e: Dictionary) -> Dictionary:
 			return a / maxf(B, 1e-6)
 		return (-B + sqrt(B * B + 4.0 * A * a)) / (2.0 * A)
 	out["climb"] = solve.call((twr - 1.0) * g)
-	out["top_speed"] = solve.call(twr * g * sin(deg_to_rad(e.angle_max_tilt_deg)))
+	var level_tilt = minf(deg_to_rad(e.angle_max_tilt_deg), acos(clampf(1.0 / maxf(twr, 0.001), 0.0, 1.0)))
+	out["level_tilt"] = rad_to_deg(level_tilt)
+	out["top_speed"] = solve.call(g * tan(level_tilt))
+	out["crash_protect"] = 1.0 - float(e.get("crash", 1.0))
+	out["prop_wear"] = float(e.get("damage", 1.0))
 	out["twr_empty"] = twr * (1.0 - e.power_sag_at_empty)
 	out["spool_ms"] = e.motor_spool_up_time * 1000.0
 	out["weight_pct"] = e.flight_mass / maxf(e.stock_mass, 0.0001) * 100.0

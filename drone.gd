@@ -378,6 +378,9 @@ func _unhandled_input(event):
 		if event.is_action("roll"):
 			axis_roll = event.axis_value
 
+## Crash power-loss multiplier; parts (shield generator, Brawler frame) lower it.
+@export var crash_damage_scale := 1.0
+
 ## Seconds after (re)spawning during which bumps don't count as crashes: the
 ## drone drops onto the pad when it spawns, which used to flash the shield.
 var spawn_grace := 2.0
@@ -411,7 +414,7 @@ func figure_damage():
 	if damge_vector.length() > 4:
 		print("Smaked! " + str(damge_vector.length()))
 		shake = .3
-		draw_power(abs(damge_vector.length()))
+		draw_power(abs(damge_vector.length()) * crash_damage_scale)
 		if power_cell > 0:
 			shield_sound.play()
 		else:

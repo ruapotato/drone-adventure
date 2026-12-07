@@ -338,8 +338,10 @@ func _update_region_wind(delta: float, dp: Vector3) -> void:
 	var speed = (RD.COAST_WIND_BASE + RD.COAST_WIND_RIDGE * ridge) * m * alt * maxf(gust, 0.2)
 	if "storm_vane" in state().perks:
 		speed *= RD.PERKS.storm_vane.region_wind
-	_region_wind = toward * speed
 	var wx = get_tree().get_first_node_in_group("weather")
+	if wx != null and wx.has_method("indoor_wind_scale"):
+		speed *= wx.indoor_wind_scale() # no wind indoors
+	_region_wind = toward * speed
 	if wx == null or not wx.has_method("wind_force") or drone.mass != drone.get("flight_mass"):
 		return
 	var w = wx.wind

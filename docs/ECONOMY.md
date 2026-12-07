@@ -86,16 +86,24 @@ easy to re-run, and its model is described under "Simulation".
 | Antenna (2 levels) | 450 / 900 | 400 / 800 | 1,350 |
 | Relays | meadow 20, north 60, west 90, east 150, Cloud Mast 300, Sky City 700 | 20/60/80/120/160/200 | 1,320 |
 | Relay beacon (consumable; about 12 bought for the whole hive) | 50 | 60 | about 600 |
-| Extra power cell (10 levels, price x level) | 200 ... 2,000 | 300 ... 3,000 | 11,000 (the long-tail sink) |
+| ~~Extra power cell~~ (retired 2026-12-06: capacity is battery parts now; old saves are refunded 300 x level, summed, to the bank, plus the same as garage credit) | | 300 ... 3,000 | |
 | Tier 1 parts | bi-blade 100, Featherlite 100, Cruiser 180, Featherweight 250 | 150, 120, 180, 250 | 630 |
 | Tier 2 parts | 400-600 (unchanged) | | 2,500 |
-| Tier 3 parts | 1,100 / 1,200 / 1,400 (unchanged) | | 3,700 |
+| Tier 3 parts | 1,100 / 1,200 / 1,400, aero frame 1,000, Aegis S3 shield 1,300 | | 6,000 |
+| Shield generators (new slot) | S1 200 (tier 1), S2 600 (tier 2) | | 800 |
+| Tier 4 parts (garage value 4,500) | Vortex props 2,200, Hyperion motors 2,600, race pack 2,000, Titan 750 pack 2,400, Carbon Dart frame 2,400, Aegis S4 shield 2,400 | | 14,000 (the new long-tail sink) |
 | Lander skin, land gun, wrecking ball, laser | 150, 600, 1,000, 1,600 | laser 2,000 | 3,350 |
 | Prop repair | 12 per prop, at most 36 | 20, at most 60 | about 1.5/min of flying |
 | Chihuahua restitution | 100 (situational) | same | |
 
-Everything except extra power and consumables adds up to about 16,000.
-Including extra power, it is about 27,000.
+Everything except tier 4 and consumables adds up to about 19,000; with
+tier 4 (the late-game sink that replaced the 11,000-crystal extra power
+cell) it is about 33,000. Tier 4 unlocks at a garage value of 4,500,
+roughly when the tier 3 parts are bought: late, but on the original pace.
+
+Parts vs upgrades: PARTS are swappable hardware (props, motors, batteries,
+frames, shield generators; features/parts/parts_data.gd). UPGRADES are
+permanent perks and gear (VTX, antenna, guns, skin) and consumables.
 
 ## Gates
 

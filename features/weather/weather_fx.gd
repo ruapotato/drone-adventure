@@ -322,7 +322,10 @@ func _process(delta: float) -> void:
 		if _cam_vel.length() > 80.0: # teleported
 			_cam_vel = Vector3.ZERO
 	_cam_prev = cp
-	var p = weather.precip
+	# Indoors / under a roof (at the drone or the camera): fade the
+	# camera-following rain, snow and curtains out.
+	var outside = clampf(1.0 - weather.indoor * 1.25, 0.0, 1.0)
+	var p = weather.precip * outside
 	var w = weather.wind
 	var raining = p > 0.02 and not weather.is_snow
 	var snowing = p > 0.02 and weather.is_snow
@@ -352,7 +355,7 @@ func _process(delta: float) -> void:
 	heightfield.visible = raining or snowing
 
 	# Curtains far out in the murk.
-	var curtain_amount = 0.0 if weather.underground else clampf(weather.precip_world * 1.3, 0.0, 1.0)
+	var curtain_amount = 0.0 if weather.underground else clampf(weather.precip_world * 1.3, 0.0, 1.0) * outside
 	curtain.visible = curtain_amount > 0.02
 	if curtain.visible:
 		curtain.global_position = Vector3(cp.x, cp.y + 20.0, cp.z)
@@ -367,10 +370,13 @@ func _process(delta: float) -> void:
 
 	# Sound.
 	var rain_level = 0.0
-	if raining:
-		rain_level = p * (0.45 if weather.covered else 1.0)
-	_set_loop(rain_player, rain_level * 0.7, 1.0)
-	var wl = clampf(weather.wind_speed / 9.0, 0.0, 1.0)
+	# Rain on the roof: muffled, not silent.
+	var p_audio = weather.precip
+	if p_audio > 0.02 and not weather.is_snow:
+		rain_level = p_audio * (0.45 if weather.covered else 1.0) * lerpf(1.0, 0.3, weather.indoor)
+	_set_loop(rain_player, rain_level * 0.7, 1.0 - 0.15 * weather.indoor)
+	# weather.wind is already ~0 at an indoor drone; muffle for an indoor camera too.
+	var wl = clampf(weather.wind_speed / 9.0, 0.0, 1.0) * lerpf(1.0, 0.2, weather.indoor)
 	_set_loop(wind_player, pow(wl, 1.3) * 0.6, 0.75 + 0.5 * wl)
 
 

@@ -99,6 +99,8 @@ func make_plate():
 func make_package():
 	var s = kind["size"]
 	package = RigidBody3D.new()
+	# Smooth between physics ticks like the drone (it jittered above 60 fps).
+	package.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
 	package.name = "package"
 	package.mass = kind["mass"]
 	package.collision_layer = 0   # nothing else needs to hit it...
@@ -281,8 +283,10 @@ func apply_rope(delta):
 func update_rope_visual():
 	if not rope.visible:
 		return
-	var top = missions.drone.global_position
-	var bottom = package.global_position + Vector3(0, kind["size"] * 0.4, 0)
+	# Interpolated transforms: the drone and package are drawn smoothed
+	# between physics ticks, so the rope must use the same or it jitters.
+	var top = missions.drone.get_global_transform_interpolated().origin
+	var bottom = package.get_global_transform_interpolated().origin + Vector3(0, kind["size"] * 0.4, 0)
 	var mid = (top + bottom) / 2.0
 	var span = top - bottom
 	var length = max(span.length(), 0.01)

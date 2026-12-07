@@ -484,6 +484,7 @@ func resolve(spec):
 # --- Main loop ----------------------------------------------------------------------------
 
 func _process(delta: float) -> void:
+	_draw_carried(delta)
 	if disabled:
 		return
 	if not started:
@@ -1194,8 +1195,7 @@ func _run_deliver(id: String, step: Dictionary, delta: float) -> void:
 					msg += " %d seconds!" % int(rt.limit)
 				_toast(msg, 2.5)
 		"carry":
-			item.global_position = drone.global_position + Vector3(0, -0.2, 0)
-			item.rotation.y = drone.rotation.y
+			# (Drawn in _draw_carried, every frame, from the interpolated drone.)
 			rt.ct += delta
 			var v: Vector3 = drone.linear_velocity
 			var dv = (v - rt.last_v).length()
@@ -1225,6 +1225,24 @@ func _run_deliver(id: String, step: Dictionary, delta: float) -> void:
 			else:
 				rt.hold = 0.0
 
+
+## The carried item is drawn here, every frame, from the drone's
+## interpolated transform. Placing it on the physics tick from the drone's
+## physics position made it jitter (the drone is drawn interpolated).
+## A little lag gives it a hanging, swinging feel.
+var _carry_vis := Vector3.ZERO
+func _draw_carried(delta: float) -> void:
+	if not (rt is Dictionary) or str(rt.get("phase", "")) != "carry":
+		return
+	var item = rt.get("item")
+	if not is_instance_valid(item) or not item.visible or drone == null:
+		return
+	var target = drone.get_global_transform_interpolated().origin + Vector3(0, -0.2, 0)
+	if _carry_vis == Vector3.ZERO or _carry_vis.distance_to(target) > 3.0:
+		_carry_vis = target
+	_carry_vis = _carry_vis.lerp(target, 1.0 - exp(-delta * 18.0))
+	item.global_position = _carry_vis
+	item.rotation.y = drone.rotation.y
 
 func _reset_delivery(msg: String) -> void:
 	rt.phase = "pickup"

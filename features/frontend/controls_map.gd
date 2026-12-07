@@ -122,7 +122,7 @@ static func describe(e: InputEvent) -> String:
 		return "—"
 	if e is InputEventKey:
 		var code = e.physical_keycode if e.physical_keycode != 0 else e.keycode
-		if e.physical_keycode != 0:
+		if e.physical_keycode != 0 and DisplayServer.get_name() != "headless":
 			code = DisplayServer.keyboard_get_keycode_from_physical(e.physical_keycode)
 		var s = OS.get_keycode_string(code)
 		return s if s != "" else "Key %d" % code

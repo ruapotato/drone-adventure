@@ -7,6 +7,21 @@ extends RefCounted
 const LEVELS = ["Low", "Medium", "High", "Ultra"]
 const DEFAULT = 2 # High
 
+## The preset in force (set by apply()). Features read it through detail()
+## and pick() for their own draw distances and caps, so Low also cuts the
+## town, Candy City, hive lights and townsfolk. Ranges are read when a block
+## / building is built: a preset change mid-game reaches what is built after it.
+static var current := DEFAULT
+## Draw-distance scale for town houses, Candy City detail and hive lights.
+const DETAIL_SCALE = [0.6, 0.8, 1.0, 1.0]
+
+static func detail() -> float:
+	return DETAIL_SCALE[clampi(current, 0, 3)]
+
+## values[preset], e.g. Graphics.pick([12, 20, 30, 30]).
+static func pick(values: Array):
+	return values[clampi(current, 0, values.size() - 1)]
+
 static func level_name(level: int) -> String:
 	return LEVELS[clamp(level, 0, LEVELS.size() - 1)]
 
@@ -17,7 +32,10 @@ static func get_level(drone) -> int:
 
 static func apply(world: Node, level: int) -> void:
 	level = clamp(level, 0, LEVELS.size() - 1)
+	current = level
 	var vp: Viewport = world.get_viewport()
+	# Coarser mesh LODs on the low presets (pixels of error allowed).
+	vp.mesh_lod_threshold = [4.0, 2.0, 1.0, 1.0][level]
 	var env: Environment = world.get_node("WorldEnvironment").environment
 	var sun: DirectionalLight3D = world.get_node("sun")
 	var dirt: Node = world.get_node("VoxelLodTerrain")

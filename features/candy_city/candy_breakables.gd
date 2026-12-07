@@ -174,7 +174,7 @@ func build_step(n: int) -> bool:
 		var mmi = MultiMeshInstance3D.new()
 		mmi.name = "mm_" + kind
 		mmi.multimesh = mm
-		mmi.visibility_range_end = DRAW_RANGE * (2.0 if kind in ["cloud", "lolli", "canepost"] else 1.0)
+		mmi.visibility_range_end = DRAW_RANGE * preload("res://graphics.gd").detail() * (2.0 if kind in ["cloud", "lolli", "canepost"] else 1.0)
 		mmi.visibility_range_end_margin = 10.0
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mmi)

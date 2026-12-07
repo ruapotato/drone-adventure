@@ -134,7 +134,7 @@ static func light(color: Color, energy: float, rng: float, fade_at := 60.0) -> O
 	l.shadow_enabled = false
 	l.light_specular = 0.3
 	l.distance_fade_enabled = true
-	l.distance_fade_begin = fade_at
+	l.distance_fade_begin = fade_at * preload("res://graphics.gd").detail()   # Low preset: lights cull sooner
 	l.distance_fade_length = 20.0
 	return l
 

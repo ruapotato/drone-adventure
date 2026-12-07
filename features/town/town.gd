@@ -121,6 +121,7 @@ var materials := {}
 var stats := {}
 
 var _task := -1
+var _abort := false               # set in _exit_tree; read by the build worker
 var _job := {}
 var _ms_mutex := Mutex.new()
 var _ms_early := {}
@@ -179,9 +180,15 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
+	_abort = true   # the build worker stops at its next block instead of finishing the town
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
+		# A build that finished while we waited was never attached: free it
+		# below with the rest (off-tree nodes and bodies would outlive the tree).
+		if state == "build" and _job is Dictionary and _job.get("result") is Dictionary:
+			_attach.append_array(_job.result.blocks)
+			_job.result = null
 	if _interior_task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_interior_task)
 		_interior_task = -1
@@ -380,13 +387,22 @@ func _worker(job: Dictionary) -> void:
 		if not hosts.has(ck):
 			hosts[ck] = bk
 			bk["street_grp"] = _new_group(bk, "streets_" + ck, 0.0)
-			bk.street_grp.b.visibility_end = NEAR_DETAIL + L.TILE * STREET_DISTRICT * 0.75
+			bk.street_grp.b.visibility_end = NEAR_DETAIL * preload("res://graphics.gd").detail() + L.TILE * STREET_DISTRICT * 0.75
 		var hb: Dictionary = hosts[ck]
 		var xb = XB.new(hb.street_grp.b, Transform3D.IDENTITY)
 		xb.collide_default = false
 		return {"props": bk.props, "xb": xb, "labels": bk.labels, "ground": gy, "lights": hb.props.streetlight}
 	Yard.streets({"ground": gy, "at": street_ctx})
 	for id in ids:
+		if _abort:
+			# Quitting mid-build: drop what was made so far (job.result stays null).
+			for b in blks.values():
+				if is_instance_valid(b.node):
+					b.node.free()
+				for body in b.bodies:
+					if is_instance_valid(body) and not body.is_inside_tree():
+						body.free()
+			return
 		var blk: Dictionary = blks[id]
 		var items: Array = by_block.get(id, [])
 		# Cluster houses by floor height (grime and siding laps are measured
@@ -475,7 +491,7 @@ func _new_group(blk: Dictionary, gid: String, floor_y: float) -> Dictionary:
 	body.name = "body_" + gid
 	body.position = root.position
 	var b = Builder.new(root, body, hash(gid))
-	b.visibility_end = NEAR_DETAIL
+	b.visibility_end = NEAR_DETAIL * preload("res://graphics.gd").detail()   # Low preset: 0.6
 	House.kinds(b)
 	Civic.kinds(b)
 	Yard.kinds(b)
@@ -767,7 +783,7 @@ func _boxes(res: Dictionary, blk: Dictionary, bxs: Array, gy: Callable) -> void:
 		floors.append([fl, fl - hs[0] + 0.6])
 		lo = minf(lo, fl)
 	var grp = _new_group(blk, "boxes_" + str(blk.id), lo)
-	grp.b.visibility_end = BOX_DETAIL
+	grp.b.visibility_end = BOX_DETAIL * preload("res://graphics.gd").detail()
 	for i in bxs.size():
 		_box_poly(res, blk, grp, bxs[i], floors[i][0], floors[i][1])
 	_finish_group(blk, grp)
@@ -944,9 +960,9 @@ func _finish_block(res: Dictionary, blk: Dictionary) -> void:
 	var far: Node3D = node.get_node("far")
 	for c in far.get_children():
 		if c is GeometryInstance3D:
-			c.visibility_range_begin = FAR_BEGIN
+			c.visibility_range_begin = FAR_BEGIN * preload("res://graphics.gd").detail()
 			c.visibility_range_begin_margin = 30.0
-			c.visibility_range_end = FAR_END
+			c.visibility_range_end = FAR_END * preload("res://graphics.gd").detail()
 			c.visibility_range_end_margin = 60.0
 			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	# Painted ground.

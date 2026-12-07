@@ -333,7 +333,7 @@ func _consider(a: Dictionary) -> void:
 		frac = clampf((el - t0) / maxf(cum[idx] - t0, 0.01), 0.0, 1.0)
 		pos = from.lerp(stops[idx], frac)
 	_n_out += 1
-	if pos.distance_squared_to(_dp) < SPAWN_R * SPAWN_R and shown.size() < CAP and _spawn_cd <= 0.0:
+	if pos.distance_squared_to(_dp) < SPAWN_R * SPAWN_R and shown.size() < preload("res://graphics.gd").pick([12, 20, CAP, CAP]) and _spawn_cd <= 0.0:
 		_spawn(a, e, ei, idx, frac)
 
 

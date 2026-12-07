@@ -125,6 +125,10 @@ static func credits_bbcode() -> String:
 	s += _src("Menu Music", "mrpoly", "CC0", "https://opengameart.org/content/menu-music")
 	s += _src("The Creep", "ruskerdax", "CC0", "https://opengameart.org/content/the-creep")
 	s += _src("Inevitable Doom", "celestialghost8", "CC0", "https://opengameart.org/content/inevitable-doom")
+	s += _h("Voices")
+	s += _item("Narrator and flight coach", "David Hamner")
+	s += "[color=#8f9aa5][font_size=19]Every other character speaks with an invented synthetic voice: no real person's voice was cloned.[/font_size][/color]\n"
+	s += _src("Zonos v0.1 text-to-speech", "Zyphra", "Apache License 2.0", "https://github.com/Zyphra/Zonos")
 	s += _h("Sound effects")
 	s += _src("Sci-fi drone loop", "jdagenet", "CC BY 3.0", "https://opengameart.org/content/sci-fi-drone-loop")
 	s += _src("Whistle", "KLY", "CC BY 3.0", "https://opengameart.org/content/whistle")
@@ -155,11 +159,16 @@ static func credits_bbcode() -> String:
 	s += _h("Built with")
 	s += _src("Godot Engine", "Juan Linietsky, Ariel Manzur and contributors", "MIT License", "https://godotengine.org")
 	s += _src("Voxel Tools for Godot", "Marc Gilleron (Zylann) and contributors", "MIT License", "https://github.com/Zylann/godot_voxel")
+	s += _src("Jolt Physics", "Jorrit Rouwe and contributors", "MIT License", "https://github.com/jrouwe/JoltPhysics")
 	s += _src("Godot Simple Portal System", "Donitzo", "CC0 1.0 Universal", "https://github.com/Donitzo/godot-simple-portal-system")
 	s += _h("License")
 	s += "Drone Adventure is free software under the GNU General Public License v3.\n"
 	s += "[color=#9ea9b3]Copyright © 2024 FINNS WONDERLAND LLC. Assets made for the game are GPL v3; the third-party assets above keep their own licences (see ref.txt).[/color]\n"
 	s += "[font_size=19][color=#8f9aa5]Source: [url=https://bitbucket.org/hackersgame/drone-adventure/]bitbucket.org/hackersgame/drone-adventure[/url]  ·  [url=https://github.com/ruapotato/drone-adventure-assets]github.com/ruapotato/drone-adventure-assets[/url][/color][/font_size]\n"
+	s += "[font_size=19][color=#8f9aa5]The engine includes third-party components under their own licences (FreeType, zlib, zstd, mbed TLS and others).[/color][/font_size]\n"
+	var version = str(ProjectSettings.get_setting("application/config/version", ""))
+	if version != "":
+		s += "\n[color=#9ea9b3]Version %s[/color]\n" % version
 	s += "\n\n\n[font_size=44][color=#ffd14d]Thanks for flying.[/color][/font_size]\n"
 	s += "[/center]"
 	return s

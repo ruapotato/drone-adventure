@@ -18,7 +18,7 @@ const TIPS := [
 	["Angle or acro", "Angle mode levels the drone when you let go of the right stick. When you're ready, switch to Acro in Settings > Flight and fly like a real FPV pilot."],
 	["Journal", "Press J (or click the right stick) to open the journal: your current objective, progress and the relays you've restored."],
 	["Crystals", "Crystals buy upgrades, parts and relay beacons. Shoot crystal veins and break open caches to find more."],
-	["Keyboard flying", "No gamepad? W and S raise and lower the throttle, A and D yaw, and the arrow keys tilt. Rebind everything in Settings > Controls."],
+	["Keyboard flying", "No gamepad? W and S raise and lower the throttle, A and D yaw, and the mouse is the right stick: move it to tilt, right click to centre it (hold to aim), left click to fire. The arrow keys tilt too. Rebind the keys in Settings > Controls."],
 ]
 const TIP_SECONDS := 7.0
 
@@ -145,7 +145,7 @@ func set_status(text: String, progress: float) -> void:
 
 func _show_tip() -> void:
 	tip_head.text = TIPS[_tip][0]
-	tip_body.text = TIPS[_tip][1]
+	tip_body.text = preload("res://features/frontend/prompts.gd").fmt(TIPS[_tip][1])
 	tip_card.modulate.a = 0.0
 	_tip_left = TIP_SECONDS
 

@@ -177,7 +177,7 @@ func commit() -> void:
 		mi.multimesh = mm
 		mi.material_override = material(bits[1])
 		var detail = bits[2] == "d"
-		mi.visibility_range_end = DETAIL_RANGE if detail else FAR_RANGE
+		mi.visibility_range_end = DETAIL_RANGE * preload("res://graphics.gd").detail() if detail else FAR_RANGE
 		mi.visibility_range_end_margin = 10.0
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if detail or bits[1] in ["glass", "glow"] else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		root.add_child(mi)

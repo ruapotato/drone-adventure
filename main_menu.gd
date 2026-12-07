@@ -47,6 +47,7 @@ func _ready() -> void:
 	get_tree().paused = false
 	Engine.time_scale = 1.0
 	load("res://features/audio/title_music.gd").ensure(get_tree())
+	load("res://features/frontend/prompts.gd").ensure(get_tree())   # device prompts, pause on focus loss
 	backdrop = Backdrop.new()
 	backdrop.name = "backdrop"
 	add_child(backdrop)
@@ -189,7 +190,9 @@ func _build_ui() -> void:
 	_menu_button("credits", "Credits", _on_credits)
 	_menu_button("quit", "Quit", _on_quit)
 
-	var foot = UiTheme.label("Finn's Studio   ·   Music by David Hamner", UiTheme.FONT_SMALL, UiTheme.FAINT)
+	var version = str(ProjectSettings.get_setting("application/config/version", ""))
+	var foot = UiTheme.label("Finn's Studio   ·   Music by David Hamner" + ("   ·   v" + version if version != "" else ""), UiTheme.FONT_SMALL, UiTheme.FAINT)
+	foot.name = "footer"
 	foot.anchor_top = 1.0
 	foot.anchor_bottom = 1.0
 	foot.offset_left = 140

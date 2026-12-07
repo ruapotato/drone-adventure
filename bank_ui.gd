@@ -1,170 +1,103 @@
 extends Node3D
+## A bank front in the world (the Candy City bank on the market island):
+## fly up to it and press Interact, or land on its pad, and the bank window
+## (features/shop/bank_panel.gd) opens. Crystals in the vault
+## (drone.inventory["bank"]) are safe if you crash; carried ones drop.
+##
+## Children (made by whoever places the bank): "sell" (AudioStreamPlayer,
+## the transaction sound) and "items" (unused, kept for old scenes).
 
-#var message_range = 15
+const BankPanel = preload("res://features/shop/bank_panel.gd")
+const Prompts = preload("res://features/frontend/prompts.gd")
+
+const PROMPT := "Press [interact] to open the bank vault"
+
 var message_range = 5
-var selected_item_index = 1
-var in_menu = false
-var menu_in_use = false
-var message = ["This is a good place to keep your crystal in case you die."]
-var message_options = []
-
-var exta_power_max = 10
-var exta_power_cost = 300
-
+var title := "CANDY CITY BANK"
+var subtitle := "The chocolate-coin vault  ·  a good place to keep your crystals in case you crash"
 var drone
+var world
+var menu_in_use := false   # true while the bank window is up
+var _latched := false
+var _prompt := ""
 
 
-var message_index = -1
-var message_option_index = 1
-var message_ui = null
-var gui
-
-# Called when the node enters the scene tree for the first time.
 func _ready():
 	drone = get_drone()
-	gui = drone.get_parent().find_child("gui")
-	for obj in $items.get_children():
-		var mull_msg = obj.name
-		message.append(mull_msg)
+	world = drone.get("world") if drone else null
+
 
 func get_drone():
-	var root_i_hope = get_parent()
-	while root_i_hope.name != "world":
-		root_i_hope = root_i_hope.get_parent()
-	return(root_i_hope.find_child("drone"))
-	
+	var n = get_parent()
+	while n != null and n.name != "world":
+		n = n.get_parent()
+	return n.find_child("drone") if n else null
+
+
 func has_crystals(needed):
-	var total_crystals = 0
-	if "bank" in drone.inventory:
-		total_crystals += drone.inventory["bank"]
-	total_crystals += drone.inventory["crystals"]
-	if total_crystals >= needed:
-		return true
-	return false
+	if drone == null:
+		return false
+	return int(drone.inventory.get("crystals", 0)) + int(drone.inventory.get("bank", 0)) >= needed
 
+
+## Carried crystals first, then the vault.
 func charge_crystals(needed):
-	if needed <= drone.inventory["crystals"]:
-		drone.inventory["crystals"] -= needed
+	var carried = int(drone.inventory.get("crystals", 0))
+	var from_pocket = mini(needed, carried)
+	drone.inventory["crystals"] = carried - from_pocket
+	if needed > from_pocket:
+		drone.inventory["bank"] = maxi(int(drone.inventory.get("bank", 0)) - (needed - from_pocket), 0)
+
+
+func _panel():
+	var sell = get_node_or_null("sell")
+	var p = BankPanel.ensure(self, sell.stream if sell else null)
+	if not p.closed.is_connected(_on_closed):
+		p.closed.connect(_on_closed)
+	return p
+
+
+func open_bank():
+	if drone == null or not (drone.inventory is Dictionary):
 		return
-	else:
-		needed -= drone.inventory["crystals"]
-		drone.inventory["crystals"] = 0
-	#charge bank leftovers
-	drone.inventory["bank"] -= needed
+	_latched = true
+	menu_in_use = true
+	_set_prompt("")
+	_panel().open(drone, title, subtitle)
 
-func _unhandled_input(event):
-	if not menu_in_use:
+
+func _on_closed():
+	_latched = true
+	menu_in_use = false
+
+
+func _set_prompt(text: String) -> void:
+	if text == _prompt:
 		return
-	if event.is_action_pressed("menu_next") or event.is_action_pressed("menu_back"):
-		#print("MSG!")
-		# Update message box page
-		if message_ui:
-			#print("MSG!2")
-			if Input.is_action_just_pressed("menu_next"):
-				message_index += 1
-			if Input.is_action_just_pressed("menu_back"):
-				message_index = -1
-			#print(message_index)
-			#print(message_ui)
-			if len(message_ui) > message_index:
-				gui.message.text = message_ui[message_index]
-				gui.message.visible = true
-				#print("Set text")
-				#message_bg.visible = true
-			else:
-				#print("Out of msgs")
-				gui.message.visible = false
-				#message_bg.visible = false
-				message_index = -1
+	_prompt = text
+	var ui = get_tree().get_first_node_in_group("ui_hud")
+	if ui:
+		ui.set_prompt("bank", text)   # the HUD fills in [interact] for the device in use
+	elif text != "" and world and world.has_method("message"):
+		world.message(Prompts.fmt(text))
 
-func _process(delta):
-	#print(message_options)
-	#Menu options
-	if menu_in_use:
-		if message_options:
-			if Input.is_action_just_pressed("menu_down"):
-				message_option_index -= 1
-			if Input.is_action_just_pressed("menu_up"):
-				message_option_index += 1
-			if message_option_index > len(message_options):
-				message_option_index = 1
-			if message_option_index < 1:
-				message_option_index = len(message_options)
-			
-			#Draw
-			var tmp_draw_index = 1
-			for message_to_add in message_options:
-				var option_name = "option_" + str(tmp_draw_index)
-				#gui.find_child("MESSAGE_BG").find_child(option_name).text = message_to_add
-				var option_lable = gui.find_child(option_name)
-				option_lable.text = message_to_add
-				if message_option_index == tmp_draw_index:
-					option_lable.label_settings.font_color = Color(1,0,0)
-				else:
-					option_lable.label_settings.font_color = Color(1,1,1)
-				tmp_draw_index += 1
-			for not_used_draw_index in range(tmp_draw_index, 4):
-				var option_name = "option_" + str(tmp_draw_index)
-				var option_lable = gui.find_child(option_name)
-				option_lable.text = ""
-		
-		if not message_options and message_ui:
-			for menu_child in gui.find_child("message_box").get_children():
-				#print("HI" + str(menu_child))
-				if "option" in menu_child.name:
-					if menu_child.text != "":
-						menu_child.text = ""
-	
-	#print(global_position.distance_to(drone.global_position))
-	#print(in_menu)
-	if global_position.distance_to(drone.global_position) < message_range:
-		menu_in_use = true
-		gui.message_box.visible = true
-		if message:
-			message_ui = message
-		if message_index == -1:
-			gui.message.text = "Give me yo crystals, for save keeping."
-		if message_index >= 0:
-			in_menu = true
-			#drone.look_at_override = $items.get_children()[message_index -1]
-			var this_msg = message[message_index]
-			var buy_text = "Deposit all"
-			message_options = ["Deposit", "Quit"]
 
-			
-			if message_options:
-				if Input.is_action_just_pressed("menu_select"):
-					var action = message_options[message_option_index -1]
-					if action == "Deposit":
-						#TODO
-						$sell.play()
-						if "bank" not in drone.inventory:
-							drone.inventory["bank"] = 0
-						drone.inventory["bank"] += drone.inventory["crystals"]
-						drone.inventory["crystals"] = 0
-						drone.save_game()
-						message_index = -1
-					if action == "Quit":
-						message_index = -1
-						message_option_index = 1
-						gui.message.visible = false
-
-		else:
-			in_menu = false
-			#message_index = -1
-			#drone.look_at_override = null
-			message_options = null
-	else:
-		if menu_in_use:
-			menu_in_use = false
-			gui.message_box.visible = false
-			message_index = -1
-			gui.message.text = ""
-			#message = []
-			#drone.look_at_override = null
-			message_options = null
-	#NPC messages
-	#if not message_ui:
-		#message_warning.visible = false
-	#	gui.message_box.visible = false
-	
+func _process(_delta):
+	if drone == null or not (drone.inventory is Dictionary):
+		return
+	for g in ["bank_panel", "shop_panel"]:
+		var p = get_tree().get_first_node_in_group(g)
+		if p and p.is_open:
+			_set_prompt("")
+			return
+	var here = global_position.distance_to(drone.global_position) < message_range and not drone.dead and not drone.is_paused()
+	if not here:
+		_latched = false
+		_set_prompt("")
+		return
+	if not _latched and drone.get("landed"):
+		open_bank()   # landing on the bank's pad walks you straight in
+		return
+	_set_prompt(PROMPT)
+	if Input.is_action_just_pressed("interact"):
+		open_bank()

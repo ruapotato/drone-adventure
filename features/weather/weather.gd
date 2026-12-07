@@ -427,8 +427,8 @@ func wind_force(v: Vector3, w: Vector3) -> Vector3:
 
 
 func _apply_wind() -> void:
-	if wind_speed < 0.01 or drone.mass != drone.flight_mass:
-		return
+	if wind_speed < 0.01 or drone.mass != drone.flight_mass or not drone.can_process():
+		return  # (held by the shop / bank window: its processing is off and it is out of the physics space)
 	if drone.landed and drone.touching_ground():
 		return
 	drone.apply_central_force(wind_force(drone.linear_velocity, wind))

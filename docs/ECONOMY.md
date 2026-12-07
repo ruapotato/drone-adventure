@@ -11,7 +11,9 @@
 # Drone Adventure economy
 
 One currency: crystals. Carried crystals live in `drone.inventory["crystals"]`
-and drop where you die. The bank (`"bank"`, bank_ui.gd) is safe. Every shop
+and drop where you die. The bank (`"bank"`) is safe: deposit or withdraw at the Candy City bank
+(bank_ui.gd) or the safe of the home hobby shop (its VAULT button), both
+the same window (features/shop/bank_panel.gd). Every shop
 and repair charges carried crystals first, then the bank.
 
 The numbers below are the tuned values from the economy pass (December 2026).

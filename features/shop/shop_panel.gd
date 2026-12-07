@@ -18,8 +18,12 @@ extends CanvasLayer
 ##   Left / Right, Tab, LB / RB             switch tab
 ##   Enter / Space / A                      buy or equip
 ##   Esc / B / Start                        close
+##   V / Y                                  the vault (where the shop has one)
 
 signal closed
+## The VAULT button (Y / V), only while a shop front enabled it for this visit
+## with set_vault_enabled(true): the home hobby shop opens bank_panel.gd.
+signal vault_requested
 
 const Parts = preload("res://features/parts/parts_data.gd")
 
@@ -75,6 +79,8 @@ var _repeat_dir := 0
 var _status := ""
 var _status_color := DIM
 var _opened_frames := 0
+var vault_enabled := false
+var vault_chip: PanelContainer
 
 var root: Control
 var title_label: Label
@@ -131,8 +137,16 @@ func close() -> void:
 	root.visible = false
 	set_process(false)
 	_release_drone()
+	set_vault_enabled(false)
 	Input.mouse_mode = _prev_mouse if _prev_mouse != Input.MOUSE_MODE_CAPTURED else Input.MOUSE_MODE_VISIBLE
 	closed.emit()
+
+
+## Call after open(): shows the VAULT button for this visit (close() clears it).
+func set_vault_enabled(on: bool) -> void:
+	vault_enabled = on
+	if vault_chip:
+		vault_chip.visible = on
 
 
 ## Freeze the drone where it is (hovering at a counter or sitting on a mat).
@@ -207,6 +221,10 @@ func _process(delta: float) -> void:
 	var q_key = _key_just(KEY_Q)
 	var lb = _joy_just(JOY_BUTTON_LEFT_SHOULDER)
 	var rb = _joy_just(JOY_BUTTON_RIGHT_SHOULDER)
+	var vault = _key_just(KEY_V) or _joy_just(JOY_BUTTON_Y)
+	if vault and vault_enabled:
+		vault_requested.emit()
+		return
 	if _just(["ui_left", "menu_back"]) or q_key or lb or (tab_key and shift):
 		_set_tab(tab - 1)
 	elif _just(["ui_right", "menu_next"]) or (tab_key and not shift) or rb:
@@ -479,6 +497,11 @@ func _on_row_input(event: InputEvent, i: int) -> void:
 			_refresh(false)
 
 
+func _on_vault_input(event: InputEvent) -> void:
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT and vault_enabled:
+		vault_requested.emit()
+
+
 func _on_tab_input(event: InputEvent, i: int) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		_set_tab(i)
@@ -600,7 +623,7 @@ func _fmt(st: Dictionary, key: String, kind: String) -> String:
 
 # --- Building the UI -------------------------------------------------------------------
 
-func _label(size: int, color: Color, outline := 4) -> Label:
+static func _label(size: int, color: Color, outline := 4) -> Label:
 	var l = Label.new()
 	var ls = LabelSettings.new()
 	ls.font_size = size
@@ -612,7 +635,7 @@ func _label(size: int, color: Color, outline := 4) -> Label:
 	return l
 
 
-func _box(color: Color, radius := 10, mx := 16, my := 12) -> StyleBoxFlat:
+static func _box(color: Color, radius := 10, mx := 16, my := 12) -> StyleBoxFlat:
 	var sb = StyleBoxFlat.new()
 	sb.bg_color = color
 	sb.set_corner_radius_all(radius)
@@ -690,6 +713,18 @@ func _build() -> void:
 	tab_hint.text = "     ◀ ▶  /  LB RB  /  Tab   switch"
 	tab_hint.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	tabs.add_child(tab_hint)
+	var tab_gap = Control.new()
+	tab_gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tabs.add_child(tab_gap)
+	vault_chip = PanelContainer.new()
+	vault_chip.add_theme_stylebox_override("panel", _box(Color(1.0, 0.82, 0.3, 0.14), 6, 14, 6))
+	vault_chip.mouse_filter = Control.MOUSE_FILTER_STOP
+	vault_chip.gui_input.connect(_on_vault_input)
+	var vl = _label(22, GOLD)
+	vl.text = "VAULT   ·   Y / V   bank your crystals"
+	vault_chip.add_child(vl)
+	vault_chip.visible = false
+	tabs.add_child(vault_chip)
 
 	var sep = HSeparator.new()
 	v.add_child(sep)

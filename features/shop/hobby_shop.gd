@@ -25,6 +25,7 @@ const TerrainQuery = preload("res://features/terrain/terrain_query.gd")
 const CourseData = preload("res://features/missions/course_data.gd")
 const Catalog = preload("res://features/shop/catalog.gd")
 const ShopPanel = preload("res://features/shop/shop_panel.gd")
+const BankPanel = preload("res://features/shop/bank_panel.gd")
 const Loadout = preload("res://features/parts/loadout.gd")
 
 ## Lot centre candidates, offsets (x, z) from the spawn node, best first.
@@ -81,6 +82,8 @@ var world: Node = null
 var drone: Node = null
 var loadout: Node = null
 var panel: CanvasLayer = null
+var bank_panel: CanvasLayer = null   # the shop safe (VAULT button of the shop window)
+var _in_vault := false
 var catalog = null
 var building: Node3D = null
 var placed := false
@@ -122,6 +125,7 @@ func _ready() -> void:
 			s.process_mode = Node.PROCESS_MODE_ALWAYS
 			panel.add_child(s)
 	panel.closed.connect(_on_panel_closed)
+	panel.vault_requested.connect(_on_vault_requested)
 
 
 func _find_world() -> Node:
@@ -179,7 +183,7 @@ func _interact(delta: float) -> void:
 	for sp in _spinners:
 		if sp.active != near:
 			sp.active = near
-	if panel.is_open:
+	if panel.is_open or (bank_panel and bank_panel.is_open):
 		return
 	var lp = building.to_local(drone.global_position)
 	var at_counter = COUNTER_ZONE.has_point(lp) and drone.linear_velocity.length() < 2.0
@@ -220,6 +224,27 @@ func open_shop() -> void:
 	_set_prompt("")
 	_latched = true
 	panel.open(catalog, loadout, "UMPQUA HOBBY & DRONE", "Parts, upgrades and repairs  ·  est. at the home pad")
+	panel.set_vault_enabled(true)
+
+
+## The shop safe: the same bank window as the Candy City bank
+## (features/shop/bank_panel.gd). Closing it returns to the shop window.
+func _on_vault_requested() -> void:
+	if drone == null or not panel.is_open or not panel.vault_enabled or panel.catalog != catalog:
+		return
+	var sell = panel.get_node_or_null("sell")
+	bank_panel = BankPanel.ensure(self, sell.stream if sell else null)
+	if not bank_panel.closed.is_connected(_on_vault_closed):
+		bank_panel.closed.connect(_on_vault_closed)
+	_in_vault = true
+	panel.close()
+	bank_panel.open(drone, "THE SHOP SAFE", "Umpqua Hobby & Drone  ·  we keep your crystals behind the counter")
+
+
+func _on_vault_closed() -> void:
+	if _in_vault:
+		_in_vault = false
+		open_shop()
 
 
 func _on_panel_closed() -> void:

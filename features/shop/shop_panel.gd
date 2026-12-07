@@ -293,11 +293,12 @@ func _activate() -> void:
 				var why = catalog.buy_part(id, loadout)
 				if why == "":
 					_play_sell()
+					# New parts are fitted straight away (if the build can carry them).
 					var fit = loadout.equip_problem(id)
-					if fit == "":
-						_say("Bought %s. Press again to fit it, or fit it any time in LOADOUT." % Parts.get_part(id).name, GREEN)
+					if fit == "" and loadout.equip(id) == "":
+						_say("Bought and fitted %s. Swap back any time in LOADOUT." % Parts.get_part(id).name, GREEN)
 					else:
-						_say("Bought %s. %s" % [Parts.get_part(id).name, fit], AMBER)
+						_say("Bought %s (not fitted). %s" % [Parts.get_part(id).name, fit], AMBER)
 				else:
 					_say(why, RED)
 	_refresh(false)

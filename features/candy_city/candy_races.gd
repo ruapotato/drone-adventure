@@ -157,6 +157,7 @@ func start(r: Dictionary) -> void:
 	for i in range(1, pts.size()):
 		cum.append(cum[i - 1] + (pts[i] as Vector3).distance_to(pts[i - 1]))
 	racing = {"r": r, "pts": pts, "cum": cum, "next": 1, "time": -COUNTDOWN, "dist": 0.0, "count": 3, "taunt": 0, "seg": 1}
+	get_tree().call_group("run_ghosts", "run_begin", "candy_" + str(d.id), str(d.title))  # features/replay ghost
 	city.prompt("candy_race", "")
 	city.toast("%s: \"%s\"" % [d.name, d.hello])
 	city.hud.play("start")
@@ -232,6 +233,7 @@ func physics_tick(p0: Vector3, p1: Vector3) -> void:
 	var c: Vector3 = racing.pts[racing.next]
 	if Geometry3D.get_closest_point_to_segment(c, p0, p1).distance_to(c) > D.HOOP_RADIUS + 0.15:
 		return
+	get_tree().call_group("run_ghosts", "run_gate", "candy_" + str(racing.r.d.id), racing.next - 1)
 	racing.next += 1
 	if racing.next >= racing.pts.size():
 		_win()
@@ -244,6 +246,7 @@ func _win() -> void:
 	var r: Dictionary = racing.r
 	var d: Dictionary = r.d
 	var time: float = racing.time
+	get_tree().call_group("run_ghosts", "run_finish", "candy_" + str(d.id), time)
 	var old = best(d.id)
 	var paid = 0
 	var text: String
@@ -267,6 +270,7 @@ func _win() -> void:
 func _end(result: String, text: String) -> void:
 	var r: Dictionary = racing.r
 	stat_last_result = result
+	get_tree().call_group("run_ghosts", "run_cancel", "candy_" + str(r.d.id))
 	racing = null
 	ring.visible = false
 	city.hud.hide_run()

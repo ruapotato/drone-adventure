@@ -405,6 +405,7 @@ func try_start():
 	race_time = 0.0
 	since_gate = 0.0
 	missions.begin(self)
+	get_tree().call_group("run_ghosts", "run_begin", "race_" + str(id), str(data["name"]))  # features/replay ghost
 	missions.hud.play("start")
 	missions.hud.toast(data["name"] + " - GO!", 2.0)
 	set_race_look()
@@ -412,6 +413,7 @@ func try_start():
 
 func pass_gate():
 	since_gate = 0.0
+	get_tree().call_group("run_ghosts", "run_gate", "race_" + str(id), next_i)
 	next_i += 1
 	if next_i >= sequence.size():
 		finish()
@@ -432,6 +434,7 @@ func update_hud():
 
 func finish():
 	var t = race_time
+	get_tree().call_group("run_ghosts", "run_finish", "race_" + str(id), t)
 	var r = results()
 	var pay_table = data["pay"]
 	var old_best = r.get("best")
@@ -466,6 +469,7 @@ func abort(reason):
 	end_race()
 
 func end_race():
+	get_tree().call_group("run_ghosts", "run_cancel", "race_" + str(id))
 	state = "idle"
 	near_start = false
 	set_idle_look()

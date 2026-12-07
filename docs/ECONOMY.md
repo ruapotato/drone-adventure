@@ -311,3 +311,13 @@ farmable. State lives in `inventory["candy_city"]`.
 
 About 2,400 crystals of one-time income against a 3,200 sink, at the point
 where the Sky City relay (700) and tier 3 parts are also waiting.
+
+## Replay: completion rewards and valley events (features/replay)
+
+| Source | File | Pays | Rule |
+|---|---|---|---|
+| Area at 100 % (10 areas) | features/replay/completion_data.gd `AREAS` | 200-500 each, 3,000 in all | one-time per save (`replay.rewarded`); late-game by nature |
+| Valley events (11) | features/replay/events.gd, `events/ev_*.gd` | 40-70 on the first win of each | repeat wins pay 60 %, then 40 % (`PAY_REPEAT`); only a win pays; 5-9 min of real time between events (saved as a unix time, so reloading does not skip it); never the same event twice in a row or within 25 min. About one event per eight minutes: under 10 crystals/min |
+| Meteor shower leftovers | events/ev_meteors.gd | at most 6 ordinary crystals of 2-5 | per shower |
+
+Ghosts (features/replay/ghosts.gd) pay nothing.

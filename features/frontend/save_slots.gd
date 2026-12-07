@@ -67,9 +67,12 @@ static func write_json_atomic(p: String, data: Dictionary) -> bool:
 		return false
 	if FileAccess.file_exists(p):
 		var bak = p + ".bak"
-		if FileAccess.file_exists(bak):
-			DirAccess.remove_absolute(bak)
-		DirAccess.rename_absolute(p, bak)
+		if _read_json(p) == null and _read_json(bak) != null:
+			DirAccess.remove_absolute(p)   # the main file is corrupt: keep the good .bak
+		else:
+			if FileAccess.file_exists(bak):
+				DirAccess.remove_absolute(bak)
+			DirAccess.rename_absolute(p, bak)
 	var err = DirAccess.rename_absolute(tmp, p)
 	if err != OK:
 		push_warning("save: rename failed for %s (%s)" % [p, error_string(err)])
@@ -124,7 +127,7 @@ static func rename(slot: int, player_name: String) -> bool:
 
 
 static func delete(slot: int) -> void:
-	for suffix in ["", ".bak", ".tmp"]:
+	for suffix in ["", ".bak", ".tmp", ".ghosts", ".ghosts.tmp"]:   # .ghosts: features/replay/ghosts.gd
 		if FileAccess.file_exists(path(slot) + suffix):
 			DirAccess.remove_absolute(path(slot) + suffix)
 	if _m().has_section(_sec(slot)):

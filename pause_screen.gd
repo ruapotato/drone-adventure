@@ -49,6 +49,9 @@ func _ready() -> void:
 	var ach = load("res://features/achievements/achievements.gd").new()  # the manager (group "achievements")
 	ach.name = "achievements"
 	add_child(ach)
+	var rep = load("res://features/replay/replay.gd").new()  # completion tracker, ghosts, valley events (group "replay")
+	rep.name = "replay"
+	add_child(rep)
 	_was_visible = visible
 	visibility_changed.connect(_on_visibility_changed)
 	if visible:
@@ -128,6 +131,7 @@ func _build() -> void:
 	_add_button("controls", "Controls", func(): _open_settings(3))
 	journal_button = _add_button("journal", "Journal", _open_journal)
 	_add_button("achievements_page", "Achievements", _open_achievements)
+	_add_button("completion_page", "Valley Completion", _open_completion)
 	travel_button = _add_button("fast_travel", "Fast travel (map)", _open_fast_travel)
 	save_button = _add_button("save", "Save game", _on_save)
 	beacon_button = _add_button("beacon", "Drop relay beacon", _on_drop_beacon)
@@ -415,6 +419,17 @@ func _on_settings_closed() -> void:
 
 
 var achievements_page: Control
+
+var completion_page: Control
+
+func _open_completion() -> void:
+	if completion_page == null:
+		completion_page = load("res://features/replay/completion_page.gd").new()
+		root.add_child(completion_page)
+		completion_page.closed.connect(func(): panel.visible = true)
+	panel.visible = false
+	completion_page.open(menu.get_node("completion_page"))
+
 
 func _open_achievements() -> void:
 	if achievements_page == null:

@@ -1236,8 +1236,29 @@ func _build_post() -> void:
 	_box(em, Vector3(0.9, 0.6, 0.03), Vector3(1.78, 2.6, 0), _mat(Color(0.45, 1.0, 0.75), 0.0, 0.6))
 	_sign(em, "GLONK EMBASSY\nplease do not lick the diplomats", Vector3(0, 1.25, 0.1), 0.0035, Color(0.6, 1.0, 0.85))
 	if not q.npcs.has("zeep"):
-		_add_npc(q, "zeep", {"name": z.name, "sub": z.sub, "preset": "alien", "seed": 14}, fair.global_position + Vector3(z.off[0], 0, z.off[1]))
+		_gumdropify(_add_npc(q, "zeep", {"name": z.name, "sub": z.sub, "preset": "alien", "seed": 14}, fair.global_position + Vector3(z.off[0], 0, z.off[1])), 14)
 	print("[story] Pilot Day built at the fairground")
+
+
+## The Glonk are gumdrops (features/candy_city/gumdrop.gd), not humanoids:
+## swap a quest NPC's Person for one. The Gumdrop has the same small API
+## (talk_for, wave, cheer), so the NPC's bubble and marker work unchanged.
+func _gumdropify(npc: Node, gseed: int) -> void:
+	var old = npc.get("person")
+	if old == null or not is_instance_valid(old):
+		return
+	var g = Node3D.new()
+	g.set_script(load("res://features/candy_city/gumdrop.gd"))
+	g.name = "gumdrop"
+	g.seed = gseed
+	g.look_range = 16.0
+	g.greet_range = 7.0
+	npc.add_child(g)
+	npc.person = g
+	old.queue_free()
+	npc.height = 1.25
+	if npc.name_label:
+		npc.name_label.position.y = npc.height + 0.55
 
 
 func _post_tick() -> void:

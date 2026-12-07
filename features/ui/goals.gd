@@ -107,6 +107,7 @@ func update() -> void:
 	_main(c, hs)
 	_nearby(c)
 	_hive(c)
+	_sources(c)
 	_quests(c)
 	_hints(c)
 	_story(c)
@@ -623,6 +624,19 @@ func _hive(c: Array) -> void:
 		if d is Dictionary:
 			c.append(_cand(int(d.get("tier", TIER_NEARBY)), str(d.get("key", "hive")), str(d.get("head", "HIVE")),
 				str(d.get("title", "")), str(d.get("detail", "")), d.get("target"), str(d.get("label", ""))))
+
+
+# --- Any other feature: a node in group "goal_source" with goal_candidates() ----------
+# (features/replay valley events). Same dicts as the hive's.
+
+func _sources(c: Array) -> void:
+	for n in get_tree().get_nodes_in_group("goal_source"):
+		if not n.has_method("goal_candidates"):
+			continue
+		for d in n.goal_candidates():
+			if d is Dictionary:
+				c.append(_cand(int(d.get("tier", TIER_NEARBY)), str(d.get("key", "goal")), str(d.get("head", "NEARBY")),
+					str(d.get("title", "")), str(d.get("detail", "")), d.get("target"), str(d.get("label", ""))))
 
 
 # --- Idle hints ---------------------------------------------------------------------

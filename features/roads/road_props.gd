@@ -814,8 +814,8 @@ static func log_truck(b, t: Transform3D, col: Color, collide: bool) -> void:
 	_bx(b, t, Vector3(1.6, 1.0, 2.2), Vector3(5.9, 1.3, 0), col, collide)
 	_bx(b, t, Vector3(0.9, 0.7, 2.44), Vector3(4.5, 2.1, 0), GLASS, false)
 	_bx(b, t, Vector3(10.5, 0.35, 1.2), Vector3(-1.2, 0.95, 0), STEEL, collide)
-	for x in [-5.6, -0.8, 2.6]:
-		_bx(b, t, Vector3(0.25, 1.5, 2.4), Vector3(x, 1.85, 0), STEEL, false)
+	# One headboard behind the cab; the logs run unbroken behind it.
+	_bx(b, t, Vector3(0.25, 1.5, 2.4), Vector3(2.6, 1.85, 0), STEEL, false)
 	for z in [-0.6, 0.6]:
 		_bx(b, t, Vector3(8.0, 0.6, 0.6), Vector3(-1.6, 1.5, z), LOG, collide)
 		_bx(b, t, Vector3(0.05, 0.56, 0.56), Vector3(2.42, 1.5, z), LOG_END, false)

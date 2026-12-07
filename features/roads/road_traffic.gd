@@ -19,10 +19,25 @@ const SHOW_RANGE := 650.0
 const KNOCK_COOLDOWN := 1.5
 const KNOCK_COST := 3.0
 const TURNAROUND := 9.0            # seconds hidden at each end of the route
+const SOLID_RANGE := 45.0          # the landing deck is only solid this near the drone
+const RIDE_ABOVE := 0.6            # carried along this far above a deck
+const RIDE_MARGIN := 0.3
+## Solid boxes per kind, [size, centre] in the vehicle frame (+x forward,
+## tyres on y = 0): the same boxes road_props.gd draws.
+const DECKS := {
+	"pickup": [[Vector3(5.2, 0.7, 1.9), Vector3(0, 0.8, 0)], [Vector3(1.8, 0.8, 1.8), Vector3(0.2, 1.55, 0)]],
+	"car": [[Vector3(4.5, 0.62, 1.78), Vector3(0, 0.62, 0)], [Vector3(2.2, 0.6, 1.62), Vector3(-0.15, 1.22, 0)]],
+	"wagon": [[Vector3(4.5, 0.62, 1.78), Vector3(0, 0.62, 0)], [Vector3(2.9, 0.6, 1.62), Vector3(-0.55, 1.22, 0)]],
+	"log": [[Vector3(2.6, 1.9, 2.4), Vector3(4.2, 1.75, 0)], [Vector3(1.6, 1.0, 2.2), Vector3(5.9, 1.3, 0)],
+		[Vector3(10.5, 0.35, 1.2), Vector3(-1.2, 0.95, 0)], [Vector3(8.0, 0.6, 0.6), Vector3(-1.6, 1.5, -0.6)],
+		[Vector3(8.0, 0.6, 0.6), Vector3(-1.6, 1.5, 0.6)], [Vector3(8.0, 0.6, 0.6), Vector3(-1.6, 2.1, 0)]],
+}
 
 var roads = null                   # roads.gd (for drone, toast)
 var vehicles: Array = []
 var knocks := 0
+var rides := 0
+const KIND_NAMES := {"log": "log truck", "car": "car", "wagon": "car"}
 var stat_usec := 0
 ## Called with (vehicle_dict, point) when a round hits a vehicle (its hitbox
 ## is on the airsoft layer, so the drone never collides with it). Set by
@@ -71,6 +86,36 @@ func setup(owner_roads, routes: Array) -> void:
 		var box = BoxShape3D.new()
 		box.size = half * 2.0
 		AirsoftBody.make(v, box, Transform3D(Basis(), Vector3(0, half.y, 0)), func(p, _f, _s): _hit(vd, p), "vehicle")
+		# The landing deck: a body the drone can set down on. It is moved once
+		# a physics tick and is only solid near the drone; a drone on it is
+		# carried along by _physics_process below.
+		var deck = StaticBody3D.new()
+		deck.name = "deck"
+		deck.top_level = true
+		deck.collision_layer = 0
+		deck.collision_mask = 0
+		var boxes: Array = DECKS.get(r.kind, DECKS.pickup)
+		var lo = Vector3(1e6, 1e6, 1e6)
+		var hi = -lo
+		for bx in boxes:
+			var cs = CollisionShape3D.new()
+			var sh = BoxShape3D.new()
+			sh.size = bx[0]
+			cs.shape = sh
+			cs.position = bx[1]
+			deck.add_child(cs)
+			lo = lo.min(bx[1] - bx[0] * 0.5)
+			hi = hi.max(bx[1] + bx[0] * 0.5)
+		v.add_child(deck)
+		vd["deck"] = deck
+		vd["boxes"] = boxes
+		vd["lo"] = lo
+		vd["hi"] = hi
+		vd["solid"] = false
+		vd["riding"] = false
+		vd["ride_t"] = 0.0
+		vd["pxf"] = Transform3D()
+		vd["pxf_ok"] = false
 		k += 1
 	# One MultiMesh per mesh surface per kind + colour.
 	var gi = 0
@@ -140,6 +185,108 @@ static func _at(pts: PackedVector3Array, s_arr: PackedFloat32Array, s: float) ->
 	return pts[i - 1].lerp(pts[i], f)
 
 
+## Height of the vehicle's top surface under local point lp (the deck the
+## drone would land on there); -1 outside the footprint.
+func _top_at(v: Dictionary, lp: Vector3, margin: float) -> float:
+	var top := -1.0
+	for bx in v.boxes:
+		var hs: Vector3 = bx[0] * 0.5
+		var c: Vector3 = bx[1]
+		if absf(lp.x - c.x) <= hs.x + margin and absf(lp.z - c.z) <= hs.z + margin:
+			top = maxf(top, c.y + hs.y)
+	return top
+
+
+func _set_solid(v: Dictionary, on: bool) -> void:
+	if v.solid == on:
+		return
+	v.solid = on
+	v.deck.collision_layer = 1 if on else 0
+	v.pxf_ok = false
+
+
+func _end_ride(v: Dictionary, drone, vel: Vector3) -> void:
+	if not v.riding:
+		return
+	v.riding = false
+	v.ride_t = 0.0
+	if drone != null and is_instance_valid(drone):
+		# Back in the world's frame: the drone keeps the vehicle's speed.
+		drone.linear_velocity += vel
+		if "last_velocity" in drone:
+			drone.last_velocity += vel
+
+
+## Landing and riding. The deck follows the vehicle once a tick. While the
+## drone is on (or just above) a deck it lives in the vehicle's frame: it is
+## moved by exactly what the vehicle moved, and its velocity is relative to
+## the vehicle, so it can sit still on a truck doing 30 mph and a landing
+## at matched speed is a soft one.
+func _physics_process(delta: float) -> void:
+	if roads == null:
+		return
+	var drone = roads.drone
+	var ok = drone != null and is_instance_valid(drone) and not drone.get("dead")
+	for v in vehicles:
+		if not v.shown or not ok:
+			if v.riding:
+				_end_ride(v, drone, v.get("vel", Vector3.ZERO))
+			_set_solid(v, false)
+			continue
+		var xf: Transform3D = v.node.global_transform
+		var dpos: Vector3 = drone.global_position
+		if xf.origin.distance_squared_to(dpos) > SOLID_RANGE * SOLID_RANGE:
+			if v.riding:
+				_end_ride(v, drone, v.get("vel", Vector3.ZERO))
+			_set_solid(v, false)
+			continue
+		var step = xf * (v.pxf as Transform3D).affine_inverse() if v.pxf_ok else Transform3D()
+		v.pxf = xf
+		v.pxf_ok = true
+		v.deck.global_transform = xf
+		_set_solid(v, true)
+		v.pxf_ok = true
+		# A rider moves with the vehicle first, so everything below sees it
+		# where it now is on the deck.
+		if v.riding:
+			var dx: Transform3D = drone.global_transform
+			drone.global_transform = Transform3D(step.basis * dx.basis, step * dx.origin)
+			drone.linear_velocity = step.basis * drone.linear_velocity
+			if "last_velocity" in drone:
+				drone.last_velocity = step.basis * drone.last_velocity
+			dpos = drone.global_position
+		var lp: Vector3 = xf.affine_inverse() * dpos
+		var top = _top_at(v, lp, RIDE_MARGIN)
+		var on_deck = top > 0.0 and lp.y >= top - 0.15 and lp.y <= top + RIDE_ABOVE
+		# The vehicle is driven per rendered frame, so its step per tick is
+		# uneven: the speed handed over on landing / take-off is the route's.
+		var vel: Vector3 = v.get("vel", Vector3.ZERO)
+		if on_deck and not v.riding:
+			v.riding = true
+			v.ride_t = 0.0
+			drone.linear_velocity -= vel
+			if "last_velocity" in drone:
+				drone.last_velocity -= vel
+		elif not on_deck and v.riding:
+			_end_ride(v, drone, vel)
+		if v.riding:
+			# Grip: touching the deck, sideways speed bleeds off fast, so a
+			# landing that did not quite match the vehicle still sticks.
+			if lp.y <= top + 0.12:
+				var k = exp(-6.0 * delta)
+				drone.linear_velocity.x *= k
+				drone.linear_velocity.z *= k
+			# Settled on it for a moment: say so, once per ride.
+			if v.ride_t >= 0.0 and lp.y <= top + 0.2 and drone.linear_velocity.length() < 0.8 and vel.length() > 2.0:
+				v.ride_t += delta
+				if v.ride_t > 1.0:
+					v.ride_t = -1.0
+					rides += 1
+					if roads.has_method("toast"):
+						roads.toast("Hitching a ride on a %s." % KIND_NAMES.get(v.kind, "pickup"))
+					get_tree().call_group("achievements", "on_vehicle_ride", v.kind)
+
+
 func _show(v: Dictionary, on: bool) -> void:
 	v.node.visible = on
 	if not on and v.shown:
@@ -183,6 +330,7 @@ func _drive(v: Dictionary, delta: float, dp: Vector3, drone) -> void:
 	if fwd.length_squared() < 0.01:
 		return
 	fwd = fwd.normalized()
+	v["vel"] = fwd * speed
 	var side = Vector3(fwd.z, 0, -fwd.x).normalized()
 	var up = side.cross(fwd).normalized()
 	if up.y < 0.0:
@@ -211,6 +359,12 @@ func _check_bump(v: Dictionary, drone, speed: float) -> void:
 	var h: Vector3 = v.half
 	var m = 0.25
 	if absf(lp.x) > h.x + m or lp.y < -0.2 or lp.y > h.y * 2.0 + m or absf(lp.z) > h.z + m:
+		return
+	# On top of it (or coming down onto it) is a landing, not a bump.
+	if v.riding:
+		return
+	var top = _top_at(v, lp, RIDE_MARGIN)
+	if top > 0.0 and lp.y >= top - 0.15:
 		return
 	v.cool = KNOCK_COOLDOWN
 	knocks += 1
@@ -241,7 +395,7 @@ func _check_bump(v: Dictionary, drone, speed: float) -> void:
 	if shield:
 		shield.play()
 	if roads.has_method("toast"):
-		roads.toast("Bumped by a %s! -%d battery" % [{"log": "log truck", "car": "car", "wagon": "car"}.get(v.kind, "pickup"), int(KNOCK_COST)])
+		roads.toast("Bumped by a %s! -%d battery" % [KIND_NAMES.get(v.kind, "pickup"), int(KNOCK_COST)])
 
 
 ## Stop a vehicle where it is for `seconds` (features/wanted: it was shot).

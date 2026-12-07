@@ -24,6 +24,7 @@ extends Node
 signal loadout_changed
 
 const Parts = preload("res://features/parts/parts_data.gd")
+const Look = preload("res://features/parts/drone_look.gd")
 
 ## Drone fields the loadout scales (see Parts.field_mults).
 ## crash_damage_scale only once drone.gd has that hook (fields the drone
@@ -91,6 +92,7 @@ func _ensure_keys() -> void:
 	if not (inv.get("loadout") is Dictionary):
 		inv["loadout"] = {}
 	_migrate_extra_power(inv)
+	_migrate_lander_skin(inv)
 	var lo: Dictionary = inv["loadout"]
 	for slot in Parts.SLOTS:
 		var id = str(lo.get(slot, ""))
@@ -119,6 +121,27 @@ func _migrate_extra_power(inv: Dictionary) -> void:
 		drone.extra_power_cell = 0
 	if refund > 0:
 		var msg = "Extra Power Cell retired: %d crystals refunded to your bank. Bigger batteries are in the shop's PARTS." % refund
+		print(msg)
+		if world and world.has_method("message"):
+			world.message(msg)
+	drone.save_game()
+
+
+## The Lander Skin (Mars-helicopter body) left the shops. Same refund as
+## the Extra Power Cell: its price back in the bank, plus garage credit.
+## Erasing the key also turns the skin off (drone.gd only shows it while
+## inventory["lander_skin"] is true).
+const LANDER_SKIN_PRICE := 150
+
+func _migrate_lander_skin(inv: Dictionary) -> void:
+	if not inv.has("lander_skin"):
+		return
+	var refund = LANDER_SKIN_PRICE if inv["lander_skin"] else 0
+	inv.erase("lander_skin")
+	inv["bank"] = int(inv.get("bank", 0)) + refund
+	inv["garage_credit"] = int(inv.get("garage_credit", 0)) + refund
+	if refund > 0:
+		var msg = "Lander Skin retired: %d crystals refunded to your bank. Parts now change how your whoop looks." % refund
 		print(msg)
 		if world and world.has_method("message"):
 			world.message(msg)
@@ -238,6 +261,8 @@ func apply() -> void:
 		applied[f] = new
 	drone.set_meta(META, applied)
 	_apply_damage(Parts.combine(get_loadout()).damage)
+	if drone is Node3D:
+		Look.attach(drone).refresh(get_loadout())  # parts show on the model
 	loadout_changed.emit()
 
 

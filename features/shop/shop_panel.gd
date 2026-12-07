@@ -35,12 +35,13 @@ const BG := Color(0.03, 0.05, 0.08, 0.94)
 const ROW_BG := Color(1, 1, 1, 0.04)
 const ROW_SEL := Color(1.0, 0.82, 0.3, 0.2)
 
+const QuestData = preload("res://features/quests/quest_data.gd")
 const TABS := ["UPGRADES", "PARTS", "LOADOUT"]
 ## One line under the tabs saying what each one is for.
 const TAB_HINTS := [
-	"Permanent perks and gear: video, antenna, guns, skins. Plus spares and repairs.",
+	"Permanent perks and gear: video, antenna, guns. Plus spares and repairs.",
 	"Swappable hardware: props, motors, batteries, frames, shield generators. Buy here, fit in LOADOUT.",
-	"Fit the parts you own. Faster builds lean further and cut drag, at the cost of flight time.",
+	"Fit the parts you own (they show on your whoop) and pick your LEDs. Faster builds lean further, at the cost of flight time.",
 ]
 
 ## [label, stats key, format, higher is better]
@@ -278,6 +279,10 @@ func _activate() -> void:
 				if msg != "":
 					_say(msg, GREEN)
 					_play_sell()
+		"led":
+			var q = _quests()
+			if q and q.set_led(r.id):
+				_say("LEDs: %s." % q.led_name(r.id), GREEN)
 		"part":
 			var id: String = r.id
 			if loadout.owns(id):
@@ -365,6 +370,16 @@ func _collect_rows() -> void:
 				for id in Parts.parts_in_slot(slot):
 					if loadout.owns(id):
 						rows.append({"kind": "part", "id": id, "slot": slot})
+			var q = _quests()
+			if q:
+				for id in q.led_options():
+					rows.append({"kind": "led", "id": id, "slot": "leds"})
+
+
+## features/quests owns the LED kits (state, saving, the light itself).
+func _quests():
+	var q = get_tree().get_first_node_in_group("quests") if is_inside_tree() else null
+	return q if q and q.get("started") and q.has_method("set_led") else null
 
 
 func _build_list() -> void:
@@ -384,6 +399,11 @@ func _build_list() -> void:
 	var last_slot = ""
 	for i in rows.size():
 		var r = rows[i]
+		if r.kind == "led" and r.slot != last_slot:
+			last_slot = r.slot
+			var hl = _label(20, CYAN)
+			hl.text = "LEDS   ·   fitted: " + _quests().led_name(_quests().current_led())
+			list_box.add_child(hl)
 		if r.kind == "part" and r.slot != last_slot:
 			last_slot = r.slot
 			var h = _label(20, CYAN)
@@ -409,6 +429,12 @@ func _build_list() -> void:
 			name_l.text = e.name + (("   " + e.level_text) if e.level_text != "" else "")
 			right.text = "%d" % e.price
 			right.label_settings.font_color = GOLD if e.can_buy else RED
+		elif r.kind == "led":
+			var q = _quests()
+			name_l.text = "LEDs: " + q.led_name(r.id)
+			var fitted = q.current_led() == r.id
+			right.text = "FITTED" if fitted else ("FREE" if not QuestData.COSMETICS.has(r.id) or QuestData.COSMETICS[r.id].get("free", false) else "KIT")
+			right.label_settings.font_color = GREEN if fitted else CYAN
 		else:
 			var p = Parts.get_part(r.id)
 			name_l.text = p.name
@@ -472,6 +498,15 @@ func _update_detail() -> void:
 			detail_trade.text = e.level_text
 			detail_action.text = ("Press A / Enter to buy for %d" % e.price) if e.can_buy else e.reason
 			detail_action.label_settings.font_color = GREEN if e.can_buy else RED
+		elif r.kind == "led":
+			var q = _quests()
+			var fitted = q.current_led() == r.id
+			detail_name.text = "LEDs: " + q.led_name(r.id)
+			detail_desc.text = "No under-glow: dark and stealthy." if r.id == "" else \
+				"An LED strip under the frame that lights the ground around you. Purely for looks."
+			detail_trade.text = "Basic colour, free for every pilot" if r.id != "" and QuestData.COSMETICS[r.id].get("free", false) else ("Side-story reward" if r.id != "" else "")
+			detail_action.text = "Fitted" if fitted else "Press A / Enter to fit"
+			detail_action.label_settings.font_color = GREEN
 		else:
 			var p = Parts.get_part(r.id)
 			detail_name.text = p.name

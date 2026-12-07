@@ -3,11 +3,12 @@ extends RefCounted
 ## City uplink): the classic items, priced, levelled and bought exactly as
 ## the old shop_ui.gd did, plus drone parts (features/parts).
 ##
-## UPGRADES are permanent perks and gear (VTX, antenna, guns, skin) and
+## UPGRADES are permanent perks and gear (VTX, antenna, guns) and
 ## consumables (beacons, spare props, emergency batteries, repairs). PARTS
 ## are the swappable hardware: props, motors, batteries, frames, shield
 ## generators. Battery capacity is only ever a battery part: the old
-## levelled "extra_power" cell was retired (loadout.gd refunds old saves).
+## levelled "extra_power" cell and the "lander_skin" were retired (loadout.gd
+## refunds old saves).
 ##
 ## Items come from node names like "vtx_tier for 250" (see city.tscn and
 ## hobby_shop.tscn). Kinds:
@@ -20,12 +21,11 @@ extends RefCounted
 const Parts = preload("res://features/parts/parts_data.gd")
 
 ## Retired keys: ignored if an old scene still lists them.
-const RETIRED := ["extra_power"]
+const RETIRED := ["extra_power", "lander_skin"]
 const CAMPAIGN_LEVELLED := {"vtx_tier": 3, "antenna_tier": 2}
 const CAMPAIGN_STACKED := ["relay_beacon", "spare_prop", "emergency_battery"]
 
 const INFO := {
-	"lander_skin": ["Lander Skin", "Fly a Mars-helicopter body instead of the whoop."],
 	"land_making_gun": ["Land-Making Gun", "Lobs blobs of dirt to build ramps and walls. Select: D-pad up or Y."],
 	"weckingball": ["Wrecking Ball", "Hold fire to turn into a heavy ball that smashes through terrain. Select: D-pad left or X."],
 	"laser_gun": ["Laser Gun", "Hold fire for a continuous beam. Select: D-pad right or B."],

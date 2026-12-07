@@ -781,13 +781,6 @@ func drone_physics(delta):
 
 func update_user_settings():
 	
-	# Skin
-	if "lander_skin" in inventory:
-		if inventory["lander_skin"]:
-			if not ingenuity_mesh.visible:
-				ingenuity_mesh.visible = true
-				mesh.visible = false
-			return
 	if ingenuity_mesh.visible:
 		ingenuity_mesh.visible = false
 		mesh.visible = true

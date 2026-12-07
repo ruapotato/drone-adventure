@@ -100,8 +100,10 @@ func _build() -> void:
 	panel.anchor_bottom = 0.5
 	panel.offset_left = 140
 	panel.offset_right = 640
-	panel.offset_top = -380
-	panel.offset_bottom = 380
+	# Taller and higher: the menu grew (beacons, spare props, batteries, fast
+	# travel) and its bottom buttons were falling off the screen.
+	panel.offset_top = -505
+	panel.offset_bottom = 485
 	root.add_child(panel)
 	var col = VBoxContainer.new()
 	col.add_theme_constant_override("separation", 6)
@@ -157,7 +159,7 @@ func _build() -> void:
 func _add_button(node_name: String, text: String, cb: Callable) -> Button:
 	var b = UiTheme.button(text)
 	b.name = node_name
-	b.custom_minimum_size.y = 64
+	b.custom_minimum_size.y = 50
 	b.pressed.connect(func():
 		_sfx("select")
 		cb.call())

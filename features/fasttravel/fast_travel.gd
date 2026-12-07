@@ -46,18 +46,24 @@ func setup(w: Node, d: Node, ps: Node) -> void:
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)  # size to the screen, not 0x0
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(UiTheme.scrim(0.6))
 	var panel = PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", UiTheme.panel_box(UiTheme.PANEL_SOLID))
-	panel.set_anchors_preset(Control.PRESET_CENTER)
+	# Anchor to the centre FIRST, then offset by half the size (setting the
+	# position before the anchors left the map hanging off-screen).
 	panel.custom_minimum_size = Vector2(1240, 760)
-	panel.position = -panel.custom_minimum_size * 0.5
 	panel.anchor_left = 0.5
 	panel.anchor_top = 0.5
 	panel.anchor_right = 0.5
 	panel.anchor_bottom = 0.5
+	panel.offset_left = -620
+	panel.offset_right = 620
+	panel.offset_top = -380
+	panel.offset_bottom = 380
+	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	panel.grow_vertical = Control.GROW_DIRECTION_BOTH
 	panel.offset_left = -620
 	panel.offset_right = 620
 	panel.offset_top = -380

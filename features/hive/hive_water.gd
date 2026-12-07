@@ -42,6 +42,9 @@ func _ready() -> void:
 	ff.fractal_octaves = 3
 	foam.noise = ff
 	m.set_shader_parameter("foam_noise", foam)
+	# Draw the water before other transparent things (hoops, rings, beams),
+	# or a hoop with water behind it vanished into the water.
+	m.render_priority = -10
 	material_override = m
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	set_holes(holes)

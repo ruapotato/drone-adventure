@@ -27,6 +27,10 @@ const HIT_RANGE = 0.7
 
 # One attacker at a time across every mini in the world.
 static var attacker: Node = null
+# Kill streak across all minis (see _process).
+const STREAK_WINDOW = 30.0
+static var streak := 0
+static var last_kill_time := -100.0
 # Breathing room between one mini's attack and the next one's (s).
 const ATTACK_GAP = 1.5
 static var next_attack_at := 0.0
@@ -142,7 +146,20 @@ func _process(delta):
 		print("mini down")
 		set_mode("dead")
 		warn_light.light_energy = 0.0
-		drone.world.add_crystal_to_world(randi_range(1,3),body.global_position)
+		# Kill streak: 1st kill 1 crystal, 2nd 2, ... (max 10) if each comes
+		# within 30 s of the last; plus a rare 5 or 10 bonus drop.
+		var now = Time.get_ticks_msec() / 1000.0
+		streak = streak + 1 if now - last_kill_time < STREAK_WINDOW else 1
+		last_kill_time = now
+		var value = mini(streak, 10)
+		var roll = randf()
+		if roll < 0.05:
+			value += 10
+		elif roll < 0.15:
+			value += 5
+		drone.world.add_crystal_to_world(value, body.global_position)
+		if streak >= 2 and drone.world.has_method("message"):
+			drone.world.message("UFO streak x%d!" % streak)
 		$mini_ufo/expload.play()
 		$mini_ufo/ufo2.visible = false
 		$mini_ufo/expload_effect.emitting = true

@@ -164,6 +164,8 @@ var landed = false
 @export var aim_yaw_rate_deg := 170.0
 ## How firmly aim mode kills vertical speed (1/s).
 @export var aim_climb_damping := 4.0
+## How firmly aim mode stops horizontal drift when the strafe stick is centred (1/s).
+@export var aim_drift_brake := 3.0
 
 @export_group("Whoop: gun")
 ## Hold the trigger for automatic fire at this many rounds per second.
@@ -654,6 +656,13 @@ func drone_aim_mode(delta):
 	var yaw_rate = -apply_deadzone(axis_roll) * deg_to_rad(aim_yaw_rate_deg) * sensitivity_scale()
 	var rates = level_rates(apply_deadzone(axis_throttle) * tilt, -apply_deadzone(axis_yaw) * tilt, yaw_rate)
 	run_attitude(delta, rates, motors_powered)
+	# Position hold: with the strafe stick centred, brake drift forward/back
+	# and left/right too (it used to hold height only).
+	if motors_powered:
+		var strafe = Vector2(apply_deadzone(axis_throttle), apply_deadzone(axis_yaw)).length()
+		var hold = 1.0 - clamp(strafe * 4.0, 0.0, 1.0)
+		var hv = Vector3(linear_velocity.x, 0.0, linear_velocity.z)
+		apply_central_force(-hv * flight_mass * aim_drift_brake * hold)
 	
 	# Camera / gun pitch, relative to the drone.
 	cam_pitch_add += apply_deadzone(axis_pitch) * delta * 2.5 * sensitivity_scale()

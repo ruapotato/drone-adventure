@@ -110,7 +110,7 @@ const PROPS := {
 	"oak": {"kind": "oak", "at": [72.0, 30.0]},
 	"trailer": {"kind": "trailer", "at": [106.0, 172.0], "yaw": -30.0},
 	"crop": {"kind": "crop_circle", "at": [138.0, 206.0], "flatten": true, "show_after": ["marge_truth", 1]},
-	"fair": {"kind": "fairground", "at": [96.0, 44.0]},
+	"fair": {"kind": "fairground", "at": [96.0, 44.0], "flatten": true},  # level the ground: grandstand and banner floated on the slope
 	"hay_gap": {"kind": "hay_gap", "at": [50.0, 18.0], "yaw": 0.0},
 	"bale": {"kind": "target_bale", "at": [-24.0, 22.0]},
 	"tripod": {"kind": "tripod", "at": [198.0, 42.0]},

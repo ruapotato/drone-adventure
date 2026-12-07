@@ -7,3 +7,6 @@ Linux.x86_64
 Windows.exe
 export/
 build/
+
+# Voice reference samples (includes the owner's own voice): kept local until cleared for a public repo
+tools/voice/refs/*.wav

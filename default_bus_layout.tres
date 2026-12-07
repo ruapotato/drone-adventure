@@ -1,7 +1,19 @@
-[gd_resource type="AudioBusLayout" format=3]
+[gd_resource type="AudioBusLayout" format=3 uid="uid://d2uv7rnnqbsyw"]
 
 [sub_resource type="AudioEffectHardLimiter" id="AudioEffectHardLimiter_j3pel"]
 ceiling_db = -1.0
+
+[sub_resource type="AudioEffectHighPassFilter" id="AudioEffectHighPassFilter_voice"]
+cutoff_hz = 420.0
+
+[sub_resource type="AudioEffectLowPassFilter" id="AudioEffectLowPassFilter_voice"]
+cutoff_hz = 3100.0
+
+[sub_resource type="AudioEffectDistortion" id="AudioEffectDistortion_voice"]
+mode = 3
+pre_gain = 2.0
+drive = 0.18
+post_gain = -2.0
 
 [resource]
 bus/0/effect/0/effect = SubResource("AudioEffectHardLimiter_j3pel")
@@ -30,3 +42,21 @@ bus/4/mute = false
 bus/4/bypass_fx = false
 bus/4/volume_db = -1.0
 bus/4/send = &"Master"
+bus/5/name = &"Voice"
+bus/5/solo = false
+bus/5/mute = false
+bus/5/bypass_fx = false
+bus/5/volume_db = 0.0
+bus/5/send = &"Master"
+bus/6/name = &"VoiceRadio"
+bus/6/solo = false
+bus/6/mute = false
+bus/6/bypass_fx = false
+bus/6/volume_db = 0.0
+bus/6/send = &"Voice"
+bus/6/effect/0/effect = SubResource("AudioEffectHighPassFilter_voice")
+bus/6/effect/0/enabled = true
+bus/6/effect/1/effect = SubResource("AudioEffectLowPassFilter_voice")
+bus/6/effect/1/enabled = true
+bus/6/effect/2/effect = SubResource("AudioEffectDistortion_voice")
+bus/6/effect/2/enabled = true

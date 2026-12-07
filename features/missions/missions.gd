@@ -16,6 +16,7 @@ const RaceCourse = preload("res://features/missions/race_course.gd")
 const Delivery = preload("res://features/missions/delivery.gd")
 const JobGiver = preload("res://features/missions/job_giver.gd")
 const Ground = preload("res://features/indoor/ground.gd")
+const VoiceLines = preload("res://features/voice/voice_lines.gd")
 const ORIGIN = CourseData.ORIGIN
 const PERSON = preload("res://features/people/person.tscn")
 const PLACER_INTERVAL = 0.5
@@ -216,8 +217,14 @@ func talk_to(giver):
 	else:
 		talk_courier(giver)
 
-func say(giver, text, seconds = 6.0):
+## spoken: what the giver says aloud (features/voice) when the message is
+## full of numbers. Messages that are the same every time are found by the
+## HUD itself.
+func say(giver, text, seconds = 6.0, spoken = ""):
 	hud.toast(giver.npc_name + ": " + text, seconds)
+	var voice = get_node_or_null("/root/Voice")
+	if voice != null and spoken != "":
+		voice.say(VoiceLines.GIVER_SPEAKER.get(giver.role, ""), spoken)
 
 func talk_coach(giver):
 	if activity != null and activity != delivery:
@@ -244,7 +251,7 @@ func talk_coach(giver):
 	text += "Gold under %s pays %d, silver under %s pays %d.\nI've marked the start gate. Talk again for another course." % [
 		hud.format_time(data["medals"]["gold"]), data["pay"]["gold"],
 		hud.format_time(data["medals"]["silver"]), data["pay"]["silver"]]
-	say(giver, text, 9.0)
+	say(giver, text, 9.0, VoiceLines.giver_course(data["name"], data["blurb"]))
 	marked_course = course
 
 func talk_courier(giver):
@@ -256,7 +263,7 @@ func talk_courier(giver):
 				say(giver, "Fine, I'll find another pilot.", 4.0)
 			else:
 				giver.cancel_armed = 4.0
-				say(giver, "Still waiting on that delivery to %s! Talk to me again to cancel it." % delivery.dest[0], 5.0)
+				say(giver, VoiceLines.giver_waiting(delivery.dest[0]), 5.0, VoiceLines.giver_waiting(delivery.dest[0]))
 		else:
 			say(giver, "One job at a time - finish that delivery first.", 4.0)
 		return
@@ -286,7 +293,7 @@ func talk_courier(giver):
 	else:
 		text = "Parcel for %s, %d m away. Don't bash it about. Up to %d crystals if it's there within %s." % [dest[0], int(job.distance), int(est), hud.format_time(job.par)]
 	text += "\nHover over the plate to hook it on."
-	say(giver, text, 8.0)
+	say(giver, text, 8.0, VoiceLines.giver_job(giver.role, dest[0]))
 
 func pick_dropoff(role) -> int:
 	var count = CourseData.DROPOFFS.size()

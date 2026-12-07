@@ -9,6 +9,8 @@ extends RefCounted
 ##   SFX      -> Master   everything positional: drone, guns, boss, crystals
 ##   Ambience -> SFX      animals (so the SFX slider covers them too)
 ##   UI       -> Master   HUD chimes, beeps, mission jingles
+##   Voice    -> Master   spoken dialogue (features/voice/voice.gd)
+##   VoiceRadio -> Voice  the same, band-passed, for radio calls
 
 const LAYOUT := "res://default_bus_layout.tres"
 const SAVE_KEYS := {"Music": "volume_music", "SFX": "volume_sfx"}

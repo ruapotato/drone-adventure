@@ -133,6 +133,9 @@ func _discover(id: String, f: Dictionary) -> void:
 	Fx.burst(self, f.node.global_position + Vector3(0, 1.0, 0), Color(1.0, 0.9, 0.4), 30, 3.0, 1.2)
 	Fx.sfx(self, "res://import/Audio/forceField_000.ogg", f.node.global_position, -6.0, 1.8, 40.0)
 	hive.banner("Curiosity found: %s  (%d/%d)" % [d.name, found_count(), Layout.FINDS.size()], d.text, 6.0)
+	var voice = get_node_or_null("/root/Voice")   # the narrator reads the placard (features/voice)
+	if voice != null:
+		voice.say("narrator", str(d.text), {"priority": 1})
 	hive.toast("+%d crystals for finding %s" % [Layout.FIND_REWARD, d.name])
 
 

@@ -295,6 +295,9 @@ func _build_graphics() -> void:
 	_row(P, "VSync", _check(func(): return bool(_g("display", "vsync")),
 		func(on): _s("display", "vsync", on)),
 		"Off gives the lowest input latency (recommended for FPV). On removes tearing.")
+	_row(P, "Pause when unfocused", _check(func(): return bool(_g("display", "pause_on_focus_loss")),
+		func(on): _s("display", "pause_on_focus_loss", on)),
+		"Pauses the game when you switch to another window.")
 	var fps_names = []
 	for f in fe.FPS_LIMITS:
 		fps_names.append("Unlimited" if f == 0 else "%d fps" % f)
@@ -314,11 +317,15 @@ func _build_audio() -> void:
 			["music", "Music", "The soundtrack, including the title music."],
 			["sfx", "Effects", "The drone, weapons, impacts and the world."],
 			["ambience", "Ambience", "Animals, wind and other background sounds (also follows Effects)."],
-			["ui", "Interface", "Menu sounds, HUD chimes and mission jingles."]]:
+			["ui", "Interface", "Menu sounds, HUD chimes and mission jingles."],
+			["voice", "Voices", "Spoken dialogue: the villagers, the radio, the coach and the Glonk. At 0% lines are text only."]]:
 		var key = it[0]
 		var sl = _slider(0.0, 1.0, 0.05, func(): return float(_g("audio", key)),
 			func(v): _s("audio", key, v), pct)
 		_row(P, it[1], sl[0], it[2], sl[1])
+	_section(P, "Dialogue")
+	_row(P, "Subtitles", _check(func(): return bool(_g("audio", "subtitles")), func(on): _s("audio", "subtitles", on)),
+		"Show the words of spoken lines. Lines without a recording are always shown.")
 
 
 # --- Flight -------------------------------------------------------------------
@@ -345,6 +352,12 @@ func _build_flight() -> void:
 	var dz = _slider(0.0, 0.3, 0.01, func(): return float(_g("flight", "deadzone")),
 		func(v): _s("flight", "deadzone", v), func(v): return "%d%%" % int(round(v * 100.0)))
 	_row(P, "Stick deadzone", dz[0], "Ignores small stick movements around centre. Raise it if the drone drifts with the sticks released; 0 for a real radio.", dz[1])
+	var ms = _slider(0.2, 3.0, 0.1, func(): return float(_g("flight", "mouse_sensitivity")),
+		func(v): _s("flight", "mouse_sensitivity", v), func(v): return "%.1fx" % v)
+	_row(P, "Mouse sensitivity", ms[0], "Mouse stick and aim-look speed for keyboard + mouse flying.", ms[1])
+	_row(P, "Camera shake", _check(func(): return bool(_g("flight", "camera_shake")),
+		func(on): _s("flight", "camera_shake", on)),
+		"Shakes the camera on hits and crashes.")
 	_section(P, "Invert")
 	for a in Controls.AXES:
 		var key = "invert_" + a
@@ -386,7 +399,7 @@ func _build_controls() -> void:
 		kb.focus_entered.connect(func(): lit_src.focus_entered.emit())
 		kb.focus_exited.connect(func(): lit_src.focus_exited.emit())
 		_rows_by_page[P].insert(_rows_by_page[P].size() - 1, kb) # kb before pad in the row list
-	var fixed = UiTheme.label("Journal: J / R3      Menus: arrows, WASD, D-pad, left stick      Back: Esc / B", UiTheme.FONT_SMALL, UiTheme.FAINT)
+	var fixed = UiTheme.label("Journal: J / R3      Menus: arrows, WASD, D-pad, left stick      Back: Esc / B\nKeyboard + mouse flying: the mouse is the right stick (move = pitch / roll)      Left click: fire      Right click: centre the stick, hold to aim and look", UiTheme.FONT_SMALL, UiTheme.FAINT)
 	var fm = MarginContainer.new()
 	fm.add_theme_constant_override("margin_left", 16)
 	fm.add_theme_constant_override("margin_top", 10)

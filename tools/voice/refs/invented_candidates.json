@@ -1,0 +1,338 @@
+[
+ {
+  "seed": 9,
+  "f0": 290.1,
+  "clear": 0.983,
+  "secs": 7.0,
+  "file": "voice_09.wav"
+ },
+ {
+  "seed": 24,
+  "f0": 286.4,
+  "clear": 1.0,
+  "secs": 6.94,
+  "file": "voice_24.wav"
+ },
+ {
+  "seed": 22,
+  "f0": 282.7,
+  "clear": 1.0,
+  "secs": 6.88,
+  "file": "voice_22.wav"
+ },
+ {
+  "seed": 0,
+  "f0": 272.2,
+  "clear": 1.0,
+  "secs": 6.93,
+  "file": "voice_00.wav"
+ },
+ {
+  "seed": 1,
+  "f0": 270.6,
+  "clear": 0.977,
+  "secs": 6.86,
+  "file": "voice_01.wav"
+ },
+ {
+  "seed": 45,
+  "f0": 270.6,
+  "clear": 0.977,
+  "secs": 6.92,
+  "file": "voice_45.wav"
+ },
+ {
+  "seed": 7,
+  "f0": 268.9,
+  "clear": 0.977,
+  "secs": 6.93,
+  "file": "voice_07.wav"
+ },
+ {
+  "seed": 38,
+  "f0": 267.3,
+  "clear": 0.977,
+  "secs": 6.97,
+  "file": "voice_38.wav"
+ },
+ {
+  "seed": 39,
+  "f0": 264.1,
+  "clear": 0.977,
+  "secs": 6.94,
+  "file": "voice_39.wav"
+ },
+ {
+  "seed": 27,
+  "f0": 254.9,
+  "clear": 1.0,
+  "secs": 6.95,
+  "file": "voice_27.wav"
+ },
+ {
+  "seed": 46,
+  "f0": 254.9,
+  "clear": 1.0,
+  "secs": 6.94,
+  "file": "voice_46.wav"
+ },
+ {
+  "seed": 8,
+  "f0": 252.0,
+  "clear": 0.977,
+  "secs": 6.95,
+  "file": "voice_08.wav"
+ },
+ {
+  "seed": 31,
+  "f0": 243.6,
+  "clear": 1.0,
+  "secs": 6.97,
+  "file": "voice_31.wav"
+ },
+ {
+  "seed": 14,
+  "f0": 241.0,
+  "clear": 1.0,
+  "secs": 6.91,
+  "file": "voice_14.wav"
+ },
+ {
+  "seed": 17,
+  "f0": 241.0,
+  "clear": 0.977,
+  "secs": 6.91,
+  "file": "voice_17.wav"
+ },
+ {
+  "seed": 18,
+  "f0": 239.7,
+  "clear": 0.982,
+  "secs": 6.9,
+  "file": "voice_18.wav"
+ },
+ {
+  "seed": 3,
+  "f0": 238.4,
+  "clear": 0.977,
+  "secs": 6.94,
+  "file": "voice_03.wav"
+ },
+ {
+  "seed": 6,
+  "f0": 235.8,
+  "clear": 1.0,
+  "secs": 6.98,
+  "file": "voice_06.wav"
+ },
+ {
+  "seed": 23,
+  "f0": 235.8,
+  "clear": 1.0,
+  "secs": 6.91,
+  "file": "voice_23.wav"
+ },
+ {
+  "seed": 28,
+  "f0": 233.3,
+  "clear": 1.0,
+  "secs": 6.91,
+  "file": "voice_28.wav"
+ },
+ {
+  "seed": 10,
+  "f0": 229.7,
+  "clear": 0.977,
+  "secs": 6.8,
+  "file": "voice_10.wav"
+ },
+ {
+  "seed": 41,
+  "f0": 228.5,
+  "clear": 0.988,
+  "secs": 6.95,
+  "file": "voice_41.wav"
+ },
+ {
+  "seed": 11,
+  "f0": 226.7,
+  "clear": 1.0,
+  "secs": 6.84,
+  "file": "voice_11.wav"
+ },
+ {
+  "seed": 34,
+  "f0": 223.9,
+  "clear": 1.0,
+  "secs": 6.88,
+  "file": "voice_34.wav"
+ },
+ {
+  "seed": 21,
+  "f0": 221.6,
+  "clear": 0.977,
+  "secs": 6.9,
+  "file": "voice_21.wav"
+ },
+ {
+  "seed": 29,
+  "f0": 220.5,
+  "clear": 1.0,
+  "secs": 6.9,
+  "file": "voice_29.wav"
+ },
+ {
+  "seed": 26,
+  "f0": 219.4,
+  "clear": 0.977,
+  "secs": 6.88,
+  "file": "voice_26.wav"
+ },
+ {
+  "seed": 16,
+  "f0": 215.1,
+  "clear": 1.0,
+  "secs": 6.98,
+  "file": "voice_16.wav"
+ },
+ {
+  "seed": 36,
+  "f0": 213.0,
+  "clear": 1.0,
+  "secs": 6.95,
+  "file": "voice_36.wav"
+ },
+ {
+  "seed": 40,
+  "f0": 210.0,
+  "clear": 1.0,
+  "secs": 6.91,
+  "file": "voice_40.wav"
+ },
+ {
+  "seed": 2,
+  "f0": 209.5,
+  "clear": 0.948,
+  "secs": 6.95,
+  "file": "voice_02.wav"
+ },
+ {
+  "seed": 47,
+  "f0": 209.0,
+  "clear": 1.0,
+  "secs": 6.97,
+  "file": "voice_47.wav"
+ },
+ {
+  "seed": 4,
+  "f0": 208.0,
+  "clear": 0.977,
+  "secs": 6.95,
+  "file": "voice_04.wav"
+ },
+ {
+  "seed": 13,
+  "f0": 205.1,
+  "clear": 0.977,
+  "secs": 6.9,
+  "file": "voice_13.wav"
+ },
+ {
+  "seed": 30,
+  "f0": 196.9,
+  "clear": 0.977,
+  "secs": 6.92,
+  "file": "voice_30.wav"
+ },
+ {
+  "seed": 33,
+  "f0": 194.7,
+  "clear": 1.0,
+  "secs": 6.93,
+  "file": "voice_33.wav"
+ },
+ {
+  "seed": 25,
+  "f0": 193.8,
+  "clear": 1.0,
+  "secs": 6.9,
+  "file": "voice_25.wav"
+ },
+ {
+  "seed": 37,
+  "f0": 190.1,
+  "clear": 1.0,
+  "secs": 6.95,
+  "file": "voice_37.wav"
+ },
+ {
+  "seed": 20,
+  "f0": 188.1,
+  "clear": 1.0,
+  "secs": 6.93,
+  "file": "voice_20.wav"
+ },
+ {
+  "seed": 42,
+  "f0": 182.2,
+  "clear": 0.983,
+  "secs": 6.9,
+  "file": "voice_42.wav"
+ },
+ {
+  "seed": 15,
+  "f0": 181.5,
+  "clear": 1.0,
+  "secs": 6.87,
+  "file": "voice_15.wav"
+ },
+ {
+  "seed": 5,
+  "f0": 161.5,
+  "clear": 1.0,
+  "secs": 6.87,
+  "file": "voice_05.wav"
+ },
+ {
+  "seed": 19,
+  "f0": 160.9,
+  "clear": 1.0,
+  "secs": 6.91,
+  "file": "voice_19.wav"
+ },
+ {
+  "seed": 35,
+  "f0": 149.0,
+  "clear": 0.977,
+  "secs": 6.78,
+  "file": "voice_35.wav"
+ },
+ {
+  "seed": 44,
+  "f0": 147.0,
+  "clear": 0.977,
+  "secs": 6.99,
+  "file": "voice_44.wav"
+ },
+ {
+  "seed": 12,
+  "f0": 145.1,
+  "clear": 1.0,
+  "secs": 6.91,
+  "file": "voice_12.wav"
+ },
+ {
+  "seed": 32,
+  "f0": 140.0,
+  "clear": 0.971,
+  "secs": 6.87,
+  "file": "voice_32.wav"
+ },
+ {
+  "seed": 43,
+  "f0": 125.6,
+  "clear": 1.0,
+  "secs": 6.86,
+  "file": "voice_43.wav"
+ }
+]

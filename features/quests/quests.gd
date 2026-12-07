@@ -108,6 +108,8 @@ var idle_provider = null
 var lines: Array = []
 var line = null
 var line_left := 0.0
+var line_voiced := false   # the line has a recording playing (features/voice)
+var _line_voice := ""      # ...and which one
 var _cond_t := 0.0
 var _beat_t := 2.0
 var _hud_t := 0.0
@@ -873,8 +875,13 @@ func _next_line() -> void:
 		var npc = npcs.get(line[0])
 		if npc:
 			npc.hush()
+	if line != null and line_voiced:
+		var v = _voice()
+		if v:
+			v.stop_priority(2)   # skipped: don't talk over the next line
 	line = null
 	line_left = 0.0
+	line_voiced = false
 	while not lines.is_empty():
 		var e = lines.pop_front()
 		if e is Callable:
@@ -893,10 +900,26 @@ func _next_line() -> void:
 			radio = speaker != ""
 		line = [speaker, text, radio]
 		line_left = clampf(1.8 + text.length() * 0.055, 2.8, 7.5)
+		# Spoken (features/voice): the line stays up as a subtitle for as long
+		# as its recording, then a short pause. No recording: the timing above.
+		line_voiced = false
+		var voice = _voice()
+		if voice:
+			var vp = voice.say(speaker, text, {"radio": radio, "alt": str(e[1]).replace("{title}", "pilot")})
+			if vp != null:
+				line_voiced = true
+				_line_voice = voice.current_id
+				line_left = voice.line_time(vp)
+				if close and not radio and not voice.subtitles():
+					npc.hush()
 		var ui = _ui()
 		if ui == null and world:
 			world.message(_line_text(line))
 		return
+
+
+func _voice():
+	return get_node_or_null("/root/Voice")
 
 
 func _line_text(l) -> String:
@@ -911,6 +934,14 @@ func _update_dialogue(delta: float) -> void:
 		if not lines.is_empty():
 			_next_line()
 		return
+	if line_voiced:
+		# A spoken line ends when its recording does, then a short pause
+		# (not by the clock: a slow frame must not cut a word off).
+		var v = _voice()
+		if v != null and v.is_speaking() and v.current_id == _line_voice:
+			line_left = v.remaining() + v.GAP
+			return
+		line_left = minf(line_left, v.GAP if v != null else 0.6)
 	line_left -= delta
 	if line_left <= 0.0:
 		_next_line()
@@ -1745,7 +1776,11 @@ func _update_hud() -> void:
 		ui.set_carrying("quests", carried)
 	# Dialogue / talk prompt
 	if line != null:
-		ui.set_prompt("quests_talk", _line_text(line) + "    [Interact ▸]")
+		var v = _voice()
+		var shown = _line_text(line)
+		if line_voiced and v != null and not v.subtitles():
+			shown = _name(line[0]) if _name(line[0]) != "" else "..."   # subtitles off
+		ui.set_prompt("quests_talk", shown + "    [Interact ▸]")
 	elif near_npc != null and _has_something(near_npc):
 		ui.set_prompt("quests_talk", "Press Interact to talk to " + _name(near_npc.id))
 	else:

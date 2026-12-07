@@ -970,7 +970,7 @@ func _update_card() -> void:
 		return
 	_set_text(head_label, g.head)
 	_set_text(title_label, g.title)
-	_set_text(detail_label, g.detail)
+	_set_text(detail_label, preload("res://features/frontend/prompts.gd").fmt(g.detail))   # [interact] -> the key / button in use
 	head_label.label_settings.font_color = RED if g.tier >= Goals.TIER_BOSS else GOLD
 	card_bar.visible = g.progress >= 0.0
 	if g.progress >= 0.0:
@@ -1044,7 +1044,7 @@ func _update_queue(delta: float) -> void:
 	if current != null:
 		current_left -= delta
 		# A backlog shortens what's up now.
-		if queue.size() >= 2 and current_left > 1.6:
+		if queue.size() >= 2 and current_left > 1.6 and not current.get("voiced", false):
 			current_left = 1.6
 		if current_left <= 0.0:
 			current = null
@@ -1058,6 +1058,17 @@ func _update_queue(delta: float) -> void:
 		return
 	current = queue.pop_front()
 	current_left = current.secs
+	# Spoken (features/voice): a message that is, or holds, a recorded line is
+	# read out and stays up until the voice is done. With subtitles off, a
+	# message that is nothing but that line is only heard.
+	var voice = get_node_or_null("/root/Voice")
+	if voice != null:
+		var said: Dictionary = voice.say_message(current.title, current.sub)
+		if not said.is_empty():
+			current["voiced"] = true
+			current_left = maxf(current_left, float(said.length))
+			if bool(said.pure) and not voice.subtitles():
+				return
 	var big = current.kind == "banner"
 	toast_title.label_settings.font_size = 44 if big else 26
 	toast_title.label_settings.font_color = GOLD if big else WHITE
@@ -1102,8 +1113,9 @@ func _update_bottom(dialog: bool) -> void:
 		prompt_panel.visible = false
 		return
 	prompt_panel.visible = true
-	if prompt_label.text != best[0]:
-		prompt_label.text = best[0]
+	var prompt_text = preload("res://features/frontend/prompts.gd").fmt(best[0])   # [interact] -> the key / button in use
+	if prompt_label.text != prompt_text:
+		prompt_label.text = prompt_text
 		prompt_panel.size = Vector2.ZERO
 	prompt_bar.visible = best[1] >= 0.0
 	if best[1] >= 0.0:

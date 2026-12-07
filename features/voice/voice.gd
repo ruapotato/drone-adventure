@@ -1,0 +1,254 @@
+extends Node
+## Spoken dialogue (autoload "Voice"). Every line the villagers, the Glonk,
+## the coach and the narrator say has a recording in res://voice/, made by
+## tools/voice/generate.py; this node finds the one for a line and plays it.
+##
+##   Voice.say(speaker, text) -> AudioStreamPlayer, or null if there is no
+##       recording (or voices are turned off): the caller then keeps its
+##       text-only timing. A new line stops the one before it.
+##   Voice.say(speaker, text, {"radio": true})   through the radio band-pass
+##   Voice.say(speaker, text, {"priority": 1})   0 passing chatter, 1 HUD
+##       messages, 2 dialogue (default). A line never cuts off a line of a
+##       higher priority that is still playing.
+##   Voice.say(speaker, text, {"queue": true})   wait for the current line
+##   Voice.say_message(title, sub) -> {"length", "pure"} or {}   for HUD
+##       messages: finds 'Name: line', a narrator / coach line by its text, or
+##       one quoted inside a longer message. features/ui calls it for every
+##       toast and banner, so anything shown that way is voiced for free.
+##   Voice.line_time(player)   seconds a caller should show the line for
+##   Voice.remaining()         seconds of the current line still to play
+##   Voice.stop()              (also drops what is queued)
+##   Voice.subtitles()         false: hide the text of lines that are voiced
+##
+## Files: res://voice/<speaker>/<id>.ogg, id from voice_lines.gd line_id()
+## (a hash of speaker + text). Speaker ids are the quest / story / candy ids.
+##
+## Buses (default_bus_layout.tres; built here if a test runs without it):
+##   Voice       -> Master   the settings menu's "Voices" slider
+##   VoiceRadio  -> Voice    band-pass and a little grit, for radio calls
+## The Glonk's alien sound is baked into their files.
+##
+## The player pauses with the game (this node is pausable), so do callers'
+## timers, and the two stay in step.
+
+const VL = preload("res://features/voice/voice_lines.gd")
+const Index = preload("res://features/voice/voice_index.gd")
+
+const DIR := "res://voice/"
+const GAP := 0.6               # pause after a line before the next one
+const BUS := &"Voice"
+const BUS_RADIO := &"VoiceRadio"
+const MIN_SUBSTRING := 24      # shortest line looked for inside a longer message
+
+var player: AudioStreamPlayer
+var current_id := ""
+var current_priority := -1
+var said := 0                  # lines played (tests)
+var _queue: Array = []
+var _paths := {}
+var _name_re := RegEx.new()
+var _ended_at := -10.0
+var _t := 0.0
+
+
+func _ready() -> void:
+	ensure_buses()
+	player = AudioStreamPlayer.new()
+	player.name = "voice_player"
+	player.bus = BUS
+	add_child(player)
+	_name_re.compile("^([^:\\n]{2,32}):\\s+\"?(.+?)\"?$")
+
+
+static func ensure_buses() -> void:
+	if AudioServer.get_bus_index(BUS) < 0:
+		AudioServer.add_bus()
+		var i = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(i, BUS)
+		AudioServer.set_bus_send(i, &"Master")
+	if AudioServer.get_bus_index(BUS_RADIO) < 0:
+		AudioServer.add_bus()
+		var i = AudioServer.bus_count - 1
+		AudioServer.set_bus_name(i, BUS_RADIO)
+		AudioServer.set_bus_send(i, BUS)
+		var hp = AudioEffectHighPassFilter.new()
+		hp.cutoff_hz = 420.0
+		var lp = AudioEffectLowPassFilter.new()
+		lp.cutoff_hz = 3100.0
+		var grit = AudioEffectDistortion.new()
+		grit.mode = AudioEffectDistortion.MODE_OVERDRIVE
+		grit.drive = 0.18
+		grit.pre_gain = 2.0
+		grit.post_gain = -2.0
+		AudioServer.add_bus_effect(i, hp)
+		AudioServer.add_bus_effect(i, lp)
+		AudioServer.add_bus_effect(i, grit)
+
+
+# --- Settings -------------------------------------------------------------------
+
+func _setting(key: String, fallback):
+	var fe = get_node_or_null("/root/Frontend")
+	if fe != null and fe.has_method("get_setting"):
+		var v = fe.get_setting("audio", key)
+		if v != null:
+			return v
+	return fallback
+
+
+## False when the Voices slider is at zero: nothing is said, text only.
+func enabled() -> bool:
+	var i = AudioServer.get_bus_index(BUS)
+	return i >= 0 and not AudioServer.is_bus_mute(i)
+
+
+func subtitles() -> bool:
+	return bool(_setting("subtitles", true))
+
+
+# --- Looking up -----------------------------------------------------------------
+
+## The recording for a line: its res:// path, or "".
+func find(speaker: String, text: String) -> String:
+	speaker = VL.canon(speaker)
+	var id = VL.line_id(speaker, text)
+	if not _paths.has(id):
+		var p = DIR + speaker + "/" + id + ".ogg"
+		_paths[id] = p if ResourceLoader.exists(p) else ""
+	return _paths[id]
+
+
+func has_line(speaker: String, text: String) -> bool:
+	return find(speaker, text) != ""
+
+
+## Length of a line's recording in seconds, 0 if it has none.
+func length_of(speaker: String, text: String) -> float:
+	var p = find(speaker, text)
+	if p == "":
+		return 0.0
+	var s = load(p)
+	return s.get_length() if s is AudioStream else 0.0
+
+
+## How long to keep a voiced line up: its audio, then a short pause.
+func line_time(p: AudioStreamPlayer) -> float:
+	if p == null or p.stream == null:
+		return 0.0
+	return p.stream.get_length() + GAP
+
+
+## Seconds of the current line still to play.
+func remaining() -> float:
+	if player == null or player.stream == null or not is_speaking():
+		return 0.0
+	return maxf(0.0, player.stream.get_length() - player.get_playback_position())
+
+
+func is_speaking() -> bool:
+	return player != null and (player.playing or player.stream_paused)
+
+
+# --- Speaking -------------------------------------------------------------------
+
+func say(speaker: String, text: String, opts := {}) -> AudioStreamPlayer:
+	if not enabled():
+		return null
+	var path = find(speaker, text)
+	if path == "" and opts.has("alt"):
+		path = find(speaker, str(opts.alt))
+	if path == "":
+		return null
+	var prio = int(opts.get("priority", 2))
+	var radio = bool(opts.get("radio", false)) or VL.canon(speaker) in VL.ALWAYS_RADIO
+	if is_speaking():
+		if current_id == path:
+			return player           # the same line, asked for twice
+		if bool(opts.get("queue", false)):
+			_queue.append([path, prio, radio])
+			return player
+		if prio < current_priority:
+			return null
+	elif prio <= 1 and current_id == path and _t - _ended_at < 1.0:
+		return null                 # ...or a HUD message repeating it just after it ended
+	_queue.clear()
+	return _start(path, prio, radio)
+
+
+func _start(path: String, prio: int, radio: bool) -> AudioStreamPlayer:
+	var stream = load(path)
+	if not (stream is AudioStream):
+		return null
+	player.stop()
+	player.stream = stream
+	player.bus = BUS_RADIO if radio else BUS
+	player.play()
+	current_id = path
+	current_priority = prio
+	said += 1
+	return player
+
+
+func stop() -> void:
+	_queue.clear()
+	if player != null and is_speaking():
+		player.stop()
+		_ended_at = _t
+	current_priority = -1
+
+
+## Stop only if what is playing is this priority or lower (a skipped line).
+func stop_priority(prio: int) -> void:
+	if current_priority <= prio:
+		stop()
+
+
+func _process(delta: float) -> void:
+	_t += delta
+	if player == null or is_speaking():
+		return
+	if current_priority >= 0:
+		current_priority = -1
+		_ended_at = _t
+	if not _queue.is_empty() and _t - _ended_at >= GAP * 0.5:
+		var q = _queue.pop_front()
+		_start(q[0], q[1], q[2])
+
+
+# --- HUD messages ---------------------------------------------------------------
+
+## Finds the speaker and the spoken line in a HUD message: [speaker, line,
+## pure]. pure = the message is nothing but that line. [] if there is none.
+func parse_message(title: String, sub := "") -> Array:
+	var m = _name_re.search(title)
+	if m != null and Index.NAMES.has(m.get_string(1).strip_edges()):
+		var who = str(Index.NAMES[m.get_string(1).strip_edges()])
+		if find(who, m.get_string(2)) != "":
+			return [who, m.get_string(2), sub == ""]
+	for t in [title, sub]:
+		if Index.LOOSE.has(t):
+			return [str(Index.LOOSE[t]), t, false]
+	# A known line inside a longer message ("Easter egg 3/18: ... +20 crystals").
+	var best = ""
+	for t in [title, sub]:
+		if t.length() < MIN_SUBSTRING:
+			continue
+		for k in Index.LOOSE:
+			if k.length() >= MIN_SUBSTRING and k.length() > best.length() and t.contains(k):
+				best = k
+	if best != "":
+		return [str(Index.LOOSE[best]), best, false]
+	return []
+
+
+## Speaks a HUD message if it holds a known line. {} if nothing was said.
+func say_message(title: String, sub := "") -> Dictionary:
+	if not enabled():
+		return {}
+	var hit = parse_message(title, sub)
+	if hit.is_empty():
+		return {}
+	var p = say(hit[0], hit[1], {"priority": 1})
+	if p == null:
+		return {}
+	return {"length": line_time(p), "pure": hit[2]}

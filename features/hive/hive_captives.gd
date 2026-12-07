@@ -7,6 +7,7 @@ extends Node3D
 const Layout = preload("res://features/hive/hive_layout.gd")
 const Kit = preload("res://features/hive/hive_kit.gd")
 const Fx = preload("res://features/hive/hive_fx.gd")
+const VoiceLines = preload("res://features/voice/voice_lines.gd")
 const PersonScene = preload("res://features/people/person.tscn")
 
 const SAVE_KEY := "hive_rescued"
@@ -197,6 +198,9 @@ func _free(c: Dictionary) -> void:
 		c.who.cheer()
 	if c.has("label") and is_instance_valid(c.label):
 		c.label.text = "THANK YOU!" if c.data.kind != "cow" else "MOOOO!"
+	var voice = get_node_or_null("/root/Voice")
+	if voice != null and c.data.kind != "cow":
+		voice.say(id, VoiceLines.CAPTIVE_THANKS, {"priority": 1})
 	c.beam_t = BEAM_DELAY
 	hive.pay(REWARD)
 	var left = Layout.CAPTIVES.size() - rescued_count()
@@ -260,6 +264,13 @@ func _process(delta: float) -> void:
 func tick(dp: Vector3, space: PhysicsDirectSpaceState3D, exclude: Array) -> void:
 	for id in captives:
 		var c = captives[id]
+		# The first time the drone comes close, a caged person calls out.
+		if not c.freed and not c.get("called", false) and c.data.kind != "cow" and is_instance_valid(c.node) \
+				and dp.distance_to(c.node.global_position) < 14.0:
+			c["called"] = true
+			var voice = get_node_or_null("/root/Voice")
+			if voice != null:
+				voice.say(id, VoiceLines.CAPTIVE_HELP, {"priority": 0})
 		if c.snapped or c.tries > 24 or not is_instance_valid(c.node):
 			continue
 		var p = c.node.global_position

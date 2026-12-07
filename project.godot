@@ -15,6 +15,7 @@ compatibility/default_parent_skeleton_in_mesh_instance_3d=true
 [application]
 
 config/name="Drone Adventure"
+config/version="2.0.0"
 run/main_scene="res://main_menu.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 boot_splash/bg_color=Color(1, 1, 1, 1)
@@ -24,6 +25,7 @@ config/icon="res://logo_dark.png"
 [autoload]
 
 Frontend="*res://features/frontend/frontend.gd"
+Voice="*res://features/voice/voice.gd"
 
 [display]
 

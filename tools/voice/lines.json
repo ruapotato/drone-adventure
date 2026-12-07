@@ -1,0 +1,4997 @@
+[
+ {
+  "how": "",
+  "id": "7212483a25c1",
+  "radio": false,
+  "speaker": "kim",
+  "src": "quests/kim_special",
+  "text": "Psst. pilot. The normal jobs are on the board, but I've got some special orders.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "61323d231f69",
+  "radio": false,
+  "speaker": "kim",
+  "src": "quests/kim_special",
+  "text": "Psst. County Fair Champion. The normal jobs are on the board, but I've got some special orders.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "62b543df5360",
+  "radio": false,
+  "speaker": "kim",
+  "src": "quests/kim_special",
+  "text": "Psst. Milo's Hero. The normal jobs are on the board, but I've got some special orders.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "498e9b75ab61",
+  "radio": false,
+  "speaker": "kim",
+  "src": "quests/kim_special",
+  "text": "Psst. Defender of the Umpqua. The normal jobs are on the board, but I've got some special orders.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "194a9ab3a44a",
+  "radio": false,
+  "speaker": "kim",
+  "src": "quests/kim_special",
+  "text": "Nothing illegal. Just weird. First one: Hank's seed catalogue, to the old silo.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "1b5608dabf0f",
+  "radio": false,
+  "speaker": "kim",
+  "src": "quests/kim_special",
+  "text": "He reads up there. Says it's the only place the cows can't judge him.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "eda7419964e1",
+  "radio": false,
+  "speaker": "hank",
+  "src": "quests/kim_special",
+  "text": "Got it! Ooh, heirloom squash. Lorraine's gonna hate this.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "373bc2bdf2ba",
+  "radio": false,
+  "speaker": "kim",
+  "src": "quests/kim_special",
+  "text": "Next: a three-tier anniversary cake for Hank and Lorraine. Buttercream.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "d364e4843eba",
+  "radio": false,
+  "speaker": "kim",
+  "src": "quests/kim_special",
+  "text": "If it arrives as a smoothie I'm telling them it was you. Come grab it.",
+  "tier": 1
+ },
+ {
+  "how": "shouting",
+  "id": "41cf0917c494",
+  "radio": false,
+  "speaker": "lorraine",
+  "src": "quests/kim_special",
+  "text": "Hank! The cake flew in! Literally!",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "cb9f99a11478",
+  "radio": false,
+  "speaker": "hank",
+  "src": "quests/kim_special",
+  "text": "Forty years, Lorraine. And not one cake by drone. Until now.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "89ea1f3eb89f",
+  "radio": false,
+  "speaker": "kim",
+  "src": "quests/kim_special",
+  "text": "Rush order! Old Ott's fishing licence. Season opens at noon.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "7e3123672d13",
+  "radio": false,
+  "speaker": "kim",
+  "src": "quests/kim_special",
+  "text": "And the rain's rolling in off the Coast Range. Grab it and go.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "bfb65914f14d",
+  "radio": false,
+  "speaker": "ott",
+  "src": "quests/kim_special",
+  "text": "Just in time! The trout won't know what hit 'em.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "914f322247a8",
+  "radio": false,
+  "speaker": "kim",
+  "src": "quests/kim_special",
+  "text": "Ott called. He cried a little. Says you're the fastest thing in Douglas County.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "da983447df8a",
+  "radio": false,
+  "speaker": "kim",
+  "src": "quests/kim_special",
+  "text": "Here, take this LED kit. Parcel Orange. Now people will see you coming.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "da4fafbc1d9b",
+  "radio": false,
+  "speaker": "kim",
+  "src": "quests/kim_special",
+  "text": "You're officially my favourite pilot. Don't tell the mailman.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "3d8727f74389",
+  "radio": false,
+  "speaker": "kim",
+  "src": "quests/pickup",
+  "text": "It's right here. Hover over it to hook it on.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "ab0e62af506c",
+  "radio": false,
+  "speaker": "ray",
+  "src": "quests/ray_academy",
+  "text": "Racing isn't about speed, kid. It's about control. Then speed. Mostly speed.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "3bc09afad1d6",
+  "radio": false,
+  "speaker": "ray",
+  "src": "quests/ray_academy",
+  "text": "Four drills. Nail 'em and I'll get you into the County Fair race.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "8927e91b67c1",
+  "radio": false,
+  "speaker": "ray",
+  "src": "quests/ray_academy",
+  "text": "Drill one: the hover box. Eight seconds inside it. Gentle on the sticks.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "accba0693419",
+  "radio": false,
+  "speaker": "ray",
+  "src": "quests/ray_academy",
+  "text": "Steady as a fence post. Now land on the target on that hay bale.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "d3c2fa42f949",
+  "radio": false,
+  "speaker": "ray",
+  "src": "quests/ray_academy",
+  "text": "Bullseye! Drill three: a figure-8 round the silo and my flag pole. Every ring.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "820275b0ac08",
+  "radio": false,
+  "speaker": "ray",
+  "src": "quests/ray_academy",
+  "text": "Smooth lines! Last drill: the hay-bale gap by the barn. Thread the needle.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "cd062747cfab",
+  "radio": false,
+  "speaker": "ray",
+  "src": "quests/ray_academy",
+  "text": "That's a racer's gap. You're ready for the fair, kid.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "cc0d3a566f65",
+  "radio": false,
+  "speaker": "ray",
+  "src": "quests/ray_academy",
+  "text": "The fair's on! Fly to the fairground east of the barn. Start gate's by the grandstand.",
+  "tier": 1
+ },
+ {
+  "how": "excited",
+  "id": "a15cc1aad142",
+  "radio": false,
+  "speaker": "crowd",
+  "src": "quests/ray_academy",
+  "text": "WOOOO!",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "e8964ea1d9aa",
+  "radio": false,
+  "speaker": "ray",
+  "src": "quests/ray_academy",
+  "text": "That's my pilot! Blue ribbon, County Fair Champion. Come see me at the pad, champ.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "167fcc5f81bd",
+  "radio": false,
+  "speaker": "ray",
+  "src": "quests/ray_academy",
+  "text": "Here's your ribbon. And a blue LED kit, so everybody knows.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "1450423afbbe",
+  "radio": false,
+  "speaker": "ray",
+  "src": "quests/ray_academy",
+  "text": "I've coached a lot of pilots. You're the first one under ten centimetres.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "31789f857ebd",
+  "radio": false,
+  "speaker": "pell",
+  "src": "quests/pell_rounds",
+  "text": "Hank's heifer Duchess ate a whole bag of apples. She's bloated like a parade balloon.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "20f57fdd8b2a",
+  "radio": false,
+  "speaker": "pell",
+  "src": "quests/pell_rounds",
+  "text": "Rush these drops to Hank. Fragile, and Duchess is not a patient cow.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "ec44b8bb9903",
+  "radio": false,
+  "speaker": "hank",
+  "src": "quests/pell_rounds",
+  "text": "Duchess thanks you. Well, she burped. Same thing.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "2937f777c22f",
+  "radio": false,
+  "speaker": "pell",
+  "src": "quests/pell_rounds",
+  "text": "Good. Now a favour for the county vet: a cow elk's limping past the north fields.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "15c50d8517fc",
+  "radio": false,
+  "speaker": "pell",
+  "src": "quests/pell_rounds",
+  "text": "Find her and get me a clear photo of that leg. Slow and steady, or she'll bolt.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "87590b59f927",
+  "radio": false,
+  "speaker": "pell",
+  "src": "quests/pell_rounds",
+  "text": "Got it. Swollen hock, left foreleg. She's heading for the water. Follow her for me.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "82ac1ff37b15",
+  "radio": false,
+  "speaker": "pell",
+  "src": "quests/pell_rounds",
+  "text": "She's drinking. The vet's on her way with a dart and a very large apple.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "5931546f369f",
+  "radio": false,
+  "speaker": "pell",
+  "src": "quests/pell_rounds",
+  "text": "Fine work. Here: my old field kit. Your battery charges faster when you rest.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "99ac172b132d",
+  "radio": false,
+  "speaker": "pell",
+  "src": "quests/pell_rounds",
+  "text": "Doctor's orders: land now and then. Even drones need a nap.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "98be788cb515",
+  "radio": false,
+  "speaker": "pell",
+  "src": "quests/pickup",
+  "text": "It's right here. Hover over it to hook it on.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "99bfc9629e12",
+  "radio": false,
+  "speaker": "hank",
+  "src": "quests/hank_biscuit",
+  "text": "Biscuit's run off again. Corgi. Short legs, long body, strong opinions.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "14b5918a4172",
+  "radio": false,
+  "speaker": "hank",
+  "src": "quests/hank_biscuit",
+  "text": "Last seen chasing a tractor. The tractor was winning.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "efebafb676de",
+  "radio": false,
+  "speaker": "hank",
+  "src": "quests/hank_biscuit",
+  "text": "Start round the back of the big barn. He likes to dig there.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "90172e9f13e0",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "quests/hank_biscuit",
+  "text": "Paw prints and a chewed boot, heading west toward the river.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "c5ad238e84fd",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "quests/hank_biscuit",
+  "text": "Half a ham sandwich. Biscuit's been begging at the fishing spot.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "86b39d73d080",
+  "radio": true,
+  "speaker": "marge",
+  "src": "quests/hank_biscuit",
+  "text": "Is someone missing a sausage with legs? He's eating my tinfoil.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "2c149b8a95f6",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/hank_biscuit",
+  "text": "There he is. Ate half my hat and a whole conspiracy theory. Take him home.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "e1dc34cf9a72",
+  "radio": false,
+  "speaker": "hank",
+  "src": "quests/hank_biscuit",
+  "text": "BISCUIT! You absolute sausage.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "968a43eca985",
+  "radio": false,
+  "speaker": "hank",
+  "src": "quests/hank_biscuit",
+  "text": "Thank you, pilot. Lorraine would've had my hide. Again.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "bdec5ee2cba8",
+  "radio": false,
+  "speaker": "hank",
+  "src": "quests/hank_biscuit",
+  "text": "Thank you, County Fair Champion. Lorraine would've had my hide. Again.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "d8512e8c7f48",
+  "radio": false,
+  "speaker": "hank",
+  "src": "quests/hank_biscuit",
+  "text": "Thank you, Milo's Hero. Lorraine would've had my hide. Again.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "7c9397771700",
+  "radio": false,
+  "speaker": "hank",
+  "src": "quests/hank_biscuit",
+  "text": "Thank you, Defender of the Umpqua. Lorraine would've had my hide. Again.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "5aa876e2f38a",
+  "radio": false,
+  "speaker": "hank",
+  "src": "quests/hank_biscuit",
+  "text": "Here, the boy found these lights in the truck. Gold, like Biscuit. Sort of.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "b575212435e0",
+  "radio": false,
+  "speaker": "june",
+  "src": "quests/june_golden",
+  "text": "June Okafor, Umpqua Valley Living. My camera drone took a swim in the river.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "78050575b303",
+  "radio": false,
+  "speaker": "june",
+  "src": "quests/june_golden",
+  "text": "I need aerials for the autumn issue. You fly, I take the credit. Kidding! Mostly.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "7a3ba8c909e6",
+  "radio": false,
+  "speaker": "june",
+  "src": "quests/june_golden",
+  "text": "First: the big barn at golden hour. That's the low sun, at dawn or dusk.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "ad208b3fd17c",
+  "radio": false,
+  "speaker": "june",
+  "src": "quests/june_golden",
+  "text": "Gorgeous. Next: the river from high above. Stay high, it's thirsty.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "8ba577bb9d58",
+  "radio": false,
+  "speaker": "june",
+  "src": "quests/june_golden",
+  "text": "Ooh, moody. Now the Meadow Ridge relay at night, beacon and all.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "d2793f524758",
+  "radio": false,
+  "speaker": "june",
+  "src": "quests/june_golden",
+  "text": "Spooky! Last one: the Old Radio Tower at golden hour. It's a long way out.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "44cd391e52d1",
+  "radio": false,
+  "speaker": "june",
+  "src": "quests/june_golden",
+  "text": "That's the cover. Come by the hill, I've got something for you.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "6426776a9404",
+  "radio": false,
+  "speaker": "june",
+  "src": "quests/june_golden",
+  "text": "Look! 'The Valley From Above, by June Okafor and a Very Small Drone.'",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "8c08b2c3b4b9",
+  "radio": false,
+  "speaker": "june",
+  "src": "quests/june_golden",
+  "text": "Here, a pink LED kit. Golden Hour Pink. And drop by if you want odd jobs.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "4898c9b40c60",
+  "radio": false,
+  "speaker": "gus",
+  "src": "quests/gus_workbench",
+  "text": "I'm Gus. I build things that fly. Sometimes on purpose.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "1fae5d53a67a",
+  "radio": false,
+  "speaker": "gus",
+  "src": "quests/gus_workbench",
+  "text": "I'm making a prototype, and I need old motors. There's scrap all over this farm.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "0920b3f75698",
+  "radio": false,
+  "speaker": "gus",
+  "src": "quests/gus_workbench",
+  "text": "Perfect junk! Now I need magnet wire. Marge has a big spool. Don't ask her what for.",
+  "tier": 1
+ },
+ {
+  "how": "wondering",
+  "id": "dd649adfdf30",
+  "radio": true,
+  "speaker": "marge",
+  "src": "quests/gus_workbench",
+  "text": "Wire? Fine. I'll make a new hat. This one's getting a bit... receptive.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "b003ecf909c8",
+  "radio": false,
+  "speaker": "gus",
+  "src": "quests/gus_workbench",
+  "text": "Copper! Give me a minute with the soldering iron.",
+  "tier": 1
+ },
+ {
+  "how": "excited",
+  "id": "dda4bfc1bb90",
+  "radio": false,
+  "speaker": "gus",
+  "src": "quests/gus_workbench",
+  "text": "She's ready: lighter bearings, smarter ESC. Take her through the rings!",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "522e37e377cc",
+  "radio": false,
+  "speaker": "gus",
+  "src": "quests/gus_workbench",
+  "text": "Ninety-four percent efficiency! Keep the bearings, on the house.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "4e5f5ef01607",
+  "radio": false,
+  "speaker": "gus",
+  "src": "quests/gus_workbench",
+  "text": "And a cyan LED kit. Tell your friends where you got it.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "f951f9250a3d",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/pickup",
+  "text": "It's right here. Hover over it to hook it on.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "9e4435d088ae",
+  "radio": false,
+  "speaker": "milo",
+  "src": "quests/milo_plane",
+  "text": "My plane's stuck in the big oak! Grandpa says it's a 'tomorrow problem'.",
+  "tier": 1
+ },
+ {
+  "how": "curious",
+  "id": "107bd870d465",
+  "radio": false,
+  "speaker": "milo",
+  "src": "quests/milo_plane",
+  "text": "It's been tomorrow for three days. Can you bump it loose?",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "de4e0f22f955",
+  "radio": false,
+  "speaker": "milo",
+  "src": "quests/milo_plane",
+  "text": "It's falling! Oh no. Oh no, it's in pieces.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "4f3f8f15032e",
+  "radio": false,
+  "speaker": "milo",
+  "src": "quests/milo_plane",
+  "text": "Grandpa's got glue! Come back when you've got a sec.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "8b68954feb75",
+  "radio": false,
+  "speaker": "milo",
+  "src": "quests/milo_plane",
+  "text": "Fixed! Mostly. When I throw it, follow it? It always gets lost.",
+  "tier": 1
+ },
+ {
+  "how": "cheerful",
+  "id": "1b8f271f63d3",
+  "radio": false,
+  "speaker": "milo",
+  "src": "quests/milo_plane",
+  "text": "Three, two, one... GO!",
+  "tier": 1
+ },
+ {
+  "how": "shouting",
+  "id": "687689281bcf",
+  "radio": false,
+  "speaker": "milo",
+  "src": "quests/milo_plane",
+  "text": "It landed! You found it! You're the best!",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "1c657bbeefdc",
+  "radio": false,
+  "speaker": "milo",
+  "src": "quests/milo_plane",
+  "text": "You can be in my club. It's called Milo's Heroes. You're the only member.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "e5857ab3abe6",
+  "radio": false,
+  "speaker": "milo",
+  "src": "quests/milo_plane",
+  "text": "Members get rainbow lights. I made them myself. Mostly Grandpa made them.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "f6588ce86245",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_truth",
+  "text": "Don't let the hat fool you. It's tinfoil, not madness.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "8799a4d09a58",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_truth",
+  "text": "Something's been landing in my alfalfa at night. Leaves rings. Big ones.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "db1ba0305180",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_truth",
+  "text": "Get me a picture from up high. It's just north-east of my trailer.",
+  "tier": 1
+ },
+ {
+  "how": "excited",
+  "id": "7f6529f75b06",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_truth",
+  "text": "Seven rings! Seven! That's... well, it's more than six.",
+  "tier": 1
+ },
+ {
+  "how": "cheerful",
+  "id": "a270ee4b40f4",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_truth",
+  "text": "Uh oh. One of their probes is buzzing my satellite dish. Shoot it down!",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "2f45402eb5ba",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_truth",
+  "text": "Got it! It dropped glowy bits all over my yard. Gather them up.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "045e5dd74d3c",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_truth",
+  "text": "Listen. They hum. Same pitch as the crystals you pick up. Same stuff.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "810f97600873",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_truth",
+  "text": "They're not mining this valley. I think they planted the crystals. Long, long ago.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "f9ac12d9cbef",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_truth",
+  "text": "Which makes the Umpqua a farm. And us? We're the weeds.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "32262d9aed16",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_truth",
+  "text": "Go light up those caves. I want to know what's under us.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "22b1bf26c91e",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_hive",
+  "text": "You lit the caves! Then you heard it too. That hum, down deep.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "156f4a0088bd",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_hive",
+  "text": "Get me a recording. Go below the dirt layer and hover still for eight seconds.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "dbf5a28dddc1",
+  "radio": true,
+  "speaker": "marge",
+  "src": "quests/marge_hive",
+  "text": "Got it! Oh, I don't like that. There's something alive down there.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "2a80ce3bc29a",
+  "radio": true,
+  "speaker": "marge",
+  "src": "quests/marge_hive",
+  "text": "The hum skipped a beat! Come see me. Bring snacks.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "95bd7c9147f3",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_hive",
+  "text": "I slowed your recording right down. Listen. It's a heartbeat.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "c5d322600634",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_hive",
+  "text": "The river seeps into the rock and the hive turns it into crystal. Like coral, but rude.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "46073c111171",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_hive",
+  "text": "And every few hundred years something comes to harvest it. Look up, pilot.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "e7d253eeab64",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_hive",
+  "text": "And every few hundred years something comes to harvest it. Look up, County Fair Champion.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "75d4cdbe49b2",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_hive",
+  "text": "And every few hundred years something comes to harvest it. Look up, Milo's Hero.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "73f7bfd3ba15",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_hive",
+  "text": "And every few hundred years something comes to harvest it. Look up, Defender of the Umpqua.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "871804a3dbef",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_hive",
+  "text": "Get that relay up in the Sky City. When the harvester comes, we'll be ready.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "d1ca12210ec0",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_harvest",
+  "text": "The sky's covered. And look: the harvester. It's been up there all along.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "9edac1a2b9a0",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_harvest",
+  "text": "Above 750 metres. Bring it down. For the valley. And for my dish.",
+  "tier": 1
+ },
+ {
+  "how": "shouting",
+  "id": "57b922fbcbff",
+  "radio": true,
+  "speaker": "marge",
+  "src": "quests/marge_harvest",
+  "text": "YOU DID IT! Forty years I've waited to say this: I TOLD YOU SO!",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "a5d1063df0bd",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_harvest",
+  "text": "But the hive's heart is still beating down there. It'll just call another one.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "35db4a1753cb",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_harvest",
+  "text": "Find the Hive Queen, down past their whole city, and stop her heart. Then this valley is ours for keeps.",
+  "tier": 1
+ },
+ {
+  "how": "cheerful",
+  "id": "6237c01753fc",
+  "radio": true,
+  "speaker": "marge",
+  "src": "quests/marge_harvest",
+  "text": "It stopped. The hum stopped. Come quick, my dish is picking something up!",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "510cfd810c83",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_harvest",
+  "text": "It's quiet. No hum. First time since 1983.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "2026c902abb9",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_harvest",
+  "text": "And my dish caught one last message, from way out past the moon.",
+  "tier": 1
+ },
+ {
+  "how": "shouting",
+  "id": "a4552dd07f28",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_harvest",
+  "text": "It says: SORRY. WRONG VALLEY. KEEP THE ROCKS.",
+  "tier": 1
+ },
+ {
+  "how": "stunned",
+  "id": "a31a2dcf95e4",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_harvest",
+  "text": "...Huh. Polite, for invaders. Party at my trailer! Everybody's coming.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "003bff5de3f3",
+  "radio": false,
+  "speaker": "hank",
+  "src": "quests/marge_harvest",
+  "text": "Lorraine made a cake. It came by drone.",
+  "tier": 1
+ },
+ {
+  "how": "excited",
+  "id": "911a32609fe1",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_harvest",
+  "text": "To pilot! Defender of the Umpqua!",
+  "tier": 1
+ },
+ {
+  "how": "excited",
+  "id": "ae73563974cb",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_harvest",
+  "text": "To County Fair Champion! Defender of the Umpqua!",
+  "tier": 3
+ },
+ {
+  "how": "excited",
+  "id": "aa846fec3d50",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_harvest",
+  "text": "To Milo's Hero! Defender of the Umpqua!",
+  "tier": 3
+ },
+ {
+  "how": "excited",
+  "id": "de26923e3cdb",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_harvest",
+  "text": "To Defender of the Umpqua! Defender of the Umpqua!",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "3474b8f9aec2",
+  "radio": false,
+  "speaker": "june",
+  "src": "quests/june_daily",
+  "text": "Today's blog shot: the old silo. Any light will do.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "f9be9fe6339a",
+  "radio": false,
+  "speaker": "june",
+  "src": "quests/june_daily",
+  "text": "Today's blog shot: the farmhouse. Any light will do.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "78d0fbb04c51",
+  "radio": false,
+  "speaker": "june",
+  "src": "quests/june_daily",
+  "text": "Today's blog shot: the big oak. Any light will do.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "1e2f2486fe4c",
+  "radio": false,
+  "speaker": "june",
+  "src": "quests/june_daily",
+  "text": "Today's blog shot: Marge's trailer. Any light will do.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "db841567b6d7",
+  "radio": false,
+  "speaker": "june",
+  "src": "quests/june_daily",
+  "text": "Today's blog shot: the fairground. Any light will do.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "ee8a63ff4269",
+  "radio": false,
+  "speaker": "june",
+  "src": "quests/june_daily",
+  "text": "Today's blog shot: the big barn. Any light will do.",
+  "tier": 1
+ },
+ {
+  "how": "curious",
+  "id": "11fbf7f44eb7",
+  "radio": false,
+  "speaker": "june",
+  "src": "quests/june_daily",
+  "text": "Nice. That'll get at least nine likes. Same time tomorrow?",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "e39a9a32a532",
+  "radio": true,
+  "speaker": "marge",
+  "src": "quests/beats",
+  "text": "That relay you fixed is picking up chatter. Not human chatter. Probably.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "237cd3299e4f",
+  "radio": true,
+  "speaker": "marge",
+  "src": "quests/beats",
+  "text": "Going up to the floating city? Wave at the harvester for me. Actually, don't.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "c88e5dd02fdb",
+  "radio": true,
+  "speaker": "marge",
+  "src": "quests/beats",
+  "text": "Three nodes down. The hum's getting nervous. So am I, honestly.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "257b73cbebe6",
+  "radio": true,
+  "speaker": "june",
+  "src": "quests/beats",
+  "text": "I got a photo of the party. Marge is dancing. Nobody tell her I posted it.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "126ba943432c",
+  "radio": false,
+  "speaker": "hank",
+  "src": "quests/idle",
+  "text": "Morning, pilot. Duchess says moo.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "7e86c81902a2",
+  "radio": false,
+  "speaker": "hank",
+  "src": "quests/idle",
+  "text": "Morning, County Fair Champion. Duchess says moo.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "64041e3faeda",
+  "radio": false,
+  "speaker": "hank",
+  "src": "quests/idle",
+  "text": "Morning, Milo's Hero. Duchess says moo.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "a4a7ecdb2cc6",
+  "radio": false,
+  "speaker": "hank",
+  "src": "quests/idle",
+  "text": "Morning, Defender of the Umpqua. Duchess says moo.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "3b0d6a41211e",
+  "radio": false,
+  "speaker": "hank",
+  "src": "quests/idle",
+  "text": "Corn's high, prices are low. Same as ever.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "81d77b81f1a5",
+  "radio": false,
+  "speaker": "hank",
+  "src": "quests/idle",
+  "text": "If you see Biscuit, no you didn't.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "78cfe23994b2",
+  "radio": false,
+  "speaker": "milo",
+  "src": "quests/idle",
+  "text": "When I grow up I'm gonna be a drone.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "b3abf1757161",
+  "radio": false,
+  "speaker": "milo",
+  "src": "quests/idle",
+  "text": "Grandpa says I can't have a jetpack until I'm nine.",
+  "tier": 1
+ },
+ {
+  "how": "wondering",
+  "id": "abd1324fec35",
+  "radio": false,
+  "speaker": "milo",
+  "src": "quests/idle",
+  "text": "Do a flip! ... Wow.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "0697b081d4e1",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/idle",
+  "text": "They're watching. Not you. Well, maybe you.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "2b5981bf8ad6",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/idle",
+  "text": "Hat's on. Brain's safe.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "74148bdb4e01",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/idle",
+  "text": "The government says it's swamp gas. The swamp says otherwise.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "bd3879b3fab0",
+  "radio": false,
+  "speaker": "june",
+  "src": "quests/idle",
+  "text": "Light's flat right now. Come back at golden hour.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "17438d249c1f",
+  "radio": false,
+  "speaker": "june",
+  "src": "quests/idle",
+  "text": "Rule of thirds, pilot. Rule of thirds.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "1cbabd27cc08",
+  "radio": false,
+  "speaker": "june",
+  "src": "quests/idle",
+  "text": "Rule of thirds, County Fair Champion. Rule of thirds.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "6e1099bdccef",
+  "radio": false,
+  "speaker": "june",
+  "src": "quests/idle",
+  "text": "Rule of thirds, Milo's Hero. Rule of thirds.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "1905376f249e",
+  "radio": false,
+  "speaker": "june",
+  "src": "quests/idle",
+  "text": "Rule of thirds, Defender of the Umpqua. Rule of thirds.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "dfc81545537b",
+  "radio": false,
+  "speaker": "june",
+  "src": "quests/idle",
+  "text": "Every barn in this county has a good side.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "315d3b728ac5",
+  "radio": false,
+  "speaker": "gus",
+  "src": "quests/idle",
+  "text": "If it spins, I sell it. If it smokes, I fix it.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "0269b94cb19a",
+  "radio": false,
+  "speaker": "gus",
+  "src": "quests/idle",
+  "text": "Props are like socks. You'll go through a lot.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "49373a9acfcd",
+  "radio": false,
+  "speaker": "gus",
+  "src": "quests/idle",
+  "text": "Tiny Whoops are the gateway drug, pilot.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "8592600e6b4c",
+  "radio": false,
+  "speaker": "gus",
+  "src": "quests/idle",
+  "text": "Tiny Whoops are the gateway drug, County Fair Champion.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "e6feb26064b0",
+  "radio": false,
+  "speaker": "gus",
+  "src": "quests/idle",
+  "text": "Tiny Whoops are the gateway drug, Milo's Hero.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "1baebf3acb60",
+  "radio": false,
+  "speaker": "gus",
+  "src": "quests/idle",
+  "text": "Tiny Whoops are the gateway drug, Defender of the Umpqua.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "be61dbb4228d",
+  "radio": true,
+  "speaker": "gus",
+  "src": "story/first_flight",
+  "text": "You can fly! Good. Nobody else's video works. Mine's showing reruns of static.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "0ce0dbe3a48c",
+  "radio": true,
+  "speaker": "gus",
+  "src": "story/first_flight",
+  "text": "The relays went dark one by one. Start with Meadow Ridge. Follow the red beam.",
+  "tier": 1
+ },
+ {
+  "how": "wondering",
+  "id": "1e38b3cfb224",
+  "radio": true,
+  "speaker": "gus",
+  "src": "story/meadow",
+  "text": "Picture's back! Mostly. There's a hum under it. Sixty cycles and... something else.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "2e4968b5a469",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/meadow",
+  "text": "That hum has a NAME, Gus. Pilot! Come by my trailer. Leave the scepticism at home.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "fa0373d865b6",
+  "radio": true,
+  "speaker": "gus",
+  "src": "story/link_up",
+  "text": "Hear that? No, exactly. Whatever's jamming us, you can out-shout it now.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "93c09b79cce7",
+  "radio": true,
+  "speaker": "hank",
+  "src": "story/first_contact",
+  "text": "Pilot? Hank. Bessie and Moolan are gone. Gate's shut. Just a ring in the grass.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "22f376209e07",
+  "radio": true,
+  "speaker": "kim",
+  "src": "story/first_contact",
+  "text": "Bea never came back from her route. And Mayor Hobbs has been gone since Tuesday.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "ed054e52d00a",
+  "radio": true,
+  "speaker": "kim",
+  "src": "story/first_contact",
+  "text": "It took us till Thursday to notice.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "1d3c61d5d263",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/first_contact",
+  "text": "They're not gone UP, people. They're gone DOWN. Pilot: find a way under the valley.",
+  "tier": 1
+ },
+ {
+  "how": "wondering",
+  "id": "9819b27b3b10",
+  "radio": true,
+  "speaker": "gus",
+  "src": "story/go_under",
+  "text": "Picture from under the ground! That's... that's a hallway. Somebody BUILT that.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "6cb0b0671f3a",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/go_under",
+  "text": "See the pulsing thing on the wall? A hive node. THAT's the hum. Shoot one.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "4c78ce17b6c5",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/first_node",
+  "text": "The hum dipped! My fillings stopped tingling for a whole second.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "3ba6ecadd458",
+  "radio": true,
+  "speaker": "hank",
+  "src": "story/first_node",
+  "text": "I heard mooing on your video, pilot. Deep down. I know that moo. That's Bessie.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "eef27e96a274",
+  "radio": true,
+  "speaker": "gus",
+  "src": "story/first_node",
+  "text": "Those glowing doors read your video link. Deeper ones want link score 2. I run a shop.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "06d1af09f57f",
+  "radio": true,
+  "speaker": "gus",
+  "src": "story/deep_link",
+  "text": "Link score two. The locks will take that for a hive membership card. Go get our people.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "1c770385ddd7",
+  "radio": true,
+  "speaker": "mayor",
+  "src": "story/rescues",
+  "text": "Mayor Hobbs here. Everyone you freed says the same thing: something ABOVE is watching.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "e0ace1ec12a6",
+  "radio": true,
+  "speaker": "june",
+  "src": "story/rescues",
+  "text": "There's a city floating over the valley. Everyone said lens flare. It is not lens flare.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "1720087c43cf",
+  "radio": true,
+  "speaker": "gus",
+  "src": "story/rescues",
+  "text": "No video reaches that high without the Cloud Mast relay. The one hanging over the valley.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "abf39dbe1939",
+  "radio": true,
+  "speaker": "gus",
+  "src": "story/rescues",
+  "text": "Yes, hanging. Don't ask.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "d9db78527c24",
+  "radio": true,
+  "speaker": "gus",
+  "src": "story/cloud_mast",
+  "text": "Cloud Mast is up! And every log cabin's fireplace just started glowing. That's your way up.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "b7c7ad63313f",
+  "radio": true,
+  "speaker": "blip",
+  "src": "story/sky_relay",
+  "text": "Attention, small loud one. This is Research Station Sucrose. We are the Glonk.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "7f286319c1f9",
+  "radio": true,
+  "speaker": "blip",
+  "src": "story/sky_relay",
+  "text": "We do not invade. We take notes on those who do. Come to Sprinkle Square.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "389bdf92800b",
+  "radio": true,
+  "speaker": "blip",
+  "src": "story/meet_glonk",
+  "text": "We speak through your goggles. Easier than vocal cords. Now: the hive is our thesis.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "5f12eae7f764",
+  "radio": true,
+  "speaker": "blip",
+  "src": "story/meet_glonk",
+  "text": "Its Queen is lost. She is tuning your crystals into an antenna to call her swarm. Hence: hum.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "340d9391bdb5",
+  "radio": true,
+  "speaker": "zib",
+  "src": "story/meet_glonk",
+  "text": "She took the cows because she thinks they are your government. They have conceded nothing.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "f297503925b5",
+  "radio": true,
+  "speaker": "blip",
+  "src": "story/meet_glonk",
+  "text": "The transmitter is the jewel in her chest. Our scan data can soften her throne lock.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "4b3370f48c48",
+  "radio": true,
+  "speaker": "blip",
+  "src": "story/meet_glonk",
+  "text": "But the thesis is three research jobs short. Help my staff: the cyan ! around the station.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "5327b16949f5",
+  "radio": true,
+  "speaker": "blip",
+  "src": "story/research",
+  "text": "The thesis is complete! 'Invasions, A Review. Chapter 9: This One Is Going Badly.'",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "d502df3b0f5e",
+  "radio": true,
+  "speaker": "blip",
+  "src": "story/research",
+  "text": "The thesis key: her throne lock now opens at link score 2, not 3. And two beacons. Go.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "c2d918e4e3db",
+  "radio": true,
+  "speaker": "dot",
+  "src": "story/research",
+  "text": "Night shift here. Her ride, the harvester, still circles above 750 m. Ground it first.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "3fe1cd2d8593",
+  "radio": true,
+  "speaker": "glorp",
+  "src": "story/research",
+  "text": "The Sugar-Coat Cloak is in stock at the Sweet Spot. Her scouts cannot see dessert.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "2d1188cc9df5",
+  "radio": true,
+  "speaker": "dot",
+  "src": "story/harvester",
+  "text": "Confirmed: the harvester has parked. Vertically. In several places.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "76095a9603b6",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/harvester",
+  "text": "Now she's stuck with her antenna. One call and ten more come. Go pull the plug, pilot.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "23f688c8c172",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/harvester",
+  "text": "Now she's stuck with her antenna. One call and ten more come. Go pull the plug, County Fair Champion.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "4e1943adbbe1",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/harvester",
+  "text": "Now she's stuck with her antenna. One call and ten more come. Go pull the plug, Milo's Hero.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "a0d634c6f36c",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/harvester",
+  "text": "Now she's stuck with her antenna. One call and ten more come. Go pull the plug, Defender of the Umpqua.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "796956bc8533",
+  "radio": true,
+  "speaker": "blip",
+  "src": "story/throne_lock",
+  "text": "Your link will open the throne lock. We are watching by telescope. Moop made popcorn.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "c7e6829cd07c",
+  "radio": true,
+  "speaker": "hank",
+  "src": "story/throne_lock",
+  "text": "Whole town's watching on Gus's shop TV. Duchess too. Give her heck. The Queen, I mean.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "969b9dab2aad",
+  "radio": true,
+  "speaker": "gus",
+  "src": "story/intro",
+  "text": "Testing. Anybody? Gus, at Umpqua Hobby & Drone. Every video link in the valley is jammed.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "962f04cc63d4",
+  "radio": true,
+  "speaker": "gus",
+  "src": "story/intro",
+  "text": "Something's humming on every channel. And there were lights over the alfalfa last night.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "b92bcc81b261",
+  "radio": true,
+  "speaker": "gus",
+  "src": "story/intro",
+  "text": "If that little whoop on the pad still flies, pilot, you're the only eyes we've got.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "a4c5876fe78f",
+  "radio": true,
+  "speaker": "june",
+  "src": "story/relays3",
+  "text": "Three relays! I can upload again. Last night's long exposure: seven lights. In formation.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "1d1b07c31bcf",
+  "radio": true,
+  "speaker": "hank",
+  "src": "story/relays3",
+  "text": "Could be geese.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "f0432b3d6b51",
+  "radio": true,
+  "speaker": "june",
+  "src": "story/relays3",
+  "text": "Hank. They were glowing.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "91994623fa37",
+  "radio": true,
+  "speaker": "gus",
+  "src": "story/first_ufo",
+  "text": "Uh, pilot? That is NOT a weather balloon. Weather balloons don't lunge.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "19d97064b600",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/first_ufo",
+  "text": "A SCOUT! Side-step when it charges. And keep your crystals close. They can smell them.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "9930fbbe1313",
+  "radio": true,
+  "speaker": "hank",
+  "src": "story/cap_farmer",
+  "text": "Dale just landed in his turnip patch in a beam of light! They made him judge mushrooms.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "a06a8ebf42b6",
+  "radio": true,
+  "speaker": "hank",
+  "src": "story/cap_farmer",
+  "text": "He's at the fairground telling everybody. That one's on you, pilot. Thank you.",
+  "tier": 1
+ },
+ {
+  "how": "shouting",
+  "id": "43cd2c4ec759",
+  "radio": true,
+  "speaker": "kim",
+  "src": "story/cap_courier",
+  "text": "BEA'S BACK! She still had the parcels! She apologised for the delay! To ME!",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "9c2d838d7785",
+  "radio": true,
+  "speaker": "kim",
+  "src": "story/cap_courier",
+  "text": "Your name's going on the depot wall. Employee of the Month. You don't work here. Don't care.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "c4eef15e2b37",
+  "radio": true,
+  "speaker": "pell",
+  "src": "story/cap_doctor",
+  "text": "Doc Pruitt is home. Mild dehydration, and a strong opinion about alien bedside manner.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "a7fef9192eb7",
+  "radio": true,
+  "speaker": "pell",
+  "src": "story/cap_doctor",
+  "text": "I've had to cover his rounds for a week. You have saved two doctors today, pilot.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "8d6bfe10f0e8",
+  "radio": true,
+  "speaker": "ray",
+  "src": "story/cap_coach",
+  "text": "My cousin's back! Says he ran laps round his cage the whole time. That's family.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "a74e476471fb",
+  "radio": true,
+  "speaker": "ray",
+  "src": "story/cap_coach",
+  "text": "First lap at the fairground's on me, champ. Every lap, actually.",
+  "tier": 1
+ },
+ {
+  "how": "shouting",
+  "id": "192be4d9e0e6",
+  "radio": true,
+  "speaker": "milo",
+  "src": "story/cap_kid",
+  "text": "TIMMY'S BACK! He says the aliens have a DISCO and he's not even lying!",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "e785567f7fba",
+  "radio": true,
+  "speaker": "milo",
+  "src": "story/cap_kid",
+  "text": "He wants to be a drone now too. I told him I called it first. But thanks. For real.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "9bbc072d6eed",
+  "radio": true,
+  "speaker": "mayor",
+  "src": "story/cap_mayor",
+  "text": "Mayor Hobbs, above ground! I held firm. I told them nothing. They asked nothing. But still.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "cb1e8625165b",
+  "radio": true,
+  "speaker": "june",
+  "src": "story/cap_mayor",
+  "text": "He's already posing at the fairground. He insists on a photo of him thanking you.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "d85c01af30c7",
+  "radio": true,
+  "speaker": "hank",
+  "src": "story/cow_bessie",
+  "text": "Bessie's home! Dropped out of a light beam by the trough, chewing like nothing happened.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "8d8568dcb566",
+  "radio": true,
+  "speaker": "hank",
+  "src": "story/cow_bessie",
+  "text": "She says moo. I'm translating loosely, but it's 'thank you'.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "3eb4ad48f66c",
+  "radio": true,
+  "speaker": "hank",
+  "src": "story/cow_moolan",
+  "text": "Moolan's back in the pasture. Got a little alien ear tag now. I'm leaving it. Looks official.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "47e97342a3cd",
+  "radio": true,
+  "speaker": "lorraine",
+  "src": "story/cow_moolan",
+  "text": "Hank cried. Don't let him tell you he didn't. Bless you, pilot.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "5372f066c702",
+  "radio": true,
+  "speaker": "mayor",
+  "src": "story/all_home",
+  "text": "By my count that is everyone. Six citizens, two cows. The hive's cages are empty.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "0d9131a2a473",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/all_home",
+  "text": "Every last one. I'm not crying, the foil's just reflecting in my eyes.",
+  "tier": 1
+ },
+ {
+  "how": "wondering",
+  "id": "c998ed20cc7e",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/finds5",
+  "text": "A break room? Graffiti? A GNOME? Pilot, they're not monsters. They're... commuters.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "6ee9ed130f89",
+  "radio": true,
+  "speaker": "gus",
+  "src": "story/finds5",
+  "text": "Somebody named Zorp is having a worse week than we are.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "8049826828f7",
+  "radio": true,
+  "speaker": "blip",
+  "src": "story/job1",
+  "text": "Your first data point is in the thesis. We spelled your name 'Insect, Loud'. Respectfully.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "481a6b6973f6",
+  "radio": true,
+  "speaker": "gus",
+  "src": "story/catchup",
+  "text": "Pilot, there you are. Recap: video's jammed, a hum on every channel, lights at night.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "02af230e37bb",
+  "radio": true,
+  "speaker": "gus",
+  "src": "story/catchup",
+  "text": "You're the only one still flying. Your objective card knows what's next.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "3b1c92ea0046",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/catchup",
+  "text": "For the record, pilot: the hum is a hive under the valley. It takes people. And cows.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "3c678fc7da1d",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/catchup",
+  "text": "For the record, County Fair Champion: the hum is a hive under the valley. It takes people. And cows.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "d4ecd55d486b",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/catchup",
+  "text": "For the record, Milo's Hero: the hum is a hive under the valley. It takes people. And cows.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "2fccd8b41546",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/catchup",
+  "text": "For the record, Defender of the Umpqua: the hum is a hive under the valley. It takes people. And cows.",
+  "tier": 3
+ },
+ {
+  "how": "wondering",
+  "id": "9a16cd377933",
+  "radio": true,
+  "speaker": "hank",
+  "src": "story/catchup",
+  "text": "Bessie, Moolan, Dale, the mayor... all down there. Your card knows where to go next.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "60ba43fa948d",
+  "radio": true,
+  "speaker": "gus",
+  "src": "story/catchup",
+  "text": "Where we stand, pilot: a hive under the valley, a candy city over it. Answers: upstairs.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "b1077ce06eca",
+  "radio": true,
+  "speaker": "gus",
+  "src": "story/catchup",
+  "text": "Where we stand, County Fair Champion: a hive under the valley, a candy city over it. Answers: upstairs.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "635362e45757",
+  "radio": true,
+  "speaker": "gus",
+  "src": "story/catchup",
+  "text": "Where we stand, Milo's Hero: a hive under the valley, a candy city over it. Answers: upstairs.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "dea631fac644",
+  "radio": true,
+  "speaker": "gus",
+  "src": "story/catchup",
+  "text": "Where we stand, Defender of the Umpqua: a hive under the valley, a candy city over it. Answers: upstairs.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "92107a9499b3",
+  "radio": true,
+  "speaker": "june",
+  "src": "story/catchup",
+  "text": "The researchers up there, the Glonk, know why the hive is here. Go and ask nicely.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "ad25f0d6d405",
+  "radio": true,
+  "speaker": "blip",
+  "src": "story/catchup",
+  "text": "Summary, small loud one: the Queen is lost, and your valley is her antenna to call the swarm.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "a427a4d65971",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/catchup",
+  "text": "The transmitter's the jewel in her chest. Everything else is done. Go finish it, pilot.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "a4ded205c569",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/catchup",
+  "text": "The transmitter's the jewel in her chest. Everything else is done. Go finish it, County Fair Champion.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "f75521b804c2",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/catchup",
+  "text": "The transmitter's the jewel in her chest. Everything else is done. Go finish it, Milo's Hero.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "84db113d0461",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/catchup",
+  "text": "The transmitter's the jewel in her chest. Everything else is done. Go finish it, Defender of the Umpqua.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "370448147336",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/catchup",
+  "text": "pilot! The hum's gone and the Queen's quiet. We put something up for you at the fairground.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "48d87408d28f",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/catchup",
+  "text": "County Fair Champion! The hum's gone and the Queen's quiet. We put something up for you at the fairground.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "86ce666613c3",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/catchup",
+  "text": "Milo's Hero! The hum's gone and the Queen's quiet. We put something up for you at the fairground.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "9eb7b8f517a3",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/catchup",
+  "text": "Defender of the Umpqua! The hum's gone and the Queen's quiet. We put something up for you at the fairground.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "28bed33e07a0",
+  "radio": true,
+  "speaker": "blip",
+  "src": "story/catchup",
+  "text": "The Glonk have an embassy there now. It is a folding table. See your journal for more.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "f0f1b079d3dc",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "story/ending",
+  "text": "The hum stops. For the first time in forty years, the Umpqua Valley is quiet.",
+  "tier": 1
+ },
+ {
+  "how": "stunned",
+  "id": "c97f806aefba",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/ending",
+  "text": "...Do you hear that? No. Exactly. NOTHING. pilot, you beautiful little bee.",
+  "tier": 1
+ },
+ {
+  "how": "stunned",
+  "id": "4075f48bdf02",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/ending",
+  "text": "...Do you hear that? No. Exactly. NOTHING. County Fair Champion, you beautiful little bee.",
+  "tier": 3
+ },
+ {
+  "how": "stunned",
+  "id": "1b95f0f083f9",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/ending",
+  "text": "...Do you hear that? No. Exactly. NOTHING. Milo's Hero, you beautiful little bee.",
+  "tier": 3
+ },
+ {
+  "how": "stunned",
+  "id": "6042be5fb9dc",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/ending",
+  "text": "...Do you hear that? No. Exactly. NOTHING. Defender of the Umpqua, you beautiful little bee.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "1752a77b301a",
+  "radio": true,
+  "speaker": "blip",
+  "src": "story/ending",
+  "text": "We are borrowing the hive's beam to bring you home. Grab your rocks, land, and hold still.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "f3bf812bcb20",
+  "radio": true,
+  "speaker": "blip",
+  "src": "story/ending",
+  "text": "The beam is still warm. Land anywhere and hold still. The town is waiting at the fairground.",
+  "tier": 1
+ },
+ {
+  "how": "shouting",
+  "id": "59d6a0d23e3a",
+  "radio": true,
+  "speaker": "crowd",
+  "src": "story/ending",
+  "text": "THERE! THAT'S THE DRONE! HIP HIP -",
+  "tier": 1
+ },
+ {
+  "how": "cheerful",
+  "id": "dd7935dd7f92",
+  "radio": true,
+  "speaker": "mayor",
+  "src": "story/ending",
+  "text": "On behalf of Sutherlin, I declare this the first annual Pilot Day!",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "dcd75af72154",
+  "radio": true,
+  "speaker": "mayor",
+  "src": "story/ending",
+  "text": "There is a statue. Twenty times life size. So: about as tall as Milo.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "e493addb6379",
+  "radio": true,
+  "speaker": "hank",
+  "src": "story/ending",
+  "text": "Lorraine made a cake. Bessie ate the first one. This is the second cake.",
+  "tier": 1
+ },
+ {
+  "how": "shouting",
+  "id": "261f15b77b44",
+  "radio": true,
+  "speaker": "milo",
+  "src": "story/ending",
+  "text": "I told EVERYBODY I knew you first. Do a flip! ... WOW.",
+  "tier": 1
+ },
+ {
+  "how": "stunned",
+  "id": "f26cca931453",
+  "radio": true,
+  "speaker": "swarm",
+  "src": "story/ending",
+  "text": "...kzzt... THIS IS THE SWARM. SORRY. WRONG VALLEY. KEEP THE ROCKS. WE COLLECT HER TUESDAY.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "71818aad1976",
+  "radio": true,
+  "speaker": "blip",
+  "src": "story/ending",
+  "text": "The Glonk were to leave tonight. But we have discovered your 'county fair'. We are staying.",
+  "tier": 1
+ },
+ {
+  "how": "excited",
+  "id": "311da272ff86",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/ending",
+  "text": "To pilot! Small, loud, and OURS!",
+  "tier": 1
+ },
+ {
+  "how": "excited",
+  "id": "8bdb0ea43719",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/ending",
+  "text": "To County Fair Champion! Small, loud, and OURS!",
+  "tier": 3
+ },
+ {
+  "how": "excited",
+  "id": "dfa184b731dd",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/ending",
+  "text": "To Milo's Hero! Small, loud, and OURS!",
+  "tier": 3
+ },
+ {
+  "how": "excited",
+  "id": "52c96ff991bf",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/ending",
+  "text": "To Defender of the Umpqua! Small, loud, and OURS!",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "06439576bd37",
+  "radio": true,
+  "speaker": "mayor",
+  "src": "story/post_all_home",
+  "text": "The census is complete: everyone home. I have rounded the cows up. Statistically, I mean.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "450b5c4a54d1",
+  "radio": true,
+  "speaker": "zib",
+  "src": "story/post_curator",
+  "text": "A complete catalogue of hive curiosities! I shall publish it. You are in the footnotes.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "fce34218ddac",
+  "radio": true,
+  "speaker": "blip",
+  "src": "story/post_thesis",
+  "text": "All five studies complete. You are now an Honorary Glonk, first class. The hat is edible.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "c7f108707d23",
+  "radio": true,
+  "speaker": "dot",
+  "src": "story/post_harvester",
+  "text": "The harvester is down. I have logged it as 'parked'. My shift is finally quiet.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "f79df6d70a1e",
+  "radio": true,
+  "speaker": "gus",
+  "src": "story/post_valley_lit",
+  "text": "Every relay in the county is green. Your feed, canyon to coast. Best channel on TV.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "039155366a96",
+  "radio": false,
+  "speaker": "hank",
+  "src": "story/post_idle",
+  "text": "Quiet nights again. Duchess sleeps right through. So do I.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "578419d7888c",
+  "radio": false,
+  "speaker": "hank",
+  "src": "story/post_idle",
+  "text": "Bessie won't stop telling the other cows about it. Moo this, moo that.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "7b96d92602ea",
+  "radio": false,
+  "speaker": "hank",
+  "src": "story/post_idle",
+  "text": "I keep a light on in the barn for you, pilot. Fly through any time.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "d953180b8b4b",
+  "radio": false,
+  "speaker": "hank",
+  "src": "story/post_idle",
+  "text": "I keep a light on in the barn for you, County Fair Champion. Fly through any time.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "d32715cf28fb",
+  "radio": false,
+  "speaker": "hank",
+  "src": "story/post_idle",
+  "text": "I keep a light on in the barn for you, Milo's Hero. Fly through any time.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "5da1a59e39c8",
+  "radio": false,
+  "speaker": "hank",
+  "src": "story/post_idle",
+  "text": "I keep a light on in the barn for you, Defender of the Umpqua. Fly through any time.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "8337796bf5e0",
+  "radio": false,
+  "speaker": "milo",
+  "src": "story/post_idle",
+  "text": "I'm gonna be a pilot AND a drone. Grandpa says pick one. No.",
+  "tier": 1
+ },
+ {
+  "how": "wondering",
+  "id": "689a470e37c5",
+  "radio": false,
+  "speaker": "milo",
+  "src": "story/post_idle",
+  "text": "Timmy says the alien disco is still open. Can we go? Can YOU go and film it?",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "252aa7184193",
+  "radio": false,
+  "speaker": "milo",
+  "src": "story/post_idle",
+  "text": "The statue's my favourite thing in the whole fair. I polished a prop.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "0a824326e8cc",
+  "radio": false,
+  "speaker": "marge",
+  "src": "story/post_idle",
+  "text": "Forty years of 'crazy Marge'. Now it's 'Marge was right'. I had a T-shirt made.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "1ad79cd326cf",
+  "radio": false,
+  "speaker": "marge",
+  "src": "story/post_idle",
+  "text": "Hat stays on. The swarm said Tuesday. They didn't say WHICH Tuesday.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "ccb76d145e86",
+  "radio": false,
+  "speaker": "marge",
+  "src": "story/post_idle",
+  "text": "The dish only picks up baseball now. I miss the hum a little. Don't tell anyone.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "60d59dc10be5",
+  "radio": false,
+  "speaker": "june",
+  "src": "story/post_idle",
+  "text": "The fairground photo of you got more than nine likes. It got ELEVEN.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "594555ed8d90",
+  "radio": false,
+  "speaker": "june",
+  "src": "story/post_idle",
+  "text": "Clear skies, no jamming, golden hour. I have run out of excuses.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "2a05e106f53d",
+  "radio": false,
+  "speaker": "june",
+  "src": "story/post_idle",
+  "text": "The Glonk asked for prints. They pay in sprinkles. I'm allowing it.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "a0fc93610abd",
+  "radio": false,
+  "speaker": "gus",
+  "src": "story/post_idle",
+  "text": "Video's clean across the whole valley. I've sold nine whoops this week. NINE.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "ad6b2edd1221",
+  "radio": false,
+  "speaker": "gus",
+  "src": "story/post_idle",
+  "text": "Kids ask for 'the hero build'. It's a stock whoop. I tell them it's the pilot.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "20baa60ce67d",
+  "radio": false,
+  "speaker": "gus",
+  "src": "story/post_idle",
+  "text": "If it spins, I sell it. If it saves the valley, I put it in the window.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "905b10e035ae",
+  "radio": false,
+  "speaker": "zeep",
+  "src": "story/post_idle",
+  "text": "The Glonk Embassy is open. Please take a number. The number is one.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "7fca09b2a771",
+  "radio": false,
+  "speaker": "zeep",
+  "src": "story/post_idle",
+  "text": "My report on the 'county fair': deep-fried everything. Nine out of ten. We are staying.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "41f80216eeac",
+  "radio": false,
+  "speaker": "zeep",
+  "src": "story/post_idle",
+  "text": "The hive is quiet. Zorp sends regards, and asks if anyone found his coffee machine.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "1fa3f60c9d04",
+  "radio": false,
+  "speaker": "zeep",
+  "src": "story/post_idle",
+  "text": "Earth cows remain undefeated in negotiation. We are studying their technique.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "537062f02b3c",
+  "radio": false,
+  "speaker": "cap_farmer",
+  "src": "story/returnees",
+  "text": "They made me judge a mushroom contest. I gave first prize to the door. Thank you, pilot.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "20db0720c564",
+  "radio": false,
+  "speaker": "cap_farmer",
+  "src": "story/returnees",
+  "text": "Hank's still got my mower. Some things even a rescue can't fix.",
+  "tier": 1
+ },
+ {
+  "how": "cheerful",
+  "id": "8f0b6392a8f1",
+  "radio": false,
+  "speaker": "cap_courier",
+  "src": "story/returnees",
+  "text": "I delivered three parcels in the hive before you got me out. Old habits. Thank you!",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "6419f47dd02a",
+  "radio": false,
+  "speaker": "cap_courier",
+  "src": "story/returnees",
+  "text": "Kim put your name on the depot wall. It's the only one spelled right.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "7c58b11d913d",
+  "radio": false,
+  "speaker": "cap_doctor",
+  "src": "story/returnees",
+  "text": "Professional opinion: you're a very good pilot. Thank you. Never again, please.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "4f703f7f50cb",
+  "radio": false,
+  "speaker": "cap_doctor",
+  "src": "story/returnees",
+  "text": "The aliens take no vitamins whatsoever. Explains a lot.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "cd6c6067a928",
+  "radio": false,
+  "speaker": "cap_coach",
+  "src": "story/returnees",
+  "text": "Forty laps a day in a two-metre cage. Tight turns. You'd have loved it. Thanks, champ.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "71f7da01bf78",
+  "radio": false,
+  "speaker": "cap_coach",
+  "src": "story/returnees",
+  "text": "Ray says you're faster than me now. Ray says a lot of things. He's right.",
+  "tier": 1
+ },
+ {
+  "how": "shouting",
+  "id": "d1af17638072",
+  "radio": false,
+  "speaker": "cap_kid",
+  "src": "story/returnees",
+  "text": "You shot the lock and it went PCHOO and I was in my yard! Thank you! Do it again!",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "d8203c7e4a3b",
+  "radio": false,
+  "speaker": "cap_kid",
+  "src": "story/returnees",
+  "text": "I'm gonna be a drone when I grow up. Milo says he called it. We can both be drones.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "7bfb4d73285e",
+  "radio": false,
+  "speaker": "mayor",
+  "src": "story/returnees",
+  "text": "On behalf of the town, and personally, as a man who was in a cage: thank you, pilot.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "9c81445acc32",
+  "radio": false,
+  "speaker": "mayor",
+  "src": "story/returnees",
+  "text": "I have proposed a holiday in your honour. The vote was unanimous. The cows abstained.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "2f4e5852d62f",
+  "radio": false,
+  "speaker": "blip",
+  "src": "candy/folk",
+  "text": "Welcome to Research Station Sucrose. Please do not lick the infrastructure.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "3791befd920e",
+  "radio": false,
+  "speaker": "blip",
+  "src": "candy/folk",
+  "text": "We are the Glonk. We do not invade. We take notes on those who do.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "dd40b3395dfe",
+  "radio": false,
+  "speaker": "blip",
+  "src": "candy/folk",
+  "text": "The hive species below scores 3 out of 10 for invasion. No snacks, poor signage.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "00c60b79f31f",
+  "radio": false,
+  "speaker": "blip",
+  "src": "candy/folk",
+  "text": "Your craft is 9 centimetres across? Adorable. We have filed you under 'insects, loud'.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "922b208753f1",
+  "radio": false,
+  "speaker": "zib",
+  "src": "candy/folk",
+  "text": "I have a doctorate in cows. Ask me anything. Not that.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "bd690c1f319d",
+  "radio": false,
+  "speaker": "zib",
+  "src": "candy/folk",
+  "text": "The hive aliens took 400 years to find this planet. We found it by smell. Sugar.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a874c00d2d47",
+  "radio": false,
+  "speaker": "zib",
+  "src": "candy/folk",
+  "text": "Peer review says my paper is 'delicious'. They ate it.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a10de1271c13",
+  "radio": false,
+  "speaker": "moop",
+  "src": "candy/folk",
+  "text": "I was told this internship had 'sweet benefits'. It was a pun. It was only a pun.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "985a8bc97248",
+  "radio": false,
+  "speaker": "moop",
+  "src": "candy/folk",
+  "text": "Do not tell Dr. Blip I fell in the river. Again.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "ec924d6e51e3",
+  "radio": false,
+  "speaker": "moop",
+  "src": "candy/folk",
+  "text": "My thesis: 'Why Do Earth Drones Scream?' Early results: propellers.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "41a17e82493b",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/folk",
+  "text": "Everything here is breakable. That is not a flaw. That is the experiment.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "4848545e1d41",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/folk",
+  "text": "We rebuild the city every four minutes. The frosting is load-bearing.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d75ec37a94d2",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/folk",
+  "text": "Science is breaking things and writing it down. Otherwise it is just Tuesday.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "5dcd27d3cfc2",
+  "radio": false,
+  "speaker": "nib",
+  "src": "candy/folk",
+  "text": "Forecast: sprinkles, then heavy sprinkles, clearing to sprinkles.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "9a758cec2776",
+  "radio": false,
+  "speaker": "nib",
+  "src": "candy/folk",
+  "text": "A 40 percent chance of hundreds and thousands.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d84523d9d035",
+  "radio": false,
+  "speaker": "nib",
+  "src": "candy/folk",
+  "text": "I named every sprinkle once. Then it rained again.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "35414f7e4fed",
+  "radio": false,
+  "speaker": "nib",
+  "src": "candy/folk",
+  "text": "They say the Grand Gateau is hollow. Round the back, one panel is sugar glass. I did not tell you.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "fd369e08b451",
+  "radio": false,
+  "speaker": "glorp",
+  "src": "candy/folk",
+  "text": "Parts, upgrades, and a cloak made of spun sugar. Land on the pad, small loud one.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "518002165d81",
+  "radio": false,
+  "speaker": "glorp",
+  "src": "candy/folk",
+  "text": "The Sugar-Coat Cloak: the hive scouts cannot see what they think is dessert.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6656959d475b",
+  "radio": false,
+  "speaker": "glorp",
+  "src": "candy/folk",
+  "text": "No refunds. No licking the display models.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d2162da14329",
+  "radio": false,
+  "speaker": "fudd",
+  "src": "candy/folk",
+  "text": "Here lie the recipes that did not make it. Mind the broccoli fudge. It is still angry.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "85c14415464b",
+  "radio": false,
+  "speaker": "fudd",
+  "src": "candy/folk",
+  "text": "I bury them deep. The liver lollipops keep coming back up.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "59201f5ff83f",
+  "radio": false,
+  "speaker": "fudd",
+  "src": "candy/folk",
+  "text": "Every tombstone is chocolate. Grief is 70 percent cocoa.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d852148d8be2",
+  "radio": false,
+  "speaker": "pip",
+  "src": "candy/folk",
+  "text": "Fly up to a racer and press Interact to challenge it. Through the gumdrop hoops, in order.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "7be98eef0574",
+  "radio": false,
+  "speaker": "pip",
+  "src": "candy/folk",
+  "text": "The gummy drones are fast. The lollipop probes are smug. Beat them both.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "cafc1f019dad",
+  "radio": false,
+  "speaker": "pip",
+  "src": "candy/folk",
+  "text": "Rule one of Gumdrop Speedway: do not eat the checkpoints.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "823aa96f0684",
+  "radio": false,
+  "speaker": "dot",
+  "src": "candy/folk",
+  "text": "I watch the hive through the telescope. Mostly they argue about parking.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "eaeb8b14238f",
+  "radio": false,
+  "speaker": "dot",
+  "src": "candy/folk",
+  "text": "Day 212: the Mothership circled the valley again. Still cannot parallel park.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "36f4cbed6e89",
+  "radio": false,
+  "speaker": "dot",
+  "src": "candy/folk",
+  "text": "Have a look yourself. Fly up to the eyepiece.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "dc4e1795bf9f",
+  "radio": false,
+  "speaker": "wim",
+  "src": "candy/folk",
+  "text": "Licorice rope, wafer planks. Passed inspection. I ate the report.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "e372fe7b9180",
+  "radio": false,
+  "speaker": "wim",
+  "src": "candy/folk",
+  "text": "Please stop flying through the planks. They are structural. Emotionally.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "dc222ca7664f",
+  "radio": false,
+  "speaker": "wim",
+  "src": "candy/folk",
+  "text": "The bridges are perfectly safe for anyone who can fly.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "eaf4398bd016",
+  "radio": false,
+  "speaker": "blip",
+  "src": "candy/job_survey",
+  "text": "Field survey! Photograph four landmarks for my slideshow: hover close, look straight at each one and hold still.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "2082fb0d42fd",
+  "radio": false,
+  "speaker": "blip",
+  "src": "candy/job_survey",
+  "text": "Magnificent. Blurry, loud, and taken by an insect. Peer review will weep. Here: 120 crystals.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "59e02088e3cc",
+  "radio": false,
+  "speaker": "blip",
+  "src": "candy/job_survey",
+  "text": "Your photographs are on my fridge. All four of them. Mostly thumb.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "9dfc5888b604",
+  "radio": false,
+  "speaker": "blip",
+  "src": "candy/busy",
+  "text": "Keep snapping. 0 of 4 landmarks photographed.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "b0742625b5be",
+  "radio": false,
+  "speaker": "blip",
+  "src": "candy/busy",
+  "text": "Keep snapping. 1 of 4 landmarks photographed.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "eec83dd43c8a",
+  "radio": false,
+  "speaker": "blip",
+  "src": "candy/busy",
+  "text": "Keep snapping. 2 of 4 landmarks photographed.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "bac974e4159d",
+  "radio": false,
+  "speaker": "blip",
+  "src": "candy/busy",
+  "text": "Keep snapping. 3 of 4 landmarks photographed.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "9ba1c85b723c",
+  "radio": false,
+  "speaker": "zib",
+  "src": "candy/job_quiz",
+  "text": "Pop quiz, small loud one! Fly through the gumdrop hoop with the right answer. Four questions.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "1091118ccfcb",
+  "radio": false,
+  "speaker": "zib",
+  "src": "candy/job_quiz",
+  "text": "Full marks! Well, eventually. You are now an honorary Glonk, second class. 100 crystals.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "86065504d0ac",
+  "radio": false,
+  "speaker": "zib",
+  "src": "candy/job_quiz",
+  "text": "No more questions. I am out of questions. I have only cows now.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "ed6e4f8deca1",
+  "radio": false,
+  "speaker": "zib",
+  "src": "candy/job_quiz",
+  "text": "Incorrect! Bold, though.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "48769d02382b",
+  "radio": false,
+  "speaker": "zib",
+  "src": "candy/job_quiz",
+  "text": "No. Science frowns. Try again.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d3a1201edbc4",
+  "radio": false,
+  "speaker": "zib",
+  "src": "candy/job_quiz",
+  "text": "That is the answer a hive alien would give.",
+  "tier": 2
+ },
+ {
+  "how": "curious",
+  "id": "312fbddb7153",
+  "radio": false,
+  "speaker": "zib",
+  "src": "candy/job_quiz",
+  "text": "Question 1. How do you pass a mini UFO's lunge?",
+  "tier": 2
+ },
+ {
+  "how": "curious",
+  "id": "b9b2af72a1b6",
+  "radio": false,
+  "speaker": "zib",
+  "src": "candy/job_quiz",
+  "text": "Question 2. What carries your video link underground?",
+  "tier": 2
+ },
+ {
+  "how": "curious",
+  "id": "06ae36e88ac8",
+  "radio": false,
+  "speaker": "zib",
+  "src": "candy/job_quiz",
+  "text": "Question 3. What is this research station built from?",
+  "tier": 2
+ },
+ {
+  "how": "curious",
+  "id": "caf056e41ded",
+  "radio": false,
+  "speaker": "zib",
+  "src": "candy/job_quiz",
+  "text": "Question 4. What does the Sugar-Coat Cloak hide you from?",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "8501c96b0d87",
+  "radio": false,
+  "speaker": "zib",
+  "src": "candy/busy",
+  "text": "The quiz is running. Fly through an answer hoop.",
+  "tier": 2
+ },
+ {
+  "how": "cheerful",
+  "id": "2385f7e4a82e",
+  "radio": false,
+  "speaker": "moop",
+  "src": "candy/job_samples",
+  "text": "I need three samples before Dr. Blip notices: fly through each floating jar and bring it back to me. They melt in 75 seconds!",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "10bc22124dfd",
+  "radio": false,
+  "speaker": "moop",
+  "src": "candy/job_samples",
+  "text": "All three! And none of them in the river. You are a better intern than me. 150 crystals.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "54800fe3eff1",
+  "radio": false,
+  "speaker": "moop",
+  "src": "candy/job_samples",
+  "text": "I labelled the samples 'A', 'B' and 'delicious'.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f959d76b4138",
+  "radio": false,
+  "speaker": "moop",
+  "src": "candy/busy",
+  "text": "0 of 3 samples delivered. Next: hot chocolate from the falls.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "474472d5263c",
+  "radio": false,
+  "speaker": "moop",
+  "src": "candy/busy",
+  "text": "1 of 3 samples delivered. Next: fizz from the geyser.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "efdcb3c241fc",
+  "radio": false,
+  "speaker": "moop",
+  "src": "candy/busy",
+  "text": "1 of 3 samples delivered. Next: hot chocolate from the falls.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "eae35d3f13b7",
+  "radio": false,
+  "speaker": "moop",
+  "src": "candy/busy",
+  "text": "2 of 3 samples delivered. Next: frosting from the tallest cake.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "4310edd7c769",
+  "radio": false,
+  "speaker": "moop",
+  "src": "candy/busy",
+  "text": "2 of 3 samples delivered. Next: fizz from the geyser.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "69aee60ece9b",
+  "radio": false,
+  "speaker": "moop",
+  "src": "candy/busy",
+  "text": "2 of 3 samples delivered. Next: hot chocolate from the falls.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "71aff3d7d0c2",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/job_smash",
+  "text": "Destructive testing! Break thirty things. Anything. Fences, lollipops, windows. For science. I will count.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "764c6e2bf31e",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/job_smash",
+  "text": "Thirty! Sample size achieved. Conclusion: candy breaks. Groundbreaking. 80 crystals.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "93f44da00a9f",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/job_smash",
+  "text": "Further destruction is unfunded but encouraged.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "0b9e3f1380f6",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/busy",
+  "text": "0 of 30 things destroyed. The data is beautiful.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "3b5b2db92978",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/busy",
+  "text": "1 of 30 things destroyed. The data is beautiful.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "21016c2e189b",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/busy",
+  "text": "2 of 30 things destroyed. The data is beautiful.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "d583b3dc2980",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/busy",
+  "text": "3 of 30 things destroyed. The data is beautiful.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "3a62d1790cd2",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/busy",
+  "text": "4 of 30 things destroyed. The data is beautiful.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "eb528458aba3",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/busy",
+  "text": "5 of 30 things destroyed. The data is beautiful.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "fe6c0532e9e6",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/busy",
+  "text": "6 of 30 things destroyed. The data is beautiful.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "1de1f7d9c711",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/busy",
+  "text": "7 of 30 things destroyed. The data is beautiful.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "cc1ac6076c25",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/busy",
+  "text": "8 of 30 things destroyed. The data is beautiful.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "c34dcb1ef553",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/busy",
+  "text": "9 of 30 things destroyed. The data is beautiful.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "c870f74b5a6a",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/busy",
+  "text": "10 of 30 things destroyed. The data is beautiful.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "cceabf1edc19",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/busy",
+  "text": "11 of 30 things destroyed. The data is beautiful.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "061d7793e5ea",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/busy",
+  "text": "12 of 30 things destroyed. The data is beautiful.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "e89b23b90147",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/busy",
+  "text": "13 of 30 things destroyed. The data is beautiful.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "b6db17ef072f",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/busy",
+  "text": "14 of 30 things destroyed. The data is beautiful.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "74fb9f58fcf7",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/busy",
+  "text": "15 of 30 things destroyed. The data is beautiful.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "8099af3a1a76",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/busy",
+  "text": "16 of 30 things destroyed. The data is beautiful.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "83bfb18db3b5",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/busy",
+  "text": "17 of 30 things destroyed. The data is beautiful.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "875de6058372",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/busy",
+  "text": "18 of 30 things destroyed. The data is beautiful.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "b0d0fd6b7096",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/busy",
+  "text": "19 of 30 things destroyed. The data is beautiful.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "5f966ac0438b",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/busy",
+  "text": "20 of 30 things destroyed. The data is beautiful.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "1465b2ca885c",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/busy",
+  "text": "21 of 30 things destroyed. The data is beautiful.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "22bb0805a0ca",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/busy",
+  "text": "22 of 30 things destroyed. The data is beautiful.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "1f97bdd28321",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/busy",
+  "text": "23 of 30 things destroyed. The data is beautiful.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "089c51159047",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/busy",
+  "text": "24 of 30 things destroyed. The data is beautiful.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "45b506511044",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/busy",
+  "text": "25 of 30 things destroyed. The data is beautiful.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "d66becd0d1a2",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/busy",
+  "text": "26 of 30 things destroyed. The data is beautiful.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "2f990ec137b1",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/busy",
+  "text": "27 of 30 things destroyed. The data is beautiful.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "dea5993d1f66",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/busy",
+  "text": "28 of 30 things destroyed. The data is beautiful.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "7e3192fd214e",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/busy",
+  "text": "29 of 30 things destroyed. The data is beautiful.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "3b46b7acad5d",
+  "radio": false,
+  "speaker": "nib",
+  "src": "candy/job_census",
+  "text": "My six weather probes need reading. They float around the city: hover right next to each one for a moment.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a7732dd553cd",
+  "radio": false,
+  "speaker": "nib",
+  "src": "candy/job_census",
+  "text": "Six readings! Forecast confirmed: sprinkles. 130 crystals, and my eternal low-pressure gratitude.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "76ac4bcae172",
+  "radio": false,
+  "speaker": "nib",
+  "src": "candy/job_census",
+  "text": "Tomorrow: sprinkles. I checked.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "36787b386cda",
+  "radio": false,
+  "speaker": "nib",
+  "src": "candy/busy",
+  "text": "0 of 6 probes read. The sprinkles are restless.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "bc8e4b0d9f77",
+  "radio": false,
+  "speaker": "nib",
+  "src": "candy/busy",
+  "text": "1 of 6 probes read. The sprinkles are restless.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "a5e882a338ec",
+  "radio": false,
+  "speaker": "nib",
+  "src": "candy/busy",
+  "text": "2 of 6 probes read. The sprinkles are restless.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "0034e98af934",
+  "radio": false,
+  "speaker": "nib",
+  "src": "candy/busy",
+  "text": "3 of 6 probes read. The sprinkles are restless.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "3e75b4689298",
+  "radio": false,
+  "speaker": "nib",
+  "src": "candy/busy",
+  "text": "4 of 6 probes read. The sprinkles are restless.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "2c574b4f763d",
+  "radio": false,
+  "speaker": "nib",
+  "src": "candy/busy",
+  "text": "5 of 6 probes read. The sprinkles are restless.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "881e248258a7",
+  "radio": false,
+  "speaker": "rival_gus",
+  "src": "candy/races",
+  "text": "Oh. A race? I suppose. I was mostly napping. Around the square, through the hoops.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b79606b630f7",
+  "radio": false,
+  "speaker": "rival_gus",
+  "src": "candy/races",
+  "text": "You win. Good. I can go back to sleep.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6c9fbf549522",
+  "radio": false,
+  "speaker": "rival_gus",
+  "src": "candy/races",
+  "text": "I won? I did not mean to. Sorry.",
+  "tier": 2
+ },
+ {
+  "how": "wondering",
+  "id": "0a88b0a6e816",
+  "radio": false,
+  "speaker": "rival_gus",
+  "src": "candy/races",
+  "text": "No rush...",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6707dd729cee",
+  "radio": false,
+  "speaker": "rival_gus",
+  "src": "candy/races",
+  "text": "I am pacing myself.",
+  "tier": 2
+ },
+ {
+  "how": "curious",
+  "id": "7c4aa7d3a651",
+  "radio": false,
+  "speaker": "rival_gus",
+  "src": "candy/races",
+  "text": "Is it nap time yet?",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6c0ef6772687",
+  "radio": false,
+  "speaker": "rival_probe7",
+  "src": "candy/races",
+  "text": "Unit 7 accepts. Course: Cocoa Falls, Peppermint Point and back. Your odds: 31.4 percent. Rounded up.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d9318f09386a",
+  "radio": false,
+  "speaker": "rival_probe7",
+  "src": "candy/races",
+  "text": "Result logged: organic pilot wins. Filing a complaint with mathematics.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "ea29e849b98c",
+  "radio": false,
+  "speaker": "rival_probe7",
+  "src": "candy/races",
+  "text": "As calculated. Probe 7 thanks you for the data.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "bc647b8f38de",
+  "radio": false,
+  "speaker": "rival_probe7",
+  "src": "candy/races",
+  "text": "Your line through that hoop was suboptimal.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6ac9794357c9",
+  "radio": false,
+  "speaker": "rival_probe7",
+  "src": "candy/races",
+  "text": "Recalculating your odds. Downward.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "c5a6f57b0738",
+  "radio": false,
+  "speaker": "rival_probe7",
+  "src": "candy/races",
+  "text": "Probe 7 is ahead. As predicted.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a234b7f4ad5b",
+  "radio": false,
+  "speaker": "rival_sour",
+  "src": "candy/races",
+  "text": "You? Race ME? Ha! The whole city, every hoop. Try not to cry on the frosting.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d4146f39d956",
+  "radio": false,
+  "speaker": "rival_sour",
+  "src": "candy/races",
+  "text": "WHAT. No. Rematch. I had a sprinkle in my rotor.",
+  "tier": 2
+ },
+ {
+  "how": "cheerful",
+  "id": "f07013bfd3bc",
+  "radio": false,
+  "speaker": "rival_sour",
+  "src": "candy/races",
+  "text": "Sour for you, sweet for me. Ha!",
+  "tier": 2
+ },
+ {
+  "how": "cheerful",
+  "id": "721d6f7c3ec3",
+  "radio": false,
+  "speaker": "rival_sour",
+  "src": "candy/races",
+  "text": "Eat my sugar dust!",
+  "tier": 2
+ },
+ {
+  "how": "curious",
+  "id": "380f17cc7a1a",
+  "radio": false,
+  "speaker": "rival_sour",
+  "src": "candy/races",
+  "text": "Is that thing even switched on?",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a9fcb2a05e7c",
+  "radio": false,
+  "speaker": "rival_sour",
+  "src": "candy/races",
+  "text": "My grandmother flies faster. She is a marshmallow.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "7b4296a87fc0",
+  "radio": false,
+  "speaker": "rival_fizz",
+  "src": "candy/races",
+  "text": "Ah, a challenger. My course runs the circuit backwards, under the square and beneath the falls. Do keep up.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b6a3407528c5",
+  "radio": false,
+  "speaker": "rival_fizz",
+  "src": "candy/races",
+  "text": "Remarkable! You have out-fizzed the Professor. I shall publish this. Under your name. Mostly.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b5928892e4aa",
+  "radio": false,
+  "speaker": "rival_fizz",
+  "src": "candy/races",
+  "text": "Class dismissed.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b59c42acd3bf",
+  "radio": false,
+  "speaker": "rival_fizz",
+  "src": "candy/races",
+  "text": "Carbonation is ninety percent confidence.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6eb80d5c4214",
+  "radio": false,
+  "speaker": "rival_fizz",
+  "src": "candy/races",
+  "text": "Observe the racing line. Take notes.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d270b5e314c3",
+  "radio": false,
+  "speaker": "rival_fizz",
+  "src": "candy/races",
+  "text": "I am barely fizzing.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "c46ba61e6793",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "A gummy bear picnic. They were having such a nice day.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "ebdd87a72b04",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "50 hits! The Great Jawbreaker cracks open.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "e6ad2bfd0a5f",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "A secret disco inside the cake. Membership: you.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6df5f3927b3c",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "An alien's field diary of Earth observations.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "34cc34dc5b70",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Behind the chocolate curtain. Sticky, but private.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "bd2d4c46a62b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "The candy graveyard of failed recipes. Pay your respects.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "b5d930731242",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "It said DO NOT PRESS. Sprinkle storm!",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "fc48bfec312a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Chewed gum under Sprinkle Square. Somebody signed it: 'Blip woz ere'.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "87503ab17704",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Through the telescope: the hive, 500 m down. Two saucers are fighting over one parking space.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "31ff6ba23cf3",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "A tiny candy model of the candy city. There is a tinier you on it.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "de8631544ff3",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "An intern asleep on a cloud, filed under 'field work'. Ride the geyser to get here.",
+  "tier": 2
+ },
+ {
+  "how": "cheerful",
+  "id": "0fe5136e9e37",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Straight through the giant donut. Hole in one!",
+  "tier": 2
+ },
+ {
+  "how": "wondering",
+  "id": "005cdfed09b0",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "A marzipan statue of... you? The plaque says 'Insect, Loud (life size x 20)'.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "cbea1f50b32f",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "The one golden gumball in the machine. Yours now.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6f68f936d660",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "A bottle at the foot of the falls: 'Send help. Or more chocolate. Mostly chocolate.'",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "67f8bce69ab4",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You popped the cherry on the tallest cake. The mayor will hear of this.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "35e2c156a0a7",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "A plush cow in a specimen jar. Label: 'Recovered from hive. Do not return.'",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "22e9c2598648",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Higher than the clouds. That is a cookie moon, and somebody took a bite.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "9016c5ce8d81",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "It still says DO NOT PRESS. Sprinkle storm!",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "31fe81b88012",
+  "radio": false,
+  "speaker": "diary",
+  "src": "candy/diary",
+  "text": "Day 1. The humans keep small wolves as servants. The wolves do no work. Unclear who serves whom.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6347fdf590d7",
+  "radio": false,
+  "speaker": "diary",
+  "src": "candy/diary",
+  "text": "Day 4. Humans stare at glowing rectangles for hours. We suspect the rectangles are in charge.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "06bfc487d72a",
+  "radio": false,
+  "speaker": "diary",
+  "src": "candy/diary",
+  "text": "Day 9. A 'chihuahua' is not a cow. Noted, after the incident.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "272a290bffb3",
+  "radio": false,
+  "speaker": "diary",
+  "src": "candy/diary",
+  "text": "Day 15. Earth cows remain the most intelligent species. They have not built a single weapon.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "77cfc2d6e85b",
+  "radio": false,
+  "speaker": "diary",
+  "src": "candy/diary",
+  "text": "Day 23. The local 'drone' is 9 cm wide and extremely angry. Classification: bee, artificial.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "3c201eae6ff9",
+  "radio": false,
+  "speaker": "diary",
+  "src": "candy/diary",
+  "text": "Day 31. Humans voluntarily eat a food called 'kale'. No invasion necessary. They are already suffering.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "1bb2d0f6c2d3",
+  "radio": false,
+  "speaker": "diary",
+  "src": "candy/diary",
+  "text": "Day 40. The hive aliens invaded a planet with no parking. Amateurs.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "bb7baed054e9",
+  "radio": false,
+  "speaker": "diary",
+  "src": "candy/diary",
+  "text": "Day 52. Built the station from sweets. Regret: seagulls. Earth has seagulls.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "36ccb1c22816",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "hive/finds",
+  "text": "A crashed Tiny Whoop, dated 2024. 'Lost signal. Never forgotten.'",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "1e550d33b200",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "hive/finds",
+  "text": "A tiny coffee machine, still warm. The fridge note says: DO NOT EAT MY SPORES - ZORP.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "f2bf437f3f4c",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "hive/finds",
+  "text": "Glowing graffiti: ZORP WAS HERE. And a doodle of a drone. Rude, but accurate.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "7d0c3c9b1c9c",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "hive/finds",
+  "text": "A garden gnome, far from any garden. He looks like he has seen things.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "b538042b3f1c",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "hive/finds",
+  "text": "A human campsite, untouched since 1974. A note on the tent: GONE FISHIN'.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "e2002fe70a57",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "hive/finds",
+  "text": "A rare GOLDEN crystal. The aliens were saving it for something. Too bad.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "4bd2e149e4f5",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "hive/finds",
+  "text": "A sign: NO HUMANS BEYOND THIS POINT. (Drones OK. We love drones.)",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "302d87138bda",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "hive/finds",
+  "text": "An alien radio, tuned to the Umpqua oldies station. It's playing the hum. On repeat.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "10bc408f5d7c",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "hive/finds",
+  "text": "The Museum of Stolen Earth Junk: a bicycle, a lawn flamingo, a traffic cone, a toaster. Priceless.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "1b5ec861388a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "hive/finds",
+  "text": "A statue of the Queen. Someone has put a tiny traffic cone on her head.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "0af2e4e4178a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "hive/finds",
+  "text": "A US Mail box, stuffed with letters addressed to 'Earth'. Every one is stamped RETURN TO SENDER.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "4a3c9484e46f",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "hive/finds",
+  "text": "A karaoke stage with a disco ball. The song list is just the hum, in 40 keys.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f90a960df0da",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "hive/finds",
+  "text": "Alien vending: Crunchy Gravel, Diet River Water, Human Snacks (Discontinued).",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "1885c644fe2b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "hive/finds",
+  "text": "A mountain of single socks. So THIS is where they go.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "a2676b203283",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "hive/finds",
+  "text": "The biggest mushroom in the hive. It has a ribbon: 1st PRIZE, SPORE SHOW.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "fb7f475a583f",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "hive/finds",
+  "text": "A secret balcony, reached by a vent: a throne-sized chair, binoculars, and a view of the whole city.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "aa1e9ce39029",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "hive/finds",
+  "text": "A laundry line of tiny alien onesies. Each one says WORLD'S OKAYEST LARVA.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "9a0fe59cebec",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "hive/finds",
+  "text": "A rubber chicken, labelled SPECIMEN #1: EARTH'S APEX PREDATOR.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "7cf14e42b7c9",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "hive/finds",
+  "text": "A guard, fast asleep at his post. Zzz. Best not to wake him.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "7ecfea705a2b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "hive/finds",
+  "text": "A big red button marked DO NOT PRESS. You know what to do. (Shoot it.)",
+  "tier": 2
+ },
+ {
+  "how": "cheerful",
+  "id": "c635375a7b88",
+  "radio": false,
+  "speaker": "cap_farmer",
+  "src": "hive/captives",
+  "text": "Thank you!",
+  "tier": 2
+ },
+ {
+  "how": "cheerful",
+  "id": "860ee9c697db",
+  "radio": false,
+  "speaker": "cap_farmer",
+  "src": "hive/captives",
+  "text": "Help!",
+  "tier": 2
+ },
+ {
+  "how": "cheerful",
+  "id": "efebfb450414",
+  "radio": false,
+  "speaker": "cap_courier",
+  "src": "hive/captives",
+  "text": "Thank you!",
+  "tier": 2
+ },
+ {
+  "how": "cheerful",
+  "id": "a9110a05ed85",
+  "radio": false,
+  "speaker": "cap_courier",
+  "src": "hive/captives",
+  "text": "Help!",
+  "tier": 2
+ },
+ {
+  "how": "cheerful",
+  "id": "7c9fd123b135",
+  "radio": false,
+  "speaker": "cap_doctor",
+  "src": "hive/captives",
+  "text": "Thank you!",
+  "tier": 2
+ },
+ {
+  "how": "cheerful",
+  "id": "953fa01a4dcd",
+  "radio": false,
+  "speaker": "cap_doctor",
+  "src": "hive/captives",
+  "text": "Help!",
+  "tier": 2
+ },
+ {
+  "how": "cheerful",
+  "id": "3b069031a6fc",
+  "radio": false,
+  "speaker": "cap_coach",
+  "src": "hive/captives",
+  "text": "Thank you!",
+  "tier": 2
+ },
+ {
+  "how": "cheerful",
+  "id": "9c56dc9deef5",
+  "radio": false,
+  "speaker": "cap_coach",
+  "src": "hive/captives",
+  "text": "Help!",
+  "tier": 2
+ },
+ {
+  "how": "cheerful",
+  "id": "172240a3c633",
+  "radio": false,
+  "speaker": "cap_kid",
+  "src": "hive/captives",
+  "text": "Thank you!",
+  "tier": 2
+ },
+ {
+  "how": "cheerful",
+  "id": "b584336ae57a",
+  "radio": false,
+  "speaker": "cap_kid",
+  "src": "hive/captives",
+  "text": "Help!",
+  "tier": 2
+ },
+ {
+  "how": "cheerful",
+  "id": "5b95b199c3ea",
+  "radio": false,
+  "speaker": "mayor",
+  "src": "hive/captives",
+  "text": "Thank you!",
+  "tier": 2
+ },
+ {
+  "how": "cheerful",
+  "id": "e199b7c3b65f",
+  "radio": false,
+  "speaker": "mayor",
+  "src": "hive/captives",
+  "text": "Help!",
+  "tier": 2
+ },
+ {
+  "how": "cheerful",
+  "id": "ac9ac9f33b14",
+  "radio": false,
+  "speaker": "ray",
+  "src": "missions",
+  "text": "Eyes on the gates!",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b6ff6ef48b35",
+  "radio": false,
+  "speaker": "ray",
+  "src": "missions",
+  "text": "Deliver that package first, then come race.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "0050ef0f76e3",
+  "radio": false,
+  "speaker": "kim",
+  "src": "missions",
+  "text": "Fine, I'll find another pilot.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f38bcb136252",
+  "radio": false,
+  "speaker": "kim",
+  "src": "missions",
+  "text": "One job at a time - finish that delivery first.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "417b4c88db0d",
+  "radio": false,
+  "speaker": "kim",
+  "src": "missions",
+  "text": "You're mid-race! Come back after.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "4c4ca14127ba",
+  "radio": false,
+  "speaker": "pell",
+  "src": "missions",
+  "text": "Fine, I'll find another pilot.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "826c3c78765b",
+  "radio": false,
+  "speaker": "pell",
+  "src": "missions",
+  "text": "One job at a time - finish that delivery first.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "52e2a75fba13",
+  "radio": false,
+  "speaker": "pell",
+  "src": "missions",
+  "text": "You're mid-race! Come back after.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "dc21d5ea4f51",
+  "radio": false,
+  "speaker": "kim",
+  "src": "missions/jobs",
+  "text": "Parcel for the north ridge hut. Don't bash it about. Hover over the plate to hook it on.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "ad9f13b41698",
+  "radio": false,
+  "speaker": "kim",
+  "src": "missions/jobs",
+  "text": "Still waiting on that delivery to the north ridge hut! Talk to me again to cancel it.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "dfd25de38295",
+  "radio": false,
+  "speaker": "pell",
+  "src": "missions/jobs",
+  "text": "Urgent medicine for the north ridge hut. It's fragile, and it can't be late. Hover over the plate to hook it on.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b57333cf5b02",
+  "radio": false,
+  "speaker": "pell",
+  "src": "missions/jobs",
+  "text": "Still waiting on that delivery to the north ridge hut! Talk to me again to cancel it.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "c3ef3286d66c",
+  "radio": false,
+  "speaker": "kim",
+  "src": "missions/jobs",
+  "text": "Parcel for the south meadow. Don't bash it about. Hover over the plate to hook it on.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "e4636678a63e",
+  "radio": false,
+  "speaker": "kim",
+  "src": "missions/jobs",
+  "text": "Still waiting on that delivery to the south meadow! Talk to me again to cancel it.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "4169dd689117",
+  "radio": false,
+  "speaker": "pell",
+  "src": "missions/jobs",
+  "text": "Urgent medicine for the south meadow. It's fragile, and it can't be late. Hover over the plate to hook it on.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "55d53a9cea99",
+  "radio": false,
+  "speaker": "pell",
+  "src": "missions/jobs",
+  "text": "Still waiting on that delivery to the south meadow! Talk to me again to cancel it.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "98c97b5118bd",
+  "radio": false,
+  "speaker": "kim",
+  "src": "missions/jobs",
+  "text": "Parcel for the east field. Don't bash it about. Hover over the plate to hook it on.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d27d655516fa",
+  "radio": false,
+  "speaker": "kim",
+  "src": "missions/jobs",
+  "text": "Still waiting on that delivery to the east field! Talk to me again to cancel it.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "980cfb880075",
+  "radio": false,
+  "speaker": "pell",
+  "src": "missions/jobs",
+  "text": "Urgent medicine for the east field. It's fragile, and it can't be late. Hover over the plate to hook it on.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "c420e3cde08f",
+  "radio": false,
+  "speaker": "pell",
+  "src": "missions/jobs",
+  "text": "Still waiting on that delivery to the east field! Talk to me again to cancel it.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "3966aef4b37d",
+  "radio": false,
+  "speaker": "kim",
+  "src": "missions/jobs",
+  "text": "Parcel for the river lookout. Don't bash it about. Hover over the plate to hook it on.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "0f223023cd24",
+  "radio": false,
+  "speaker": "kim",
+  "src": "missions/jobs",
+  "text": "Still waiting on that delivery to the river lookout! Talk to me again to cancel it.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "d9e2833fb907",
+  "radio": false,
+  "speaker": "pell",
+  "src": "missions/jobs",
+  "text": "Urgent medicine for the river lookout. It's fragile, and it can't be late. Hover over the plate to hook it on.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "3a4c4873ead9",
+  "radio": false,
+  "speaker": "pell",
+  "src": "missions/jobs",
+  "text": "Still waiting on that delivery to the river lookout! Talk to me again to cancel it.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "561b310c7455",
+  "radio": false,
+  "speaker": "kim",
+  "src": "missions/jobs",
+  "text": "Parcel for the west slope. Don't bash it about. Hover over the plate to hook it on.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "5326c34492a6",
+  "radio": false,
+  "speaker": "kim",
+  "src": "missions/jobs",
+  "text": "Still waiting on that delivery to the west slope! Talk to me again to cancel it.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "c7691ecf4f47",
+  "radio": false,
+  "speaker": "pell",
+  "src": "missions/jobs",
+  "text": "Urgent medicine for the west slope. It's fragile, and it can't be late. Hover over the plate to hook it on.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "071d031eb9c8",
+  "radio": false,
+  "speaker": "pell",
+  "src": "missions/jobs",
+  "text": "Still waiting on that delivery to the west slope! Talk to me again to cancel it.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "eca483299a06",
+  "radio": false,
+  "speaker": "kim",
+  "src": "missions/jobs",
+  "text": "Parcel for Bramble Hill. Don't bash it about. Hover over the plate to hook it on.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "5b2e66a5f235",
+  "radio": false,
+  "speaker": "kim",
+  "src": "missions/jobs",
+  "text": "Still waiting on that delivery to Bramble Hill! Talk to me again to cancel it.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "0828f345e9c9",
+  "radio": false,
+  "speaker": "pell",
+  "src": "missions/jobs",
+  "text": "Urgent medicine for Bramble Hill. It's fragile, and it can't be late. Hover over the plate to hook it on.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "cb756bf4419a",
+  "radio": false,
+  "speaker": "pell",
+  "src": "missions/jobs",
+  "text": "Still waiting on that delivery to Bramble Hill! Talk to me again to cancel it.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "cd7335b8a907",
+  "radio": false,
+  "speaker": "kim",
+  "src": "missions/jobs",
+  "text": "Parcel for the willow bank. Don't bash it about. Hover over the plate to hook it on.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "0bff577531dc",
+  "radio": false,
+  "speaker": "kim",
+  "src": "missions/jobs",
+  "text": "Still waiting on that delivery to the willow bank! Talk to me again to cancel it.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "bf04a69e18e6",
+  "radio": false,
+  "speaker": "pell",
+  "src": "missions/jobs",
+  "text": "Urgent medicine for the willow bank. It's fragile, and it can't be late. Hover over the plate to hook it on.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f0c8579d4deb",
+  "radio": false,
+  "speaker": "pell",
+  "src": "missions/jobs",
+  "text": "Still waiting on that delivery to the willow bank! Talk to me again to cancel it.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "ade345a4de5d",
+  "radio": false,
+  "speaker": "ray",
+  "src": "missions/courses",
+  "text": "Meadow Loop. Big gates over the south meadow, past the farmhouse. Learn the lines. I've marked the start gate. Talk to me again for another course.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d1ba03271261",
+  "radio": false,
+  "speaker": "ray",
+  "src": "missions/courses",
+  "text": "Treeline Slalom. Low gates weaving up the east slope between the pines, and back down. I've marked the start gate. Talk to me again for another course.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f30d76293d8d",
+  "radio": false,
+  "speaker": "ray",
+  "src": "missions/courses",
+  "text": "Valley Run. Small gates. Skim the river upstream, climb out over the silo and dive for the line. I've marked the start gate. Talk to me again for another course.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "ebf3b4600ebf",
+  "radio": false,
+  "speaker": "dispatch",
+  "src": "wanted",
+  "text": "Reports of a drone nuisance. Deputies, take a look.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "52ebb5975202",
+  "radio": false,
+  "speaker": "dispatch",
+  "src": "wanted",
+  "text": "Authorise the net launchers. Gently, folks.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "c9b26815735b",
+  "radio": false,
+  "speaker": "dispatch",
+  "src": "wanted",
+  "text": "Rolling out the signal-jammer truck. Expect fuzz.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "98c6fce243a6",
+  "radio": false,
+  "speaker": "dispatch",
+  "src": "wanted",
+  "text": "Launching the interceptor. Yes, the big one.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b16cff228de4",
+  "radio": false,
+  "speaker": "dispatch",
+  "src": "wanted",
+  "text": "Sheriff's chopper is up. Somebody call the Sutherlin Sun.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d457e3f4b490",
+  "radio": false,
+  "speaker": "dispatch",
+  "src": "wanted",
+  "text": "Deputies on scene.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "695dd13c9ff1",
+  "radio": false,
+  "speaker": "coach",
+  "src": "training/lessons",
+  "text": "Ease the throttle up until you float, then hold steady for three seconds. A hover is about three-quarters throttle.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a48196bb7a44",
+  "radio": false,
+  "speaker": "coach",
+  "src": "training/lessons",
+  "text": "Yaw swings your nose left and right. Turn until you're looking at the gold beacon.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "442902e5bd02",
+  "radio": false,
+  "speaker": "coach",
+  "src": "training/lessons",
+  "text": "Tip forward a little and fly to the gold beacon. Small stick moves. A whoop is light and quick.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a3d4b56d46eb",
+  "radio": false,
+  "speaker": "coach",
+  "src": "training/lessons",
+  "text": "Line up over the blue pad just ahead, ease the throttle down and settle onto it. Bounced off? Just hop back on.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "eef7bca8aa81",
+  "radio": false,
+  "speaker": "coach",
+  "src": "training/lessons",
+  "text": "Lift off and thread the hoops. The gold one is next. Missed? Circle back. There's no clock.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "3e4ab76a742b",
+  "radio": false,
+  "speaker": "coach",
+  "src": "training/lessons",
+  "text": "Hold aim and the drone hovers by itself, so you can line up a shot. Hold it for three seconds.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "8cd92e7f7f6b",
+  "radio": false,
+  "speaker": "coach",
+  "src": "training/lessons",
+  "text": "Keep holding aim. Put the crosshair on a balloon and fire.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6af96acecb99",
+  "radio": false,
+  "speaker": "coach",
+  "src": "training/lessons",
+  "text": "Crystals are the valley's money. Fly straight into this one to pick it up.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "e258b1089854",
+  "radio": false,
+  "speaker": "coach",
+  "src": "training/lessons",
+  "text": "Flying and shooting drain the battery, and crashes cost power too. Land anywhere and it recharges fast. Land now and watch it fill.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "773bdeb3579e",
+  "radio": false,
+  "speaker": "coach",
+  "src": "training/messages",
+  "text": "All 4 hoops! You're flying.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f72763fe31f9",
+  "radio": false,
+  "speaker": "coach",
+  "src": "training/messages",
+  "text": "Welcome back. Picking up at lesson 2.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "475bee33c68c",
+  "radio": false,
+  "speaker": "coach",
+  "src": "training/messages",
+  "text": "Welcome back. Picking up at lesson 3.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "541952beaf26",
+  "radio": false,
+  "speaker": "coach",
+  "src": "training/messages",
+  "text": "Welcome back. Picking up at lesson 4.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "f854ab55fd43",
+  "radio": false,
+  "speaker": "coach",
+  "src": "training/messages",
+  "text": "Welcome back. Picking up at lesson 5.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "3804db1f693f",
+  "radio": false,
+  "speaker": "coach",
+  "src": "training/messages",
+  "text": "Welcome back. Picking up at lesson 6.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "cb8d33854d8b",
+  "radio": false,
+  "speaker": "coach",
+  "src": "training/messages",
+  "text": "Welcome back. Picking up at lesson 7.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "9271fc715c40",
+  "radio": false,
+  "speaker": "coach",
+  "src": "training/messages",
+  "text": "Welcome back. Picking up at lesson 8.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "95a5c1624e73",
+  "radio": false,
+  "speaker": "coach",
+  "src": "training/messages",
+  "text": "Welcome back. Picking up at lesson 9.",
+  "tier": 3
+ },
+ {
+  "how": "",
+  "id": "9f9cc3ed0415",
+  "radio": false,
+  "speaker": "coach",
+  "src": "training/messages",
+  "text": "Welcome to flight training. Take your time - you can't fail.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f1a0be76c2f5",
+  "radio": false,
+  "speaker": "coach",
+  "src": "training/messages",
+  "text": "Test out: fly the 3 hoops and pop the 3 balloons. Any order.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "ceb6d01412ff",
+  "radio": false,
+  "speaker": "coach",
+  "src": "training/messages",
+  "text": "Training skipped. Replay it any time from the pause menu.",
+  "tier": 2
+ },
+ {
+  "how": "cheerful",
+  "id": "cb003e737f54",
+  "radio": false,
+  "speaker": "coach",
+  "src": "training/messages",
+  "text": "No harm done - crashes happen. Back to it!",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "4d88fa67821d",
+  "radio": false,
+  "speaker": "coach",
+  "src": "training/messages",
+  "text": "Nice hover! That's the hardest part.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a59dc638adf9",
+  "radio": false,
+  "speaker": "coach",
+  "src": "training/messages",
+  "text": "Good. Nose on target.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "62bdf9d144f1",
+  "radio": false,
+  "speaker": "coach",
+  "src": "training/messages",
+  "text": "You made it! Now for a landing.",
+  "tier": 2
+ },
+ {
+  "how": "cheerful",
+  "id": "69e60e8f08ba",
+  "radio": false,
+  "speaker": "coach",
+  "src": "training/messages",
+  "text": "Smooth landing!",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "5e85a37d4575",
+  "radio": false,
+  "speaker": "coach",
+  "src": "training/messages",
+  "text": "That's aim mode. Now let's shoot something.",
+  "tier": 2
+ },
+ {
+  "how": "cheerful",
+  "id": "4df06e301522",
+  "radio": false,
+  "speaker": "coach",
+  "src": "training/messages",
+  "text": "Sharp shooting!",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "60f625493116",
+  "radio": false,
+  "speaker": "coach",
+  "src": "training/messages",
+  "text": "Got it! Spend crystals at the hobby shop by the home pad.",
+  "tier": 2
+ }
+]

@@ -37,6 +37,7 @@ const Trail = preload("res://features/hoops/trail.gd")
 const AirsoftBody = preload("res://features/wanted/airsoft_body.gd")
 const Controls = preload("res://features/frontend/controls_map.gd")
 const Menu = preload("res://features/training/training_menu.gd")
+const VoiceLines = preload("res://features/voice/voice_lines.gd")
 const CrystalScene = preload("res://crystal.tscn")
 
 const KEY := "training"
@@ -172,11 +173,12 @@ func start_course(from_step := 0) -> void:
 	targets_needed = TARGETS_SIDE.size()
 	step = clampi(from_step, 0, STEPS.size() - 2)
 	_suppress(true)
+	var hello = "Welcome to flight training. Take your time - you can't fail."
+	if step > 0:
+		hello = "Welcome back. Picking up at lesson %d." % (step + 1)
+	_coach(hello)
 	_enter_step()
-	if step == 0:
-		_toast("Welcome to flight training. Take your time - you can't fail.")
-	else:
-		_toast("Welcome back. Picking up at lesson %d." % (step + 1))
+	_toast(hello)
 	print("[training] course from step ", step)
 
 
@@ -240,8 +242,8 @@ static func bindings(action: String) -> Array:
 
 
 static func control_text(label: String, action: String) -> String:
-	var b = bindings(action)
-	return "%s:  %s   ·   Pad: %s" % [label, b[0], b[1]]
+	# Only the device in use (features/frontend/prompts.gd follows the last input).
+	return preload("res://features/frontend/prompts.gd").control_text(label, action)
 
 
 ## Cached control_text / bindings (the lessons ask every tick); refreshed
@@ -305,6 +307,14 @@ func _toast(text: String, secs := 0.0) -> void:
 		ui.set("training_voice", false)
 	elif world and world.has_method("message"):
 		world.message(text)
+
+
+## The coach's voice (features/voice). queue: after what is being said now.
+## The message itself still goes through _toast / the lesson card.
+func _coach(text: String, queue := false) -> void:
+	var voice = get_node_or_null("/root/Voice")
+	if voice != null and text != "":
+		voice.say(VoiceLines.COACH, text, {"queue": queue})
 
 
 func _sfx(kind: String) -> void:
@@ -484,6 +494,7 @@ func _enter_step() -> void:
 		drone.power_cell = minf(drone.power_cell, drone.max_power_cell * 0.45)
 	_refresh_hoops()
 	_write_state("active", step)
+	_coach(str(VoiceLines.TRAINING.get(id, "")), true)
 
 
 func _advance(praise: String) -> void:
@@ -493,6 +504,7 @@ func _advance(praise: String) -> void:
 	if STEPS[step] == "done":
 		_finish("course")
 		return
+	_coach(praise)
 	_toast(praise, 3.0)
 	_enter_step()
 

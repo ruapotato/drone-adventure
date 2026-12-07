@@ -26,13 +26,14 @@ const AUTOSAVE_SECONDS := 120.0
 const SYNTH_DEVICE := 15        # device id on the keyboard-flight events
 
 const DEFAULTS := {
-	"display": {"window_mode": 1, "vsync": false, "fps_limit": 0},
+	"display": {"window_mode": 1, "vsync": false, "fps_limit": 0, "pause_on_focus_loss": true},
 	"graphics": {"preset": 2, "render_scale": 0.0, "shadows": -1, "grass": -1,
 		"view_distance": -1, "fov": 75.0},
-	"audio": {"master": 1.0, "music": 0.8, "sfx": 0.9, "ambience": 1.0, "ui": 0.9},
+	"audio": {"master": 1.0, "music": 0.8, "sfx": 0.9, "ambience": 1.0, "ui": 0.9,
+		"voice": 1.0, "subtitles": true},   # spoken dialogue: features/voice
 	"flight": {"acro": false, "throttle_zero_centered": true, "sensitivity": 0.0,
 		"rates": 1, "deadzone": 0.05, "invert_throttle": false, "invert_yaw": false,
-		"invert_pitch": false, "invert_roll": false},
+		"invert_pitch": false, "invert_roll": false, "mouse_sensitivity": 1.0, "camera_shake": true},
 }
 const WINDOW_MODES := ["Windowed", "Fullscreen", "Exclusive fullscreen"]
 const FPS_LIMITS := [0, 30, 60, 90, 120, 144, 165, 240]
@@ -49,7 +50,7 @@ const RATE_VALUES := {
 	2: [[1.05, 0.74, 0.3], [1.0, 0.6, 0.3]],
 }
 const AUDIO_BUSES := {"master": ["Master", 0.0], "music": ["Music", 0.0], "sfx": ["SFX", 0.0],
-	"ambience": ["Ambience", -2.0], "ui": ["UI", -1.0]}
+	"ambience": ["Ambience", -2.0], "ui": ["UI", -1.0], "voice": ["Voice", 0.0]}
 
 var cfg := ConfigFile.new()
 ## Resources the title screen shares with the world, held for the whole run
@@ -390,7 +391,7 @@ func _mouse_input(event: InputEvent) -> bool:
 		if Input.is_action_pressed("aim"):
 			_mouse_look += event.screen_relative  # aim mode: look around FPS-style
 			return true
-		var sens = 1.0 + clampf(float(get_setting("flight", "sensitivity")), -0.8, 2.0) * 0.5
+		var sens = clampf(float(get_setting("flight", "mouse_sensitivity")), 0.2, 3.0)
 		_mouse_stick += event.screen_relative / MOUSE_STICK_PX * sens
 		if _mouse_stick.length() > 1.0:
 			_mouse_stick = _mouse_stick.normalized()
@@ -470,6 +471,8 @@ func _input(event: InputEvent) -> void:
 
 func _physics_process(delta: float) -> void:
 	_update_mouse_fly()
+	if in_game() and not bool(get_setting("flight", "camera_shake")):
+		drone.shake = 0.0
 	if not _flying():
 		if in_game() and bool(drone.get("dead")):
 			_kb_throttle = 0.0
@@ -503,7 +506,7 @@ func _physics_process(delta: float) -> void:
 		# Aim mode: the drone hovers; W/S/A/D strafe, and this tick's mouse
 		# travel becomes a turn rate (roll axis) and a camera pitch rate.
 		_mouse_stick = Vector2.ZERO
-		var sens2 = 1.0 + clampf(float(get_setting("flight", "sensitivity")), -0.8, 2.0) * 0.5
+		var sens2 = clampf(float(get_setting("flight", "mouse_sensitivity")), 0.2, 3.0)
 		var deg = _mouse_look * MOUSE_LOOK_DEG_PER_PX * sens2
 		var yaw_full = maxf(float(drone.get("aim_yaw_rate_deg")) if drone.get("aim_yaw_rate_deg") != null else 170.0, 1.0)
 		var want = Vector2(deg.x / (yaw_full * delta), -deg_to_rad(deg.y) / (2.5 * delta))

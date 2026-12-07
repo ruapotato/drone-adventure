@@ -495,16 +495,22 @@ func _traffic_routes(pl: Dictionary, P) -> Array:
 			routes.append(lane.merged({"kind": "pickup", "color": Props.TRUCK_COLORS[1], "start": 0.15}))
 			routes.append(lane.merged({"kind": "pickup", "color": Props.TRUCK_COLORS[2], "start": 0.7}))
 	# Sutherlin: a car along 1st Ave (Calapooia St to Umpqua St), one up
-	# Calapooia St.
+	# Calapooia St, and town traffic on Central Ave (the busy one) and the
+	# bigger residential streets.
 	if not ms.is_empty():
-		var colors = [Color("#8c2f2a"), Color("#5b7f9e")]
+		var colors = [Color("#8c2f2a"), Color("#5b7f9e"), Color("#d8d4c8"), Color("#2f3a2f"), Color("#b08a3a")]
 		var k = 0
-		for c in TownLayout.OSM.TRAFFIC.cars:
+		var town_routes = TownLayout.OSM.TRAFFIC.cars + _more_town_routes()
+		for c in town_routes:
 			var ch = _town_chain(c, by_id, ms)
 			if ch.size() == c.size():
-				var lane = _lane(ch, P, 1.65, 8.5)
+				var lane = _lane(ch, P, 1.65, 9.5 if k < 2 else 11.0)
 				if not lane.is_empty():
-					routes.append(lane.merged({"kind": "car", "color": colors[k % colors.size()], "start": 0.3 + 0.3 * k}))
+					var n_on = 2 if ch[0][0].id in ["t_central_ave", "t_e_central_ave"] else 1
+					for m in n_on:
+						var kind = ["car", "car", "wagon", "pickup"][(k + m) % 4]
+						routes.append(lane.merged({"kind": kind, "color": colors[(k + m * 2) % colors.size()],
+							"start": fmod(0.3 + 0.37 * k + 0.5 * m, 1.0)}))
 			k += 1
 	# Log truck: Sutherlin -> county west to the mill junction -> mill road.
 	if by_id.has("mill") and by_id.has("county_west"):
@@ -515,6 +521,41 @@ func _traffic_routes(pl: Dictionary, P) -> Array:
 			if not lane.is_empty():
 				routes.append(lane.merged({"kind": "log", "color": Props.TRUCK_COLORS[0], "start": 0.4}))
 	return routes
+
+
+## Extra town car routes (town_layout street ids, town-frame points):
+## Central Ave west to State St and up N State St to the edge of town; E
+## Central Ave to Waite St and south; S Calapooia St onto Central Ave west;
+## Taylor St, Central Ave, N State St; E Everett Ave; E 2nd Ave.
+func _more_town_routes() -> Array:
+	var S = func(id: String) -> Dictionary: return TownLayout.street(id)
+	var out = []
+	var cen = S.call("t_central_ave")
+	var nst = S.call("t_n_state_st")
+	var ecen = S.call("t_e_central_ave")
+	var waite = S.call("t_waite_st")
+	var scal = S.call("t_s_calapooia_st")
+	var tay = S.call("t_taylor_st")
+	if cen.is_empty() or nst.is_empty():
+		return out
+	var first = func(st: Dictionary) -> Array: return st.pts[0]
+	var last = func(st: Dictionary) -> Array: return st.pts[st.pts.size() - 1]
+	var x_state = first.call(nst)
+	out.append([["t_central_ave", last.call(cen), x_state], ["t_n_state_st", x_state, last.call(nst)]])
+	if not ecen.is_empty() and not waite.is_empty():
+		var xw = last.call(waite)
+		out.append([["t_e_central_ave", last.call(ecen), xw], ["t_waite_st", xw, first.call(waite)]])
+	if not scal.is_empty():
+		var xc = last.call(scal)
+		out.append([["t_s_calapooia_st", first.call(scal), xc], ["t_central_ave", xc, last.call(cen)]])
+	if not tay.is_empty():
+		var xt = first.call(tay)
+		out.append([["t_taylor_st", last.call(tay), xt], ["t_central_ave", xt, x_state], ["t_n_state_st", x_state, last.call(nst)]])
+	for id in ["t_e_everett_ave", "t_e_2nd_ave_2"]:
+		var st = S.call(id)
+		if not st.is_empty():
+			out.append([[id, first.call(st), last.call(st)]])
+	return out
 
 
 ## Town streets as lane chain items: [[street id, from (u, v), to (u, v)]...]
@@ -543,6 +584,10 @@ func _s_near(r: Dictionary, q: Vector2) -> float:
 
 
 ## Lane polylines (both directions) along a chain of [road, reversed, s0?, s1?].
+## The chain's centreline is resampled every metre and smoothed (a moving
+## average a few metres wide, ends kept), so a turn from one street into
+## another is a curve, not a corner; the lane offset (wider on Central Ave's
+## travel lanes) is smoothed the same way.
 func _lane(chain: Array, P, off: float, vmax: float) -> Dictionary:
 	var c2 = PackedVector2Array()
 	var y = PackedFloat32Array()
@@ -564,32 +609,89 @@ func _lane(chain: Array, P, off: float, vmax: float) -> Dictionary:
 			c2.append(r.pts[i])
 			y.append(r.y[i])
 			w.append(r.w[i])
-	var n = c2.size()
+	if c2.size() < 4:
+		return {}
+	# Resample to 1 m.
+	var rp = PackedVector2Array([c2[0]])
+	var ry = PackedFloat32Array([y[0]])
+	var rw = PackedFloat32Array([w[0]])
+	var carry = 0.0
+	for i in range(1, c2.size()):
+		var a = c2[i - 1]
+		var b = c2[i]
+		var L = a.distance_to(b)
+		var t = 1.0 - carry
+		while t <= L:
+			var f = t / L
+			rp.append(a.lerp(b, f))
+			ry.append(lerpf(y[i - 1], y[i], f))
+			rw.append(lerpf(w[i - 1], w[i], f))
+			t += 1.0
+		carry = L - (t - 1.0)
+	rp.append(c2[c2.size() - 1])
+	ry.append(y[y.size() - 1])
+	rw.append(w[w.size() - 1])
+	var n = rp.size()
 	if n < 4:
 		return {}
+	# Moving average (two passes, +-5 m), ends pinned.
+	for _p in 2:
+		var sm = PackedVector2Array()
+		sm.resize(n)
+		for i in n:
+			var k = mini(5, mini(i, n - 1 - i))
+			var acc = Vector2.ZERO
+			for j in range(i - k, i + k + 1):
+				acc += rp[j]
+			sm[i] = acc / (2 * k + 1)
+		rp = sm
+	var offs = PackedFloat32Array()
+	offs.resize(n)
+	for i in n:
+		offs[i] = 3.45 if rw[i] >= 12.0 else clampf(rw[i] * 0.5 - 1.15, 0.0, off)
+	for _p in 2:
+		var so = PackedFloat32Array()
+		so.resize(n)
+		for i in n:
+			var k = mini(8, mini(i, n - 1 - i))
+			var acc = 0.0
+			for j in range(i - k, i + k + 1):
+				acc += offs[j]
+			so[i] = acc / (2 * k + 1)
+		offs = so
 	var fwd = PackedVector3Array()
 	var back = PackedVector3Array()
 	var s = PackedFloat32Array()
 	var speed = PackedFloat32Array()
-	var acc = 0.0
+	var acc_s = 0.0
 	for i in n:
 		if i > 0:
-			acc += c2[i].distance_to(c2[i - 1])
-		s.append(acc)
-		var tg = (c2[mini(i + 1, n - 1)] - c2[maxi(i - 1, 0)]).normalized()
+			acc_s += rp[i].distance_to(rp[i - 1])
+		s.append(acc_s)
+		var tg = (rp[mini(i + 2, n - 1)] - rp[maxi(i - 2, 0)]).normalized()
 		var nm = Vector2(-tg.y, tg.x)
-		var o = clampf(w[i] * 0.5 - 1.15, 0.0, off)
 		for side in [1.0, -1.0]:
-			var q = c2[i] + nm * side * o
-			var hy = maxf(y[i], P.height_at(q.x, q.y)) + 0.08
+			var q = rp[i] + nm * side * offs[i]
+			var hy = maxf(ry[i], P.height_at(q.x, q.y)) + 0.08
 			(fwd if side > 0.0 else back).append(Vector3(q.x, hy, q.y))
 		# Slow on narrow (bridge) sections and curves.
 		var curv = 0.0
-		if i > 2 and i < n - 3:
-			var a = (c2[i] - c2[i - 3]).normalized()
-			var b = (c2[i + 3] - c2[i]).normalized()
+		if i > 5 and i < n - 6:
+			var a = (rp[i] - rp[i - 6]).normalized()
+			var b = (rp[i + 6] - rp[i]).normalized()
 			curv = 1.0 - a.dot(b)
-		speed.append(clampf(vmax * (1.0 - curv * 6.0), 5.0, vmax) * (0.55 if w[i] < 5.0 else 1.0))
+		speed.append(clampf(vmax * (1.0 - curv * 4.0), 4.0, vmax) * (0.55 if rw[i] < 5.0 else 1.0))
+	# Ease the speed changes too (no snapping between targets).
+	for _p in 2:
+		var ss = PackedFloat32Array()
+		ss.resize(n)
+		for i in n:
+			var k = mini(6, mini(i, n - 1 - i))
+			var acc = 0.0
+			for j in range(i - k, i + k + 1):
+				acc += speed[j]
+			ss[i] = acc / (2 * k + 1)
+		speed = ss
 	return {"pts": fwd, "back": back, "s": s, "speed": speed}
 
 

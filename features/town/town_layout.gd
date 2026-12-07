@@ -25,7 +25,7 @@ const TQ = preload("res://features/terrain/terrain_query.gd")
 const MainStreet = preload("res://features/poi/sites/main_street.gd")
 const OSM = preload("res://features/town/osm/sutherlin_osm.gd")
 
-const VERSION := 3
+const VERSION := 4
 
 # --- Streets ------------------------------------------------------------------
 const STREET_HW := 3.5          # residential asphalt half width (7 m)
@@ -126,7 +126,8 @@ static func road_specs(ms: Dictionary) -> Array:
 		for p in s.pts:
 			pts.append(w2(ms, p[0], p[1]))
 		var spec = {"id": s.id, "name": s.name, "pts": pts, "a": s.get("a", {}).duplicate(),
-			"b": s.get("b", {}).duplicate(), "hw": float(s.hw), "walk": float(s.walk)}
+			"b": s.get("b", {}).duplicate(), "hw": float(s.hw), "walk": float(s.walk), "lanes": int(s.get("lanes", 2)),
+			"centre": int(s.get("centre", 0))}
 		if spec.a.get("main", false):
 			spec["y_a"] = float(ms.origin.y)
 			var d = w2(ms, s.pts[1][0], s.pts[1][1]) - pts[0]
@@ -219,7 +220,7 @@ static func _footprint_plan(lot: Dictionary) -> Dictionary:
 		"garage": {"side": float(g.side), "w": gw, "d": gd, "kind": gk, "u": gu, "v": gv},
 		"drive": drive, "yard": [float(lot.u0), float(lot.u1), float(lot.v0), float(lot.v1)], "setback": float(lot.setback),
 		"frontage": float(lot.u1) - float(lot.u0), "depth": float(lot.v1) - float(lot.v0),
-		"rng_seed": rng.randi(), "total": w + gw, "walk": walk}
+		"rng_seed": rng.randi(), "total": w + gw, "walk": walk, "wings": lot.get("wings", [])}
 
 
 ## The old town's plan (same numbers as before, so the enterable houses,
@@ -316,6 +317,11 @@ static func local_footprints() -> Array:
 		if g.kind != "none":
 			var gc = h_uv(h, g.u, g.v)
 			out.append(["garage_" + h.lot, gc.x, gc.y, g.w * 0.5 + 0.3, g.d * 0.5 + 0.3, 4.8, h.la])
+		var k = 0
+		for wg in h.get("wings", []):
+			var wc = h_uv(h, (float(wg[0]) + float(wg[1])) * 0.5, (float(wg[2]) + float(wg[3])) * 0.5)
+			out.append(["wing%d_%s" % [k, h.lot], wc.x, wc.y, (float(wg[1]) - float(wg[0])) * 0.5 + 0.3, (float(wg[3]) - float(wg[2])) * 0.5 + 0.3, 5.0, h.la])
+			k += 1
 	for b in BOXES:
 		out.append([b.id, float(b.u), float(b.v), float(b.w) * 0.5, float(b.d) * 0.5, float(b.h) + 0.6, float(b.a)])
 	var halves = {"school": [19.6, 6.5, 6.0], "gym": [11.7, 15.2, 10.0], "church": [5.8, 13.0, 24.0], "fire": [6.6, 5.6, 10.0],

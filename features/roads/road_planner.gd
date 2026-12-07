@@ -969,6 +969,7 @@ func _add_spur(sp: Dictionary) -> void:
 # =====================================================================================
 
 const TOWN_LIFT_STEP := 0.015
+const MAIN_STREET_HW := 5.0      # Sutherlin Main Street's asphalt half width (features/poi main_street.gd)
 
 ## ctx.town_streets: [{"id", "name", "pts" (world xz), "a", "b", "hw", "walk",
 ## "y_a"/"dir_a" (Main Street end)}]. Each end either meets Main Street's
@@ -1072,12 +1073,16 @@ func _commit_town(sp: Dictionary, raw: PackedVector2Array, a: Dictionary, b: Dic
 	var lines = PackedByteArray()
 	lines.resize(n)
 	var hw = float(sp.get("hw", 3.5))
+	var centre = int(sp.get("centre", 0))
 	for i in n:
 		t[i] = height_at(pts[i].x, pts[i].y)
 		w[i] = hw * 2.0
-		lines[i] = 0
+		# A wide street meeting Main Street (its own 10 m asphalt) tapers into it.
+		if a.has("y") and hw > MAIN_STREET_HW:
+			w[i] = lerpf(MAIN_STREET_HW, hw, smoothstep(3.0, 30.0, s[i])) * 2.0
+		lines[i] = centre
 	var parent_a = int(a.get("parent_a", -1))
-	var spec = {"town": true, "walk": float(sp.get("walk", 1.7)), "name": sp.name}
+	var spec = {"town": true, "walk": float(sp.get("walk", 1.7)), "name": sp.name, "lanes": int(sp.get("lanes", 2))}
 	var road = {"id": sp.id, "name": sp.name, "kind": "paved", "pts": pts, "s": s, "t": t, "w": w, "lines": lines,
 		"length": length, "parent": parent, "parent_s": float(b.get("parent_s", -1.0)), "dest": "",
 		"parent_a": parent_a, "parent_a_s": float(a.get("parent_s", -1.0)),

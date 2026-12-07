@@ -89,7 +89,10 @@ static func _cuts(r: Dictionary, plan: Dictionary) -> Array:
 		if j.parent != r.index:
 			continue
 		var child = plan.roads[j.road]
-		var cw = _width_at(child, 0.0) * 0.5 + 0.6
+		# Exactly the child's asphalt (at its end on this street): the corner
+		# squares stay this street's sidewalk, the child's own sidewalk starts
+		# at this street's back edge (_road walk_start / walk_end).
+		var cw = _width_at(child, 0.0 if j.get("start", false) else child.length) * 0.5
 		var i = clampi(r.s.bsearch(j.parent_s), 1, r.pts.size() - 1)
 		var tg = ((r.pts[i] as Vector2) - (r.pts[i - 1] as Vector2)).normalized()
 		var nm = Vector2(-tg.y, tg.x)
@@ -106,11 +109,23 @@ static func _road(r: Dictionary, plan: Dictionary, P, chunks: Dictionary, lift_b
 	var n = pts.size()
 	if n < 2:
 		return
+	var S: PackedFloat32Array = r.s
+	var W: PackedFloat32Array = r.w
+	var Y: PackedFloat32Array = r.y
+	var T: PackedFloat32Array = r.t
+	var LN: PackedByteArray = r.lines
+	# Tangent and signed curvature per sample (centre on the +nm side when > 0).
+	var TG = PackedVector2Array()
+	var KAP = PackedFloat32Array()
+	for i in n:
+		TG.append((pts[mini(i + 1, n - 1)] - pts[maxi(i - 1, 0)]).normalized())
+		var t0 = (pts[maxi(i, 1)] - pts[maxi(i - 2, 0)]).normalized()
+		var t1 = (pts[mini(i + 2, n - 1)] - pts[mini(i, n - 2)]).normalized()
+		KAP.append((t0.x * t1.y - t0.y * t1.x) / maxf(pts[mini(i + 2, n - 1)].distance_to(pts[maxi(i - 2, 0)]) * 0.5, 0.5))
 	var paved = r.kind == "paved"
 	var sp: Dictionary = r.get("spec", {})
 	var town = sp.get("town", false)
 	var walk = float(sp.get("walk", 1.7))
-	var bflag = _bridge_flags(r, plan)
 	# Spurs stop at the parent's edge (minus a little overlap); town streets
 	# that start on another street begin at its edge.
 	var end_s = r.length
@@ -128,7 +143,109 @@ static func _road(r: Dictionary, plan: Dictionary, P, chunks: Dictionary, lift_b
 		var pw = _width_at(pr, float(r.parent_a_s))
 		start_s = pw * 0.5 - 0.35
 		walk_start = pw * 0.5 + _verge(pr) + 0.05
+	if r.parent >= 0:
+		walk_end = r.length - (_width_at(plan.roads[r.parent], r.parent_s) * 0.5 + _verge(plan.roads[r.parent]))
+	if pa >= 0:
+		walk_start = _width_at(plan.roads[pa], float(r.parent_a_s)) * 0.5 + _verge(plan.roads[pa])
 	var cuts = _cuts(r, plan) if town else []
+	var bflag = _bridge_flags(r, plan)
+	# Per side (-1 / +1) sidewalk start / end; L corners (the street this one
+	# joins ends right here) bring the outer sidewalk down to that street's curb.
+	var ws_side = {-1.0: walk_start, 1.0: walk_start}
+	var we_side = {-1.0: walk_end, 1.0: walk_end}
+	var ext_a = 0.0
+	var ext_b = 0.0
+	if town:
+		if pa >= 0:
+			_outer_corner(r, plan, pa, float(r.parent_a_s), true, ws_side)
+		if r.parent >= 0:
+			_outer_corner(r, plan, r.parent, float(r.parent_s), false, we_side)
+		# ... and a street that ends where another joins it carries on across
+		# that street's mouth (no missing corner of asphalt).
+		for j in plan.junctions:
+			if j.parent != r.index:
+				continue
+			var ch = plan.roads[j.road]
+			var chw = _width_at(ch, 0.0 if j.get("start", false) else ch.length) * 0.5
+			if float(j.parent_s) < 1.0:
+				ext_a = maxf(ext_a, chw)
+			elif float(j.parent_s) > r.length - 1.0:
+				ext_b = maxf(ext_b, chw)
+	if town:
+		# Extra samples just either side of every sidewalk boundary (curb cuts,
+		# where the sidewalk starts at a cross street's back edge): the curb
+		# ends in a clean vertical step there instead of a 2 m ramp.
+		var bounds = []
+		for cu in cuts:
+			bounds.append_array([float(cu[0]), float(cu[1])])
+		bounds.append_array([walk_start, walk_end, ws_side[-1.0], ws_side[1.0], we_side[-1.0], we_side[1.0]])
+		var extra = []
+		for sb in bounds:
+			for e in [-0.02, 0.02]:
+				var sv = sb + e
+				if sv > 0.05 and sv < r.length - 0.05:
+					extra.append(sv)
+		if not extra.is_empty() or ext_a > 0.0 or ext_b > 0.0:
+			var all = []
+			for i in n:
+				all.append([S[i], i, 0.0])
+			if ext_a > 0.0:
+				all.append([-ext_a, -1, 0.0])
+			if ext_b > 0.0:
+				all.append([r.length + ext_b, -2, 0.0])
+			for sv in extra:
+				var i = clampi(S.bsearch(sv), 1, n - 1)
+				var f = (sv - S[i - 1]) / maxf(S[i] - S[i - 1], 0.0001)
+				all.append([sv, i - 1, clampf(f, 0.0, 1.0)])
+			all.sort_custom(func(a, b): return a[0] < b[0])
+			var np = PackedVector2Array()
+			var ns = PackedFloat32Array()
+			var nw = PackedFloat32Array()
+			var ny = PackedFloat32Array()
+			var nt = PackedFloat32Array()
+			var nl = PackedByteArray()
+			var ntg = PackedVector2Array()
+			var nk = PackedFloat32Array()
+			var nb = PackedByteArray()
+			for it in all:
+				if not ns.is_empty() and float(it[0]) - ns[ns.size() - 1] < 0.004:
+					continue
+				var i0: int = it[1]
+				if i0 < 0:
+					# Carried on past the end, straight along the end tangent.
+					var ie = 0 if i0 == -1 else n - 1
+					var ds = float(it[0]) - S[ie]
+					np.append(pts[ie] + TG[ie] * ds)
+					ns.append(it[0])
+					nw.append(W[ie])
+					ny.append(Y[ie])
+					nt.append(T[ie])
+					nl.append(0)
+					ntg.append(TG[ie])
+					nk.append(0.0)
+					nb.append(0)
+					continue
+				var i1 = mini(i0 + 1, n - 1)
+				var f: float = it[2]
+				np.append(pts[i0].lerp(pts[i1], f))
+				ns.append(it[0])
+				nw.append(lerpf(W[i0], W[i1], f))
+				ny.append(lerpf(Y[i0], Y[i1], f))
+				nt.append(lerpf(T[i0], T[i1], f))
+				nl.append(LN[i0])
+				ntg.append(TG[i0].slerp(TG[i1], f).normalized() if f > 0.0 else TG[i0])
+				nk.append(lerpf(KAP[i0], KAP[i1], f))
+				nb.append(bflag[i0] if f < 0.5 else bflag[i1])
+			pts = np
+			S = ns
+			W = nw
+			Y = ny
+			T = nt
+			LN = nl
+			TG = ntg
+			KAP = nk
+			bflag = nb
+			n = pts.size()
 	var a_fixed = r.anchor_a.has("y")
 	var b_fixed = r.anchor_b.has("y")
 	# Lateral layout of the travelled way.
@@ -136,22 +253,21 @@ static func _road(r: Dictionary, plan: Dictionary, P, chunks: Dictionary, lift_b
 	# --- Sections ---------------------------------------------------------------------
 	var secs = []   # per sample: {"p3": [...], "uv": [...], "ok": bool}
 	secs.resize(n)
+	var lanes = int(sp.get("lanes", 2))
 	for i in n:
-		var s: float = r.s[i]
-		if s > end_s + 1.9 or s < start_s - 1.9:
+		var s: float = S[i]
+		if s > end_s + 1.9 + ext_b or s < start_s - 1.9 - ext_a:
 			secs[i] = null
 			continue
-		var tg = (pts[mini(i + 1, n - 1)] - pts[maxi(i - 1, 0)]).normalized()
+		var tg = TG[i]
 		var nm = Vector2(-tg.y, tg.x)
-		var hw: float = r.w[i] * 0.5
-		# Signed curvature (centre on the +nm side when > 0): offsets on the
-		# inside of a tight bend are clamped so the ribbon never folds over.
-		var t0 = (pts[maxi(i, 1)] - pts[maxi(i - 2, 0)]).normalized()
-		var t1 = (pts[mini(i + 2, n - 1)] - pts[mini(i, n - 2)]).normalized()
-		var kap = (t0.x * t1.y - t0.y * t1.x) / maxf(pts[mini(i + 2, n - 1)].distance_to(pts[maxi(i - 2, 0)]) * 0.5, 0.5)
+		var hw: float = W[i] * 0.5
+		# Offsets on the inside of a tight bend are clamped so the ribbon
+		# never folds over.
+		var kap = KAP[i]
 		var inner = 0.8 / absf(kap) if absf(kap) > 0.001 else INF
-		var prof: float = r.y[i]
-		var tc: float = r.t[i]
+		var prof: float = Y[i]
+		var tc: float = T[i]
 		var fill = prof - tc
 		var k = clampf((fill - 0.05) / 0.5, 0.0, 1.0)
 		if bflag[i]:
@@ -181,22 +297,30 @@ static func _road(r: Dictionary, plan: Dictionary, P, chunks: Dictionary, lift_b
 				edge_y[0] = y - tv
 			elif f == 1.0:
 				edge_y[1] = y - tv
-		var col = Color(0.0 if paved else 1.0, 0.5 * int(r.lines[i]) if paved else 0.0, 1.0 if paved else 0.0, hw / 8.0)
+		var col = Color(0.0 if paved else 1.0, 0.5 * int(LN[i]) if paved else 0.0, 1.0 if paved else 0.0, hw / 8.0)
 		var cols = []
 		if town and not bflag[i]:
 			# Curb + sidewalk each side (flat asphalt where a street comes in
-			# or across a junction mouth), then the ground.
-			col = Color(0.0, 0.0, 0.35, hw / 8.0)
+			# or across a junction mouth), then the ground. COLOR.g: centre
+			# markings (0.5 dashed yellow, 0.7 a centre turn lane for 3+ lanes);
+			# COLOR.b: 0.3 + sidewalk width * 0.04 (road.gdshader).
+			var g = 0.0
+			if LN[i]:
+				g = 0.7 if lanes >= 3 else 0.5
+			var tb = 0.3 + walk * 0.04
+			col = Color(0.0, g, tb, hw / 8.0)
 			for c in fr:
 				cols.append(col)
-			var on = s > walk_start and s < walk_end
 			for side in [-1.0, 1.0]:
+				var on = (pa < 0 or s > ws_side[side]) and (r.parent < 0 or s < we_side[side])
 				var walk_on = on
+				var in_cut = false
 				for cu in cuts:
 					if cu[2] == side and s > cu[0] and s < cu[1]:
 						walk_on = false
+						in_cut = true
 				var e: Vector3 = row[0] if side < 0.0 else row[row.size() - 1]
-				var ca = col if walk_on else Color(0.0, 0.0, 0.35, (hw + walk + 0.6) / 8.0)
+				var ca = col if walk_on else Color(0.0, g, tb, (hw + walk + 0.6) / 8.0)
 				var lim = inner if kap * side > 0.0 else INF
 				var o1 = minf(hw + 0.03, maxf(lim, hw))
 				var o2 = minf(hw + walk, maxf(lim * 1.05, hw + 0.05))
@@ -208,6 +332,11 @@ static func _road(r: Dictionary, plan: Dictionary, P, chunks: Dictionary, lift_b
 				var t2 = P.height_at_smooth(q2.x, q2.y)
 				var y1 = e.y + up
 				var y2 = maxf(e.y + up, t2 + MIN_ABOVE + (up * 0.5))
+				if in_cut or not on:
+					# Under the cross street's asphalt (or this street's own
+					# corner squares): tucked a little below, never level with it.
+					y1 = e.y - 0.06
+					y2 = e.y - 0.06
 				var y3 = minf(P.height_at_smooth(q3.x, q3.y) - 0.06, y2 - 0.08)
 				var add = [[Vector3(q1.x, y1, q1.y), o1], [Vector3(q2.x, y2, q2.y), o2], [Vector3(q3.x, y3, q3.y), o3]]
 				if side > 0.0:
@@ -300,11 +429,32 @@ static func _road(r: Dictionary, plan: Dictionary, P, chunks: Dictionary, lift_b
 	for k3 in n:
 		if secs[k3] == null:
 			continue
-		if r.s[k3] >= next_s:
-			next_s = r.s[k3] + CLEAR_STEP
+		if S[k3] >= next_s:
+			next_s = S[k3] + CLEAR_STEP
 			var sc = secs[k3]
 			var c = Vector4(pts[k3].x, sc.prof + 0.5, pts[k3].y, sc.hw + 4.2)
 			_chunk(chunks, chunk_key(pts[k3].x, pts[k3].y)).clear.append(c)
+
+
+## An L corner: the street r joins (pi, at ps) ends at the junction, so on
+## r's outer side (away from that street's body) nothing of it stands
+## between r's sidewalk and its asphalt: r's sidewalk there runs down to its
+## curb line (half its width from its centreline) instead of its back edge.
+static func _outer_corner(r: Dictionary, plan: Dictionary, pi: int, ps: float, at_start: bool, out: Dictionary) -> void:
+	var pr = plan.roads[pi]
+	var pp: PackedVector2Array = pr.pts
+	var np = pp.size()
+	if np < 2 or (ps > 1.0 and ps < pr.length - 1.0):
+		return
+	var into = (pp[mini(4, np - 1)] - pp[0]).normalized() if ps <= 1.0 else (pp[maxi(np - 5, 0)] - pp[np - 1]).normalized()
+	var cp: PackedVector2Array = r.pts
+	var m = cp.size()
+	var tg = (cp[mini(3, m - 1)] - cp[0]).normalized() if at_start else (cp[m - 1] - cp[maxi(m - 4, 0)]).normalized()
+	var nm = Vector2(-tg.y, tg.x)
+	var pw = _width_at(pr, ps) * 0.5
+	for side in [-1.0, 1.0]:
+		if (nm * side).dot(into) < 0.0:
+			out[side] = pw if at_start else r.length - pw
 
 
 static func _width_at(r: Dictionary, s_at: float) -> float:

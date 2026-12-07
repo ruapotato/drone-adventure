@@ -167,6 +167,7 @@ def to_local(nodes, ntags, ways):
         h = tg.get("highway")
         if h in HW:
             out["streets"].append({"osm": int(wid), "name": tg.get("name", ""), "hw": h, "service": tg.get("service", ""),
+                                   "lanes": tg.get("lanes", ""), "width": tg.get("width", ""),
                                    "nodes": [int(n) for n in nds], "pts": pts})
         elif "building" in tg:
             out["buildings"].append({"osm": int(wid), "b": tg["building"], "name": tg.get("name", ""),
@@ -309,6 +310,14 @@ def rects_overlap(a, b):
 # Streets
 # =====================================================================================
 
+def _num(v):
+    """An OSM number tag ("3", "7.5 m", "") -> float (0 if absent)."""
+    try:
+        return float(str(v).split()[0].replace(",", "."))
+    except (ValueError, IndexError):
+        return 0.0
+
+
 def short_name(n):
     rep = [("Avenue", "Ave"), ("Street", "St"), ("Drive", "Dr"), ("Lane", "Ln"), ("Court", "Ct"), ("Terrace", "Ter"),
            ("Road", "Rd"), ("Boulevard", "Blvd")]
@@ -342,7 +351,8 @@ def build_streets(local, alpha, log):
         pts = [to_town(p, alpha) for p in s["pts"]]
         if all(not (WIN[0] - 40 < p[0] < WIN[1] + 40 and WIN[2] - 40 < p[1] < WIN[3] + 40) for p in pts):
             continue
-        ways.append({"osm": s["osm"], "name": s["name"], "hw": s["hw"], "nodes": s["nodes"], "pts": pts})
+        ways.append({"osm": s["osm"], "name": s["name"], "hw": s["hw"], "nodes": s["nodes"], "pts": pts,
+                     "lanes": _num(s.get("lanes", "")), "width": _num(s.get("width", ""))})
         for n in s["nodes"]:
             use[n] += 1
     npos = {}
@@ -358,7 +368,8 @@ def build_streets(local, alpha, log):
             cur_n.append(w["nodes"][k])
             cur_p.append(w["pts"][k])
             if use[w["nodes"][k]] > 1 or k == len(w["nodes"]) - 1:
-                edges.append({"name": w["name"], "hw": w["hw"], "a": cur_n[0], "b": cur_n[-1], "pts": cur_p, "osm": w["osm"]})
+                edges.append({"name": w["name"], "hw": w["hw"], "a": cur_n[0], "b": cur_n[-1], "pts": cur_p, "osm": w["osm"],
+                              "lanes": w["lanes"], "width": w["width"]})
                 cur_n = [w["nodes"][k]]
                 cur_p = [w["pts"][k]]
     # 3. Terrain / window / Main Street trimming: split each edge into usable runs.
@@ -414,7 +425,7 @@ def build_streets(local, alpha, log):
             if b is None and abs(abs(seg[-1][0]) - MS_HALF[0]) < 1.6 and abs(seg[-1][1]) < 3.0:
                 seg[-1] = (math.copysign(MS_HALF[0], seg[-1][0]), 0.0)
                 main_b = True
-            out.append({"name": e["name"], "hw": e["hw"], "a": a if a is not None else new_node(seg[0]),
+            out.append({"name": e["name"], "hw": e["hw"], "lanes": e["lanes"], "width": e["width"], "a": a if a is not None else new_node(seg[0]),
                         "b": b if b is not None else new_node(seg[-1]), "pts": simplify(seg, 0.25), "osm": e["osm"],
                         "main_a": main_a, "main_b": main_b, "cut_a": a is None, "cut_b": b is None})
     # 4. Keep the component connected to Main Street; drop short dead-end stubs.
@@ -536,6 +547,7 @@ def chain_streets(edges, log):
         if len(set(base_name(n) for n in names)) == 1 and len(names) > 1:
             name = base_name(name)          # W + E Everett Ave in one street: "Everett Ave"
         streets.append({"name": name, "hw": hws.most_common(1)[0][0], "a": na, "b": nb,
+                        "lanes": max(edges[j]["lanes"] for j, _ in seq), "width": max(edges[j]["width"] for j, _ in seq),
                         "pts": pts, "inner": inner, "main_a": main_a, "main_b": main_b,
                         "osm": sorted(set(edges[j]["osm"] for j, _ in seq))})
     return streets
@@ -794,13 +806,40 @@ KIT_W = {"ranch": (9.0, 17.0), "farm": (8.0, 11.5), "bungalow": (7.0, 10.0), "ca
 KIT_D = {"ranch": (7.6, 11.5), "farm": (7.5, 10.5), "bungalow": (8.5, 13.0), "cape": (7.5, 10.0)}
 
 
-def facing_from(c, ang, e0, e1, corr):
-    """Front direction (toward the nearest street) and the house's w / d."""
-    d, s, seg = corr.dist(c)
-    if s is None:
+CLASS_RANK = {"primary": 0, "secondary": 1, "tertiary": 2, "residential": 3, "unclassified": 4, "living_street": 5}
+
+
+def nearest_street(c, corr, tie=3.0):
+    """(distance beyond the corridor, street, segment, closest point) of the
+    street a building at c fronts: the nearest one, or a higher-class street
+    no more than `tie` m further (a corner lot faces the bigger street)."""
+    best = {}
+    for a, b, e, s in corr.segs:
+        d, t, q = dist_seg(c, a, b)
+        d -= e
+        k = id(s)
+        if k not in best or d < best[k][0]:
+            best[k] = (d, s, (a, b), q)
+    if not best:
         return None
-    a, b = seg
-    _, t, q = dist_seg(c, a, b)
+    ds = sorted(best.values(), key=lambda x: x[0])
+    pick = ds[0]
+    for o in ds[1:]:
+        if o[0] - ds[0][0] > tie:
+            break
+        if CLASS_RANK.get(o[1]["hw"], 9) < CLASS_RANK.get(pick[1]["hw"], 9):
+            pick = o
+    return pick
+
+
+def facing_from(c, ang, e0, e1, corr):
+    """Front direction and the house's w / d. The footprint keeps its real
+    (OSM) orientation: the front is the side of its oriented rectangle whose
+    normal points most toward the street it fronts (the door goes there)."""
+    r = nearest_street(c, corr)
+    if r is None:
+        return None
+    d, s, seg, q = r
     nx, ny = c[0] - q[0], c[1] - q[1]
     L = math.hypot(nx, ny) or 1.0
     to_street = (-nx / L, -ny / L)
@@ -811,11 +850,61 @@ def facing_from(c, ang, e0, e1, corr):
             dot = (ax * sg) * to_street[0] + (ay * sg) * to_street[1]
             if best is None or dot > best[0]:
                 best = (dot, (ax * sg, ay * sg), w, dd)
-    _, f, w, dd = best
-    # If the footprint is turned more than ~25 deg off the street, square it up to the street.
-    if best[0] < 0.9:
-        f = to_street
-    return f, w, dd, s, d + s["hw_m"] + s["walk_m"]
+    cosang, f, w, dd = best
+    edge = s["hw_m"] + s["walk_m"]
+    # Distance from the centre to the front line measured along f (the lot
+    # frame turns with the house, not with the street).
+    along = d / max(cosang, 0.6)
+    return f, w, dd, s, along + edge
+
+
+def _cluster(vals, tol=0.6):
+    out = []
+    for v in sorted(vals):
+        if out and v - out[-1][-1] < tol:
+            out[-1].append(v)
+        else:
+            out.append([v])
+    return [sum(g) / len(g) for g in out]
+
+
+def rect_parts(poly, max_parts=4):
+    """A footprint (house axes: x along the front, b back from it) as
+    rectangles [x0, x1, b0, b1]: the largest first (the house body), then the
+    wings (L, T and U shaped houses). Cells between the polygon's distinct
+    coordinates are kept if their centre is inside."""
+    xs = _cluster([p[0] for p in poly])
+    bs = _cluster([p[1] for p in poly])
+    nx, nb = len(xs) - 1, len(bs) - 1
+    if nx < 1 or nb < 1:
+        return []
+    inside = [[point_in_poly(((xs[i] + xs[i + 1]) * 0.5, (bs[j] + bs[j + 1]) * 0.5), poly) for j in range(nb)] for i in range(nx)]
+    used = [[False] * nb for _ in range(nx)]
+    out = []
+    for k in range(max_parts):
+        best = None
+        for i0 in range(nx):
+            for j0 in range(nb):
+                for i1 in range(i0, nx):
+                    if not inside[i1][j0] or used[i1][j0]:
+                        break
+                    for j1 in range(j0, nb):
+                        if not all(inside[i][j1] and not used[i][j1] for i in range(i0, i1 + 1)):
+                            break
+                        A = (xs[i1 + 1] - xs[i0]) * (bs[j1 + 1] - bs[j0])
+                        if best is None or A > best[0]:
+                            best = (A, i0, i1, j0, j1)
+        if best is None:
+            break
+        A, i0, i1, j0, j1 = best
+        r = [xs[i0], xs[i1 + 1], bs[j0], bs[j1 + 1]]
+        if k > 0 and (A < 8.0 or min(r[1] - r[0], r[3] - r[2]) < 2.4):
+            break
+        out.append(r)
+        for i in range(i0, i1 + 1):
+            for j in range(j0, j1 + 1):
+                used[i][j] = True
+    return out
 
 
 def plan_buildings(local, alpha, streets, log):
@@ -827,6 +916,8 @@ def plan_buildings(local, alpha, streets, log):
         cv = sum(p[1] for p in pts) / len(pts)
         if not (WIN[0] - 20 < cu < WIN[1] + 20 and WIN[2] - 20 < cv < WIN[3] + 20):
             continue
+        if len(pts) > 3 and math.dist(pts[0], pts[-1]) < 0.01:
+            pts = pts[:-1]
         area = poly_area(pts)
         ou, ov, ang, e0, e1 = obb(pts)
         kind = classify(b, area, (e0, e1))
@@ -838,6 +929,7 @@ def plan_buildings(local, alpha, streets, log):
         if in_ms_keep(poly):
             continue
         cand.append({"osm": b["osm"], "kind": kind, "c": (ou, ov), "ang": ang, "e0": e0, "e1": e1, "area": area, "poly": poly,
+                     "pts": simplify(pts + [pts[0]], 0.3)[:-1], "shop": b["shop"], "bname": b["name"],
                      "name": b["name"] or b["shop"] or "", "amenity": b["amenity"], "tag": b["b"], "levels": b["levels"]})
     log.append("buildings in the window on usable ground: %d (%d houses, %d boxes)" % (
         len(cand), sum(1 for c in cand if c["kind"] == "house"), sum(1 for c in cand if c["kind"] == "box")))
@@ -914,6 +1006,110 @@ REASONS = collections.Counter()
 ESSENTIAL = 9     # the first SPECIAL entries keep the old lot (enterable houses, gap and crystal toys)
 
 
+def storefronts(boxes, corr, local, alpha, log):
+    """Shops and offices: their real outline (OSM polygon), the side that
+    fronts the street, and the storefronts along it. A building with several
+    businesses (OSM shop / amenity / office points inside it or just outside
+    its walls, plus its own name) gets one storefront per business, in the
+    order they stand along the street; long unnamed blocks are split into a
+    few units too (a strip of separate shops, not one big box)."""
+    pois = []
+    for p in local["points"]:
+        k = p["kind"]
+        if not p["name"] or not (k.startswith("shop=") or k.startswith("office=") or k in (
+                "restaurant", "fast_food", "cafe", "bank", "pharmacy", "bar", "pub", "fuel", "veterinary", "dentist",
+                "doctors", "clinic", "storage_rental", "pet_grooming", "post_office", "library", "ice_cream")):
+            continue
+        pois.append((to_town(p["p"], alpha), p["name"]))
+    owner = {}
+    for i, (q, nm) in enumerate(pois):
+        best = None
+        for bi, b in enumerate(boxes):
+            pts = b["pts"]
+            if point_in_poly(q, pts):
+                d = 0.0
+            else:
+                d = min(dist_seg(q, pts[k], pts[(k + 1) % len(pts)])[0] for k in range(len(pts)))
+            if d <= 10.0 and (best is None or d < best[0]):
+                best = (d, bi)
+        if best is not None:
+            owner.setdefault(best[1], []).append(i)
+    nsplit = 0
+    for bi, b in enumerate(boxes):
+        pts = list(b["pts"])
+        if sum(a[0] * c2[1] - c2[0] * a[1] for a, c2 in zip(pts, pts[1:] + pts[:1])) < 0:
+            pts.reverse()                                   # counter-clockwise (u east, v north)
+        b["pts"] = pts
+        cands = []
+        for k in range(len(pts)):
+            a, c2 = pts[k], pts[(k + 1) % len(pts)]
+            L = math.dist(a, c2)
+            if L < 3.0:
+                continue
+            n = ((c2[1] - a[1]) / L, -(c2[0] - a[0]) / L)   # outward normal (CCW)
+            m = ((a[0] + c2[0]) * 0.5, (a[1] + c2[1]) * 0.5)
+            r = nearest_street(m, corr, 6.0)
+            if r is None:
+                continue
+            d, st, seg, q = r
+            tl = math.dist(q, m) or 1.0
+            dot = n[0] * (q[0] - m[0]) / tl + n[1] * (q[1] - m[1]) / tl
+            if dot < 0.6:
+                continue
+            cands.append((d - 6.0 * dot - 0.15 * L, k, L, d, id(st)))
+        if not cands:
+            k = max(range(len(pts)), key=lambda k: math.dist(pts[k], pts[(k + 1) % len(pts)]))
+            cands = [(0.0, k, math.dist(pts[k], pts[(k + 1) % len(pts)]), 0.0, 0)]
+        cands.sort()
+        main = cands[0]
+        b["front"] = main[1]
+        # Every wall that faces the same street within a shop's depth is a
+        # front too (stepped fronts, a strip set back in the middle).
+        fronts = [c for c in cands if c[4] == main[4] and c[3] <= main[3] + 12.0 and c[2] >= 4.0] or [main]
+        fronts.sort(key=lambda c: c[1])
+        own = b.get("bname") or ""
+        named = {c[1]: [] for c in fronts}
+        if own:
+            named[main[1]].append((0.5, own))
+        for i in owner.get(bi, []):
+            q, nm = pois[i]
+            if nm == own or any(nm == x[1] for v in named.values() for x in v):
+                continue
+            bestf = None
+            for c in fronts:
+                a, c2 = pts[c[1]], pts[(c[1] + 1) % len(pts)]
+                dd, t, _ = dist_seg(q, a, c2)
+                if bestf is None or dd < bestf[0]:
+                    bestf = (dd, c[1], t)
+            named[bestf[1]].append((bestf[2], nm))
+        nnamed = sum(len(v) for v in named.values())
+        total = sum(c[2] for c in fronts)
+        units = []
+        for c in fronts:
+            k, L = c[1], c[2]
+            nm = sorted(named[k])
+            if nnamed == 1 and own and len(owner.get(bi, [])) == 0:
+                n = 1 if k == main[1] else 0          # one business: one storefront
+            elif nm:
+                n = max(len(nm), min(5, int(round(L / 12.0))))
+            elif nnamed == 0 and total < 18.0:
+                n = 1 if k == main[1] else 0
+            else:
+                n = max(1, min(5, int(round(L / 10.0)))) if L >= 6.0 else 0
+            us = [[k, round(j / n, 4), round((j + 1) / n, 4), ""] for j in range(n)]
+            free = list(range(n))
+            for t, name in nm:
+                j = min(free, key=lambda j: abs((j + 0.5) / n - t))
+                us[j][3] = name
+                free.remove(j)
+            units += us
+        if len(units) > 1:
+            nsplit += 1
+        b["units"] = units
+    log.append("storefronts: %d buildings split into several shops; %d named businesses placed" % (
+        nsplit, sum(1 for b in boxes for u in b["units"] if u[3])))
+
+
 def plan_houses(cand, corr, civic, streets, log):
     space = Space()
     for name, cv in civic.items():
@@ -933,6 +1129,16 @@ def plan_houses(cand, corr, civic, streets, log):
                     poly = rect_corners(c["c"][0], c["c"][1], c["ang"], max(2.0, c["e0"] * 0.5 - sh), max(2.0, c["e1"] * 0.5 - sh))
                     if corr.poly_clear(poly, 0.4):
                         c["poly"] = poly
+                        # The real outline shrinks with it (in the rectangle's axes).
+                        fx = max(2.0, c["e0"] * 0.5 - sh) / (c["e0"] * 0.5)
+                        fy = max(2.0, c["e1"] * 0.5 - sh) / (c["e1"] * 0.5)
+                        ca, sa = math.cos(c["ang"]), math.sin(c["ang"])
+                        sp = []
+                        for q in c["pts"]:
+                            dx, dy = q[0] - c["c"][0], q[1] - c["c"][1]
+                            lx, ly = (dx * ca + dy * sa) * fx, (-dx * sa + dy * ca) * fy
+                            sp.append((c["c"][0] + lx * ca - ly * sa, c["c"][1] + lx * sa + ly * ca))
+                        c["pts"] = sp
                         c["e0"] = max(4.0, c["e0"] - 2 * sh)
                         c["e1"] = max(4.0, c["e1"] - 2 * sh)
                         ok = True
@@ -952,8 +1158,23 @@ def plan_houses(cand, corr, civic, streets, log):
             continue
         f, w, d, st, dist_centre = r
         seed = c["osm"] % 100000
+        # The real footprint as a body (its largest rectangle) and wings, in
+        # the house's axes (x along the front, b back from it).
+        uax = (-f[1], f[0])
+        loc = [((p[0] - c["c"][0]) * uax[0] + (p[1] - c["c"][1]) * uax[1], -((p[0] - c["c"][0]) * f[0] + (p[1] - c["c"][1]) * f[1])) for p in c["pts"]]
+        parts = rect_parts(loc) if len(loc) >= 4 else []
+        wings = []
+        if parts:
+            m = parts[0]
+            ma = (m[1] - m[0]) * (m[3] - m[2])
+            if ma >= 35.0 and ma >= 0.45 * c["area"]:
+                mx, mb = (m[0] + m[1]) * 0.5, (m[2] + m[3]) * 0.5
+                c["c"] = (c["c"][0] + uax[0] * mx - f[0] * mb, c["c"][1] + uax[1] * mx - f[1] * mb)
+                w, d = m[1] - m[0], m[3] - m[2]
+                dist_centre += mb
+                wings = [[q[0] - mx, q[1] - mx, q[2] - mb, q[3] - mb] for q in parts[1:]]
         c.update({"f": f, "a": math.atan2(f[0], -f[1]), "w": w, "d": d, "street": st, "dist": dist_centre,
-                  "kit": house_kit(c["area"], w, d, seed), "seed": seed})
+                  "kit": house_kit(w * d, w, d, seed), "seed": seed, "wings": wings})
         c["fpk"] = space.add(c["poly"], "fp")
         plans.append(c)
     # 1. The old town's essential lots (enterable houses, gap / crystal toys), their
@@ -1005,15 +1226,18 @@ def plan_houses(cand, corr, civic, streets, log):
     log.append("real houses rejected: %s" % dict(REASONS))
     # 3. Fill the empty frontage along the streets with lots (OSM has no house there).
     nfill = 0
-    for s in streets:
-        if "Central" in s["name"]:
-            continue
+    # Central Ave first: a corner lot on it faces Central (as its address does),
+    # not the side street.
+    for s in sorted(streets, key=lambda s: (0 if "Central" in s["name"] else 1, CLASS_RANK.get(s["hw"], 9))):
         edge = s["hw_m"] + s["walk_m"]
         rs = resample(s["pts"], 3.0)
         for side in (1.0, -1.0):
             i = 3
             while i < len(rs) - 3:
                 p = rs[i]
+                if "Central" in s["name"] and p[0] > -150.0:
+                    i += 1              # E Central / downtown: shops, the school district, the stores (OSM)
+                    continue
                 t = (rs[i + 1][0] - rs[i - 1][0], rs[i + 1][1] - rs[i - 1][1])
                 L = math.hypot(*t) or 1.0
                 f = (t[1] / L * side, -t[0] / L * side)
@@ -1049,8 +1273,13 @@ def plan_houses(cand, corr, civic, streets, log):
 
 def fit_house(c, corr, space):
     kit = c["kit"]
-    w = min(max(c["w"], KIT_W[kit][0]), KIT_W[kit][1])
-    d = min(max(c["d"], KIT_D[kit][0]), KIT_D[kit][1])
+    if c.get("fill"):
+        w = min(max(c["w"], KIT_W[kit][0]), KIT_W[kit][1])
+        d = min(max(c["d"], KIT_D[kit][0]), KIT_D[kit][1])
+    else:
+        # A real footprint keeps its size (within what the kits can build).
+        w = min(max(c["w"], 6.5), 22.0)
+        d = min(max(c["d"], 6.5), 15.0)
     edge = c["street"]["hw_m"] + c["street"]["walk_m"]
     f = c["f"]
     a = c["a"]
@@ -1084,7 +1313,7 @@ def fit_house(c, corr, space):
             return None
         bv = min_bv
     setback = bv - d * 0.5
-    if setback > 18.0:
+    if setback > (18.0 if c.get("fill") else 40.0):
         REASONS["far from its street"] += 1
         return None
 
@@ -1111,6 +1340,17 @@ def fit_house(c, corr, space):
     if hh:
         REASONS["body hits " + ",".join(sorted(set(hh)))] += 1
         return None
+    # Wings of the real footprint (lot frame): kept where they are clear.
+    wings = []
+    for q in c.get("wings", []):
+        wr = [q[0], q[1], bv + q[2], bv + q[3]]
+        wp = rect_l(Lx, wr[0] - 0.1, wr[1] + 0.1, wr[2] - 0.1, wr[3] + 0.1)
+        if wr[2] < 0.6 or not corr.poly_clear(wp, 0.2) or not terrain_ok_poly(wp) or in_ms_keep(wp):
+            continue
+        if [k for k, tg in space.hits(wp, ("lot",)) if k != own]:
+            continue
+        wings.append([round(v, 2) for v in wr])
+    wing_polys = [rect_l(Lx, q[0], q[1], q[2], q[3]) for q in wings]
     tries = [(gside, gw, gd, gkind), (-gside, gw, gd, gkind), (gside, 3.0, 6.0, "carport"), (-gside, 3.0, 6.0, "carport")]
     garage = None
     for side, gw_, gd_, kind in tries:
@@ -1122,23 +1362,26 @@ def fit_house(c, corr, space):
             continue
         if [k for k, tg in space.hits(gpoly, ("lot",)) if k != own] or [k for k, tg in space.hits(dpoly, ("lot",)) if k != own] or (rects_overlap(gpoly, body) and kind != "garage2") or in_ms_keep(gpoly):
             continue
+        if any(rects_overlap(gpoly, wp) or rects_overlap(dpoly, wp) for wp in wing_polys):
+            continue
         garage = (side, gw_, gd_, kind, gu, gv, gpoly)
         break
     if garage is None:
         garage = (gside, 0.0, 0.0, "none", body_u, setback, None)
     side, gw_, gd_, kind, gu, gv, gpoly = garage
     # Lot: grow sideways and back while it hits no other building or street.
-    lo = min(body_u - w * 0.5, gu - gw_ * 0.5) - 1.0
-    hi = max(body_u + w * 0.5, gu + gw_ * 0.5) + 1.0
-    back = setback + d + 1.5
+    lo = min([body_u - w * 0.5, gu - gw_ * 0.5] + [q[0] for q in wings]) - 1.0
+    hi = max([body_u + w * 0.5, gu + gw_ * 0.5] + [q[1] for q in wings]) + 1.0
+    back = max([setback + d + 1.5] + [q[3] + 1.0 for q in wings])
     if own >= 0:
         space.remove(own)
     space_k = space.add(body, "house")
+    wks = [space.add(wp, "house") for wp in wing_polys]
     gk = space.add(gpoly, "garage") if gpoly is not None else -1
 
     def free(u0, u1, v0, v1):
         p = rect_l(Lx, u0, u1, v0, v1)
-        return corr.poly_clear(rect_l(Lx, u0, u1, max(v0, 0.5), v1), 0.0) and terrain_ok_poly(p) and not [k for k, tg in space.hits(p, ("lot",)) if k != space_k and k != gk]
+        return corr.poly_clear(rect_l(Lx, u0, u1, max(v0, 0.5), v1), 0.0) and terrain_ok_poly(p) and not [k for k, tg in space.hits(p, ("lot",)) if k != space_k and k != gk and k not in wks]
     for _ in range(12):
         if free(lo - 1.0, hi, setback + d + 0.8, back):
             lo -= 1.0
@@ -1146,13 +1389,14 @@ def fit_house(c, corr, space):
             hi += 1.0
     while back < setback + d + 22.0 and free(lo, hi, setback + d + 0.8, back + 1.0):
         back += 1.0
-    lo = max(lo, body_u - w * 0.5 - 9.0)
-    hi = min(hi, body_u + w * 0.5 + 9.0)
+    lo = max(lo, min([body_u - w * 0.5 - 9.0] + [q[0] - 1.0 for q in wings]))
+    hi = min(hi, max([body_u + w * 0.5 + 9.0] + [q[1] + 1.0 for q in wings]))
     space.add(rect_l(Lx, lo, hi, 0.0, back), "lot")
     return {"osm": c["osm"], "kit": kit, "seed": c["seed"], "o": o, "a": a, "w": round(w, 2), "d": round(d, 2), "bu": round(body_u, 2),
             "bv": round(setback + d * 0.5, 2), "setback": round(setback, 2), "u0": round(lo, 2), "u1": round(hi, 2), "v0": 0.0,
             "v1": round(back, 2), "garage": {"side": side, "w": gw_, "d": gd_, "kind": kind, "u": round(gu, 2), "v": round(gv, 2)},
-            "street": c["street"]["name"], "fp": c["poly"], "fill": c.get("fill", False), "id": "", "walk": c["street"]["walk_m"]}
+            "street": c["street"]["name"], "fp": c["poly"], "fill": c.get("fill", False), "id": "", "walk": c["street"]["walk_m"],
+            "wings": wings}
 
 
 # =====================================================================================
@@ -1173,12 +1417,24 @@ def main():
     order = plan_joins(streets, npos, log)
     for s in streets:
         hw, wk = HW_OF.get(s["hw"], HW_DEFAULT)
+        lanes = int(s.get("lanes") or 0)
+        if s.get("width"):
+            hw = s["width"] * 0.5           # OSM width= (carriageway, metres)
         if "Central" in s["name"]:
-            hw, wk = 5.0, 2.5          # downtown: Main Street's own asphalt and sidewalk
-        s["hw_m"], s["walk_m"] = hw, wk
+            # Central Ave (OR 138 / OR 99, primary + secondary): OSM gives two
+            # travel lanes and a centre turn lane (lanes=3, turn:lanes:both_ways=left);
+            # 3.3 m lanes plus a parking lane each side, a wide sidewalk. Main
+            # Street (the POI) keeps its own 10 m asphalt; the planner tapers
+            # into it (road_planner _commit_town).
+            lanes = max(lanes, 3)
+            hw, wk = lanes * 3.3 * 0.5 + 2.2, 2.5
+        s["hw_m"], s["walk_m"] = round(hw, 2), wk
+        s["lanes"] = lanes or 2
+        s["centre"] = 1 if (s["hw"] in ("primary", "secondary") or "Central" in s["name"]) else 0
     cand, corr = plan_buildings(local, alpha, streets, log)
     civic = civic_sites(cand, corr, streets, log)
     specials, plain, boxes = plan_houses(cand, corr, civic, streets, log)
+    storefronts(boxes, corr, local, alpha, log)
     for l in log:
         print("LOG", l)
     for k, i in enumerate(order):
@@ -1357,7 +1613,8 @@ def emit(town, local, alpha, path):
             pts.reverse()
             a, b = b, a
         out_streets.append({"id": ids[i], "name": short_name(s["name"]), "pts": pts, "a": a, "b": b,
-                            "hw": s["hw_m"], "walk": s["walk_m"], "class": s["hw"], "osm": s["osm"]})
+                            "hw": s["hw_m"], "walk": s["walk_m"], "class": s["hw"], "lanes": s["lanes"], "centre": s["centre"],
+                            "osm": s["osm"]})
         for end, p in (("a", pts[0]), ("b", pts[-1])):
             sp = out_streets[-1][end]
             if "join" in sp:
@@ -1400,6 +1657,8 @@ def emit(town, local, alpha, path):
                      "v0": 0.0, "v1": r2(h["v1"]), "kit": h["kit"], "seed": h["seed"] % 100000, "enter": "", "street": short_name(h["street"]),
                      "osm": 0 if h["fill"] else h["osm"], "walk": h["walk"], "w": h["w"], "d": h["d"], "bu": h["bu"], "bv": h["bv"], "setback": h["setback"],
                      "garage": {"side": g["side"], "w": g["w"], "d": g["d"], "kind": g["kind"], "u": g["u"], "v": g["v"]}})
+        if h.get("wings"):
+            lots[-1]["wings"] = h["wings"]
     # Last check: a filled-in house whose body or garage (+ porch margin) touches another
     # house's is dropped (ids stay as they are).
     def parts(l):
@@ -1435,7 +1694,8 @@ def emit(town, local, alpha, path):
         e0, e1 = b["e0"], b["e1"]
         hgt = {1: 4.6, 2: 7.6, 3: 10.6}[lv] + (1.5 if b["area"] > 900 else 0.0)
         boxes.append({"id": "box_%d" % b["osm"], "u": r2(b["c"][0]), "v": r2(b["c"][1]), "a": round(b["ang"], 4), "w": r2(e0), "d": r2(e1),
-                      "h": hgt, "name": b["name"], "tag": b["tag"], "area": round(b["area"])})
+                      "h": hgt, "name": b["name"], "tag": b["tag"], "area": round(b["area"]),
+                      "poly": [[r2(p[0]), r2(p[1])] for p in b["pts"]], "front": b["front"], "units": b["units"]})
     civic = {}
     cv = town["civic"]
     for name in ("school", "church", "fire"):
@@ -1543,7 +1803,8 @@ def emit(town, local, alpha, path):
         L.append("\t%s," % gd(l))
     L.append("]")
     L.append("")
-    L.append("## Other OSM buildings (shops, offices, warehouses): simple boxes. a: rotation in the town frame.")
+    L.append("## Other OSM buildings (shops, offices, warehouses): poly = the real outline (town frame, counter-clockwise),")
+    L.append("## front = its street-side edge, units = storefronts [edge, t0, t1, name]; u, v, a, w, d: its oriented rectangle.")
     L.append("const BOXES := [")
     for b in boxes:
         L.append("\t%s," % gd(b))

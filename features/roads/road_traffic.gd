@@ -1,7 +1,8 @@
 extends Node3D
 ## Light traffic: a couple of pickups on Rochester Road (Main Street ->
-## through the covered bridge -> the farm and beyond, and back) and a log
-## truck between town and the mill. Kinematic: each vehicle is a baked mesh
+## through the covered bridge -> the farm and beyond, and back), a log
+## truck between town and the mill, and cars on Sutherlin's streets (most
+## on Central Ave). Kinematic: each vehicle is a baked mesh
 ## moved along a precomputed lane polyline; no physics body. When far from
 ## the drone it is hidden and only its distance along the route advances.
 ##
@@ -30,38 +31,90 @@ var on_vehicle_hit: Callable
 
 ## routes: [{"pts": PackedVector3Array (lane centre, both directions are
 ## separate routes), "s": PackedFloat32Array, "speed": PackedFloat32Array,
-## "kind": "pickup"/"log", "color"}]
+## "kind": "pickup" / "car" / "wagon" / "log", "color"}]
+##
+## Drawing: every vehicle of one kind and colour shares a MultiMesh (a
+## handful of draw calls for all the traffic); each vehicle keeps a plain
+## Node3D for its transform and airsoft hitbox. Smooth turns: the lanes are
+## smoothed curves (roads.gd _lane), a vehicle's heading is the chord between
+## its rear and front axle points on the lane (a long log truck swings
+## through a turn instead of snapping at every lane vertex), and its basis
+## is slerped toward that, frame by frame (it moves in _process, so it is
+## drawn from the same transform it is updated to: no physics-tick steps).
 func setup(owner_roads, routes: Array) -> void:
 	roads = owner_roads
 	var k = 0
+	var groups = {}
 	for r in routes:
 		if r.pts.size() < 4:
 			continue
 		var v = Node3D.new()
 		v.name = "%s_%d" % [r.kind, k]
-		var b = Builder.new(v, null, 31 + k)
-		Props.kinds(b)
-		b.visibility_end = SHOW_RANGE
-		var t = Transform3D(Basis(), Vector3.ZERO)
 		var half = Vector3(2.7, 1.1, 1.0)
+		var axle = 1.7
 		if r.kind == "log":
-			Props.log_truck(b, t, r.color, false)
 			half = Vector3(6.5, 1.6, 1.3)
-		elif r.kind == "car":
-			Props.sedan(b, t, r.color, false, k % 2 == 1)
+			axle = 4.6
+		elif r.kind == "car" or r.kind == "wagon":
 			half = Vector3(2.3, 0.8, 0.95)
-		else:
-			Props.pickup(b, t, r.color, false)
-		b.finish()
+			axle = 1.4
+		var key = "%s_%s" % [r.kind, (r.color as Color).to_html(false)]
+		if not groups.has(key):
+			groups[key] = {"kind": r.kind, "color": r.color, "members": []}
 		v.visible = false
 		add_child(v)
 		var vd = {"node": v, "route": r, "s": float(r.get("start", 0.0)) * r.s[r.s.size() - 1],
-			"dir": 1.0 if k % 2 == 0 else -1.0, "wait": 0.0, "half": half, "cool": 0.0, "kind": r.kind, "hold": 0.0}
+			"dir": 1.0 if k % 2 == 0 else -1.0, "wait": 0.0, "half": half, "cool": 0.0, "kind": r.kind, "hold": 0.0,
+			"axle": axle, "basis": Basis(), "fresh": true, "group": key, "slot": groups[key].members.size(), "shown": false}
+		groups[key].members.append(vd)
 		vehicles.append(vd)
 		var box = BoxShape3D.new()
 		box.size = half * 2.0
 		AirsoftBody.make(v, box, Transform3D(Basis(), Vector3(0, half.y, 0)), func(p, _f, _s): _hit(vd, p), "vehicle")
 		k += 1
+	# One MultiMesh per mesh surface per kind + colour.
+	var gi = 0
+	for key in groups:
+		var g = groups[key]
+		var tmp = Node3D.new()
+		var b = Builder.new(tmp, null, 31 + gi)
+		Props.kinds(b)
+		b.visibility_end = SHOW_RANGE
+		var t = Transform3D(Basis(), Vector3.ZERO)
+		match g.kind:
+			"log":
+				Props.log_truck(b, t, g.color, false)
+			"car":
+				Props.sedan(b, t, g.color, false, false)
+			"wagon":
+				Props.sedan(b, t, g.color, false, true)
+			_:
+				Props.pickup(b, t, g.color, false)
+		b.finish()
+		g["mms"] = []
+		for c in tmp.get_children():
+			if not (c is MeshInstance3D):
+				continue
+			var mm = MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = c.mesh
+			mm.instance_count = g.members.size()
+			for i in g.members.size():
+				mm.set_instance_transform(i, HIDDEN)
+			var mi = MultiMeshInstance3D.new()
+			mi.name = "mm_%s_%s" % [key, c.name]
+			mi.multimesh = mm
+			mi.cast_shadow = c.cast_shadow
+			mi.custom_aabb = AABB(Vector3(-4000, -500, -4000), Vector3(8000, 1500, 8000))
+			add_child(mi)
+			g.mms.append(mm)
+		tmp.free()
+		gi += 1
+	_groups = groups
+
+
+var HIDDEN := Transform3D(Basis.from_scale(Vector3(0.0001, 0.0001, 0.0001)), Vector3(0, -2000, 0))
+var _groups := {}
 
 
 func _process(delta: float) -> void:
@@ -75,13 +128,34 @@ func _process(delta: float) -> void:
 	stat_usec = Time.get_ticks_usec() - t0
 
 
+## A point on a lane polyline at distance s (clamped to its ends).
+static func _at(pts: PackedVector3Array, s_arr: PackedFloat32Array, s: float) -> Vector3:
+	var n = s_arr.size()
+	if s <= 0.0:
+		return pts[0]
+	if s >= s_arr[n - 1]:
+		return pts[n - 1]
+	var i = clampi(s_arr.bsearch(s), 1, n - 1)
+	var f = clampf((s - s_arr[i - 1]) / maxf(s_arr[i] - s_arr[i - 1], 0.001), 0.0, 1.0)
+	return pts[i - 1].lerp(pts[i], f)
+
+
+func _show(v: Dictionary, on: bool) -> void:
+	v.node.visible = on
+	if not on and v.shown:
+		for mm in _groups[v.group].mms:
+			mm.set_instance_transform(v.slot, HIDDEN)
+		v.shown = false
+		v.fresh = true
+
+
 func _drive(v: Dictionary, delta: float, dp: Vector3, drone) -> void:
 	var r = v.route
 	var s_arr: PackedFloat32Array = r.s
 	var total = s_arr[s_arr.size() - 1]
 	if v.wait > 0.0:
 		v.wait -= delta
-		v.node.visible = false
+		_show(v, false)
 		return
 	var i = clampi(s_arr.bsearch(v.s), 1, s_arr.size() - 1)
 	var speed: float = r.speed[i]
@@ -93,35 +167,40 @@ func _drive(v: Dictionary, delta: float, dp: Vector3, drone) -> void:
 		v.s = clampf(v.s, 0.0, total)
 		v.dir = -v.dir
 		v.wait = TURNAROUND
-		v.node.visible = false
+		_show(v, false)
 		return
-	i = clampi(s_arr.bsearch(v.s), 1, s_arr.size() - 1)
-	var f = clampf((v.s - s_arr[i - 1]) / maxf(s_arr[i] - s_arr[i - 1], 0.001), 0.0, 1.0)
 	# Lane: the route stores the right-hand lane for dir +1; dir -1 uses the
 	# mirrored offset stored alongside.
-	var pa: Vector3
-	var pb: Vector3
-	if v.dir > 0.0:
-		pa = r.pts[i - 1]
-		pb = r.pts[i]
-	else:
-		pa = r.back[i - 1]
-		pb = r.back[i]
-	var p = pa.lerp(pb, f)
-	var fwd = (pb - pa).normalized() * v.dir
-	if fwd.length_squared() < 0.5:
-		return
+	var lane: PackedVector3Array = r.pts if v.dir > 0.0 else r.back
+	var p = _at(lane, s_arr, v.s)
 	var near = Vector2(p.x - dp.x, p.z - dp.z).length() < SHOW_RANGE
-	v.node.visible = near
 	if not near:
+		_show(v, false)
 		return
+	var front = _at(lane, s_arr, v.s + v.axle * v.dir)
+	var rear = _at(lane, s_arr, v.s - v.axle * v.dir)
+	var fwd = front - rear
+	if fwd.length_squared() < 0.01:
+		return
+	fwd = fwd.normalized()
 	var side = Vector3(fwd.z, 0, -fwd.x).normalized()
 	var up = side.cross(fwd).normalized()
 	if up.y < 0.0:
 		up = -up
-	var x = fwd
-	var z = x.cross(up).normalized()
-	v.node.global_transform = Transform3D(Basis(x, up, z), p)
+	var target = Basis(fwd, up, fwd.cross(up).normalized()).orthonormalized()
+	if v.fresh:
+		v.basis = target
+		v.fresh = false
+	else:
+		v.basis = (v.basis as Basis).slerp(target, 1.0 - exp(-10.0 * delta)).orthonormalized()
+	# The body rides between its axles (the lane point at mid-wheelbase).
+	var xf = Transform3D(v.basis, (front + rear) * 0.5)
+	v.node.visible = true
+	v.node.global_transform = xf
+	var gx = global_transform.affine_inverse() * xf
+	for mm in _groups[v.group].mms:
+		mm.set_instance_transform(v.slot, gx)
+	v.shown = true
 	v.cool = maxf(0.0, v.cool - delta)
 	if v.cool <= 0.0 and drone != null and is_instance_valid(drone) and not drone.get("dead"):
 		_check_bump(v, drone, speed)
@@ -162,7 +241,7 @@ func _check_bump(v: Dictionary, drone, speed: float) -> void:
 	if shield:
 		shield.play()
 	if roads.has_method("toast"):
-		roads.toast("Bumped by a %s! -%d battery" % [{"log": "log truck", "car": "car"}.get(v.kind, "pickup"), int(KNOCK_COST)])
+		roads.toast("Bumped by a %s! -%d battery" % [{"log": "log truck", "car": "car", "wagon": "car"}.get(v.kind, "pickup"), int(KNOCK_COST)])
 
 
 ## Stop a vehicle where it is for `seconds` (features/wanted: it was shot).

@@ -6,10 +6,13 @@
 //   UV.x   lateral offset from the centreline in metres (signed)
 //   UV.y   distance along the road in metres
 //   COLOR.r  0 = paved, 1 = gravel
-//   COLOR.g  centre line: 0 none, 0.5 dashed yellow, 1 double solid yellow
-//   COLOR.b  1 = white edge lines; 0.35 = town street (features/town):
+//   COLOR.g  centre line: 0 none, 0.5 dashed yellow, 1 double solid yellow,
+//            0.7 a centre turn lane (solid + dashed yellow each side) with
+//            white parking-lane lines (town arterials, 3+ lanes)
+//   COLOR.b  1 = white edge lines; 0.2 .. 0.5 = town street (features/town):
 //            no edge lines, a concrete curb and sidewalk instead of the
-//            gravel shoulder (sidewalk to hw + WALK), then grass
+//            gravel shoulder (sidewalk width = (b - 0.3) / 0.04 m beyond
+//            hw), then grass
 //   COLOR.a  half width of the travelled way / 8 (|UV.x| beyond it is
 //            shoulder, then embankment earth)
 //
@@ -30,7 +33,6 @@ uniform vec4 line_yellow : source_color = vec4(0.86, 0.68, 0.16, 1.0);
 uniform vec4 line_white : source_color = vec4(0.86, 0.86, 0.82, 1.0);
 uniform vec4 concrete : source_color = vec4(0.60, 0.59, 0.56, 1.0);
 uniform vec4 lawn : source_color = vec4(0.28, 0.36, 0.16, 1.0);
-const float WALK = 1.7;
 uniform float depth_pull = 0.005;    // fraction of the view distance
 uniform float min_pull = 0.03;       // metres
 uniform float max_pull = 6.0;
@@ -100,10 +102,20 @@ void fragment() {
 		col = mix(col, col * 0.55, crack * smoothstep(0.55, 0.85, n2));
 		// Lines: fade with distance so far strips don't shimmer.
 		float lf = 1.0 - smoothstep(line_fade_start, line_fade_end, v_dist);
-		if (COLOR.g > 0.75) {
+		if (COLOR.g > 0.85) {
 			float l = max(band(u, -0.12, 0.055), band(u, 0.12, 0.055));
 			col = mix(col, line_yellow.rgb * (0.9 + 0.1 * n1), l * lf);
 			rough = mix(rough, 0.6, l);
+		} else if (COLOR.g > 0.6) {
+			// Centre two-way turn lane (3.6 m): a solid outer and a dashed
+			// inner yellow line each side; white lines off the parking lanes.
+			float tl = 1.8;
+			float dash = step(fract(v / 9.0), 0.45);
+			float l = max(band(au, tl, 0.06), band(au, tl - 0.28, 0.055) * dash);
+			col = mix(col, line_yellow.rgb * (0.9 + 0.1 * n1), l * lf);
+			float pk = band(au, hw - 2.3, 0.06) * step(tl + 2.6, hw - 2.3);
+			col = mix(col, line_white.rgb * (0.9 + 0.1 * n1), pk * lf);
+			rough = mix(rough, 0.6, max(l, pk));
 		} else if (COLOR.g > 0.25) {
 			float dash = step(fract(v / 12.0), 0.33);
 			float l = band(u, 0.0, 0.055) * dash;
@@ -134,7 +146,8 @@ void fragment() {
 		float curb = 1.0 - smoothstep(hw + 0.16, hw + 0.2, au);
 		cc = mix(cc, cc * 1.12, curb);
 		col = mix(col, cc, side);
-		float grass = smoothstep(hw + WALK - 0.03, hw + WALK + 0.03, au);
+		float walk = clamp((COLOR.b - 0.3) / 0.04, 0.5, 5.0);
+		float grass = smoothstep(hw + walk - 0.03, hw + walk + 0.03, au);
 		col = mix(col, lawn.rgb * (0.8 + 0.4 * n3), grass);
 		rough = mix(rough, 0.92, side);
 	} else {

@@ -3,13 +3,18 @@ extends Node3D
 ## Street. Its real streets (Central Ave, State St, Calapooia St, Umpqua St,
 ## 1st and 2nd Ave, Everett Ave) are part of the road network:
 ## features/roads plans, meshes and collides them (see town_layout.gd).
-## Houses stand on the real lots, sized and turned from their OSM footprints
-## (ranch, farmhouse, bungalow, cape kits with garages, porches, fences,
-## trees and cars); empty frontage is filled with lots; shops and offices
-## are simple boxes from their footprints. The old town's special houses
-## keep their lot ids: four of them are enterable (an open garage, a doggy
-## door, an open window, a farmhouse's open front door and upstairs window),
-## others have the backyard toys with gaps and crystals. Sutherlin
+## Houses stand on the real lots, their bodies and wings from their OSM
+## footprints in their real orientation, the front door on the side facing
+## their street (ranch, farmhouse, bungalow, cape kits with garages,
+## porches, fences, trees and cars); empty frontage is filled with lots.
+## Every house has real door and window openings and can be entered: its
+## interior and wall collision are built on demand when the drone is near
+## (_update_interiors). Shops and offices are their real OSM outlines with a
+## storefront per business along the street (OSM shop / amenity names on
+## the signs). The old town's special houses keep their lot ids: four of
+## them have the hand-made interiors (an open garage, a doggy door, an open
+## window, a farmhouse's open front door and upstairs window), others have
+## the backyard toys with gaps and crystals. Sutherlin
 ## Elementary with an enterable gym and a playground, a church whose bell
 ## tower you can fly up inside, a Little League park with a picnic shelter,
 ## and a fire station with an open bay sit next to their real OSM spots
@@ -47,7 +52,7 @@ extends Node3D
 ## Status (group "town"): get_status() -> Dictionary
 ##   "ready": bool               built and attached
 ##   "in_town": bool             the drone is inside the town limits
-##   "houses": int, "enterable": int
+##   "houses": int, "enterable": int (houses with the hand-made interiors, secrets and toasts)
 ##   "crystals_found": int, "crystals_total": int
 ##   "secrets_found": int, "secrets_total": int
 ##   "gaps_flown": int, "gaps_total": int
@@ -91,6 +96,9 @@ const GAP_BEST_BONUS := 3
 const SECRET_REWARD := 100
 const CLEAR_SPHERE := 5.5
 const BOX_DETAIL := 260.0         # shop / office boxes: full detail inside this
+const STREET_DISTRICT := 3.0      # street meshes and lights: one set per 3 x 3 tiles
+const INTERIOR_IN := 24.0         # a house's interior (and real wall collision) is built inside this
+const INTERIOR_OUT := 40.0        # ... and dropped again beyond this
 
 @export var threaded := true
 
@@ -142,6 +150,12 @@ var stat_body_max_usec := 0
 var stat_tick_max_usec := 0
 var stat_person_max_usec := 0
 var stat_paid := 0
+var stat_interior_max_usec := 0           # main thread (attach)
+var stat_interior_worker_usec := 0
+var stat_interiors_built := 0
+var _interiors_live: Array = []
+var _interior_task := -1
+var _interior_job = null
 
 
 func _ready() -> void:
@@ -168,6 +182,12 @@ func _exit_tree() -> void:
 	if _task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_task)
 		_task = -1
+	if _interior_task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_interior_task)
+		_interior_task = -1
+		if _interior_job != null and _interior_job.node != null:
+			_interior_job.node.free()
+		_interior_job = null
 	for bl in blocks:
 		for b in bl.bodies:
 			if is_instance_valid(b) and not b.is_inside_tree():
@@ -338,9 +358,36 @@ func _worker(job: Dictionary) -> void:
 	for id in by_block.keys() + boxes_by.keys() + civic_by.keys():
 		if not id in ids:
 			ids.append(id)
+	var blks = {}
 	for id in ids:
 		var tr = L.tile_rect(id)
-		var blk = _new_block(id, [id, tr.position.x, tr.end.x, tr.position.y, tr.end.y], site)
+		blks[id] = _new_block(id, [id, tr.position.x, tr.end.x, tr.position.y, tr.end.y], site)
+	# --- Streets: lights, name posts, stop signs, hydrants --------------------------------
+	# Meshes and streetlights by districts of 3 x 3 tiles (hosted by one of
+	# their tiles); collision, hydrants and name labels by the tile they
+	# stand in. (One town-wide mesh used to be culled as a whole by its
+	# visibility range, measured from the middle of town: far from it the
+	# posts vanished and only their name labels floated.)
+	var hosts = {}
+	var street_ctx = func(uv: Vector2) -> Dictionary:
+		var tid = L.tile_id(uv)
+		if not blks.has(tid):
+			var tr = L.tile_rect(tid)
+			blks[tid] = _new_block(tid, [tid, tr.position.x, tr.end.x, tr.position.y, tr.end.y], site)
+			ids.append(tid)
+		var bk: Dictionary = blks[tid]
+		var ck = "%d_%d" % [floori(uv.x / (L.TILE * STREET_DISTRICT)), floori(uv.y / (L.TILE * STREET_DISTRICT))]
+		if not hosts.has(ck):
+			hosts[ck] = bk
+			bk["street_grp"] = _new_group(bk, "streets_" + ck, 0.0)
+			bk.street_grp.b.visibility_end = NEAR_DETAIL + L.TILE * STREET_DISTRICT * 0.75
+		var hb: Dictionary = hosts[ck]
+		var xb = XB.new(hb.street_grp.b, Transform3D.IDENTITY)
+		xb.collide_default = false
+		return {"props": bk.props, "xb": xb, "labels": bk.labels, "ground": gy, "lights": hb.props.streetlight}
+	Yard.streets({"ground": gy, "at": street_ctx})
+	for id in ids:
+		var blk: Dictionary = blks[id]
 		var items: Array = by_block.get(id, [])
 		# Cluster houses by floor height (grime and siding laps are measured
 		# from each mesh's origin, so one origin per +-0.3 m).
@@ -360,18 +407,12 @@ func _worker(job: Dictionary) -> void:
 			_boxes(res, blk, bxs, gy)
 		for k in civic_by.get(id, []):
 			_civic(res, blk, k, gy)
+		if blk.has("street_grp"):
+			_finish_group(blk, blk.street_grp)
+			blk.erase("street_grp")
 		_finish_block(res, blk)
 		if not blk.get("empty", false):
 			res.blocks.append(blk)
-	# --- Streets: lights, signs, hydrants -------------------------------------------------
-	var bb = L.bounds()
-	var sb = _new_block("streets", ["streets", bb.position.x, bb.end.x, bb.position.y, bb.end.y], site)
-	var sg = _new_group(sb, "streets", 0.0)
-	var ctx = {"props": sb.props, "xb": XB.new(sg.b, Transform3D.IDENTITY), "ground": gy, "labels": sb.labels}
-	Yard.streets(ctx)
-	_finish_group(sb, sg)
-	_finish_block(res, sb)
-	res.blocks.append(sb)
 	# --- People: porches, a dog walker ------------------------------------------------------
 	_trial(res, gy)
 	res.stats["build_ms"] = (Time.get_ticks_usec() - t1) / 1000.0
@@ -423,7 +464,7 @@ func _new_block(id: String, bl: Array, site: Dictionary) -> Dictionary:
 	Civic.kinds(fb)
 	return {"id": id, "node": node, "bodies": [], "rect": Rect2(bl[1], bl[3], bl[2] - bl[1], bl[4] - bl[3]),
 		"props": Yard.new_props(), "labels": [], "paint": null, "far": fb, "groups": [], "gaps": [], "crystals": [],
-		"people": [], "secrets": [], "probes": [], "lights": []}
+		"people": [], "secrets": [], "probes": [], "lights": [], "interiors": []}
 
 
 func _new_group(blk: Dictionary, gid: String, floor_y: float) -> Dictionary:
@@ -438,7 +479,7 @@ func _new_group(blk: Dictionary, gid: String, floor_y: float) -> Dictionary:
 	House.kinds(b)
 	Civic.kinds(b)
 	Yard.kinds(b)
-	var g = {"root": root, "body": body, "b": b, "y": floor_y, "out": {"gaps": [], "crystals": [], "people": [], "dogs": []}}
+	var g = {"root": root, "body": body, "b": b, "y": floor_y, "gid": gid, "out": {"gaps": [], "crystals": [], "people": [], "dogs": []}}
 	blk.groups.append(g)
 	return g
 
@@ -479,6 +520,19 @@ func _house(res: Dictionary, blk: Dictionary, grp: Dictionary, h: Dictionary, lo
 	var g: Dictionary = h.garage
 	var gl = Basis(Vector3.UP, h.a).inverse() * (Vector3(g.u, 0, -g.v) - Vector3(h.u, 0, -h.v))
 	var spec = House.build(x, h, h.found, gl)
+	# Wings of the real (OSM) footprint: lot frame -> house frame.
+	var wings_h = []
+	for wg in h.get("wings", []):
+		var r = [float(wg[0]) - h.u, float(wg[1]) - h.u, h.v - float(wg[3]), h.v - float(wg[2])]
+		House.wing(x, h, r[0], r[1], r[2], r[3], h.found)
+		wings_h.append(r)
+	# Every house can be entered: its interior is built when the drone comes
+	# close (_update_interiors).
+	if spec.has("shell"):
+		var hxf = Transform3D(hx.basis, hx.origin + Vector3(0, grp.y, 0))
+		blk.interiors.append({"id": h.lot, "xf": hxf, "inv": hxf.affine_inverse(), "shell": spec.shell, "group": "body_" + grp.gid,
+			"plan": {"lot": h.lot, "kit": h.kit, "seed": h.seed, "rng_seed": h.rng_seed, "w": h.w, "d": h.d, "garage": h.garage},
+			"node": null})
 	for gp in spec.gaps:
 		grp.out.gaps.append(gp)
 	for c in spec.crystals:
@@ -521,11 +575,17 @@ func _house(res: Dictionary, blk: Dictionary, grp: Dictionary, h: Dictionary, lo
 		fx.gable_x(-h.w * 0.5, h.w * 0.5, 0.0, h.d * 0.5, eave, eave + rise, 0.4, 0.5, 0.2, st.roof, false)
 	if g.kind != "none":
 		fx.cube(gl.x - g.w * 0.5, gl.x + g.w * 0.5, -1.0, 2.5, gl.z - g.d * 0.5, gl.z + g.d * 0.5, st.wall if g.kind != "carport" else st.roof)
+	for r in wings_h:
+		fx.cube(r[0], r[1], -1.0, 2.6, r[2], r[3], st.wall)
+		fx.gable_x(r[0], r[1], (r[2] + r[3]) * 0.5, (r[3] - r[2]) * 0.5, 2.6, 2.6 + minf((r[3] - r[2]) * 0.3, 1.8), 0.3, 0.3, 0.2, st.roof, false)
 	# Vegetation: clear the house and garage and a small yard round them.
 	var ta = h.la + h.a
 	_clear_rect(res, lx * Vector3(h.u, fl, -h.v), Vector2(h.w * 0.5 + 3.0, h.d * 0.5 + 4.0), ta)
 	if g.kind != "none":
 		_clear_rect(res, lx * Vector3(g.u, fl, -g.v), Vector2(g.w * 0.5 + 2.0, g.d * 0.5 + 2.0), ta)
+	for wg in h.get("wings", []):
+		_clear_rect(res, lx * Vector3((float(wg[0]) + float(wg[1])) * 0.5, fl, -(float(wg[2]) + float(wg[3])) * 0.5),
+			Vector2((float(wg[1]) - float(wg[0])) * 0.5 + 2.0, (float(wg[3]) - float(wg[2])) * 0.5 + 2.0), ta)
 	var yd: Array = h.yard
 	var yc = Vector3((yd[0] + yd[1]) * 0.5, fl, -(yd[2] + yd[3]) * 0.5)
 	_clear_rect(res, lx * yc, Vector2((yd[1] - yd[0]) * 0.5, (yd[3] - yd[2]) * 0.5), h.la)
@@ -683,104 +743,156 @@ func _civic_trees(blk: Dictionary, c: Dictionary, gy: Callable, offs: Array, kin
 ## parapet, a storefront (door, display windows, an awning on the street
 ## side), windows round the sides, the business's name if OSM has one.
 ## Closed shells: one collision box each.
+## Shops and offices (town_layout BOXES): the real OSM outline extruded,
+## with a flat roof and a parapet, and along the street side(s) separate
+## storefronts (bx.units: [edge, t0, t1, name]): each its own false front
+## colour and height, pilasters between them, display windows, a door, an
+## awning and a sign board with the business's real name (OSM shop /
+## amenity names). One merged group per tile.
 func _boxes(res: Dictionary, blk: Dictionary, bxs: Array, gy: Callable) -> void:
-	var walls = [Color("#c9b99a"), Color("#a7a196"), Color("#b5654a"), Color("#d8d0bf"), Color("#8f9a8c"), Color("#c4a882")]
+	var floors = []
+	var lo = INF
 	for bx in bxs:
-		var a = float(bx.a)
-		var w = float(bx.w)
-		var d = float(bx.d)
-		var hgt = float(bx.h)
-		var c = Vector3(float(bx.u), 0, -float(bx.v))
-		var bs = Basis(Vector3.UP, a)
+		var poly: Array = bx.poly
 		var hs = []
-		for i in 3:
-			for j in 3:
-				hs.append(gy.call(c + bs * Vector3((i - 1) * w * 0.45, 0, (j - 1) * d * 0.45)))
+		var cu = 0.0
+		var cv = 0.0
+		for p in poly:
+			hs.append(gy.call(Vector3(p[0], 0, -p[1])))
+			cu += p[0]
+			cv += p[1]
+		hs.append(gy.call(Vector3(cu / poly.size(), 0, -cv / poly.size())))
 		hs.sort()
 		var fl = hs[hs.size() / 2] + 0.1
-		var grp = _new_group(blk, str(bx.id), fl)
-		grp.b.visibility_end = BOX_DETAIL
-		var found = fl - hs[0] + 0.6
-		# Street side: the face whose normal points most toward the nearest street.
-		var front = _box_front(bx)
-		var fx = XB.new(grp.b, Transform3D(bs * Basis(Vector3.UP, front * PI * 0.5), Vector3(c.x, 0, c.z)))
-		var fw = w if front % 2 == 0 else d       # width of the front face
-		var fd = d if front % 2 == 0 else w
-		var rng = _rng(float(bx.u) * 13.0 + float(bx.v))
-		var wall = walls[rng.randi() % walls.size()]
-		var trim = Color("#efe8d8")
-		var dark = House.GLASS
-		fx.collide_default = false
-		fx.cube(-fw * 0.5, fw * 0.5, -found, 0.12, -fd * 0.5, fd * 0.5, House.FOUND)
-		fx.cube(-fw * 0.5, fw * 0.5, 0.12, hgt, -fd * 0.5, fd * 0.5, wall)
-		fx.cube(-fw * 0.5 - 0.1, fw * 0.5 + 0.1, hgt, hgt + 0.9, fd * 0.5 - 0.25, fd * 0.5 + 0.05, wall)     # parapet / false front
-		fx.cube(-fw * 0.5 - 0.15, fw * 0.5 + 0.15, hgt + 0.8, hgt + 0.95, fd * 0.5 - 0.3, fd * 0.5 + 0.12, trim)
-		fx.cube(-fw * 0.5, fw * 0.5, hgt, hgt + 0.3, -fd * 0.5, fd * 0.5 - 0.25, Color("#3f3d3b"))       # roof
-		# Storefront: a door and display windows (dark glass, lit at night).
-		var bays = maxi(1, int(fw / 6.0))
-		for k in bays:
-			var bx0 = -fw * 0.5 + fw * (k + 0.5) / bays
-			fx.cube(bx0 - 1.9, bx0 + 1.9, 0.6, 2.7, fd * 0.5, fd * 0.5 + 0.05, dark, false, "night")
-			fx.cube(bx0 - 2.0, bx0 + 2.0, 2.7, 2.85, fd * 0.5, fd * 0.5 + 0.1, trim)
-			if k == bays / 2:
-				fx.cube(bx0 - 0.55, bx0 + 0.55, 0.12, 2.3, fd * 0.5 + 0.02, fd * 0.5 + 0.08, Color("#5b3b28"))
-			if hgt > 6.0:
-				for kk in 2:
-					var wx = bx0 + (kk - 0.5) * 2.4
-					fx.cube(wx - 0.6, wx + 0.6, 4.2, 5.6, fd * 0.5, fd * 0.05 + fd * 0.45 + 0.05, dark, false, "night")
-		# Awning over the sidewalk.
-		var awn = [Color("#b8463c"), Color("#3f7a5a"), Color("#3d5f8c")][rng.randi() % 3]
-		fx.box(Vector3(fw - 0.6, 0.06, 1.6), Vector3(0, 3.1, fd * 0.5 + 0.75), awn, Vector3(-12, 0, 0), false)
-		# Side and back windows.
-		for side in [-1.0, 1.0]:
-			var n = maxi(1, int(fd / 5.0))
-			for k in n:
-				var wz = -fd * 0.5 + fd * (k + 0.5) / n
-				fx.cube(side * fw * 0.5 - 0.03, side * fw * 0.5 + 0.03, 1.2, 2.4, wz - 0.7, wz + 0.7, dark, false, "night" if rng.randf() < 0.5 else "solid")
-		# Collision: the whole box.
-		House.col_box(fx, Vector3(0, (hgt + 0.9 - found) * 0.5, 0), Vector3(fw, hgt + 0.9 + found, fd))
-		# Sign with the business's name (OSM), on the parapet.
-		var nm = str(bx.get("name", ""))
-		if nm != "":
-			blk.labels.append({"text": nm.to_upper(), "pos": grp.root.position + fx.to_parent(Vector3(0, hgt + 0.4, fd * 0.5 + 0.08)) - Vector3(0, 0, 0),
-				"rot": a + front * PI * 0.5, "pixel": 0.008, "range": 140.0})
-		_finish_group(blk, grp)
-		# Far proxy.
-		var far = XB.new(blk.far, Transform3D(bs, Vector3(c.x, fl, c.z)))
-		far.collide_default = false
-		far.cube(-w * 0.5, w * 0.5, -1.0, hgt + 0.6, -d * 0.5, d * 0.5, wall)
-		_clear_rect(res, Vector3(c.x, fl, c.z), Vector2(w * 0.5 + 2.0, d * 0.5 + 2.0), a)
+		floors.append([fl, fl - hs[0] + 0.6])
+		lo = minf(lo, fl)
+	var grp = _new_group(blk, "boxes_" + str(blk.id), lo)
+	grp.b.visibility_end = BOX_DETAIL
+	for i in bxs.size():
+		_box_poly(res, blk, grp, bxs[i], floors[i][0], floors[i][1])
+	_finish_group(blk, grp)
 
 
-## Which face of a box (0: +z, 1: +x, 2: -z, 3: -x in its own frame) faces the
-## nearest street.
-static func _box_front(bx: Dictionary) -> int:
-	var c = Vector2(float(bx.u), float(bx.v))
-	var best = INF
-	var to = Vector2.ZERO
-	for s in L.STREETS:
-		var pts: Array = s.pts
-		for i in pts.size() - 1:
-			var q = Geometry2D.get_closest_point_to_segment(c, Vector2(pts[i][0], pts[i][1]), Vector2(pts[i + 1][0], pts[i + 1][1]))
-			if q.distance_to(c) < best:
-				best = q.distance_to(c)
-				to = q - c
-	# Main Street (a street too): its centreline is v = 0, |u| <= 46.
-	var qm = Vector2(clampf(c.x, -46.0, 46.0), 0.0)
-	if qm.distance_to(c) < best:
-		to = qm - c
-	var a = float(bx.a)
-	var bs = Basis(Vector3.UP, a)
-	var to3 = Vector3(to.x, 0, -to.y).normalized()
-	var faces = [bs * Vector3(0, 0, 1), bs * Vector3(1, 0, 0), bs * Vector3(0, 0, -1), bs * Vector3(-1, 0, 0)]
-	var bi = 0
-	var bd = -INF
-	for k in 4:
-		var dd = faces[k].dot(to3)
-		if dd > bd:
-			bd = dd
-			bi = k
-	return bi
+const BOX_WALLS := ["#c9b99a", "#a7a196", "#b5654a", "#d8d0bf", "#8f9a8c", "#c4a882", "#9a8f7d", "#d2b48c", "#7f8b94"]
+const BOX_AWNINGS := ["#b8463c", "#3f7a5a", "#3d5f8c", "#c99a2e", "#6b4a7a", "#2f2f33"]
+const BOX_BOARDS := ["#1f3b2c", "#5a1f1f", "#1f2c4a", "#2b2b2b", "#4a3a1f"]
+
+
+func _box_poly(res: Dictionary, blk: Dictionary, grp: Dictionary, bx: Dictionary, fl: float, found: float) -> void:
+	var poly: Array = bx.poly
+	var n = poly.size()
+	var hgt = float(bx.h)
+	var rng = _rng(float(bx.u) * 13.0 + float(bx.v))
+	var wall = Color(BOX_WALLS[rng.randi() % BOX_WALLS.size()])
+	var trim = Color("#efe8d8")
+	var dark = House.GLASS
+	var x0 = XB.new(grp.b, Transform3D(Basis(), Vector3(0, fl - grp.y, 0)))
+	x0.collide_default = false
+	var far = XB.new(blk.far, Transform3D(Basis(), Vector3(0, fl, 0)))
+	far.collide_default = false
+	var units_by_edge = {}
+	for un in bx.get("units", []):
+		var k = int(un[0])
+		if not units_by_edge.has(k):
+			units_by_edge[k] = []
+		units_by_edge[k].append(un)
+	var j = 0
+	for k in n:
+		var a = Vector3(poly[k][0], 0, -poly[k][1])
+		var c = Vector3(poly[(k + 1) % n][0], 0, -poly[(k + 1) % n][1])
+		var L = a.distance_to(c)
+		if L < 0.05:
+			continue
+		var dir = (c - a) / L
+		var nrm = Vector3(-dir.z, 0, dir.x)     # outward (the outline runs counter-clockwise)
+		var ef = Transform3D(Basis(dir, Vector3.UP, nrm), (a + c) * 0.5)
+		var ex = x0.at(ef)
+		ex.cube(-L * 0.5, L * 0.5, -found, 0.12, -0.3, 0.02, House.FOUND)
+		ex.cube(-L * 0.5, L * 0.5, 0.12, hgt, -0.3, 0.0, wall, true)
+		ex.cube(-L * 0.5, L * 0.5, hgt, hgt + 0.6, -0.3, 0.0, wall, true)            # parapet
+		ex.cube(-L * 0.5 - 0.02, L * 0.5 + 0.02, hgt + 0.6, hgt + 0.72, -0.36, 0.06, trim)
+		x0.cube(a.x - 0.18, a.x + 0.18, 0.0, hgt + 0.72, a.z - 0.18, a.z + 0.18, trim)
+		far.at(ef).cube(-L * 0.5, L * 0.5, -1.0, hgt + 0.6, -0.3, 0.0, wall)
+		if units_by_edge.has(k):
+			for un in units_by_edge[k]:
+				_storefront(blk, grp, ex, L, un, hgt, j, rng, trim, dark, nrm)
+				j += 1
+		elif L >= 4.0:
+			var nw = int(L / 5.0)
+			for q in nw:
+				var px = -L * 0.5 + L * (q + 0.5) / nw
+				ex.cube(px - 0.6, px + 0.6, 1.2, 2.4, 0.0, 0.05, dark, false, "night" if rng.randf() < 0.4 else "solid")
+	# Flat roof: the outline triangulated (and its collision).
+	var p2 = PackedVector2Array()
+	for p in poly:
+		p2.append(Vector2(p[0], -p[1]))
+	var tri = Geometry2D.triangulate_polygon(p2)
+	var faces = PackedVector3Array()
+	var roof = Color("#3f3d3b")
+	for t in range(0, tri.size(), 3):
+		var q0 = Vector3(p2[tri[t]].x, hgt, p2[tri[t]].y)
+		var q1 = Vector3(p2[tri[t + 1]].x, hgt, p2[tri[t + 1]].y)
+		var q2 = Vector3(p2[tri[t + 2]].x, hgt, p2[tri[t + 2]].y)
+		if (q1 - q0).cross(q2 - q0).y < 0.0:
+			var tmp = q1
+			q1 = q2
+			q2 = tmp
+		grp.b.quad(x0.base * q0, x0.base * q1, x0.base * q2, x0.base * q2, roof)
+		blk.far.quad(far.base * (q0 + Vector3(0, 0.6, 0)), far.base * (q1 + Vector3(0, 0.6, 0)), far.base * (q2 + Vector3(0, 0.6, 0)),
+			far.base * (q2 + Vector3(0, 0.6, 0)), roof)
+		faces.append_array([x0.base * q0, x0.base * q1, x0.base * q2])
+	if faces.size() >= 3:
+		var cs = CollisionShape3D.new()
+		var shp = ConcavePolygonShape3D.new()
+		shp.backface_collision = true
+		shp.set_faces(faces)
+		cs.shape = shp
+		grp.body.add_child(cs)
+	_clear_rect(res, Vector3(float(bx.u), fl, -float(bx.v)), Vector2(float(bx.w) * 0.5 + 2.0, float(bx.d) * 0.5 + 2.0), float(bx.a))
+
+
+## One storefront on a street-side wall (edge frame ex: x along the wall,
+## +z out of it): false front, pilasters, windows, door, awning, sign.
+func _storefront(blk: Dictionary, grp: Dictionary, ex, L: float, un: Array, hgt: float, j: int, rng: RandomNumberGenerator,
+		trim: Color, dark: Color, nrm: Vector3) -> void:
+	var u0 = -L * 0.5 + float(un[1]) * L
+	var u1 = -L * 0.5 + float(un[2]) * L
+	var lu = u1 - u0
+	var cx = (u0 + u1) * 0.5
+	var name = str(un[3])
+	var col = Color(BOX_WALLS[(rng.randi() + j * 3) % BOX_WALLS.size()])
+	var hu = hgt + [0.0, 0.7, 1.4, 0.35, 1.9][(j + rng.randi()) % 5]
+	ex.cube(u0 + 0.05, u1 - 0.05, 0.12, hu, 0.0, 0.07, col)
+	if hu > hgt + 0.6:
+		ex.cube(u0, u1, hgt + 0.6, hu, -0.3, 0.0, col, true)
+	ex.cube(u0 + 0.02, u1 - 0.02, hu, hu + 0.16, -0.36, 0.16, trim)
+	for px in [u0, u1]:
+		ex.cube(px - 0.2, px + 0.2, 0.12, hu + 0.16, -0.05, 0.18, trim)
+	# Door and display windows (dark glass, lit at night).
+	var door_x = cx if lu < 5.5 else u0 + minf(1.6, lu * 0.25)
+	ex.cube(door_x - 0.6, door_x + 0.6, 0.12, 2.45, 0.07, 0.12, Color("#3a2a20"))
+	ex.cube(door_x - 0.45, door_x + 0.45, 0.25, 2.3, 0.12, 0.13, dark, false, "night")
+	for seg in [[u0 + 0.4, door_x - 0.75], [door_x + 0.75, u1 - 0.4]]:
+		if seg[1] - seg[0] > 0.6:
+			ex.cube(seg[0], seg[1], 0.6, 2.7, 0.07, 0.11, dark, false, "night")
+			ex.cube(seg[0], seg[1], 0.45, 0.6, 0.07, 0.2, trim)
+	ex.cube(u0 + 0.25, u1 - 0.25, 2.7, 2.86, 0.07, 0.16, trim)
+	if hgt > 6.0:
+		var nw = maxi(1, int(lu / 2.6))
+		for q in nw:
+			var wx = u0 + lu * (q + 0.5) / nw
+			ex.cube(wx - 0.55, wx + 0.55, 4.2, 5.7, 0.07, 0.11, dark, false, "night" if rng.randf() < 0.5 else "solid")
+	var awn = Color(BOX_AWNINGS[(j * 2 + rng.randi()) % BOX_AWNINGS.size()])
+	ex.box(Vector3(maxf(lu - 0.7, 0.8), 0.06, 1.5), Vector3(cx, 3.05, 0.82), awn, Vector3(-12, 0, 0), false)
+	# Sign board with the business's name.
+	if name != "":
+		var wb = clampf(name.length() * 0.27 + 0.8, 1.6, lu - 0.7)
+		var board = Color(BOX_BOARDS[(j + rng.randi()) % BOX_BOARDS.size()])
+		ex.cube(cx - wb * 0.5, cx + wb * 0.5, 3.35, 4.15, 0.07, 0.17, board)
+		ex.cube(cx - wb * 0.5 - 0.05, cx + wb * 0.5 + 0.05, 3.3, 3.35, 0.07, 0.19, trim)
+		var px_size = minf(0.0115, (wb - 0.3) / (name.length() * 25.0))
+		blk.labels.append({"text": name.to_upper(), "pos": grp.root.position + ex.to_parent(Vector3(cx, 3.75, 0.185)),
+			"rot": atan2(nrm.x, nrm.z), "pixel": px_size, "range": 150.0})
 
 
 ## Paint shapes given in a group's frame: the paint helper works in the
@@ -849,7 +961,7 @@ func _finish_block(res: Dictionary, blk: Dictionary) -> void:
 	# MultiMesh props.
 	var props: Dictionary = blk.props
 	var ranges = {"tree_shade": 700.0, "tree_fir": 700.0, "tree_small": 400.0, "picket": 170.0, "chain": 120.0, "privacy": 220.0,
-		"post_white": 140.0, "post_steel": 110.0, "post_wood": 160.0, "mailbox": 120.0, "streetlight": 450.0, "hydrant": 100.0}
+		"post_white": 140.0, "post_steel": 110.0, "post_wood": 160.0, "mailbox": 120.0, "streetlight": 600.0, "hydrant": 100.0}
 	var shadows = ["tree_shade", "tree_fir", "tree_small", "privacy", "streetlight"]
 	for k in ranges:
 		var xfs: Array = props[k]
@@ -868,7 +980,7 @@ func _finish_block(res: Dictionary, blk: Dictionary) -> void:
 				pools.append(Transform3D(Basis().scaled(Vector3(11.0, 1.0, 11.0)), head))
 			var quad = PlaneMesh.new()
 			quad.size = Vector2(1, 1)
-			var pm = _multimesh("light_pools", quad, pools, 220.0, false)
+			var pm = _multimesh("light_pools", quad, pools, 330.0, false)
 			pm.material_override = materials.pool
 			node.add_child(pm)
 	# Labels (mailbox names, street names, stop signs).
@@ -878,7 +990,7 @@ func _finish_block(res: Dictionary, blk: Dictionary) -> void:
 		l.font_size = 40
 		l.pixel_size = float(lb.get("pixel", 0.0028))
 		l.outline_size = 0
-		l.modulate = Color(0.97, 0.97, 0.95)
+		l.modulate = lb.get("color", Color(0.97, 0.97, 0.95))
 		l.double_sided = false
 		l.visibility_range_end = float(lb.get("range", 16.0))
 		var rot = float(lb.rot)
@@ -988,7 +1100,7 @@ func _trial(res: Dictionary, gy: Callable) -> void:
 	var b = Vector3(wk[1][0], 0, -wk[1][1])
 	a.y = gy.call(a)
 	b.y = gy.call(b)
-	res.people.append({"pos": a, "preset": "townsfolk", "seed": 61, "walk": [a, b], "block": "streets"})
+	res.people.append({"pos": a, "preset": "townsfolk", "seed": 61, "walk": [a, b], "block": L.tile_id(Vector2(wk[0][0], wk[0][1]))})
 
 
 # =====================================================================================
@@ -1097,6 +1209,7 @@ func _tick_all() -> void:
 		if (bl.snapped or bl.snap_tries > 6) and not bl.people_spawned and d < PEOPLE_RANGE:
 			_spawn_people(bl)
 	_people_near = not far
+	_update_interiors(lp)
 	# Gaps near the drone.
 	_near_gaps.clear()
 	for g in gaps:
@@ -1130,6 +1243,112 @@ func _tick_all() -> void:
 			_clear_q.clear()
 		elif roads == null:
 			_clear_fallback(dp)
+
+
+# --- Interiors on demand ----------------------------------------------------------------
+
+## Every house has real openings (house_kit _open_walls) but collides as one
+## box until the drone comes within INTERIOR_IN: then its real walls (with
+## the door and window holes), floor, ceiling and furniture are built (one
+## house at a time, the nearest, on a worker thread) and the box is switched
+## off; beyond INTERIOR_OUT the interior is freed again.
+func _update_interiors(lp: Vector3) -> void:
+	if _interior_task >= 0 and WorkerThreadPool.is_task_completed(_interior_task):
+		WorkerThreadPool.wait_for_task_completion(_interior_task)
+		_interior_task = -1
+		_attach_interior(_interior_job, lp)
+		_interior_job = null
+	for i in range(_interiors_live.size() - 1, -1, -1):
+		var e = _interiors_live[i]
+		var bl: Dictionary = e.blk
+		if not bl.body_in or (e.xf.origin as Vector3).distance_to(lp - Vector3(0, bl.dy, 0)) > INTERIOR_OUT:
+			_free_interior(e)
+			_interiors_live.remove_at(i)
+	var best = null
+	var bd = INTERIOR_IN
+	for bl in blocks:
+		if not bl.body_in or float(bl.get("dist", INF)) > INTERIOR_IN or bl.interiors.is_empty():
+			continue
+		var q = lp - Vector3(0, bl.dy, 0)
+		for e in bl.interiors:
+			if e.node != null or e.get("pending", false):
+				continue
+			var d = (e.xf.origin as Vector3).distance_to(q)
+			if d < bd:
+				bd = d
+				best = [bl, e]
+	if best != null and _interior_task < 0:
+		best[1]["pending"] = true
+		_interior_job = {"bl": best[0], "e": best[1], "node": null, "usec": 0}
+		if threaded:
+			_interior_task = WorkerThreadPool.add_task(_build_interior.bind(_interior_job), false, "town interior")
+		else:
+			_build_interior(_interior_job)
+			_attach_interior(_interior_job, lp)
+			_interior_job = null
+
+
+## Worker: the interior's nodes, off-tree.
+func _build_interior(job: Dictionary) -> void:
+	var t0 = Time.get_ticks_usec()
+	var e: Dictionary = job.e
+	var node = Node3D.new()
+	node.name = "interior_" + str(e.id)
+	node.transform = e.xf
+	var body = StaticBody3D.new()
+	body.name = "walls"
+	node.add_child(body)
+	var b = Builder.new(node, body, hash(str(e.id)) + 11)
+	b.visibility_end = 70.0
+	House.kinds(b)
+	House.interior(XB.new(b, Transform3D.IDENTITY), e.plan, e.shell)
+	b.finish()
+	for c in node.get_children():
+		if c is MeshInstance3D and c.name == "mesh_lamp":
+			c.mesh.surface_set_material(0, materials.lamp)
+			c.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	job.node = node
+	job.usec = Time.get_ticks_usec() - t0
+
+
+## Main thread: hang a finished interior in (or drop it if the drone left).
+func _attach_interior(job: Dictionary, lp: Vector3) -> void:
+	var e: Dictionary = job.e
+	var bl: Dictionary = job.bl
+	e.pending = false
+	var node: Node3D = job.node
+	if node == null:
+		return
+	if not bl.body_in or (e.xf.origin as Vector3).distance_to(lp - Vector3(0, bl.dy, 0)) > INTERIOR_OUT:
+		node.free()
+		return
+	var t0 = Time.get_ticks_usec()
+	bl.node.add_child(node)
+	e.node = node
+	e["blk"] = bl
+	var cs = _coarse_shape(bl, e)
+	if cs != null:
+		cs.disabled = true
+	_interiors_live.append(e)
+	stat_interiors_built += 1
+	stat_interior_max_usec = maxi(stat_interior_max_usec, Time.get_ticks_usec() - t0)
+	stat_interior_worker_usec = maxi(stat_interior_worker_usec, int(job.usec))
+
+
+func _free_interior(e: Dictionary) -> void:
+	if e.node != null and is_instance_valid(e.node):
+		e.node.queue_free()
+	e.node = null
+	var cs = _coarse_shape(e.blk, e)
+	if cs != null:
+		cs.disabled = false
+
+
+func _coarse_shape(bl: Dictionary, e: Dictionary) -> CollisionShape3D:
+	for b in bl.bodies:
+		if b.name == e.group:
+			return b.get_node_or_null("hc_" + str(e.id)) as CollisionShape3D
+	return null
 
 
 func _any_body_in() -> bool:

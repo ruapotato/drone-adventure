@@ -556,11 +556,11 @@ static func _hoop(ctx: Dictionary, h: Dictionary, lot: Array) -> void:
 ## every STREETLIGHT_SPACING m, clear of junctions; each junction has a
 ## corner post with the street-name blades and a stop sign on every
 ## approach that ends there.
+## ctx: {"ground": Callable, "at": Callable(uv: Vector2) -> {"props", "xb",
+## "labels"}}: each prop goes into the town tile it stands in.
 static func streets(ctx: Dictionary) -> void:
-	var props: Dictionary = ctx.props
 	var ground: Callable = ctx.ground
-	var x = ctx.xb
-	x.collide_default = true
+	var at: Callable = ctx.at
 	var T = func(u: float, v: float) -> Vector3: return Vector3(u, 0, -v)
 	var crossings = []
 	for st in L.STOPS:
@@ -603,8 +603,9 @@ static func streets(ctx: Dictionary) -> void:
 					var p = T.call(p2.x, p2.y)
 					p.y = ground.call(p)
 					var arm = -Vector3(nm.x, 0, -nm.y) * side      # toward the street
-					props.streetlight.append(Transform3D(Basis(Vector3.UP, atan2(arm.x, arm.z)), p))
-					props.col.append([Transform3D(Basis(), p + Vector3(0, 3.8, 0)), Vector3(0.2, 7.6, 0.2)])
+					var lc: Dictionary = at.call(p2)
+					lc.lights.append(Transform3D(Basis(Vector3.UP, atan2(arm.x, arm.z)), p))
+					lc.props.col.append([Transform3D(Basis(), p + Vector3(0, 3.8, 0)), Vector3(0.2, 7.6, 0.2)])
 					k += 1
 				next_at += STREETLIGHT_SPACING
 			acc += len
@@ -635,7 +636,8 @@ static func streets(ctx: Dictionary) -> void:
 				if by_id.has(sid) and by_id[sid].name == n:
 					sd = _away(by_id[sid], c)
 			blades.append([n, sd])
-		_name_post(x, ctx, p, blades)
+		var pc: Dictionary = at.call(cp)
+		_name_post(pc.xb, pc, p, blades)
 		# Stop signs for the approaches that stop: on the right of the approach.
 		for sid in st[2]:
 			if not by_id.has(sid):
@@ -646,7 +648,8 @@ static func streets(ctx: Dictionary) -> void:
 			var right3 = fwd3.cross(Vector3.UP)
 			var sp = Vector3(c.x, 0, -c.y) - fwd3 * (t_edge + 1.0) + right3 * (float(s.hw) + float(s.walk) * 0.5)
 			sp.y = ground.call(sp)
-			_stop_sign(x, ctx, sp, -fwd3)
+			var sc: Dictionary = at.call(Vector2(sp.x, -sp.z))
+			_stop_sign(sc.xb, sc, sp, -fwd3)
 	# Hydrants at a few corners.
 	var hk = 0
 	for st in L.STOPS:
@@ -662,7 +665,7 @@ static func streets(ctx: Dictionary) -> void:
 		var hp = c - t_dir * (L.EDGE + 2.0) + Vector2(-t_dir.y, t_dir.x) * e
 		var hp3 = T.call(hp.x, hp.y)
 		hp3.y = ground.call(hp3)
-		props.hydrant.append(Transform3D(Basis(), hp3))
+		at.call(hp).props.hydrant.append(Transform3D(Basis(), hp3))
 
 
 ## The street running through junction `c` (not one of the approaches).
@@ -713,24 +716,37 @@ static func _away(s: Dictionary, c: Vector2) -> Vector2:
 
 
 ## A corner post with up to two street-name blades: [[name, street direction (u, v)]...].
+## A street-name post: every name on the corner gets its own blade (a green
+## board sized to its text, a white rim) on the post, both faces labelled.
 static func _name_post(x, ctx: Dictionary, p: Vector3, blades: Array) -> void:
-	x.cube(p.x - 0.04, p.x + 0.04, p.y - 0.2, p.y + 3.1, p.z - 0.04, p.z + 0.04, STEEL, true)
-	for i in mini(blades.size(), 2):
-		var y = p.y + 2.75 + i * 0.22
+	var nb = mini(blades.size(), 4)
+	var top = p.y + 2.62 + nb * 0.24
+	x.cube(p.x - 0.04, p.x + 0.04, p.y - 0.2, top + 0.08, p.z - 0.04, p.z + 0.04, STEEL, false)
+	ctx.props.col.append([Transform3D(Basis(), Vector3(p.x, (p.y - 0.2 + top + 0.08) * 0.5, p.z)), Vector3(0.08, top + 0.28 - p.y, 0.08)])
+	x.cube(p.x - 0.05, p.x + 0.05, top + 0.08, top + 0.14, p.z - 0.05, p.z + 0.05, STEEL, false)
+	for i in nb:
+		var y = p.y + 2.75 + i * 0.24
 		var d: Vector2 = blades[i][1]
 		var yaw_b = atan2(d.y, d.x)          # blade's long side along the street
-		x.box(Vector3(1.0, 0.16, 0.03), Vector3(p.x, y, p.z), SIGN_G, Vector3(0, rad_to_deg(yaw_b), 0), false)
+		var text = str(blades[i][0]).to_upper()
+		var bw = clampf(text.length() * 0.068 + 0.3, 0.8, 1.9)
+		x.box(Vector3(bw, 0.18, 0.03), Vector3(p.x, y, p.z), SIGN_G, Vector3(0, rad_to_deg(yaw_b), 0), false)
+		x.box(Vector3(bw + 0.03, 0.205, 0.022), Vector3(p.x, y, p.z), Color("#e8e8e2"), Vector3(0, rad_to_deg(yaw_b), 0), false)
+		# A bracket from the post to the blade.
+		x.box(Vector3(0.12, 0.05, 0.05), Vector3(p.x, y + 0.1, p.z), STEEL, Vector3(0, rad_to_deg(yaw_b), 0), false)
+		var px_size = minf(0.0026, (bw - 0.14) / (text.length() * 40.0 * 0.6))
 		for flip in [0.0, PI]:
 			var rot = yaw_b + flip
-			var n = Basis(Vector3.UP, rot) * Vector3(0, 0, 0.02)
-			ctx.labels.append({"text": str(blades[i][0]).to_upper(), "pos": Vector3(p.x, y, p.z) + n, "rot": rot, "pixel": 0.0026, "range": 30.0})
+			var n = Basis(Vector3.UP, rot) * Vector3(0, 0, 0.018)
+			ctx.labels.append({"text": text, "pos": Vector3(p.x, y, p.z) + n, "rot": rot, "pixel": px_size, "range": 34.0})
 
 
 static func _stop_sign(x, ctx: Dictionary, p: Vector3, face: Vector3) -> void:
 	var yaw = atan2(face.x, face.z)
 	var w = x.at(Transform3D(Basis(Vector3.UP, yaw), p))
 	w.collide_default = false
-	w.cube(-0.04, 0.04, -0.2, 2.2, -0.08, -0.02, STEEL, true)
+	w.cube(-0.04, 0.04, -0.2, 2.2, -0.08, -0.02, STEEL, false)
+	ctx.props.col.append([Transform3D(Basis(Vector3.UP, yaw), w.to_parent(Vector3(0, 1.0, -0.05))), Vector3(0.08, 2.4, 0.06)])
 	w.box(Vector3(0.62, 0.26, 0.03), Vector3(0, 2.15, 0), RED, Vector3.ZERO, false)
 	w.box(Vector3(0.26, 0.62, 0.03), Vector3(0, 2.15, 0), RED, Vector3.ZERO, false)
 	w.box(Vector3(0.45, 0.45, 0.03), Vector3(0, 2.15, 0), RED, Vector3(0, 0, 45), false)

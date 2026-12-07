@@ -189,7 +189,7 @@ func _ready() -> void:
 	audio = AudioStreamPlayer3D.new()
 	audio.stream = Sfx.stream("rotor")
 	audio.bus = &"SFX"
-	audio.volume_db = 6.0
+	audio.volume_db = 1.0  # was 6: a bit too loud in play
 	audio.unit_size = 30.0
 	audio.max_distance = 350.0
 	add_child(audio)

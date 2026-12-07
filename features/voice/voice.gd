@@ -203,8 +203,46 @@ func stop_priority(prio: int) -> void:
 		stop()
 
 
+## While someone is talking, the music, world sounds and ambience are turned
+## down (and come back up smoothly) so the line is easy to hear. The voice
+## itself gets a little extra gain. Done with an Amplify effect on each bus,
+## so the player's own volume sliders are left alone.
+const DUCK_DB := {&"Music": -14.0, &"SFX": -7.0, &"Ambience": -9.0}
+const VOICE_GAIN_DB := 4.0
+var _duck_fx := {}
+var _duck := 0.0
+
+func _amp_on(bus: StringName) -> AudioEffectAmplify:
+	var i = AudioServer.get_bus_index(bus)
+	if i < 0:
+		return null
+	for e in AudioServer.get_bus_effect_count(i):
+		var fx = AudioServer.get_bus_effect(i, e)
+		if fx is AudioEffectAmplify and fx.resource_name == "voice_duck":
+			return fx
+	var amp = AudioEffectAmplify.new()
+	amp.resource_name = "voice_duck"
+	AudioServer.add_bus_effect(i, amp)
+	return amp
+
+func _update_duck(delta: float) -> void:
+	if _duck_fx.is_empty():
+		for b in DUCK_DB:
+			var fx = _amp_on(b)
+			if fx:
+				_duck_fx[b] = fx
+		var v = _amp_on(BUS)
+		if v:
+			v.volume_db = VOICE_GAIN_DB
+	var want = 1.0 if (player != null and is_speaking() and current_priority >= 1) else 0.0
+	_duck = move_toward(_duck, want, delta * (5.0 if want > _duck else 1.6))
+	for b in _duck_fx:
+		_duck_fx[b].volume_db = DUCK_DB[b] * _duck
+
+
 func _process(delta: float) -> void:
 	_t += delta
+	_update_duck(delta)
 	if player == null or is_speaking():
 		return
 	if current_priority >= 0:

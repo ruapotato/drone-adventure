@@ -33,7 +33,7 @@ const DEFAULTS := {
 		"voice": 1.0, "subtitles": true},   # spoken dialogue: features/voice
 	"flight": {"acro": false, "throttle_zero_centered": true, "sensitivity": 0.0,
 		"rates": 1, "deadzone": 0.05, "invert_throttle": false, "invert_yaw": false,
-		"invert_pitch": false, "invert_roll": false, "mouse_sensitivity": 1.0, "camera_shake": true},
+		"invert_pitch": false, "invert_roll": false, "mouse_sensitivity": 1.0, "camera_shake": true, "mouse_pull_forward": true},
 }
 const WINDOW_MODES := ["Windowed", "Fullscreen", "Exclusive fullscreen"]
 const FPS_LIMITS := [0, 30, 60, 90, 120, 144, 165, 240]
@@ -450,6 +450,19 @@ func _draw_stick_hud() -> void:
 	_stick_hud.draw_line(c - Vector2(6, 0), c + Vector2(6, 0), Color(1, 1, 1, 0.3), 1.0)
 	_stick_hud.draw_line(c - Vector2(0, 6), c + Vector2(0, 6), Color(1, 1, 1, 0.3), 1.0)
 	_stick_hud.draw_circle(c + _mouse_stick * r, 6.0, Color(0.4, 1.0, 0.6, 0.9))
+	# Keyboard throttle: a bar left of the stick ring, with the hover point marked.
+	var h = 96.0
+	var x = c.x - r - 34.0
+	var top = c.y - h * 0.5
+	_stick_hud.draw_rect(Rect2(x, top, 14.0, h), Color(0, 0, 0, 0.35))
+	_stick_hud.draw_rect(Rect2(x, top, 14.0, h), Color(1, 1, 1, 0.35), false, 2.0)
+	var t = clampf(_kb_throttle, 0.0, 1.0)
+	_stick_hud.draw_rect(Rect2(x + 2.0, top + h - 2.0 - (h - 4.0) * t, 10.0, (h - 4.0) * t), Color(0.4, 1.0, 0.6, 0.9))
+	var hover_y = top + h - 2.0 - (h - 4.0) * 0.75
+	_stick_hud.draw_line(Vector2(x - 4.0, hover_y), Vector2(x + 18.0, hover_y), Color(1.0, 0.85, 0.3, 0.9), 2.0)
+	var font = ThemeDB.fallback_font
+	_stick_hud.draw_string(font, Vector2(x - 12.0, top - 8.0), "THR %d%%" % int(round(t * 100.0)), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.8))
+	_stick_hud.draw_string(font, Vector2(x - 44.0, hover_y + 5.0), "hover", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color(1.0, 0.85, 0.3, 0.9))
 
 
 func _input(event: InputEvent) -> void:
@@ -500,7 +513,11 @@ func _physics_process(delta: float) -> void:
 	for k in targets:
 		_kb_axes[k] = move_toward(_kb_axes[k], targets[k], delta * 5.0)
 	# The mouse stick adds to the arrow keys (pitch: mouse forward = nose down).
-	var pitch_out = clampf(_kb_axes["pitch"] + _mouse_stick.y, -1.0, 1.0)
+	# "mouse_pull_forward" (default): the view follows the mouse like an FPS -
+	# mouse up raises the nose, mouse down dips it and flies forward. Off: the
+	# mouse is a stick (push forward to fly forward).
+	var my = -_mouse_stick.y if bool(get_setting("flight", "mouse_pull_forward")) else _mouse_stick.y
+	var pitch_out = clampf(_kb_axes["pitch"] + my, -1.0, 1.0)
 	var roll_out = clampf(_kb_axes["roll"] + _mouse_stick.x, -1.0, 1.0)
 	if Input.is_action_pressed("aim"):
 		# Aim mode: the drone hovers; W/S/A/D strafe, and this tick's mouse

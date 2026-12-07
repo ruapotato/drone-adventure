@@ -355,6 +355,9 @@ func _build_flight() -> void:
 	var ms = _slider(0.2, 3.0, 0.1, func(): return float(_g("flight", "mouse_sensitivity")),
 		func(v): _s("flight", "mouse_sensitivity", v), func(v): return "%.1fx" % v)
 	_row(P, "Mouse sensitivity", ms[0], "Mouse stick and aim-look speed for keyboard + mouse flying.", ms[1])
+	_row(P, "Mouse: view follows mouse", _check(func(): return bool(_g("flight", "mouse_pull_forward")),
+		func(on): _s("flight", "mouse_pull_forward", on)),
+		"On: mouse up raises the nose, like looking around in a first-person game. Off: the mouse is a stick (push forward to fly forward).")
 	_row(P, "Camera shake", _check(func(): return bool(_g("flight", "camera_shake")),
 		func(on): _s("flight", "camera_shake", on)),
 		"Shakes the camera on hits and crashes.")

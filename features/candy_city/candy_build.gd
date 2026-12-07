@@ -425,7 +425,15 @@ func _plaza() -> void:
 	# Cookie paving, tables, gumball piles.
 	for i in 9:
 		var a = TAU * i / 9
-		isl.brk.put("cookie", Transform3D(Kit.yaw(a), _dir(a) * 11.5), Color.WHITE, {"s": 1.6, "prize": _prize(0.05)})
+		var cp: Vector3 = _dir(a) * 11.5
+		var taken = false
+		for f in D.FOLK:  # nobody stands in a cookie
+			var fp: Vector3 = f.pos - isl.c
+			if Vector2(fp.x - cp.x, fp.z - cp.z).length() < 1.6:
+				taken = true
+		if taken:
+			continue
+		isl.brk.put("cookie", Transform3D(Kit.yaw(a), cp), Color.WHITE, {"s": 1.6, "prize": _prize(0.05)})
 	for q in [Vector3(-9, 0, -11), Vector3(11, 0, 9), Vector3(-12, 0, 2)]:
 		_table(isl, q)
 	_gumballs(isl, Vector3(6, 0, -13), 12)

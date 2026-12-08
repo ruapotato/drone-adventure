@@ -12,7 +12,7 @@ extends "res://features/bosses/boss_base.gd"
 ## her video transmitter a little.
 
 const GATE_R := 3.2
-const CLEAR := 17.0                # gates at least this far above the ground
+const CLEAR := 30.0                # gates at least this far above the ground: clear of the tallest firs
 const PELLET_SPEED := 30.0
 const PELLET_COST := 6.0
 const BURST := 3
@@ -152,6 +152,33 @@ func _build_gates(n: int, radius: float) -> void:
 		gate_nodes.append({"node": g, "mat": m})
 
 
+## Trees under the course are taken out (a few a tick, again every so often
+## as the forest streams in), so no gate or the line between two gates has a
+## fir through it.
+var _clear_q: Array = []
+var _clear_t := 0.0
+func _clear_trees(delta: float) -> void:
+	var w = _inst
+	if w == null and world != null:
+		w = world.get_node_or_null("VoxelLodTerrain/VoxelInstancer")
+	if w == null or not w.has_method("remove_instances_in_sphere"):
+		return
+	_inst = w
+	_clear_t -= delta
+	if _clear_t <= 0.0 and _clear_q.is_empty():
+		_clear_t = 12.0
+		var n = gates.size()
+		for i in n:
+			for f in [0.0, 0.34, 0.67]:
+				var p: Vector3 = gates[i].lerp(gates[(i + 1) % n], f)
+				_clear_q.append(Vector3(p.x, ground_y(p.x, p.z, p.y - CLEAR), p.z))
+	for k in 2:
+		if _clear_q.is_empty():
+			break
+		_inst.remove_instances_in_sphere(_clear_q.pop_front(), 9.0)
+var _inst = null
+
+
 func _gate_dir(i: int) -> Vector3:
 	var n = gates.size()
 	var d = gates[(i + 1) % n] - gates[(i - 1 + n) % n]
@@ -253,11 +280,15 @@ func _face(delta: float) -> void:
 
 func _race(delta: float) -> void:
 	var n = gates.size()
+	# The same colours as every hoop trail: the next gate gold, the one after
+	# it red, the rest pale and dim.
 	for i in n:
-		var next = i == my_gate % n
-		gate_nodes[i].mat.albedo_color = Color(0.3, 1.0, 0.5) if next else Color(1.0, 0.3, 0.65)
-		gate_nodes[i].mat.emission = gate_nodes[i].mat.albedo_color
-		gate_nodes[i].mat.emission_energy_multiplier = 3.0 if next else 0.6
+		var ahead = (i - my_gate % n + n) % n
+		var col = Color(1.0, 0.85, 0.1) if ahead == 0 else (Color(1.0, 0.22, 0.12) if ahead == 1 else Color(0.75, 0.9, 1.0))
+		gate_nodes[i].mat.albedo_color = col
+		gate_nodes[i].mat.emission = col
+		gate_nodes[i].mat.emission_energy_multiplier = 3.2 if ahead == 0 else (1.6 if ahead == 1 else 0.35)
+	_clear_trees(delta)
 	if not racing:
 		# The countdown runs once the pilot is on the line.
 		var d = dpos().distance_to(gates[0])

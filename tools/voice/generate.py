@@ -1,8 +1,8 @@
 """Voice every spoken line of Drone Adventure with Zonos (local TTS), one reference voice per character.
 
     ~/.venvs/zonos/bin/python tools/voice/generate.py
-        [--tier 1 2 3] [--speaker NAME ...] [--only ID ...] [--force] [--retry-weak]
-        [--tries 4] [--accept 0.86] [--good 0.94] [--minutes M] [--asr auto|cuda|cpu] [--dry]
+        [--tier 1 2 3] [--speaker NAME ...] [--only ID ...] [--src PREFIX ...] [--force] [--retry-weak]
+        [--tries 6] [--batch 3] [--lead-in] [--part i/n] [--minutes M] [--asr auto|cuda|cpu] [--dry]
 
 Adapted from Kernel of Truth's production/tools/voice_episode.py (same engine, same checks).
 
@@ -10,19 +10,27 @@ Adapted from Kernel of Truth's production/tools/voice_episode.py (same engine, s
 - The voice comes from tools/voice/refs/<ref>.wav, the casting from tools/voice/cast.json: per speaker
   a reference, a default delivery (emotion, speaking rate, pitch range), how far a line's mood may move
   it ("range"), and an optional ffmpeg effect chain baked into the file ("fx": the Glonk, the racers).
-- Each take is transcribed back with faster-whisper. If the words don't match it retries with a new
-  seed, up to --tries (stopping early at --good), and keeps the closest take. A line whose best take is still below --accept is
-  NOT shipped: no file is written, the game shows that line as text only, and report.json lists it
-  under "weak" with what Whisper heard.
+  Optional per speaker: "say" {line as written: how to spell it for the engine} (Harold's grunts; "Okay... | Testing." gives
+  a line whose first word the engine fluffs a one-word lead-in, which is cut off the take),
+  "check": false (wordless voices: no clarity check, only "something was said, and not for too long").
+- Every take is FINISHED first (effect chain, trim, loudness, Ogg) and then judged as the player will
+  hear it, by tools/voice/clarity.py (its header explains the check): every word heard, Whisper sure
+  of the words, a speaking pace under the ceiling, and still understood under noise and, for anything
+  that can come over the radio, through the radio band. A take that fails is tried again with a new
+  seed; from the third try the delivery is slowed a little, and more from the fifth; a take that has
+  every word but is hurried is time-stretched (pitch kept) to just under the pace ceiling. The best take is
+  kept. A line with no passing take after --tries is NOT shipped: no file is written, the game shows
+  that line as text only, and report.json lists it under "weak" with the reasons and what was heard.
 - Output: voice/<speaker>/<id>.ogg, mono Ogg Vorbis, 32 kHz, about 72 kbit/s, loudness-normalised
-  (-18 LUFS, peaks under -1.5 dBFS), silence trimmed. tools/voice/report.json has every line's score.
+  (-18 LUFS; peaks over -1.5 dBFS are limited, not the whole line turned down), silence trimmed. tools/voice/report.json has every line's numbers.
 - Resumable: lines that already have a file are skipped, and so are lines already marked weak
   (--retry-weak tries those again with fresh seeds). --minutes stops cleanly after that long.
+  Several copies can run at once on different speakers (the report is merged under a lock).
 - After a run, let Godot import the new files:  ./godot.linuxbsd.editor.x86_64 --headless --import
 
 Everything runs on this machine. Nothing is sent anywhere.
 """
-import argparse, ctypes, difflib, glob, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
+import argparse, difflib, fcntl, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time
 os.environ.setdefault('HF_HUB_OFFLINE', '1')       # the models are already on disk: never call out
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -34,12 +42,15 @@ ap.add_argument('--refs', default=os.path.join(HERE, 'refs'))
 ap.add_argument('--out', default=os.path.join(ROOT, 'voice'))
 ap.add_argument('--report', default=os.path.join(HERE, 'report.json'))
 ap.add_argument('--tier', nargs='*', type=int, default=[]); ap.add_argument('--only', nargs='*', default=[])
-ap.add_argument('--speaker', nargs='*', default=[])
+ap.add_argument('--speaker', nargs='*', default=[]); ap.add_argument('--not-speaker', nargs='*', default=[])
 ap.add_argument('--force', action='store_true'); ap.add_argument('--retry-weak', action='store_true')
-ap.add_argument('--tries', type=int, default=4)
-ap.add_argument('--accept', type=float, default=0.86, help='the lowest score that is shipped')
-ap.add_argument('--good', type=float, default=0.94, help='a take this close stops the retries early')
+ap.add_argument('--src', nargs='*', default=[], help="only lines whose source starts with one of these ('story/', 'town/')")
+ap.add_argument('--part', default='', help="i/n: only every n-th line, to share the work between n copies ('1/4' ... '4/4')")
+ap.add_argument('--tries', type=int, default=6)
+ap.add_argument('--lead-in', action='store_true', help='give every take a one-word run-up ("Okay..."), cut off afterwards: for lines whose first word keeps getting swallowed')
+ap.add_argument('--batch', type=int, default=3, help='takes made per pass of the engine (they cost little more than one)')
 ap.add_argument('--minutes', type=float, default=0.0, help='stop cleanly after this many minutes (0 = run to the end)')
+ap.add_argument('--verbose', action='store_true', help='print every take and why it failed')
 ap.add_argument('--dry', action='store_true', help='list what would be voiced, and the spoken text, without loading the model')
 ap.add_argument('--asr', default='auto', choices=['auto', 'cuda', 'cpu'], help='where Whisper runs (auto: the GPU if cuDNN is found, about 10x faster)')
 ap.add_argument('--keep-wav', default='', help='also keep the unprocessed takes (wav) in this directory')
@@ -70,15 +81,18 @@ EMO = {
 }
 # A line's mood (lines.json "how", inferred from its punctuation): emotion, change in speaking rate,
 # pitch range. A speaker's "range" (0..1, cast.json) says how far the mood moves them off their default.
+# Excitement goes into the pitch, hardly into the pace: hurried lines were the slurred ones.
 MOOD = {
- 'shouting': ('excited', 1.5, 95), 'excited': ('excited', 1.0, 85), 'cheerful': ('happy', 0.5, 70),
+ 'shouting': ('excited', 0.4, 95), 'excited': ('excited', 0.3, 85), 'cheerful': ('happy', 0.0, 70),
  'curious': ('curious', 0.0, 65), 'wondering': ('curious', -1.0, 55), 'stunned': ('surprise', -1.5, 50),
+ 'small': ('sad', -1.5, 18),          # a line written all in lower case (Gumbert, beaten): always applied in full
 }
 
 def style(cast, how):
     """-> (emotion vector, speaking rate, pitch std) for a speaker's line."""
     emo, rate, pstd = cast.get('style', ['neutral', 14, 40])
     vec = list(EMO[emo]); k = float(cast.get('range', 0.6))
+    if how == 'small': k = 1.0
     if how in MOOD and k > 0:
         m_emo, d_rate, m_pstd = MOOD[how]
         vec = [a + (b - a) * k for a, b in zip(vec, EMO[m_emo])]
@@ -86,14 +100,14 @@ def style(cast, how):
     return vec, float(rate), float(pstd)
 
 # ---- the words Zonos is given ---------------------------------------------------------------------
-KEEP_CAPS = {'TV', 'US', 'LED', 'UFO', 'OK', 'VTX', 'I', 'A'}
+KEEP_CAPS = {'TV', 'US', 'LED', 'UFO', 'OK', 'VTX', 'ESC', 'I', 'A'}
 WORDS = [(r'\bkzzt\b', ''), (r'\bZzz\b\.?', ''), (r'\bWOOOO\b', 'Woohoo'), (r'\bPCHOO\b', 'pew'),
          (r'(\d) ?cm\b', r'\1 centimetres'), (r'(\d) m\b', r'\1 metres'), (r'(\d) ?s\b', r'\1 seconds'),
          (r'(\d) ?%', r'\1 percent'), (r'\bx (\d)', r'times \1'), (r'#(\d)', r'number \1'), (r' & ', ' and '),
          (r'\b1st\b', 'first'), (r'\s+-\s*', ', '), (r'[()"]', ''), (r"([.!?,])'", r'\1'), (r"(^|\s)'(\w)", r'\1\2'), (r"(\w)'([\s.,!?]|$)", r'\1\2'),
          (r'\bDr\.', 'Doctor'), (r'\bProf\.', 'Professor'), (r'\bVTX\b', 'V T X'), (r'\bUFOs\b', 'U F Oze'), (r"\bUFO('S|\b)", r'U F O\1'), (r"O'S\b", "O's"),
-         (r'\bLEDs\b', 'L E Dees'), (r'\bLED\b', 'L E D'), (r'\bTVs?\b', 'T V'), (r'\bUS Mail\b', 'U S Mail'), (r'\bOK\b', 'okay'),
-         (r"fishin\b", "fishing")]
+         (r'\bESC\b', 'E S C'), (r'\bLEDs\b', 'L E Dees'), (r'\bLED\b', 'L E D'), (r'\bTVs?\b', 'T V'), (r'\bUS Mail\b', 'U S Mail'), (r'\bOK\b', 'okay'),
+         (r"fishin\b", "fishing"), (r"\bB+Z+T\b\.?", "Bzzt!"), (r"\bB+Z+\b", "Bzz")]
 def speak_text(t):
     """The text as it should be SAID: no shouting capitals, units and symbols written out."""
     def uncap(m):
@@ -109,34 +123,19 @@ def speak_text(t):
     t = re.sub(r'(^|[.!?]\s+)([a-z])', lambda m: m.group(1) + m.group(2).upper(), t)
     return t
 
+# How the ENGINE is given a word it otherwise mangles. The check still listens for the word as written.
+ENGINE = [(r"\bUmpqua\b", "Ump-kwah"), (r"\bGlonk\b", "Glonk")]
+def engine_text(t):
+    for pat, rep in ENGINE: t = re.sub(pat, rep, t)
+    return t
+
 # ---- judging a take -------------------------------------------------------------------------------
-ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen',
-        'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen']
-TENS = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety']
-def num_words(n):
-    if n < 20: return ONES[n]
-    if n < 100: return TENS[n // 10] + (ONES[n % 10] if n % 10 else '')
-    if n < 1000: return ONES[n // 100] + 'hundred' + (num_words(n % 100) if n % 100 else '')
-    if 1900 <= n < 2100 and n % 100: return num_words(n // 100) + num_words(n % 100)     # years
-    if n < 10000: return num_words(n // 1000) + 'thousand' + (num_words(n % 1000) if n % 1000 else '')
-    return str(n)
-SAME = {'metres': 'meters', 'centimetres': 'centimeters', 'okay': 'ok', 'doctor': 'dr', 'professor': 'prof', 'licence': 'license',
-        'and': '', 'apologised': 'apologized', 'colour': 'color', 'favourite': 'favorite', 'authorise': 'authorize',
-        'catalogue': 'catalog', 'sceptic': 'skeptic', 'scepticism': 'skepticism', 'practising': 'practicing', 'labelled': 'labeled',
-        'grey': 'gray', 'honour': 'honor', 'neighbour': 'neighbor', 'programme': 'program', 'first': '1st'}
-def norm(t):
-    words = re.findall(r"[a-z0-9']+", t.lower().replace('-', ' ').replace(',', ''))
-    out = []
-    for w in words:
-        w = w.replace("'", '')
-        if w.isdigit() and len(w) < 5: w = num_words(int(w))
-        out.append(SAME.get(w, w))
-    return ''.join(out)
+sys.path.insert(0, HERE); sys.dont_write_bytecode = True
+import clarity
+from clarity import norm, score
 def last_word(t):
     ws = re.findall(r"[A-Za-z0-9']+", t)
     return norm(ws[-1]) if ws else ''
-def score(want, got):
-    return difflib.SequenceMatcher(None, norm(want), norm(got)).ratio()
 
 # ---- the work list --------------------------------------------------------------------------------
 lines = json.load(open(args.lines))
@@ -144,10 +143,25 @@ cast_all = json.load(open(args.cast))['speakers']
 if args.tier: lines = [l for l in lines if l['tier'] in args.tier]
 if args.only: lines = [l for l in lines if l['id'] in args.only]
 if args.speaker: lines = [l for l in lines if l['speaker'] in args.speaker]
+if args.not_speaker: lines = [l for l in lines if l['speaker'] not in args.not_speaker]
+if args.src: lines = [l for l in lines if l['src'].startswith(tuple(args.src))]
+if args.part:
+    pi, pn = [int(x) for x in args.part.split('/')]
+    lines = [l for l in lines if int(l['id'][:6], 16) % pn == pi - 1]
 lines.sort(key=lambda l: l['tier'])                      # the story first (stable: file order within a tier)
 missing = sorted({l['speaker'] for l in lines if l['speaker'] not in cast_all})
 if missing and not args.dry: sys.exit('no casting for: %s (add them to %s)' % (', '.join(missing), args.cast))
 report = json.load(open(args.report)) if os.path.exists(args.report) else {}
+mine = {}                                             # what this run adds to the report
+def save_report():
+    """Merge this run's entries into the report file (other copies may be writing theirs)."""
+    with open(args.report + '.lock', 'w') as lk:
+        fcntl.flock(lk, fcntl.LOCK_EX)
+        cur = json.load(open(args.report)) if os.path.exists(args.report) else {}
+        cur.update(mine)
+        tmp = args.report + '.tmp%d' % os.getpid()
+        json.dump(cur, open(tmp, 'w'), indent=1, sort_keys=True); os.replace(tmp, args.report)
+    return cur
 def ogg_path(l): return os.path.join(args.out, l['speaker'], l['id'] + '.ogg')
 def is_weak(l): return report.get(l['id'], {}).get('status') == 'weak'
 todo = [l for l in lines if args.force or not (os.path.exists(ogg_path(l)) or (is_weak(l) and not args.retry_weak))]
@@ -162,32 +176,18 @@ import torch, torchaudio
 from zonos.model import Zonos
 from zonos.conditioning import make_cond_dict
 from zonos.speaker_cloning import SpeakerEmbeddingLDA
-from faster_whisper import WhisperModel
 
 dev = 'cuda'
 model = Zonos.from_pretrained('Zyphra/Zonos-v0.1-transformer', device=dev)
-def cudnn_ready():
-    """faster-whisper on the GPU needs cuDNN 9 and cuBLAS 12, which pip puts in site-packages/nvidia where the
-    loader doesn't look (and it aborts, not raises, without them). Load them by hand; False if they aren't there."""
-    roots = [os.path.join(p, 'nvidia') for p in sys.path] + glob.glob(os.path.expanduser('~/.pyenv/versions/*/lib/python*/site-packages/nvidia'))
-    for root in roots:
-        ops = os.path.join(root, 'cudnn', 'lib', 'libcudnn_ops.so.9')
-        if not os.path.exists(ops): continue
-        try:
-            for lib in sorted(glob.glob(os.path.join(root, 'cublas', 'lib', 'libcublas*.so.12')), reverse=True) + \
-                       sorted(glob.glob(os.path.join(root, 'cudnn', 'lib', 'libcudnn*.so.9'))):
-                ctypes.CDLL(lib, mode=ctypes.RTLD_GLOBAL)
-            return True
-        except OSError:
-            continue
-    return False
-if args.asr != 'cpu' and cudnn_ready():
-    asr = WhisperModel('small', device='cuda', compute_type='float16', local_files_only=True)
-else:
-    asr = WhisperModel('small', device='cpu', compute_type='int8', local_files_only=True)
-    print('Whisper on the CPU (cuDNN not found): the check is slower, the result is the same.', flush=True)
+def _prefill(self, prefix_hidden_states, input_ids, inference_params, cfg_scale):
+    # zonos 0.1.0 expands input_ids here, which only works for one take at a time; repeat does for a batch.
+    input_ids = input_ids.repeat(prefix_hidden_states.shape[0] // input_ids.shape[0], 1, 1)
+    hidden_states = torch.cat([prefix_hidden_states, self.embed_codes(input_ids)], dim=1)
+    return self._compute_logits(hidden_states, inference_params, cfg_scale)
+Zonos._prefill = _prefill
+asr = clarity.load_asr(args.asr)
 # Names Whisper would otherwise spell its own way (it only biases the spelling).
-HINT = 'Glonk, Dr. Blip, Prof. Zibbet, Moop, Quarka, Glorp, Zorp, Sutherlin, Umpqua, Moolan, Bessie, Duchess, Marge, Milo, a Tiny Whoop, whoop.'
+HINT = clarity.HINT
 lda = SpeakerEmbeddingLDA(device='cpu')
 spk_cache = {}
 def speaker(ref):
@@ -211,7 +211,7 @@ def transcribe(path, **kw):
     segs, _ = asr.transcribe(path, language='en', beam_size=1, initial_prompt=HINT, condition_on_previous_text=False, **kw)
     return list(segs)
 
-def cut_take(audio, path, want):
+def cut_take(audio, path, want, lead=''):
     words = [w for sg in transcribe(path, word_timestamps=True) for w in sg.words]
     clean = [re.sub(r"[^a-z']", '', w.word.lower()) for w in words]
     idx = None
@@ -254,6 +254,14 @@ def cut_take(audio, path, want):
     # Start by SOUND too: a stretched or made-up first word may not be transcribed at all.
     first_voiced = next((i for i in range(nb) if not quiet[i]), 0)
     start = max(0.0, min(first_voiced * 0.01 - 0.05, keep[0].start - 0.06))
+    if lead:
+        # A lead-in word ("Okay... | Testing.") gives the engine a run-up, for lines whose first word it
+        # keeps fluffing. Cut it off: start in the quietest spot between it and the line's first word.
+        j = next((k for k in range(min(3, len(clean))) if clean[k] == lead), None)
+        if j is None or j + 1 >= len(keep): return audio[:, :0]          # no lead-in heard: not a usable take
+        a0 = int(words[j].start / 0.01) + 8; a1 = max(a0 + 1, int(words[j + 1].start / 0.01) + 3)
+        k = min(range(a0, min(a1, nb)), key=lambda i: rms[i]) if a0 < nb else a0
+        start = k * 0.01
     a = audio[:, int(start * SR):int(end * SR)].clone()
     a = squeeze_silence(a)
     n = min(int(SR * 0.04), a.shape[-1] // 4)        # soft fade-out, short fade-in
@@ -304,7 +312,26 @@ def trim(a, sr, pad=0.03):
     s = max(0, int(loud[0]) * blk - int(sr * pad)); e = min(a.shape[-1], (int(loud[-1]) + 1) * blk + int(sr * pad * 3))
     return a[:, s:e]
 
+def drop_click(a, sr):
+    """A take sometimes opens with a click or two: under 100 ms of sound, then a quarter of a second or
+    more of nothing, then the line. Cut them off (the first-word check makes sure it was not a word)."""
+    blk = int(sr * 0.01); mono = a.abs().mean(0); nb = mono.shape[-1] // blk
+    if nb < 60: return a
+    rms = mono[:nb * blk].reshape(nb, blk).pow(2).mean(1).sqrt()
+    quiet = (rms < max(1e-4, float(rms.max()) * 0.03)).tolist()
+    i, loud = 0, 0
+    while i < min(30, nb):                               # the first long gap that starts in the first 0.3 s
+        if not quiet[i]:
+            loud += 1; i += 1; continue
+        j = i
+        while j < nb and quiet[j]: j += 1
+        if j - i >= 25 and j < nb:
+            return a[:, max(0, j * blk - int(sr * 0.04)):] if 0 < loud <= 10 else a
+        i = j
+    return a
+
 def loudness_gain(a, sr):
+    """The gain that brings a take to TARGET_LUFS (it may push peaks over PEAK: finish() limits those)."""
     try:
         lufs = float(torchaudio.functional.loudness(a, sr))
     except Exception:
@@ -312,8 +339,7 @@ def loudness_gain(a, sr):
     if lufs != lufs or lufs < -70:                          # too short to measure: by RMS
         rms = float(a.pow(2).mean().sqrt()) + 1e-9
         lufs = 20 * torch.log10(torch.tensor(rms)).item() - 0.7
-    g = 10 ** ((TARGET_LUFS - lufs) / 20)
-    return min(g, PEAK / (float(a.abs().max()) + 1e-9))     # never clip: turn it down instead
+    return 10 ** ((TARGET_LUFS - lufs) / 20)
 
 def finish(takes, fx, dest, tmpdir):
     """takes: [wav paths] (more than one = a crowd, mixed). Writes dest (.ogg). Returns seconds."""
@@ -330,45 +356,111 @@ def finish(takes, fx, dest, tmpdir):
     else:
         mixed = takes[0]
     a, sr = torchaudio.load(mixed)
+    if float(a.abs().max()) < 1e-3:
+        raise RuntimeError('the effect chain produced silence: %s' % fx)      # (it has happened: the Glonk chain, first pass)
     a = trim(a.mean(0, keepdim=True), sr)
+    a = drop_click(a, sr)
     a = a * loudness_gain(a, sr)
-    norm_wav = os.path.join(tmpdir, 'norm.wav'); torchaudio.save(norm_wav, a, sr)
+    # Every line at the same loudness: a take with one loud burst (they often start with one) used to be
+    # turned DOWN until the burst fitted, and came out 3-10 dB quieter than the rest. Now the burst is
+    # limited instead (a look-ahead limiter touches only the few peaks over the ceiling).
+    over = float(a.abs().max()) / PEAK
+    limit = ['-af', 'alimiter=limit=%.3f:attack=3:release=60:level=false' % PEAK] if over > 1.0 else []
+    if over > 4.0: a = a * (4.0 / over)                    # more than 12 dB over: something is wrong with the take; stay sane
+    norm_wav = os.path.join(tmpdir, 'norm.wav'); torchaudio.save(norm_wav, a, sr, encoding='PCM_F', bits_per_sample=32)
     os.makedirs(os.path.dirname(dest), exist_ok=True)
-    run([FFMPEG, '-y', '-v', 'error', '-i', norm_wav, '-ac', '1', '-ar', str(OUT_SR), '-c:a', 'libvorbis', '-b:a', BITRATE, dest])
+    run([FFMPEG, '-y', '-v', 'error', '-i', norm_wav] + limit + ['-ac', '1', '-ar', str(OUT_SR), '-c:a', 'libvorbis', '-b:a', BITRATE, dest])
     return a.shape[-1] / sr
 
 # ---- one line in one voice ------------------------------------------------------------------------
 SR = model.autoencoder.sampling_rate
+SLOWER = [1.0, 1.0, 0.94, 0.94, 0.88, 0.88, 0.84, 0.84, 0.8]      # the delivery, try by try
 def seed_of(line_id, voice, t, extra=0):
     return 1000 + 97 * t + extra + int(hashlib.md5((line_id + voice).encode()).hexdigest()[:6], 16) % 9973
 
-def voice_line(l, cast, spoken, dest_wav, tmpdir, first_try=0):
-    """Tries until a take passes. -> (score, heard, tries); the best take is at dest_wav."""
-    vec, rate, pstd = style(cast, l['how'])
-    tail = len(re.findall(r"[A-Za-z0-9']+", spoken)) > 2
-    best = None
-    for t in range(first_try, first_try + args.tries):
-        torch.manual_seed(seed_of(l['id'], cast['ref'], t))
-        cond = make_cond_dict(text=gen_text(spoken, tail), speaker=speaker(cast['ref']), language='en-us',
-                              emotion=vec, speaking_rate=rate, pitch_std=pstd, device=dev)
-        # A cap on the length (86 tokens = 1 s): a take that never finds its end is a bad take anyway.
-        said = gen_text(spoken, tail)
-        codes = model.generate(model.prepare_conditioning(cond), progress_bar=False, max_new_tokens=int(86 * min(30.0, 3.0 + len(said) / 8.0)))
-        raw = model.autoencoder.decode(codes).cpu()[0]
-        tmp = os.path.join(tmpdir, 'cand.wav'); torchaudio.save(tmp, raw, SR)
-        audio = cut_take(raw, tmp, spoken)
-        torchaudio.save(tmp, audio, SR)
-        el = end_level(audio)
-        heard = ' '.join(x.text.strip() for x in transcribe(tmp))            # judge the FINAL take
-        tail_heard = norm(' '.join(heard.split()[-3:])); lw = last_word(spoken)   # 'super user' = 'superuser'
-        last_ok = tail_heard.endswith(lw) or difflib.SequenceMatcher(None, tail_heard[-len(lw):], lw).ratio() >= 0.6
-        sc = score(spoken, heard) - (0.3 if el > 0.2 and audio.shape[-1] > SR * 1.2 else 0.0) - (0.0 if last_ok else 0.3)
-        if audio.shape[-1] < SR * 0.25: sc -= 0.5                           # nothing was said
-        if best is None or sc > best[0]:
-            best = (sc, heard, t + 1); shutil.copyfile(tmp, dest_wav)
-        if sc >= args.good: break
-    return best
+def on_air(l, cast):
+    """Can this line come over the radio? Story, quest and boss dialogue does whenever the speaker is not beside you."""
+    return bool(l.get('radio')) or bool(cast.get('radio')) or l['src'].startswith(('story/', 'quests/', 'bosses/'))
 
+def voice_line(l, cast, spoken, dest_wav, dest_ogg, tmpdir, first_try=0, fx='', engine=None):
+    """Tries until a take passes. -> (passed, measurements, tries); the best take is at dest_wav (dry) and
+    dest_ogg (finished, with fx: for a crowd member that is only what was judged)."""
+    vec, rate, pstd = style(cast, l['how'])
+    check = cast.get('check', True)
+    tail = check and len(re.findall(r"[A-Za-z0-9']+", spoken)) > 2
+    best = None
+    lead = ''
+    if engine and ' | ' in engine:                         # "Okay... | Testing. Anybody?": lead-in, cut off afterwards
+        lead = re.sub(r"[^a-z']", '', engine.split(' | ')[0].lower()); engine = engine.replace(' | ', ' ')
+    def takes():
+        """Candidate takes, a batch at a time (one pass of the engine makes args.batch of them, each its own
+        sampling and, from the third, a slower delivery). -> (try number, raw audio)"""
+        t = first_try
+        while t < first_try + args.tries:
+            nb = min(args.batch, first_try + args.tries - t)
+            torch.manual_seed(seed_of(l['id'], cast['ref'], t))
+            said = gen_text(engine or spoken, tail)
+            pcs = [model.prepare_conditioning(make_cond_dict(text=said, speaker=speaker(cast['ref']), language='en-us', emotion=vec,
+                   speaking_rate=rate * SLOWER[min(t + k, len(SLOWER) - 1)], pitch_std=pstd, device=dev)) for k in range(nb)]
+            pc = torch.cat([p[0:1] for p in pcs] + [p[1:2] for p in pcs])
+            # A cap on the length (86 tokens = 1 s): a take that never finds its end is a bad take anyway.
+            codes = model.generate(pc, batch_size=nb, progress_bar=False, max_new_tokens=int(86 * min(30.0, 3.0 + len(said) / 8.0)))
+            for k in range(nb):
+                c = codes[k:k + 1]
+                live = (c[0] != 0).any(0).nonzero().flatten()          # a take that ended early is padded with code 0
+                if len(live) == 0: continue
+                c = c[..., :int(live[-1]) + 1]
+                yield t + k, model.autoencoder.decode(c).cpu()[0]
+            t += nb
+    t = first_try
+    for t, raw in takes():
+        tmp = os.path.join(tmpdir, 'cand.wav'); torchaudio.save(tmp, raw, SR)
+        audio = cut_take(raw, tmp, spoken, lead) if check else trim(raw, SR)
+        torchaudio.save(tmp, audio, SR)
+        cand = os.path.join(tmpdir, 'cand.ogg')
+        if audio.shape[-1] < SR * 0.2: continue                              # nothing was said
+        try:
+            finish([tmp], fx, cand, tmpdir)
+        except RuntimeError as e:
+            if 'silence' in str(e): raise
+            continue
+        if not check:
+            # A wordless voice (Harold): any take that made a sound of a sensible length. Prefer the one
+            # Whisper thinks is closest to the syllables asked for, so a take of babble does not win.
+            secs = audio.shape[-1] / SR
+            heard = ' '.join(x.text.strip() for x in transcribe(tmp))
+            want = engine or spoken
+            q = score(want, heard) - (0.5 if secs > 1.2 + 0.55 * len(want.split()) else 0.0)
+            m = {'clean': round(score(want, heard), 3), 'heard': heard, 'secs': round(secs, 2), 'why': [], 'ok': True, 'unchecked': True}
+        else:
+            m = clarity.judge(asr, cand, spoken, radio=on_air(l, cast), hint=HINT, tmpdir=tmpdir)
+            tempo = 1.0
+            while m['why'] and all(w.startswith('too fast') for w in m['why']) and tempo > 0.8:
+                # Every word is there, it is only hurried (some voices ignore the engine's pace): stretch the
+                # take (pitch kept, at most 20 %) to under the ceiling and listen again. Twice if need be:
+                # stretching also turns short gaps into pauses, which do not count as speaking time.
+                tempo = max(0.8, tempo * clarity.MAX_SYL_S * 0.92 / m['syl_s'])
+                finish([tmp], 'rubberband=tempo=%.3f' % tempo + (',' + fx if fx else ''), cand, tmpdir)
+                m = clarity.judge(asr, cand, spoken, radio=on_air(l, cast), hint=HINT, tmpdir=tmpdir)
+                m['stretched'] = round(tempo, 3)
+            el = end_level(audio)
+            heard = m['heard']
+            if lead and clarity.words(heard)[:1] == clarity.words(lead): m['why'].append('lead-in left in')
+            tail_heard = norm(' '.join(heard.split()[-3:])); lw = last_word(spoken)   # 'super user' = 'superuser'
+            if not (tail_heard.endswith(lw) or difflib.SequenceMatcher(None, tail_heard[-len(lw):], lw).ratio() >= 0.6):
+                m['why'].append('last word missing')
+            if el > 0.2 and audio.shape[-1] > SR * 1.2: m['why'].append('cut off at the end')
+            m['ok'] = not m['why']
+            q = clarity.quality(m) - 0.3 * len([w for w in m['why'] if w.startswith(('last word', 'cut off'))])
+        m['rate'] = round(rate * SLOWER[min(t, len(SLOWER) - 1)], 2)
+        if args.verbose: print("   try %d rate %.1f: %s | %s" % (t + 1, m["rate"], "; ".join(m["why"]) or "ok", m.get("heard", "")[:90]), flush=True)
+        if best is None or (m['ok'], q) > (best[0]['ok'], best[1]):
+            best = (m, q, t + 1); shutil.copyfile(tmp, dest_wav); shutil.copyfile(cand, dest_ogg)
+        if m['ok'] and (check or q >= 0.6): break
+    if best is None: return False, {'why': ['nothing was said'], 'heard': '', 'clean': 0.0}, args.tries
+    return best[0]['ok'], best[0], t + 1 - first_try
+
+KEEP = ('clean', 'listen', 'syl_s', 'wps', 'lost', 'low', 'lost_listen', 'heard_listen', 'rate', 'unchecked', 'stretched')
 t0 = time.time(); made = weak = 0
 tmpdir = tempfile.mkdtemp(prefix='voicegen_')
 if args.keep_wav: os.makedirs(args.keep_wav, exist_ok=True)
@@ -378,34 +470,50 @@ try:
             print('time is up (%.0f min): %d lines left. Run the same command again to carry on.' % (args.minutes, len(todo) - i + 1)); break
         cast = cast_all[l['speaker']]
         spoken = speak_text(l['text'])
+        engine = cast.get('say', {}).get(l['text']) or engine_text(spoken)   # "say": this line, spelled for the engine
+        if args.lead_in and cast.get('check', True) and ' | ' not in engine and len(spoken.split()) > 2: engine = 'Okay... | ' + engine
         first_try = report.get(l['id'], {}).get('tries_total', 0) if args.retry_weak else 0
         voices = cast.get('mix') or [l['speaker']]            # a crowd is several voices at once
-        takes, worst, heard_all, tries = [], None, [], 0
+        crowd = len(voices) > 1
+        takes, heard_all, why_all, tries, m = [], [], [], 0, {}
+        cand_ogg = os.path.join(tmpdir, 'best.ogg')
         for v in voices:
-            c = dict(cast_all[v], style=cast.get('style', cast_all[v].get('style')), range=cast.get('range', 0.6)) if cast.get('mix') else cast
+            c = dict(cast_all[v], style=cast.get('style', cast_all[v].get('style')), range=cast.get('range', 0.6)) if crowd else cast
             w = os.path.join(tmpdir, 'take_%s.wav' % v)
-            sc, heard, n = voice_line(l, c, spoken, w, tmpdir, first_try)
-            heard_all.append(heard); tries = max(tries, n)
-            if len(voices) > 1 and sc < args.accept: continue           # a crowd goes on without the one who fluffed it
+            ok1, m, n = voice_line(l, c, spoken, w, cand_ogg, tmpdir, first_try, '' if crowd else cast.get('fx', ''), engine)
+            heard_all.append(m.get('heard', '')); tries = max(tries, n)
+            if not ok1:
+                why_all += m.get('why', [])
+                if crowd: continue                                       # a crowd goes on without the one who fluffed it
             takes.append(w)
-            worst = sc if worst is None else min(worst, sc)
-        if worst is None or (len(voices) > 1 and len(takes) < 2): worst = 0.0
-        ok = worst >= args.accept
+        ok = bool(takes) and not (crowd and len(takes) < 2) and (crowd or not why_all)
         secs = 0.0
+        if ok and crowd:
+            # Each voice passed alone; the mix is what ships, and it must still be followed.
+            finish(takes, cast.get('fx', ''), cand_ogg, tmpdir)
+            m = clarity.judge(asr, cand_ogg, spoken, radio=on_air(l, cast), hint=HINT, tmpdir=tmpdir)
+            lost = clarity.content(m['lost'])
+            why_all = ['the crowd loses: ' + ' '.join(lost)] if len(lost) > m['n'] // 8 or m['clean'] < 0.85 else []
+            ok = not why_all
         if ok:
-            secs = finish(takes, cast.get('fx', ''), ogg_path(l), tmpdir); made += 1
+            os.makedirs(os.path.dirname(ogg_path(l)), exist_ok=True)
+            shutil.copyfile(cand_ogg, ogg_path(l)); made += 1
+            a, sr = torchaudio.load(cand_ogg); secs = a.shape[-1] / sr
             if args.keep_wav: shutil.copyfile(takes[0], os.path.join(args.keep_wav, l['id'] + '.wav'))
         else:
             weak += 1
             if os.path.exists(ogg_path(l)): os.remove(ogg_path(l))          # --force on a line that got worse
-        report[l['id']] = {'speaker': l['speaker'], 'text': l['text'], 'spoken': spoken, 'how': l['how'], 'tier': l['tier'],
-                           'status': 'ok' if ok else 'weak', 'score': round(worst, 3), 'tries': tries,
-                           'tries_total': first_try + tries, 'heard': ' | '.join(heard_all), 'secs': round(secs, 2)}
-        print('[%d/%d] %s %-12s %-9s %.2f %4.1fs%s' % (i, len(todo), l['id'], l['speaker'], l['how'] or '-', worst, secs,
-                                                     '' if ok else '   <-- weak, not shipped: ' + ' | '.join(heard_all)), flush=True)
-        if i % 10 == 0 or not ok: json.dump(report, open(args.report, 'w'), indent=1, sort_keys=True)
+            if os.path.exists(ogg_path(l) + '.import'): os.remove(ogg_path(l) + '.import')
+        e = {'speaker': l['speaker'], 'text': l['text'], 'spoken': spoken, 'how': l['how'], 'tier': l['tier'], 'src': l['src'],
+             'status': 'ok' if ok else 'weak', 'score': m.get('clean', 0.0), 'tries': tries, 'radio': on_air(l, cast),
+             'tries_total': first_try + tries, 'heard': ' | '.join(heard_all), 'secs': round(secs, 2), 'why': why_all}
+        e.update({k: m[k] for k in KEEP if k in m})
+        mine[l['id']] = e
+        print('[%d/%d] %s %-12s %-9s %.2f/%.2f %4.1f syl/s %4.1fs x%d%s' % (i, len(todo), l['id'], l['speaker'], l['how'] or '-', m.get('clean', 0), m.get('listen', 0),
+              m.get('syl_s', 0), secs, tries, '' if ok else '   <-- weak, not shipped: ' + '; '.join(why_all) + ' | ' + ' | '.join(heard_all)), flush=True)
+        if i % 10 == 0 or not ok: save_report()
 finally:
-    json.dump(report, open(args.report, 'w'), indent=1, sort_keys=True)
+    report = save_report()
     shutil.rmtree(tmpdir, ignore_errors=True)
 all_lines = json.load(open(args.lines))
 have = sum(os.path.exists(ogg_path(l)) for l in all_lines)

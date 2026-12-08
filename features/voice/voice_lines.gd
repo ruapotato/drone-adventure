@@ -16,7 +16,20 @@ const COACH := "coach"
 const ALIASES := {"": "narrator", "cap_mayor": "mayor"}
 
 ## Speakers that are always heard over the radio.
-const ALWAYS_RADIO := ["dispatch", "swarm"]
+const ALWAYS_RADIO := ["dispatch", "swarm", "jinx", "above"]
+
+## Names shown in "Name: line" messages that are not a character's full name
+## (boss barks say "Skids:", the story's cast list says "Deputy Skids Malloy").
+const SHORT_NAMES := {"Skids": "skids"}
+
+## The Candy City's one-off Glonk (features/candy_city/finds_*.gd: "Vex",
+## "Daub"...) have a line or three each, so they borrow the voice of a Glonk
+## with a speaking part: name on the message -> the speaker whose voice it is.
+const BIT_PARTS := {
+	"Vex": "wim", "Daub": "fudd", "Agent Hush": "dot", "The Queue": "glorp", "Umm": "nib",
+	"Brill": "zeep", "Fenn": "zib", "Crumble": "glorp", "Flan": "zeep", "Librarian Shh": "dot",
+	"Miss Plink": "quarka", "The Statue": "fudd", "The intern": "moop",
+}
 
 ## Flight training: what the coach says when a lesson starts (the card shows
 ## the same advice with live numbers and the key hints).
@@ -81,6 +94,22 @@ static func clean(text: String) -> String:
 
 static func line_id(speaker: String, text: String) -> String:
 	return (canon(speaker) + "|" + clean(text)).md5_text().substr(0, 12)
+
+
+## What is actually SAID in the rest of a "Name: ..." message:
+##   Harold: HRAH!   (Swatted! Stay just out of arm's reach.)   -> HRAH!
+##   Librarian Shh: "...Acceptable." She has stamped your card. -> ...Acceptable.
+##   Jinx: Bye-eee!                                              -> Bye-eee!
+static func bark_text(rest: String) -> String:
+	rest = rest.strip_edges()
+	if rest.begins_with("\""):
+		var q = rest.find("\"", 1)
+		if q > 1:
+			return rest.substr(1, q - 1)
+	var cut = rest.find("   (")
+	if cut > 0:
+		return rest.substr(0, cut).strip_edges()
+	return rest
 
 
 # --- Job givers: the spoken version of a message full of numbers ----------------

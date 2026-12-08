@@ -29,6 +29,7 @@ var seen := {}
 var names := {}          # display name -> speaker
 var loose := {}          # text -> speaker, for lines found by their text alone
 var titles := []
+var radio_ids := {}      # lines said as a HUD message that belong on the radio
 
 
 func _init() -> void:
@@ -40,6 +41,8 @@ func _init() -> void:
 	_missions()
 	_wanted()
 	_training()
+	_bosses()
+	_finds()
 	_write()
 	quit()
 
@@ -99,6 +102,8 @@ static func mood(text: String) -> String:
 		if letters.length() >= 3 and letters == letters.to_upper():
 			caps += 1
 	var end = text.strip_edges().right(1)
+	if text.length() > 12 and text == text.to_lower():
+		return "small"           # written all in lower case: said small (Gumbert, beaten)
 	if text.begins_with("..."):
 		return "stunned"
 	if caps >= 2 or text.count("!") >= 3:
@@ -127,6 +132,10 @@ func _names() -> void:
 	for id in StoryData.CAST:
 		names[StoryData.CAST[id]] = id
 	names[StoryData.ZEEP.name] = "zeep"
+	for n in VL.SHORT_NAMES:
+		names[n] = VL.SHORT_NAMES[n]
+	for n in VL.BIT_PARTS:
+		names[n] = VL.BIT_PARTS[n]
 	for f in CandyData.FOLK:
 		names[f.name] = f.id
 	for r in CandyData.RIVALS:
@@ -266,6 +275,124 @@ func _training() -> void:
 			add_loose(VL.COACH, t, "training/messages")
 
 
+# --- Bosses and finds: read out of the source ----------------------------------
+
+## Every "..." literal in a script, unescaped.
+func literals(src: String) -> Array:
+	var re = RegEx.new()
+	re.compile("\"((?:[^\"\\\\\\n]|\\\\.)*)\"")
+	var out = []
+	for m in re.search_all(src):
+		out.append(unescape(m.get_string(1)))
+	return out
+
+
+static func unescape(t: String) -> String:
+	return t.replace("\\\"", "\"").replace("\\n", "\n").replace("\\'", "'").replace("\\\\", "\\")
+
+
+func files_in(dir: String, out := []) -> Array:
+	for f in DirAccess.get_files_at(dir):
+		if f.ends_with(".gd"):
+			out.append(dir + "/" + f)
+	for d in DirAccess.get_directories_at(dir):
+		files_in(dir + "/" + d, out)
+	return out
+
+
+## "Name: line" where Name is someone with a voice -> [speaker, what is said].
+func named(text: String) -> Array:
+	var i = text.find(": ")
+	if i < 2 or i > 32:
+		return []
+	var who = text.substr(0, i)
+	if not names.has(who) or "%" in text:
+		return []
+	var rest = text.substr(i + 2).strip_edges()
+	if not (rest.right(1) in [".", "!", "?", ")", "\""]):
+		return []                # a title ("Jinx: the Relay Dash"), not something said
+	var line = VL.bark_text(rest)
+	var letters = RegEx.new()
+	letters.compile("[A-Za-z]")
+	if letters.search(line) == null:
+		return []                # "..."
+	return [str(names[who]), line]
+
+
+## features/bosses: the radio calls in code (mgr.say([["jinx", "..."]])) and
+## every bark and gripe shown as a "Name: line" toast (features/ui speaks
+## those through Voice.say_message).
+func _bosses() -> void:
+	var pair = RegEx.new()
+	pair.compile("\\[\"([a-z_]+)\",\\s*\"((?:[^\"\\\\]|\\\\.)*)\"\\]")
+	for path in files_in("res://features/bosses"):
+		var src = FileAccess.get_file_as_string(path)
+		var name = path.get_file().get_basename()
+		for m in pair.search_all(src):
+			if names.values().has(m.get_string(1)):
+				add(m.get_string(1), unescape(m.get_string(2)), "bosses/" + name, 1)
+		for t in literals(src):
+			var hit = named(t)
+			if hit.is_empty():
+				continue
+			# In a fight Jinx and Skids are on the radio; beside his parked
+			# helicopter Skids is just a man complaining.
+			var on_air = hit[0] == "jinx" or (hit[0] == "skids" and name != "parked")
+			add(hit[0], ("(radio) " if on_air else "") + hit[1], "bosses/" + name, 2)
+			if on_air:
+				radio_ids[VL.line_id(hit[0], hit[1])] = true
+
+
+## The one-off finds: Candy City (EGGS are in _candy), Sutherlin, the outer
+## valley. Their texts reach the HUD inside a longer message ("ODDITY: name\n
+## text  +30 crystals"), so they are LOOSE lines for the narrator. The Candy
+## City's one-off Glonk and the short remarks its toys make are read out of
+## finds_*.gd.
+func _finds() -> void:
+	var town = load("res://features/town/town_finds.gd")
+	if town != null:
+		for o in town.ONEOFFS:
+			if str(o.get("text", "")) != "":
+				add_loose(VL.NARRATOR, str(o.text), "town/oneoffs")
+		for k in town.SETS:
+			if str(town.SETS[k].get("text", "")) != "":
+				add_loose(VL.NARRATOR, str(town.SETS[k].text), "town/sets")
+	if ResourceLoader.exists("res://features/wilds/wilds_data.gd"):
+		var wilds = load("res://features/wilds/wilds_data.gd")
+		if wilds != null:
+			for o in wilds.FINDS:
+				if str(o.get("text", "")) != "":
+					add_loose(VL.NARRATOR, str(o.text), "wilds/finds")
+	var chat = RegEx.new()       # f.chat(isl, g, at, "Name", ["line", "line"], ...)
+	chat.compile("\\.chat\\([^\"\\n]*\"((?:[^\"\\\\]|\\\\.)*)\",\\s*\\[((?:\\s*\"(?:[^\"\\\\]|\\\\.)*\",?)+)\\]")
+	var turn = RegEx.new()       # var lines = [...] ... T.say("Name: \"%s\"" % lines[...])
+	turn.compile("var lines = \\[((?:\\s*\"(?:[^\"\\\\]|\\\\.)*\",?)+)\\](?:.|\\n){0,600}?T\\.say\\(\"([^:\"]+): \\\\\"%s\\\\\"\" % lines")
+	var plain = RegEx.new()      # T.say("...") / city.toast("...") with nothing formatted in
+	plain.compile("(?:T\\.say|city\\.toast)\\(\"((?:[^\"\\\\]|\\\\.)*)\"\\)")
+	for f in DirAccess.get_files_at("res://features/candy_city"):
+		if not (f.begins_with("finds_") and f.ends_with(".gd")):
+			continue
+		var src = FileAccess.get_file_as_string("res://features/candy_city/" + f)
+		for m in chat.search_all(src):
+			var who = unescape(m.get_string(1))
+			if names.has(who):
+				for l in literals(m.get_string(2)):
+					if l != "...":
+						add(str(names[who]), l, "candy/bit_parts", 2)
+		for m in turn.search_all(src):
+			var who = unescape(m.get_string(2))
+			if names.has(who):
+				for l in literals(m.get_string(1)):
+					add(str(names[who]), l, "candy/bit_parts", 2)
+		for m in plain.search_all(src):
+			var t = unescape(m.get_string(1))
+			var hit = named(t)
+			if not hit.is_empty():
+				add(hit[0], hit[1], "candy/bit_parts", 2)
+			elif not ("%" in t) and t.length() >= 12:
+				add_loose(VL.NARRATOR, t, "candy/toys")
+
+
 # --- Writing --------------------------------------------------------------------
 
 func _write() -> void:
@@ -276,7 +403,9 @@ func _write() -> void:
 	g += "## NAMES: the name shown in a \"Name: line\" message -> speaker.\n"
 	g += "## LOOSE: lines found by their text alone (narrator, coach, diary) -> speaker.\n\n"
 	g += "const NAMES := " + JSON.stringify(names, "\t") + "\n\n"
-	g += "const LOOSE := " + JSON.stringify(loose, "\t") + "\n"
+	g += "const LOOSE := " + JSON.stringify(loose, "\t") + "\n\n"
+	g += "## Lines said as a HUD message (boss barks) that belong on the radio: line id -> true.\n"
+	g += "const RADIO := " + JSON.stringify(radio_ids, "\t") + "\n"
 	f = FileAccess.open(INDEX, FileAccess.WRITE)
 	f.store_string(g)
 	f.close()

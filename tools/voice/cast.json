@@ -16,24 +16,27 @@
    "ref": "CEDAR.wav",
    "style": [
     "warm",
-    15,
+    14,
     55
    ],
    "range": 0.6
   },
   "gus": {
-   "who": "Gus, Umpqua Hobby & Drone: fast-talking shopkeeper, the main radio voice",
-   "ref": "GREP.wav",
+   "who": "Gus, Umpqua Hobby & Drone: quick, warm shopkeeper, the main radio voice",
+   "ref": "INV05_M162.wav",
    "style": [
     "warm",
     13.5,
     45
    ],
-   "range": 0.5
+   "range": 0.4,
+   "say": {
+    "Testing. Anybody? Gus, at Umpqua Hobby & Drone. Every video link in the valley is jammed.": "Testing... Anybody? ... Gus, at Ump-kwah Hobby and Drone. Every video link in the valley is jammed."
+   }
   },
   "hank": {
    "who": "Hank Henderson, farmer, forty years married: deep, slow, older",
-   "ref": "MONTY.wav",
+   "ref": "INV109_M117.wav",
    "style": [
     "warm",
     12,
@@ -52,22 +55,21 @@
    "range": 0.6
   },
   "milo": {
-   "who": "Milo, Hank's grandson, about eight: kid voice (high voice, pitched up)",
-   "ref": "INV09_F290.wav",
+   "who": "Milo, Hank's grandson, about eight: kid voice (the highest invented voice, not pitch-shifted)",
+   "ref": "INV143_F313.wav",
    "style": [
     "happy",
-    16,
-    80
+    14,
+    65
    ],
-   "range": 0.8,
-   "fx": "rubberband=pitch=1.10"
+   "range": 0.7
   },
   "marge": {
    "who": "Aunt Marge, truth seeker in a foil hat: older woman, intense",
    "ref": "INV15_F181.wav",
    "style": [
     "curious",
-    14.5,
+    14,
     60
    ],
    "range": 0.8
@@ -87,7 +89,7 @@
    "ref": "INV14_F241.wav",
    "style": [
     "happy",
-    15.5,
+    14.5,
     65
    ],
    "range": 0.7
@@ -107,7 +109,7 @@
    "ref": "BASH.wav",
    "style": [
     "happy",
-    15,
+    14,
     70
    ],
    "range": 0.7
@@ -144,7 +146,7 @@
    ],
    "style": [
     "excited",
-    15,
+    13.5,
     90
    ],
    "range": 1.0,
@@ -175,7 +177,7 @@
    "ref": "INV28_F233.wav",
    "style": [
     "happy",
-    15.5,
+    14.5,
     65
    ],
    "range": 0.7
@@ -195,7 +197,7 @@
    "ref": "INV05_M162.wav",
    "style": [
     "happy",
-    15.5,
+    14.5,
     65
    ],
    "range": 0.7
@@ -205,22 +207,22 @@
    "ref": "INV24_F286.wav",
    "style": [
     "excited",
-    16.5,
-    90
+    14.5,
+    70
    ],
-   "range": 0.9,
-   "fx": "rubberband=pitch=1.12"
+   "range": 0.7,
+   "fx": "rubberband=pitch=1.07"
   },
   "blip": {
    "who": "Dr. Blip, Head of Invasion Studies: formal, deadpan",
-   "ref": "INSPECTOR.wav",
+   "ref": "INV19_M161.wav",
    "style": [
     "neutral",
     13.5,
     30
    ],
    "range": 0.35,
-   "fx": "rubberband=pitch=1.25,aecho=0.9:0.6:13:0.3,vibrato=f=6.5:d=0.1,highpass=f=160"
+   "fx": "rubberband=pitch=1.25,aecho=0.9:0.6:13:0.3,highpass=f=160,vibrato=f=6.5:d=0.1"
   },
   "zib": {
    "who": "Prof. Zibbet, Comparative Abductions: fussy professor",
@@ -231,18 +233,18 @@
     40
    ],
    "range": 0.4,
-   "fx": "rubberband=pitch=1.32,aecho=0.9:0.6:13:0.3,vibrato=f=6.5:d=0.1,highpass=f=160"
+   "fx": "rubberband=pitch=1.20,aecho=0.9:0.6:13:0.3,highpass=f=160,vibrato=f=6.5:d=0.1"
   },
   "moop": {
    "who": "Intern Moop: anxious junior",
    "ref": "ALICE.wav",
    "style": [
     "fear",
-    15.5,
+    14,
     55
    ],
    "range": 0.4,
-   "fx": "rubberband=pitch=1.15,aecho=0.9:0.6:13:0.3,vibrato=f=6.5:d=0.1,highpass=f=160"
+   "fx": "rubberband=pitch=1.15,aecho=0.9:0.6:13:0.3,highpass=f=160,vibrato=f=6.5:d=0.1"
   },
   "quarka": {
    "who": "Dr. Quarka, Destructive Testing: gleeful",
@@ -253,7 +255,7 @@
     60
    ],
    "range": 0.5,
-   "fx": "rubberband=pitch=1.14,aecho=0.9:0.6:13:0.3,vibrato=f=6.5:d=0.1,highpass=f=160"
+   "fx": "rubberband=pitch=1.14,aecho=0.9:0.6:13:0.3,highpass=f=160,vibrato=f=6.5:d=0.1"
   },
   "nib": {
    "who": "Nib, Sprinkle Meteorologist: sing-song forecaster",
@@ -264,7 +266,7 @@
     70
    ],
    "range": 0.4,
-   "fx": "rubberband=pitch=1.08,aecho=0.9:0.6:13:0.3,vibrato=f=6.5:d=0.1,highpass=f=160"
+   "fx": "rubberband=pitch=1.08,aecho=0.9:0.6:13:0.3,highpass=f=160,vibrato=f=6.5:d=0.1"
   },
   "glorp": {
    "who": "Glorp, shopkeeper: brisk",
@@ -275,7 +277,7 @@
     40
    ],
    "range": 0.4,
-   "fx": "rubberband=pitch=1.20,aecho=0.9:0.6:13:0.3,vibrato=f=6.5:d=0.1,highpass=f=160"
+   "fx": "rubberband=pitch=1.20,aecho=0.9:0.6:13:0.3,highpass=f=160,vibrato=f=6.5:d=0.1"
   },
   "fudd": {
    "who": "Old Fudd, groundskeeper: old, slow, gravelly",
@@ -286,40 +288,40 @@
     25
    ],
    "range": 0.2,
-   "fx": "rubberband=pitch=1.18,aecho=0.9:0.6:13:0.3,vibrato=f=6.5:d=0.1,highpass=f=160"
+   "fx": "rubberband=pitch=1.18,aecho=0.9:0.6:13:0.3,highpass=f=160,vibrato=f=6.5:d=0.1"
   },
   "pip": {
    "who": "Pip, Race Marshal: chirpy",
    "ref": "INV07_F269.wav",
    "style": [
     "happy",
-    16,
+    14.5,
     70
    ],
    "range": 0.5,
-   "fx": "rubberband=pitch=1.15,aecho=0.9:0.6:13:0.3,vibrato=f=6.5:d=0.1,highpass=f=160"
+   "fx": "rubberband=pitch=1.08,aecho=0.9:0.6:13:0.3,highpass=f=160,vibrato=f=6.5:d=0.1"
   },
   "dot": {
    "who": "Dot, Hive Watch night shift: dry, tired",
-   "ref": "INV04_F208.wav",
+   "ref": "INV25_F194.wav",
    "style": [
-    "bored",
+    "neutral",
     13,
-    25
+    35
    ],
    "range": 0.2,
-   "fx": "rubberband=pitch=1.10,aecho=0.9:0.6:13:0.3,vibrato=f=6.5:d=0.1,highpass=f=160"
+   "fx": "rubberband=pitch=1.10,aecho=0.9:0.6:13:0.3,highpass=f=160,vibrato=f=6.5:d=0.1"
   },
   "wim": {
    "who": "Wim, Bridge Inspector: officious",
-   "ref": "GREP.wav",
+   "ref": "INV35_M149.wav",
    "style": [
     "neutral",
     14,
     35
    ],
    "range": 0.3,
-   "fx": "rubberband=pitch=1.22,aecho=0.9:0.6:13:0.3,vibrato=f=6.5:d=0.1,highpass=f=160"
+   "fx": "rubberband=pitch=1.22,aecho=0.9:0.6:13:0.3,highpass=f=160,vibrato=f=6.5:d=0.1"
   },
   "zeep": {
    "who": "Attache Zeep, Glonk Embassy: diplomatic",
@@ -330,7 +332,7 @@
     35
    ],
    "range": 0.3,
-   "fx": "rubberband=pitch=1.26,aecho=0.9:0.6:13:0.3,vibrato=f=6.5:d=0.1,highpass=f=160"
+   "fx": "rubberband=pitch=1.26,aecho=0.9:0.6:13:0.3,highpass=f=160,vibrato=f=6.5:d=0.1"
   },
   "diary": {
    "who": "The Glonk field diary, read by its author",
@@ -341,7 +343,7 @@
     30
    ],
    "range": 0.2,
-   "fx": "rubberband=pitch=1.24,aecho=0.9:0.6:13:0.3,vibrato=f=6.5:d=0.1,highpass=f=160"
+   "fx": "rubberband=pitch=1.24,aecho=0.9:0.6:13:0.3,highpass=f=160,vibrato=f=6.5:d=0.1"
   },
   "swarm": {
    "who": "The Swarm (unknown caller): huge, low, chorused, always over the radio",
@@ -352,7 +354,7 @@
     20
    ],
    "range": 0.1,
-   "fx": "rubberband=pitch=0.72,chorus=0.6:0.9:40|55:0.4|0.3:0.3|0.4:1.2|2,aecho=0.8:0.7:90:0.3"
+   "fx": "rubberband=pitch=0.78,chorus=0.7:0.9:40|55:0.3|0.22:0.3|0.4:1.2|2,aecho=0.8:0.5:70:0.2"
   },
   "zorp": {
    "who": "Zorp, hive worker (break room). No spoken lines yet: his voice is ready for when he gets some",
@@ -385,18 +387,18 @@
     8
    ],
    "range": 0.0,
-   "fx": "aecho=0.9:0.85:7|11:0.6|0.4,tremolo=f=38:d=0.5"
+   "fx": "aecho=0.9:0.85:7|11:0.6|0.4,tremolo=f=38:d=0.3"
   },
   "rival_sour": {
    "who": "Sour Patch, gummy drone: bratty, fast",
    "ref": "INV27_F255.wav",
    "style": [
     "anger",
-    16.5,
-    80
+    14,
+    60
    ],
    "range": 0.5,
-   "fx": "rubberband=pitch=1.22,vibrato=f=7:d=0.15"
+   "fx": "rubberband=pitch=1.15,vibrato=f=7:d=0.08"
   },
   "rival_fizz": {
    "who": "Professor Fizz, lolli probe: posh, carbonated",
@@ -407,7 +409,85 @@
     45
    ],
    "range": 0.3,
-   "fx": "rubberband=pitch=1.12,aphaser=type=t:speed=2:decay=0.5,tremolo=f=11:d=0.35"
+   "fx": "rubberband=pitch=1.12,aphaser=type=t:speed=2:decay=0.4,tremolo=f=11:d=0.25"
+  },
+  "jinx": {
+   "who": "Jinx, the valley's other FPV pilot: girl, 17, quick and cocky, a grin in the voice (always over the radio)",
+   "ref": "INV101_F258.wav",
+   "style": [
+    "happy",
+    14.5,
+    75
+   ],
+   "range": 0.6
+  },
+  "skids": {
+   "who": "Deputy \"Skids\" Malloy, pilot of Sky Hog One: man, fifties, laconic, weary and amused",
+   "ref": "INV131_M136.wav",
+   "style": [
+    "warm",
+    12.5,
+    30
+   ],
+   "range": 0.4
+  },
+  "sheriff": {
+   "who": "Sheriff Biggs: man, sixties, gruff, slow, permanently put-upon (pitched down a little)",
+   "ref": "INV137_M110.wav",
+   "style": [
+    "bored",
+    11.5,
+    25
+   ],
+   "range": 0.3,
+   "fx": "rubberband=pitch=0.95"
+  },
+  "gumbert": {
+   "who": "Gumbert, a runaway gumball machine: booming, cheerful shop-announcer robot; small and sorry in his one lower-case line",
+   "ref": "INV108_M140.wav",
+   "style": [
+    "excited",
+    13,
+    70
+   ],
+   "range": 0.3,
+   "fx": "rubberband=pitch=0.93,aecho=0.8:0.7:23|37:0.3|0.2,tremolo=f=50:d=0.2"
+  },
+  "harold": {
+   "who": "Harold (Bigfoot): wordless rumbles, hoots and grunts. Short syllables from a low voice, pitched far down and slowed; not checked by Whisper",
+   "ref": "MONTY.wav",
+   "style": [
+    "warm",
+    9.5,
+    60
+   ],
+   "range": 0.5,
+   "check": false,
+   "fx": "rubberband=pitch=0.6:tempo=0.85,aecho=0.8:0.6:60:0.25,lowpass=f=3500,acompressor=threshold=0.08:ratio=8:attack=4:release=90:makeup=2",
+   "say": {
+    "Hroo.": "Hrooo.",
+    "HROOOOOOAAAR!": "Roooooaaaaar! Rooooaaaar!",
+    "Hrmph!": "Humph!",
+    "HRAH!": "Rah!",
+    "Mmmrrrm. Nom.": "Mmmm. Nom.",
+    "Hoo! Hoo hoo!": "Hoo! Hoo, hoo!",
+    "Hrf... hrf...": "Huff... huff...",
+    "Hrrrrnnn.": "Errrrn. Mmmmn.",
+    "...hoo?": "Hoo?",
+    "Hoo hoo hoo!": "Hoo, hoo, hoo!",
+    "HRAAAH!": "Raaah!"
+   }
+  },
+  "above": {
+   "who": "'A voice from above': Dr. Blip before he is introduced. The same voice, slower and flatter, with one soft echo for distance",
+   "ref": "INV19_M161.wav",
+   "style": [
+    "neutral",
+    12.5,
+    22
+   ],
+   "range": 0.2,
+   "fx": "rubberband=pitch=1.25,aecho=0.9:0.6:13:0.3,highpass=f=160,vibrato=f=6.5:d=0.1,aecho=0.8:0.5:85:0.16"
   }
  }
 }

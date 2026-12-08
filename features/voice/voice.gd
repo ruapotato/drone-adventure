@@ -14,7 +14,12 @@ extends Node
 ##   Voice.say_message(title, sub) -> {"length", "pure"} or {}   for HUD
 ##       messages: finds 'Name: line', a narrator / coach line by its text, or
 ##       one quoted inside a longer message. features/ui calls it for every
-##       toast and banner, so anything shown that way is voiced for free.
+##       toast and banner, so anything shown that way is voiced for free:
+##       find texts ("ODDITY: name\ntext  +30 crystals"), boss barks ("Jinx:
+##       Bye-eee!", "Harold: HRAH!   (Swatted!)" - only the bark is said).
+##       Priority 1, one at a time (the HUD shows one message at a time and
+##       holds it until its voice is done), so a bark never talks over a
+##       radio call (priority 2) or over another bark.
 ##   Voice.line_time(player)   seconds a caller should show the line for
 ##   Voice.remaining()         seconds of the current line still to play
 ##   Voice.stop()              (also drops what is queued)
@@ -38,7 +43,7 @@ const DIR := "res://voice/"
 const GAP := 0.6               # pause after a line before the next one
 const BUS := &"Voice"
 const BUS_RADIO := &"VoiceRadio"
-const MIN_SUBSTRING := 24      # shortest line looked for inside a longer message
+const MIN_SUBSTRING := 20      # shortest line looked for inside a longer message
 
 var player: AudioStreamPlayer
 var current_id := ""
@@ -263,6 +268,11 @@ func parse_message(title: String, sub := "") -> Array:
 		var who = str(Index.NAMES[m.get_string(1).strip_edges()])
 		if find(who, m.get_string(2)) != "":
 			return [who, m.get_string(2), sub == ""]
+		# A bark with an aside, or a quote with a remark after it:
+		#   Harold: HRAH!   (Swatted! Stay out of reach.)  /  Shh: "...Acceptable." She stamps your card.
+		var said = VL.bark_text(title.substr(title.find(":") + 1))
+		if said != "" and find(who, said) != "":
+			return [who, said, false]
 	for t in [title, sub]:
 		if Index.LOOSE.has(t):
 			return [str(Index.LOOSE[t]), t, false]
@@ -279,6 +289,11 @@ func parse_message(title: String, sub := "") -> Array:
 	return []
 
 
+func _call_pending() -> bool:
+	var st = get_tree().get_first_node_in_group("story")
+	return st != null and st.has_method("calls_pending") and st.calls_pending()
+
+
 ## Speaks a HUD message if it holds a known line. {} if nothing was said.
 func say_message(title: String, sub := "") -> Dictionary:
 	if not enabled():
@@ -286,7 +301,13 @@ func say_message(title: String, sub := "") -> Dictionary:
 	var hit = parse_message(title, sub)
 	if hit.is_empty():
 		return {}
-	var p = say(hit[0], hit[1], {"priority": 1})
+	# A character's bark is not started when a radio call is waiting to play
+	# or a (possibly text-only) dialogue line is up: it would be cut off or
+	# talk across the subtitle. The message is still shown.
+	if hit[0] != VL.NARRATOR and hit[0] != VL.COACH and _call_pending():
+		return {}
+	# Boss barks from someone flying (Jinx, Skids in Sky Hog One) come over the radio.
+	var p = say(hit[0], hit[1], {"priority": 1, "radio": Index.RADIO.has(VL.line_id(hit[0], hit[1]))})
 	if p == null:
 		return {}
 	return {"length": line_time(p), "pure": hit[2]}

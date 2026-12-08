@@ -1387,11 +1387,65 @@
  },
  {
   "how": "",
-  "id": "2e4968b5a469",
+  "id": "2ff36042f6de",
+  "radio": true,
+  "speaker": "gus",
+  "src": "story/meadow",
+  "text": "And the relay's signal booster shook loose. It's in the grass by the tower, blinking.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "96618260e826",
+  "radio": true,
+  "speaker": "gus",
+  "src": "story/meadow",
+  "text": "Your whoop has a grabber claw. Change tools till you see it, fire to grab, carry it to the pad, fire to let go.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "5d737c183394",
+  "radio": true,
+  "speaker": "gus",
+  "src": "story/claw_fuse",
+  "text": "Booster's seated. Sharp as a tack! That claw carries anything lighter than a sandwich.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "bca37b4eddf6",
+  "radio": true,
+  "speaker": "jinx",
+  "src": "story/claw_fuse",
+  "text": "Cute claw work, rookie. I'm Jinx. This valley has ONE fast whoop, and it's pink.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "bc2d290fa9f6",
+  "radio": true,
+  "speaker": "jinx",
+  "src": "story/claw_fuse",
+  "text": "Gate one's by your precious relay. Two laps. Winner gets my spare pennant. So: me.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "57014867eb54",
+  "radio": true,
+  "speaker": "jinx",
+  "src": "story/rival_race",
+  "text": "Okay. OKAY. Beginner's luck. Keep the pennant, I've got six. This isn't over, rookie.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "b1df3781e6a1",
   "radio": true,
   "speaker": "marge",
-  "src": "story/meadow",
-  "text": "That hum has a NAME, Gus. Pilot! Come by my trailer. Leave the scepticism at home.",
+  "src": "story/rival_race",
+  "text": "If you two are done: that hum has a NAME. Pilot! Come by my trailer. Leave the scepticism at home.",
   "tier": 1
  },
  {
@@ -1437,6 +1491,87 @@
   "speaker": "marge",
   "src": "story/first_contact",
   "text": "They're not gone UP, people. They're gone DOWN. Pilot: find a way under the valley.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "5ecce92511eb",
+  "radio": true,
+  "speaker": "sheriff",
+  "src": "story/first_contact",
+  "text": "Sheriff Biggs. A flying saucer just landed on my cruiser. In pieces. A small drone was seen leaving.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "dc847f997e05",
+  "radio": true,
+  "speaker": "skids",
+  "src": "story/first_contact",
+  "text": "Sky Hog One is up, Sheriff. Little drone: come over Main Street and hold still for the net.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "e5a449c9271a",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/first_contact",
+  "text": "They're blaming YOU for MY probe? Go clear your name, pilot. Then we go down.",
+  "tier": 1
+ },
+ {
+  "how": "wondering",
+  "id": "c80869507a8c",
+  "radio": true,
+  "speaker": "skids",
+  "src": "story/chopper",
+  "text": "Sky Hog One is... parked. Out of fuel. On Main Street. Sheriff, I'd like to report a very good pilot.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "b169c78e3cc0",
+  "radio": true,
+  "speaker": "sheriff",
+  "src": "story/chopper",
+  "text": "The saucer's got alien writing on it. You're cleared, drone. And keep that capacitor that fell off my searchlight.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "7efd63a767d1",
+  "radio": true,
+  "speaker": "gus",
+  "src": "story/chopper",
+  "text": "That capacitor's a Shock Pulse now. One burst stuns everything near you. Good timing, too.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "731293c441d1",
+  "radio": true,
+  "speaker": "gus",
+  "src": "story/chopper",
+  "text": "I left a relay buoy at the Sinkhole east of the pad, so your video reaches underground. Battery's flat. Go jolt it.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "4d20e257a426",
+  "radio": true,
+  "speaker": "gus",
+  "src": "story/shock_gate",
+  "text": "Buoy's alive! You'll have video all the way down. Dive into the Sinkhole and drop two beacons.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "56bd19d9765f",
+  "radio": true,
+  "speaker": "jinx",
+  "src": "story/shock_gate",
+  "text": "Heard you grounded a helicopter. Cute. I've got a paint launcher that'd look GREAT on you. Later, rookie.",
   "tier": 1
  },
  {
@@ -1531,11 +1666,92 @@
  },
  {
   "how": "",
-  "id": "d9db78527c24",
+  "id": "7da1b7e17d4c",
+  "radio": true,
+  "speaker": "jinx",
+  "src": "story/rescues",
+  "text": "The Cloud Mast? That's MY hangout, rookie. You want it, you duel me for it. Airsoft. I flash before I shoot.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "758ccda53c51",
+  "radio": true,
+  "speaker": "jinx",
+  "src": "story/rival_duel",
+  "text": "Failsafe. FAILSAFE! Ugh. Fine. Forfeit's my paint launcher. Don't tag anything I wouldn't.",
+  "tier": 1
+ },
+ {
+  "how": "stunned",
+  "id": "ea8fba460d76",
+  "radio": true,
+  "speaker": "jinx",
+  "src": "story/rival_duel",
+  "text": "...That was actually good flying. Don't let it go to your props.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "4fa2a782524d",
+  "radio": true,
+  "speaker": "gus",
+  "src": "story/rival_duel",
+  "text": "The mast is all yours. Hover on its pad and hold Interact.",
+  "tier": 1
+ },
+ {
+  "how": "curious",
+  "id": "9a8db63953a9",
   "radio": true,
   "speaker": "gus",
   "src": "story/cloud_mast",
-  "text": "Cloud Mast is up! And every log cabin's fireplace just started glowing. That's your way up.",
+  "text": "Cloud Mast is up! And every log cabin's fireplace just started glowing. Hang on, who's on my channel?",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "e3bcb9d7399e",
+  "radio": true,
+  "speaker": "above",
+  "src": "story/cloud_mast",
+  "text": "Attention, small loud one. We observe from above. Your mast is invisible to us. Please colour it in.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "32858dc45b15",
+  "radio": true,
+  "speaker": "above",
+  "src": "story/cloud_mast",
+  "text": "Three marker panels hang round it. Paint all three. Any colour. We are partial to pink.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "e8cc11903051",
+  "radio": true,
+  "speaker": "above",
+  "src": "story/paint_mast",
+  "text": "Markers visible. Splendid. Come up: the fireplaces of your log cabins are doors now.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "ee23decfc554",
+  "radio": true,
+  "speaker": "above",
+  "src": "story/paint_mast",
+  "text": "Bring the claw. Something heavy is brewing up here, and there may be a grapple in it for you.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "c530f10d7dce",
+  "radio": true,
+  "speaker": "gus",
+  "src": "story/paint_mast",
+  "text": "I have no idea who that was. Fly into a log cabin's fireplace, I guess. That's a sentence I just said.",
   "tier": 1
  },
  {
@@ -1621,11 +1837,128 @@
  },
  {
   "how": "",
-  "id": "c2d918e4e3db",
+  "id": "952f9f1b2c2f",
+  "radio": true,
+  "speaker": "moop",
+  "src": "story/research",
+  "text": "Um. Dr. Blip? Experiment 9 refilled itself again. And it's out. And it's in Sprinkle Square. And it's BIG.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "4e3386e49ec1",
+  "radio": true,
+  "speaker": "blip",
+  "src": "story/research",
+  "text": "Gumbert. Small loud one: stop him before he dispenses on the thesis. He is only armoured in peppermint.",
+  "tier": 1
+ },
+ {
+  "how": "small",
+  "id": "7a98f1dac6b0",
+  "radio": true,
+  "speaker": "gumbert",
+  "src": "story/confection",
+  "text": "i am sorry. i only wanted everyone to have a gumball. i see now that it was too many gumballs.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "31d8f6f416e4",
+  "radio": true,
+  "speaker": "blip",
+  "src": "story/confection",
+  "text": "Contained! Your fee: the Anti-Grav Grapple. Your claw now lifts cows, cars and consequences.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "48b28b0c7142",
+  "radio": true,
+  "speaker": "blip",
+  "src": "story/confection",
+  "text": "Speaking of which: he is four kilos of regret. Please carry him home to Intern Moop at Cocoa Falls.",
+  "tier": 1
+ },
+ {
+  "how": "excited",
+  "id": "99c35165e868",
+  "radio": true,
+  "speaker": "moop",
+  "src": "story/grapple_gate",
+  "text": "Gumbert! You're home! I'm putting a lock on your coin slot. A small one. A decorative one.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "1679a1827945",
   "radio": true,
   "speaker": "dot",
-  "src": "story/research",
-  "text": "Night shift here. Her ride, the harvester, still circles above 750 m. Ground it first.",
+  "src": "story/grapple_gate",
+  "text": "Night shift here. Her ride, the harvester, still circles above 750 m. Your motors will take an age to climb that.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "83cf52c5d0d0",
+  "radio": true,
+  "speaker": "zib",
+  "src": "story/grapple_gate",
+  "text": "Our survey lists one local with a suitable throwing arm. Species: Large Foot. Temperament: headache.",
+  "tier": 1
+ },
+ {
+  "how": "shouting",
+  "id": "e19f5fcc9102",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/grapple_gate",
+  "text": "BIGFOOT! I have CASTS! He's west of West Hollow and his name is Harold. Don't you shoot him, pilot. Make friends.",
+  "tier": 1
+ },
+ {
+  "how": "shouting",
+  "id": "6b1beb8a4c23",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/bigfoot",
+  "text": "He's WAVING! Harold is WAVING at you! Forty years I've waited to see that.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "05f93d7110ba",
+  "radio": true,
+  "speaker": "harold",
+  "src": "story/bigfoot",
+  "text": "Hroo.",
+  "tier": 1
+ },
+ {
+  "how": "excited",
+  "id": "ac9b89f052f5",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/bigfoot",
+  "text": "He gave you a whistle! Land anywhere outdoors, hold Interact, and he'll come and throw you at the sky. Try it!",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "2e2c99e6e6f5",
+  "radio": true,
+  "speaker": "gus",
+  "src": "story/toss_gate",
+  "text": "I had you on video the whole way up. I think my stomach is still on the pad.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "ea6f5e5d4a9e",
+  "radio": true,
+  "speaker": "dot",
+  "src": "story/toss_gate",
+  "text": "The harvester flies at night, above 750 m. Get thrown, then climb. Ground it.",
   "tier": 1
  },
  {
@@ -1633,8 +1966,17 @@
   "id": "3fe1cd2d8593",
   "radio": true,
   "speaker": "glorp",
-  "src": "story/research",
+  "src": "story/toss_gate",
   "text": "The Sugar-Coat Cloak is in stock at the Sweet Spot. Her scouts cannot see dessert.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "feb253ba0b62",
+  "radio": true,
+  "speaker": "jinx",
+  "src": "story/toss_gate",
+  "text": "Did a SASQUATCH just yeet you? Respect. When that saucer's down, find me. I'm building something. It homes.",
   "tier": 1
  },
  {
@@ -1648,10 +1990,64 @@
  },
  {
   "how": "",
+  "id": "b45c5e3a2cce",
+  "radio": true,
+  "speaker": "jinx",
+  "src": "story/harvester",
+  "text": "You dropped a MOTHERSHIP? Okay. One last lap, rookie. Home pad. I shoot back this time.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "1bf525e8e666",
+  "radio": true,
+  "speaker": "jinx",
+  "src": "story/harvester",
+  "text": "Winner takes my prototype and goes to meet the Queen. So: probably me.",
+  "tier": 1
+ },
+ {
+  "how": "stunned",
+  "id": "68dca05b9931",
+  "radio": true,
+  "speaker": "jinx",
+  "src": "story/rival_final",
+  "text": "...You're better than me. There. I said it. Once. Take the Homing Darts.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "16480a1aa395",
+  "radio": true,
+  "speaker": "jinx",
+  "src": "story/rival_final",
+  "text": "They're not finished. They're just unfair. Point at trouble and fire: each dart picks its own target.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "3c253fe92260",
+  "radio": true,
+  "speaker": "jinx",
+  "src": "story/rival_final",
+  "text": "Sentry gnats just boiled up out of the Sinkhole. Fast little things. Too fast for a gun. Perfect.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "c43e8935299f",
+  "radio": true,
+  "speaker": "jinx",
+  "src": "story/darts_gate",
+  "text": "SIX for six! Told you they were unfair. Go get her, rookie. I'll be on the pad. Watching. Not worried.",
+  "tier": 1
+ },
+ {
+  "how": "",
   "id": "76095a9603b6",
   "radio": true,
   "speaker": "marge",
-  "src": "story/harvester",
+  "src": "story/darts_gate",
   "text": "Now she's stuck with her antenna. One call and ten more come. Go pull the plug, pilot.",
   "tier": 1
  },
@@ -1660,7 +2056,7 @@
   "id": "23f688c8c172",
   "radio": true,
   "speaker": "marge",
-  "src": "story/harvester",
+  "src": "story/darts_gate",
   "text": "Now she's stuck with her antenna. One call and ten more come. Go pull the plug, County Fair Champion.",
   "tier": 3
  },
@@ -1669,7 +2065,7 @@
   "id": "4e1943adbbe1",
   "radio": true,
   "speaker": "marge",
-  "src": "story/harvester",
+  "src": "story/darts_gate",
   "text": "Now she's stuck with her antenna. One call and ten more come. Go pull the plug, Milo's Hero.",
   "tier": 3
  },
@@ -1678,7 +2074,7 @@
   "id": "a0d634c6f36c",
   "radio": true,
   "speaker": "marge",
-  "src": "story/harvester",
+  "src": "story/darts_gate",
   "text": "Now she's stuck with her antenna. One call and ten more come. Go pull the plug, Defender of the Umpqua.",
   "tier": 3
  },
@@ -3960,6 +4356,1500 @@
   "tier": 2
  },
  {
+  "how": "",
+  "id": "cd1d5a673cf1",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You rang the dinner gong on Peppermint Point. Every Glonk in the city ducked.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "c6116317cdaa",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Six gumballs, two and three quarter turns, one satisfying pop.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "e362b847e0ea",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You landed on the see-saw. The gummy bear on the other end has left the island.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "623cd4d9e61b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Every pinwheel on the Observation Deck spinning at once. Nib's forecast: breezy, locally.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "27de63ec3f06",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "The Floss-O-Matic spun you a cloud. Fly through it. It is delicious.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "2cf7ab271339",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You rode a licorice zip line all the way down.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "563cc7953897",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Three bounces in a row on the marshmallow. A personal best for an insect.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "5091f4a99aab",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "A hanging geode of rock candy under Gingerbread Row, and a hermit who wanted some quiet.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f36b02594302",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "The lever behind the tombstone opens the crypt. The Original Recipe: sugar, more sugar, see step one.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "cd8e0b0f1a18",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "All eight bottles of the soda organ in one pass. Nearly a tune.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "9fb1684bce90",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Ten bubblegum bubbles popped. Your rotors are sticky now.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "693f5256f8b0",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "All nine tiles of the dance floor lit at once.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "30159add1d34",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You poked the jelly on Picnic Crumb. It will wobble for some time.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "352985fc8822",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "A Glonk asleep at home, mumbling about peer review.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "3179df3312c8",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "A fridge of Earth samples: kale, tap water and one left sock.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b51628dfb90b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "The hoard behind the wafer wall that said there was nothing behind it.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "8837bc9802a5",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You tapped the glass. The gummy fish are free.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "8b599e21ad50",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You rang the oven bell at the bakery. Ding.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "953cf3f3606c",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Every bar of the rock-candy xylophone, played by a drone.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d6e1a0f24bb7",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Three rounds with the punching bag at the Glonk gym.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a9458139f454",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Your downwash watered the sprout. It is a jelly beanstalk now.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "ff033e759c47",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You started the washing machine. One sock is missing. It is in the fridge.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "2744f274c693",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "New high score on Hive Invaders: INSECT, LOUD 999999.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6f47ee3a75e2",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You rang the post office bell three times. The sign said once.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "8a41a7b23f05",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "The crystal ball told your fortune. It was mostly about crashing.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "672321c07665",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You squeaked the rubber duck in the bath house.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "51b511f55763",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You broke Gummi Gus's participation trophy. It was his only one.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b197bc18581d",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You knocked on the cuckoo clock and something answered.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f3c263216096",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You straightened the crooked painting in the gallery.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "1f3ce26d6265",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "The city's dentist. Nobody here has teeth. Appointments ever: 0.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "3eaad93ee64e",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "The jar marked NOT COOKIES was full of cookies.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "325676f8cbf5",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You took the king with a drone. Nobody knew the rules anyway.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "68761d731197",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "The one liquorice bean in the counting room. The count was wrong all along.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a0e55dcd0fe0",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Mint, pink and lemon, all at once. The chocolate lab needs repainting.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "07df4e136eef",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Mint, lemon, cherry: the vault combination, as written down in the Relay Hut.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "bf8226acb8a0",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You jammed the taffy-pulling machine. For science.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "1d720a3ab16d",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Straight through the sherbet tub. You fizz.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b5d466f6a83a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "The red book opens the bookcase. Behind it: a cushion, a lamp and a banned cookbook.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "85f78615ab08",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Condition: was mint. You break it, you bought it.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "5f502420e86d",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You spun the globe at Bon Bon Voyage.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6259d2357cd1",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You retuned the radio in the Relay Hut. All whale song, all the time.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "9808e8bc7e61",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "The Department's model of the valley below. You are not on it.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "2cfca796db89",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "The gummy bears' tea party inside the Grand Gateau. They saved you a seat.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "0c729d6cdac6",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "The mayor's office at the top of the Grand Gateau. The mayor is the cherry.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "3713b6ad7ba8",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You bumped the display model in Glorp's stock room. That counts as licking.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "cfc604685d6a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You fired the sprinkle cannon. Forecast revised to: sprinkles, incoming.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "10413757b61e",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Three good rattles and the biggest gumball machine in the sky pays out.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "37ae48283ff9",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "All eight candles out at once. Nobody knows whose birthday it was.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b4c67ba8d7e7",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Three times through the turnstile. Attendance is up three hundred percent.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "232cc6d909bf",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You stamped Form 27-B. Your request to exist is being processed.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "8fecd83dae65",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "The cherry in the middle of the jelly maze. The way out is your problem.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "84c0bd18b474",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Three candy-floss sheep herded into the pen by a very small sheepdog.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "474cc0037f84",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Every pop rock in the patch, popped. Your ears will forgive you eventually.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6fd73bc7382f",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Under the limbo bar three times. Insects have an unfair advantage.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "5f8009daa004",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You dipped yourself in the fondue. You are 9 centimetres of chocolate for the next minute.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "05b1d5add0b2",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You rang the bell on the strength tester. The marshmallow has been promoted to pancake.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "166e5763235a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Five whacks on the gummy worm. It is filing a grievance.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "da939ad18546",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You typed a formal complaint about yourself, one key at a time.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "12710c1cbeb1",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "One pull on the one-armed bandit. You lost. Everybody loses. That is the research.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6fd04f847865",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Every singer in the Glonk choir has sung you its note. Nearly a chord.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "45297d09570e",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You turned a sugar hourglass. Somewhere, a meeting has just overrun.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b1e9a59ccc47",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "All seven strings of the licorice harp in one sweep.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "90bd13a4d0d8",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You spun the lollipop carousel until the riders left.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "9965fa2ad22b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Seven hits, seven colours. The gobstopper has not shrunk at all.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a924dd3f9960",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You took Nib's weather balloon all the way up.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "2b62a7042ce3",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You looked in the box. The box looked back, on a spring.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "0369c8625568",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Launched by marshmallow catapult. Flight time: brief. Dignity: none.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "863c9c757354",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Officially weighed: 0.000031 Glonk-tonnes. It is on your file now.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "4e4b71d83a05",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "The photo booth took your portrait. Nobody will ever know what you look like.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "56f886662714",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You pushed the gumball into the goal on Kickabout Crumb.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "5d6da893309f",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "All five fuses lit. A small but sincere fireworks display.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "de003e516e3a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Five hits and the Pinata of the Departed gives up its sweets.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "16e83f5402b9",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You made a wish in the soda well. It made a counter-offer.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "c4d5cae1f28f",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "The claw machine picked you. First time anyone has won.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "bd8d9685f1fe",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "All three vents blocked and Sherbet Peak goes off, fizzily.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f1c4cdf1e44a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "The whole ring of wafer dominoes, from the first one to the bell.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "46e88c11c775",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Six candy pins with one push of the gumball.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "e8fc2bb9999f",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Inside the barrel of the sprinkle cannon. Somebody keeps their lunch in here.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "e2d49bb38538",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Inside the giant wafer roll at Cocoa Falls. The lodger would like the cream left alone.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d153fad386ed",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "The pump room: up the pipe that hangs under the fountain.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "c59b7c063485",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "The Fall-Watcher's Hide, on a rock behind the chocolate falls.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "dfa5408dc481",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Glorp's cellar, slung under The Sweet Spot. There is a memo about a knock.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "57d60c137dc1",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "In through the spout of the giant teapot. There really is weather in it.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d646089c3545",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "The Underside Allotment under Layer Cake Heights, and a gardener the other way up.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "1f5ef84d2a16",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Through both seals of the Archive in one pass. Earth is filed under 'pending'.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "607a443e6b86",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "The Listening Post slung under the Observation Deck. Four hundred pages of humming.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "4f073a468726",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "The Pit under Gumdrop Speedway, and what Sour Patch really runs on.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f5d5588356e3",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "The catacomb hanging under Recipe Rest: the recipes too dangerous to bury.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6ac23b9440cf",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Through the sealed cell of the honeycomb under Jawbreaker Rock.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "5d76d2e88b26",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "The lodger's room in the gap between the tiers of Pavlova Tower.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "474d33d07131",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "In through the bite in the floating jam doughnut.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b497f37c04e6",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Inside the giant lollipop on the very long stick. Somebody left a score in here.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "ed116cb5fb63",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "A room in the middle of a cloud. One better than Cloud Nine.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "8e4be0dfd504",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "The island that stands edge-on to the city. From there it is a line in the sky.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "46397e7c6805",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "The far side of the cookie moon: the Glonk-1 landing site. It is chocolate.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "9514471480a1",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "The crumb a long way west where everything misplaced ends up.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "733aa29f0ed4",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Up through the stand and into the snow globe.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "bb2f2f75f6f0",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "A hammock under the bridge, and a toll collector who has never collected.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "ed99e4387602",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "The office at the top of the weather balloon's string. Today: sprinkles.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "ba5cf2b86ce2",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Four Glonks queueing for nothing. \"We do not know what it is for. It is going very well.\"",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "96af2463d746",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Swish sweeps the sprinkles. Then it sprinkles. \"I have a system and the sky hates it.\"",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "ae5363847abf",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Tolly is measuring a cloud. The cloud is not co-operating.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "ea786c4fcf41",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Bobbin is fishing for clouds off Cocoa Falls. \"It was a small cumulus. I threw it back.\"",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "003298c2cb9e",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Pim is on strike. \"What do we want? Crystals! When? After lunch, if convenient.\"",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "71647921fab0",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Grizzle is filing a noise complaint. It is about you. It is the forty-first today.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "11d6a64eced3",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Vex speaks fluent Insect. \"BZZ. BZZZT. (I am told that means: your invoice is overdue.)\"",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "c00409641f9f",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Dab paints the stripes on the mast. \"By the time I finish the top, the bottom has been licked.\"",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "0c1597596a21",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Peep the drone spotter has logged one drone, six hundred times. It is you.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "cb9286308c7e",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "\"I am a statue. Statues do not talk. Drat.\"",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "e84adf38be68",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Flum has invented a parachute for gumballs. Test 31 landed on a cow.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "1c8b05f42a39",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Gawp is photographing the Grand Gateau. It is behind him.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "43bf333efd05",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "A very small class on a very large question. \"Do not feed it. Nib, stop feeding it.\"",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "945d00dd8646",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Tot was counting sprinkles. Was. \"One. Two.\"",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "03841a9cea29",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Wend is lost, with an excellent map of Neptune.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "97ca8a76811a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Om is one with the geyser. The geyser has his hat.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "9649431b42df",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Aunt Dolly kept a chair for you. You sat in it. She is thrilled.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "354bc20e076e",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Ogg herds bubbles. \"I had forty this morning. I end each day with none.\"",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "7f7b747e9139",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You were in the barrel when the fuse ran out. Moop's lunch came too.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f4fa8d643f66",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Chocolate from the fondue, sprinkles from the cannon. You are a truffle.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "7d7b99e6203f",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You conducted the choir through 3-1-4-1-5. They cannot stop now.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "4e21c4385034",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Form 27-B stamped A, B and C, in order, on time. You officially exist.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f48a7bb4f894",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Both hourglasses turned inside fifteen seconds. Time is confused.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "1571f122cfc9",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Through the hoop off the Observation Deck, by catapult.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "1aa9cd2e7139",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "The gobstopper's night colour. It would rather you had not seen.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "9827ac102989",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "A full fireworks display at night. Every Glonk in the city said 'ooh'.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a4de38d307d8",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "The one-armed bandit paid out. It looks faintly ill.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "3f1eeb64c193",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You got into the Dessert Club. The bouncer thinks you are a tiramisu.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "60c2fcd73333",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "A waiter mistook you for the missing dessert and tried to serve you.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d203799a3cd1",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You caught the golden gumball's twin on its lap of Gingerbread Row.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d91d0f3cd35b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You waited twenty seconds for the cloud bus. It came. It did not stop.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "5605754c0fea",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "A Glonk sleepwalking round Sprinkle Square, filing things in its sleep.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "116af32e58bc",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "The gong, the strongman bell and the school bell, all inside ninety seconds.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "7555b9dc2313",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You knew the knock. Inside: plain water. Scandalous.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "83c78aa12c53",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You sat on what is left of the Great Jawbreaker. It is warm.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "4135b454c048",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "All the way through the Reading Garden without rushing. You have a card now.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "dc0d3a3c2d65",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Off the springboard on the mast and into the teacup, at speed.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "50bf58f81a40",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You carried Moop's lunch from the cannon barrel to Moop.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "16f63c60c7df",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "The missing sock, carried from Lost Luggage to the Archive's returns box.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f2e0e22b266e",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You carried the smallest bear from the Wafer-Thin Island home to the picnic.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d6d1230b3eab",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You loaded the catapult with a marshmallow. It left.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a739fb688a14",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You put the cherry back on Pavlova Tower.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "bad37eaa4f72",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "A chocolate coin from the bank roof, dropped in the wishing well.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d06042242109",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You delivered the complaint about you to the complaints desk yourself.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "1268e7ec3862",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "Five paintballs on Daub's blank canvas. It will hang in the gallery.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f8a0e26f4ffe",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You painted the Everlasting Gobstopper. It is sulking.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "21dab3cdddae",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You paintballed the statue. The statue said 'AAGH'.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "89bae051efbe",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "One shock pulse and every pop rock goes off at once.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "5172bd43d16d",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "A shock pulse in class. Every pupil jumped. Miss Plink said thank you.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "dbc958946edb",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "A shock pulse restarted the carousel. Somebody ate the motor years ago.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6f13bb2a24a1",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You woke the intern on Cloud Nine. For four seconds.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "cc712e236da0",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "A runaway gummy bear, sunbathing in the top bowl of the chocolate fountain.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "71ff6f79aef3",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "A runaway gummy bear, on the roof of the bank, guarding it.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "bc1d2dad6eb2",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "A runaway gummy bear, at the very top of the candy-cane mast.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "eabf3c939d68",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "A runaway gummy bear, on top of the observatory dome, observing.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "8c7a2a2e871b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "A runaway gummy bear, on the crypt roof at Recipe Rest, not scared at all.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "ff226ec00079",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "A runaway gummy bear, on Cloud Nine, keeping the intern company.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "24c0252bdd63",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "A runaway gummy bear, on top of the cookie moon, planting a flag.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6b2cda45c272",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "A misfiled Earth sample: a garden gnome on Sprinkle Square, in a jar, with a confident label.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "1007a47bda67",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "A misfiled Earth sample: a traffic cone on Gingerbread Row, in a jar, with a confident label.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "50bf8f7a61c8",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "A misfiled Earth sample: a rubber duck on top of the Grand Gateau, in a jar, with a confident label.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b5deb6b06333",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "A misfiled Earth sample: a single sock on the Observation Deck, in a jar, with a confident label.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "62c7057aba79",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "A misfiled Earth sample: a pineapple on Gumdrop Speedway, in a jar, with a confident label.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "053e8dc0f4e7",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "A misfiled Earth sample: a TV remote on top of the giant donut, in a jar, with a confident label.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "764263c5f206",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "All seven runaway gummy bears found. None of them want to go back.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "c777fc51c78b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "All six misfiled Earth samples found. The Department thanks you and has lost them again.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "000b0364f015",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/eggs",
+  "text": "You have met every odd Glonk in the city. You are now in the directory, under 'I'.",
+  "tier": 2
+ },
+ {
   "how": "shouting",
   "id": "9016c5ce8d81",
   "radio": false,
@@ -4897,15 +6787,6 @@
  },
  {
   "how": "",
-  "id": "9f9cc3ed0415",
-  "radio": false,
-  "speaker": "coach",
-  "src": "training/messages",
-  "text": "Welcome to flight training. Take your time - you can't fail.",
-  "tier": 2
- },
- {
-  "how": "",
   "id": "f1a0be76c2f5",
   "radio": false,
   "speaker": "coach",
@@ -4992,6 +6873,5082 @@
   "speaker": "coach",
   "src": "training/messages",
   "text": "Got it! Spend crystals at the hobby shop by the home pad.",
+  "tier": 2
+ },
+ {
+  "how": "excited",
+  "id": "594bcaf49d23",
+  "radio": false,
+  "speaker": "harold",
+  "src": "bosses/bigfoot_boss",
+  "text": "HROOOOOOAAAR!",
+  "tier": 2
+ },
+ {
+  "how": "cheerful",
+  "id": "df0676dcd6e6",
+  "radio": false,
+  "speaker": "harold",
+  "src": "bosses/bigfoot_boss",
+  "text": "Hrmph!",
+  "tier": 2
+ },
+ {
+  "how": "excited",
+  "id": "216630239c97",
+  "radio": false,
+  "speaker": "harold",
+  "src": "bosses/bigfoot_boss",
+  "text": "HRAH!",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "df74fa3560ad",
+  "radio": false,
+  "speaker": "harold",
+  "src": "bosses/bigfoot_boss",
+  "text": "Mmmrrrm. Nom.",
+  "tier": 2
+ },
+ {
+  "how": "excited",
+  "id": "126e96f843ba",
+  "radio": false,
+  "speaker": "harold",
+  "src": "bosses/bigfoot_boss",
+  "text": "Hoo! Hoo hoo!",
+  "tier": 2
+ },
+ {
+  "how": "wondering",
+  "id": "dfe376a45ec1",
+  "radio": false,
+  "speaker": "harold",
+  "src": "bosses/bigfoot_boss",
+  "text": "Hrf... hrf...",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d2f375467b52",
+  "radio": false,
+  "speaker": "harold",
+  "src": "bosses/bigfoot_boss",
+  "text": "Hrrrrnnn.",
+  "tier": 2
+ },
+ {
+  "how": "stunned",
+  "id": "ee32ea88a9f8",
+  "radio": false,
+  "speaker": "harold",
+  "src": "bosses/bigfoot_boss",
+  "text": "...hoo?",
+  "tier": 2
+ },
+ {
+  "how": "cheerful",
+  "id": "1bebc514be5f",
+  "radio": false,
+  "speaker": "harold",
+  "src": "bosses/bigfoot_boss",
+  "text": "Hoo hoo hoo!",
+  "tier": 2
+ },
+ {
+  "how": "excited",
+  "id": "f88eeabe66ec",
+  "radio": false,
+  "speaker": "harold",
+  "src": "bosses/squatch_call",
+  "text": "HRAAAH!",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "dee6ddb20a05",
+  "radio": true,
+  "speaker": "skids",
+  "src": "bosses/chopper_boss",
+  "text": "Sky Hog One to the unlicensed aircraft over Main Street. That's you, the small loud one.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "33db25610ee1",
+  "radio": true,
+  "speaker": "skids",
+  "src": "bosses/chopper_boss",
+  "text": "Sheriff says a flying saucer fell on his cruiser and you were seen leaving. Hold still for the net.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "95b24656bd5e",
+  "radio": true,
+  "speaker": "skids",
+  "src": "bosses/chopper_boss",
+  "text": "Sky Hog One has you on the lamp, little buddy. Nothing personal. It's a slow Tuesday.",
+  "tier": 2
+ },
+ {
+  "how": "curious",
+  "id": "633287d4af70",
+  "radio": true,
+  "speaker": "skids",
+  "src": "bosses/chopper_boss",
+  "text": "Net away! Hold still, would you?",
+  "tier": 2
+ },
+ {
+  "how": "excited",
+  "id": "0c2a4b8c8f9f",
+  "radio": true,
+  "speaker": "skids",
+  "src": "bosses/chopper_boss",
+  "text": "My LAMP! Do you know what a bulb for that costs the county?!",
+  "tier": 2
+ },
+ {
+  "how": "excited",
+  "id": "470166c99c5b",
+  "radio": true,
+  "speaker": "skids",
+  "src": "bosses/chopper_boss",
+  "text": "I can't see! Somebody painted my windscreen! Is that... magenta?",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "06f7bd0c51bd",
+  "radio": true,
+  "speaker": "skids",
+  "src": "bosses/chopper_boss",
+  "text": "Whoa! Everything just went dark. And my radio's playing polka.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6569a5bee60b",
+  "radio": true,
+  "speaker": "skids",
+  "src": "bosses/chopper_boss",
+  "text": "The launcher's jammed. Fine. FINE. We do this the old way.",
+  "tier": 2
+ },
+ {
+  "how": "curious",
+  "id": "478c6c339f88",
+  "radio": true,
+  "speaker": "skids",
+  "src": "bosses/chopper_boss",
+  "text": "Is that... is that my fuel gauge going DOWN?",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "55bd12295239",
+  "radio": true,
+  "speaker": "skids",
+  "src": "bosses/chopper_boss",
+  "text": "Dispatch, I am on fumes. Repeat, FUMES.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "8d1f54c4322b",
+  "radio": false,
+  "speaker": "skids",
+  "src": "bosses/parked",
+  "text": "Three weeks for a fuel truck. THREE. I've been watering it like a plant.",
+  "tier": 2
+ },
+ {
+  "how": "cheerful",
+  "id": "c0eda3406c83",
+  "radio": false,
+  "speaker": "skids",
+  "src": "bosses/parked",
+  "text": "They gave my helicopter a parking ticket. I work here!",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "5428a2330cc4",
+  "radio": false,
+  "speaker": "skids",
+  "src": "bosses/parked",
+  "text": "You fly real nice, kid. Don't tell the sheriff I said so.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "20b6259a36ef",
+  "radio": false,
+  "speaker": "skids",
+  "src": "bosses/parked",
+  "text": "It's not 'grounded'. It's 'resting'. Like me.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "8b989e5fb88b",
+  "radio": false,
+  "speaker": "skids",
+  "src": "bosses/parked",
+  "text": "The mayor wants to put a slide on it. For the children. I said no. I'm losing.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "34f111604f1c",
+  "radio": false,
+  "speaker": "gumbert",
+  "src": "bosses/confection_boss",
+  "text": "HELLO, CUSTOMER! YOU LOOK HUNGRY! EVERYONE LOOKS HUNGRY!",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "8e94f6c8f649",
+  "radio": false,
+  "speaker": "gumbert",
+  "src": "bosses/confection_boss",
+  "text": "ONE GUMBALL! NO CHARGE! HOLD STILL!",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "5a2736864a2b",
+  "radio": false,
+  "speaker": "gumbert",
+  "src": "bosses/confection_boss",
+  "text": "MY PEPPERMINT! THAT IS LOAD-BEARING PEPPERMINT!",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "88295280c6be",
+  "radio": false,
+  "speaker": "gumbert",
+  "src": "bosses/confection_boss",
+  "text": "RELOCATING TO SERVE YOU BETTER!",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "8f01275772cf",
+  "radio": false,
+  "speaker": "gumbert",
+  "src": "bosses/confection_boss",
+  "text": "REFILLING! PLEASE DO NOT LOOK AT MY GUMBALLS!",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "0b3c7e3ceaa0",
+  "radio": false,
+  "speaker": "gumbert",
+  "src": "bosses/confection_boss",
+  "text": "THAT IS MY BUBBLE! I WAS SAVING THAT!",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "9ad6451a930b",
+  "radio": false,
+  "speaker": "gumbert",
+  "src": "bosses/confection_boss",
+  "text": "I AM NOW AN OPEN-PLAN DISPENSER!",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "c0a89d75030b",
+  "radio": false,
+  "speaker": "gumbert",
+  "src": "bosses/confection_boss",
+  "text": "DO NOT TURN MY CRANK! ONLY I TURN MY CRANK!",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "0392bbe8c0e9",
+  "radio": false,
+  "speaker": "gumbert",
+  "src": "bosses/confection_boss",
+  "text": "WHO TURNED THE LIGHTS PINK?",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "0bde85fb1389",
+  "radio": false,
+  "speaker": "gumbert",
+  "src": "bosses/confection_boss",
+  "text": "BZZZT. ONE MOMENT. REBOOTING GENEROSITY.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "15ad29b39caa",
+  "radio": true,
+  "speaker": "jinx",
+  "src": "bosses/rival_boss",
+  "text": "Two laps, six gates, round the relay. Winner keeps the valley. Loser buys props.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "de5a0610011d",
+  "radio": true,
+  "speaker": "jinx",
+  "src": "bosses/rival_boss",
+  "text": "Airsoft only, first whoop to failsafe loses. I flash before I shoot. I'm nice like that.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "24240a91cfb1",
+  "radio": true,
+  "speaker": "jinx",
+  "src": "bosses/rival_boss",
+  "text": "One lap, eight gates, and this time I shoot back. Then we settle it properly.",
+  "tier": 1
+ },
+ {
+  "how": "excited",
+  "id": "1299ee4fb7a0",
+  "radio": true,
+  "speaker": "jinx",
+  "src": "bosses/rival_boss",
+  "text": "Three, two, one, GO! Try to keep up, rookie!",
+  "tier": 2
+ },
+ {
+  "how": "cheerful",
+  "id": "7bc459d286b8",
+  "radio": true,
+  "speaker": "jinx",
+  "src": "bosses/rival_boss",
+  "text": "Bye-eee!",
+  "tier": 2
+ },
+ {
+  "how": "excited",
+  "id": "93a1b5c271a1",
+  "radio": true,
+  "speaker": "jinx",
+  "src": "bosses/rival_boss",
+  "text": "Hey! No fair being good at this!",
+  "tier": 2
+ },
+ {
+  "how": "excited",
+  "id": "565529f9aa94",
+  "radio": true,
+  "speaker": "jinx",
+  "src": "bosses/rival_boss",
+  "text": "Last lap! My grandma laps faster and she flies a kite!",
+  "tier": 2
+ },
+ {
+  "how": "cheerful",
+  "id": "e958f366b587",
+  "radio": true,
+  "speaker": "jinx",
+  "src": "bosses/rival_boss",
+  "text": "Hold still, it only stings a little!",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "ce417c184793",
+  "radio": true,
+  "speaker": "jinx",
+  "src": "bosses/rival_boss",
+  "text": "You DODGED that? Ugh, my VTX is cooking.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "0d6bd9809714",
+  "radio": true,
+  "speaker": "jinx",
+  "src": "bosses/rival_boss",
+  "text": "Ow! Okay, that one counted.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b5a43e2938cb",
+  "radio": true,
+  "speaker": "jinx",
+  "src": "bosses/rival_boss",
+  "text": "Check your six, rookie. Oh wait. You don't have mirrors.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "f531795c2804",
+  "radio": true,
+  "speaker": "jinx",
+  "src": "bosses/rival_boss",
+  "text": "Chicken! Straight at each other! First to flinch buys the props!",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "2d9827eade6a",
+  "radio": true,
+  "speaker": "jinx",
+  "src": "bosses/rival_boss",
+  "text": "You won the lap?! Fine. FINE. Guns it is.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d84c0af40ad5",
+  "radio": true,
+  "speaker": "jinx",
+  "src": "bosses/rival_boss",
+  "text": "Lap's mine! Now let's see if you can shoot.",
+  "tier": 2
+ },
+ {
+  "how": "excited",
+  "id": "69250c669ccb",
+  "radio": true,
+  "speaker": "jinx",
+  "src": "bosses/rival_boss",
+  "text": "BZZT. Rude! I can't feel my sticks!",
+  "tier": 2
+ },
+ {
+  "how": "excited",
+  "id": "19faa539ce32",
+  "radio": true,
+  "speaker": "jinx",
+  "src": "bosses/rival_boss",
+  "text": "My LENS! That's my own paint gun, you thief!",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "0d2f534886c3",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "All aboard! The 4:15 to the sofa is running again.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6a4437447e14",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Red string, cow photos and one word: GLONK. Somebody has been paying attention.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "2b1390162042",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "One book is missing, and there is a room behind the gap.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b41fa30a0fa7",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Lepus cornutus, shot (it says) in 1962. The plaque spells 'genuine' wrong.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "305a8938c6c6",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Grow lights, foil, a fan. They really are tomatoes. Prize-winning ones.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "eb468b3939d4",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Twenty-three clocks, twenty-three opinions. One is running backwards.",
+  "tier": 2
+ },
+ {
+  "how": "wondering",
+  "id": "b45756c68ee0",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "kzzt... 'glonk. glonk? GLONK.' The Glonk are on the ham bands tonight.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "fbf9c7a9b5cb",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "You are in direct violation of the sign. Worth it: there are snacks.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "5c5b3427a7d9",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "SWAT! The cat on the fridge has been waiting all day for exactly this.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f81eb2b95501",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "300, on 14 March 1987. The ball has not been touched since.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "9711dc7dd36e",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "The council is in session. The motion to ban drones passes 7 to 0.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "1e9d110a0377",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A mirror ball, a light-up floor and nobody home. The party never left.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "3654f8d009b5",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Plaster casts, blurry photos and a size 22 costume. 'Research purposes.'",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f3b473249cc4",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "One bathtub. Four hundred rubber ducks. They are all facing you.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a94ba8a4c4b6",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "The whole of Main Street on a table, with a tiny drone on a wire. It is you.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "c000e12d9fe1",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Three gates, clean. Somebody in this house flies, and now they know you do.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f21c0eb2416b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A black velvet painting, two candles and a pair of blue suede shoes.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "5e4a089a2189",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Dill, 1987 to today, in order. Do NOT break the 1987.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f9192d996f4f",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Every sock the dryer ever gave back, framed. Admission by donation (one sock).",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "1dca49850edb",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "The furniture is on the ceiling. Nobody will say why.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "82a5b7eb972b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Four towers, a drawbridge and a wheel. His Majesty is doing his laps.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "94b96dab06a1",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "It glows, it hums and somebody knitted it a hat.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "835291457954",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Sixty-one boxes and a flag. An architectural wonder of Sutherlin.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "db684463214d",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Taxidermy. The one on the left is clearly bluffing.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b938a1e7965a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "And not one of them in tune.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "9c97382e5be7",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Forty porcelain dolls. They were all facing the window a second ago.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "1c290096f379",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A wall of glowing water, one tiny diver, one very smug goldfish.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d50f20f84b89",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A time capsule, taped shut, with a crayon drawing of a drone on the lid.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "7d5068e509d0",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Craters on the floor, stars on the walls and a lander made of kitchen foil.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "4757c277b3e8",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Copper, coils and jars marked XXX. 'It is for the lawnmower.'",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d3dc51198b04",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A city of ten thousand bricks, and one dinosaur with plans for it.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "66cf1148ea83",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "The sourdough starter got out of its jar in 2019. It has a name and, now, eyes.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "beb89029ba78",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Deposit boxes floor to ceiling, and somebody left the big door ajar.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "80aafe30897d",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Forty metres of chain, so that nobody steals the pen. The pen is gone.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f8035db00967",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A two-metre tin robot. His head follows you round the shop.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a68d53e768a8",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Six pompoms, four rosettes, zero dignity. Her name is Duchess Fluffington.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "76d38fcb9deb",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Nine patties tall. Finish it and your photo goes on the wall. The wall is empty.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "e59a99b3fde2",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "All-season radials and a hubcap crown. Long may you roll.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b1c7f7b4bb10",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A dozen chicks under a red lamp, all peeping at once at the big loud bird.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "102a497fff30",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A bottle the size of a canoe, a galleon inside it, and a chest that glows.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "10bc1bcec36d",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Eight seconds is the record. She bucks whenever something small flies past.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "fa67120b9fa6",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "It has been turning on that roller since 1997. It is load-bearing now.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "bba1a014ef1c",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Somebody set up three hundred real ones behind the counter. Do. Not. Sneeze.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b30be9edd120",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "An engine on a stand since 1998, and a tray of the bolts that were left over.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "18b12ef635a7",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Under a spotlight, behind a rope: the one thing in the shop that costs two dollars.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "580a1dd341da",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Forty years of single mittens, and on the summit a confiscated drone.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "835b4b3cdd9a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "The door is up. Inside: nothing but lamps, all of them on.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "1dd6190d4149",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Claim 4471: 'tiny helicopter versus wedding cake'. You know nothing about that.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "db513965135b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A two-metre ear. Fly close and whisper something nice.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "596073647e87",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "The King himself: one mannequin, a crown and fourteen backpacks.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "745979589175",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "The lobster in the tank wears a tiny sombrero and answers to nobody.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "472393bedd4b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "In a bird bath. He says they are biting.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a811bd676f1d",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A telescope, a roof and a lifelong dream of being taller.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "890c05c4f58f",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "'PORTLAND (or anywhere)'. He has been waiting since spring.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "bd5c4a479b6b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Stolen, technically. He left a note and a button.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "c95d2a1606e6",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A deck chair, a lemonade and the whole roof to himself.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "5aa3005e0b8d",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Waiting politely for the slide. There is nobody else in the queue.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "c906fd22e1da",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Sunday best, tiny umbrella. Running away to join a nicer garden.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "56a50b9994b3",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Black coat, chest pad, and he has already made up his mind. YER OUT.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "227e9ffdfced",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Marmalade is on the roof again and will come down when Marmalade feels like it.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6a50fa1e7115",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Formally dressed, on a ridge, judging the whole street.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "1822eaa00ada",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Asleep in the one warm spot on the roof. Opens one eye. Closes it.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "0e09797daf64",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "White cat, dark roof. Not as hidden as she thinks.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "4166fa335576",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Up here since Tuesday, out of pure stubbornness.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "1c0aa0d980bb",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A cat-shaped hole in the roof, with two green eyes in it.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "00830339195e",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Somebody painted a rock and left it for somebody. That is you.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "77f2376f0b5e",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "BE KIND. (also: land softly)",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a2e1f74a1f78",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Six stripes, slightly wonky. A masterpiece.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "22b29554ac24",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A rock, carefully painted to look like a slightly smaller rock.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "9adde52205e5",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A painted whoop with four orange props. You have a fan in this town.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "3e687d6765d4",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "PING! Round and round he goes. North is wherever he says it is.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "bb02fc478276",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "PING! Thar she blows, in every direction at once.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "0fe97402519d",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "PING! Pigs do fly, clockwise.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "3a2113c725e5",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A red balloon in a treetop. The party was three streets away.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a3b56f697c5a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Still shiny, still up a tree, class of whenever.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "992547e32310",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A unicorn balloon, loose since the fair, living its best life.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "83aad4a685f1",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "It got away at the door. They got well anyway.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "4d9d83aa0cf6",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A nest, a stork and a bundle. Somebody on this street is getting news.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "fbe1f7b750d4",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Two boots and a sack. He says he is fine and to come back in eleven months.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "0556b1456d78",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Seven frisbees, a boomerang and one ice-cream tub lid. Nothing comes back from this roof.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "ef3e08463264",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Saturn, a thermos and a deck chair on the ridge. Best seat in Sutherlin.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "478eb5e4a23b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A satellite dish made from a wok and a coat hanger. It gets four channels and one of them is not from here.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "eb77f4c2d28e",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Tomatoes, a parasol and a deck chair, four metres above Central Avenue.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6154482bcc3b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Par 2. The windmill has claimed a great many balls and now one drone.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "2475dc5d5d10",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "SPLASH. No lifeguard on duty. No lifeguard on roof.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "eec2c630bec3",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "DING! Seven pigeons, one bell, and now they are all up.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "eed9cdcd2731",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Welcome to Sutherlin. Somebody has given the cow a moustache and glasses, and it suits her.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "13dbe8671634",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "CLASS OF '99 RULES. You can see every roof in town from here. The hatch is open, by the way.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "8eda6a6a5f8a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A rug, a sofa, fairy lights and a stack of comics, inside the water tower. Members: 1. Now 2.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6ca98c93ab12",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A treehouse with a sleeping bag, a lantern and a sign. You are not a grown-up. You are barely a helicopter.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "00d3fbab7a01",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Cheese puffs, delivered by air. The treehouse will remember this.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "16ebf6efa306",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "End of the line! The gnome on the handcar says you owe him a push back.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "dbd1fee1b2f2",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "You made it. (You flew over, did you not. The duck saw.)",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "52f8e16f3202",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Lip, bowl, lip. The skateboard on the deck approves.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "587183d2b8d8",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Tonight: 'Attack of the 50 Foot Heifer'. Bring your own chair.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "78a36e1eb5df",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Toll: one snack. He has enormous pink hair and no enforcement powers.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "537a35445b51",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "TSSSH! World tour: this shed. Next rehearsal: when Dale's mum says.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "e334ea701e21",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Four hundred jars of screws, nails and washers, labelled 'sorted by vibes'.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "866f73b36d3d",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Ninety centimetres wide, six metres long, one tricycle. Threaded.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "3531f3b87c2f",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "CRASH! It was plywood all along. Inside: a crate marked ACME and a suspicious amount of glitter.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "1201c7f769bc",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Through the culvert and out the other side. Somebody small got here first.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "7123b7183d93",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Every ball this street ever lost, and two green eyes that are probably a cat.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "bc7b01534bae",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Down the stack of the old bread oven: one pizza, still warm. Whose? Nobody's now.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "1d6767c9491d",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A truck that ran great, a bed full of pumpkins. The big one is not for sale.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "481ec9973101",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A boat that has not seen water since 2011 and has tomatoes growing in it. Nobody mentions Unsinkable I.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "7767657349cd",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Clean through the hula hoop, between the long johns. Fresh.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "fc2338752484",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Three pairs of sneakers and a skate on the wire. Threaded the hoop.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b662b3d0b668",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "0.03 kg. The needle barely bothered.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d6579217872a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "WOOF. Kevin is forty kilos of love and was asleep until now.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "e0b88dcbc1a7",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Five tiny headstones. Bubbles, it turns out, was a rock.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "c42a2fea8d28",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "She glows, she bobs, she has forgiven everyone. Blub.",
+  "tier": 2
+ },
+ {
+  "how": "wondering",
+  "id": "c6d64fd68e24",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Ting, tang, tong, tung... close enough. The neighbours clap politely.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "20e60f99cc71",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Clack-clack-clack-clack-clack. Twelve plywood dominoes, as instructed not to.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a191ad6b567f",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "You blinked. He is wearing FPV goggles, it was never fair.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f0bc6e9bb850",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Two teddy bears in a hot tub with a rubber duck. They do not look up.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "9dee43618e5a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A riding mower with two rockets and a stripe. The lawn is very short and partly on fire.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "508481b9a3b5",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Straight through the tire swing without touching rubber.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "991843a4f705",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Twelve rooms, no vacancy, terrible reviews from the cat.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "2a912a758457",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "412 kg and a blue rosette. His name is Doug and he is not for pie.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "344458b49e0a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Three sparrows land beside you. For six whole seconds you were a very odd bird.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "704b4904d630",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Five frogs, one conductor, a puddle of a pond. They only sing in the rain.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a9694cdfe851",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Fourteen fireflies and a jar they are free to leave. They stay for the company.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6e53de5d3489",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A stop sign with one small, lovingly made addition.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "7e43029d975e",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Fsssh-tk-tk-tk! It got you. It gets everyone.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "7bb3e8b65e96",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Forty lights and a melted reindeer, in the wrong month. Beautiful.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d24a27cd1bbf",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Honey, five dollars, take change if you must. The bees are watching.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "7cc4a6e670c6",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A mailbox shaped like a trout, belonging to the Bass family. Nobody has explained.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "33e35f7c65e3",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Landed on the counter. Still nobody. The sign is from 2019.",
+  "tier": 2
+ },
+ {
+  "how": "wondering",
+  "id": "db29452736c8",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "'glonk?' ...click. Wrong number. Probably.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "68d3304e6909",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "There is one book: 'Drone Repair for Dummies'. Somebody is trying to tell you something.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "042c1c2baf75",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A couch at the curb and a TV still showing the weather. You watched three seconds of it.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "33fd1ded8859",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Three walnut-shell boats racing round a puddle. The red one cheats.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d4547d553463",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Forty plastic flamingos planted in an arrow. It points along the street: there are more.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "09d24b2bc368",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Twelve flamingos in a ring round one lying down, all of them staring up at a roof.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "5f65e2fffcf1",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "On the ridge, in gold, wearing a crown: the one the other fifty-two answer to.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "1a4086a1dd23",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A crossing sign, and fresh muddy prints heading off toward the back yards.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6ae36faabee8",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Seven prints across the lawn, and a dropped beef jerky. He went that way: toward the neighbours.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "c99305b1f834",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A huge lawn chair, pink slippers the size of canoes and a memoir in progress. He is out. He is always out.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d86b97214ac7",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "One red kite, five bows of tail, zero chance of getting it down.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "45e2014fbbef",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A whoop in a treetop, still blinking. The note says: 'If found, keep it. I quit.'",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "978560ef30ab",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Four owls in a row, eight eyes. The small one has questions about you.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "521c44730eef",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Boing-oing-oing. The spring duck has not had a go this good since recess.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b8ff52641b4a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Straight between the uprights, at speed. Bulldogs 3, Visitors 0. History.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "99d09f541e73",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Three seconds at the top of the flagpole, level and steady. At ease.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "549fa53d381d",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "BONG! ...sorry. Sorry, everyone. (BONG.)",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d2d71757f97c",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "You stood on the mound for two seconds and felt like you could throw a no-hitter.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "5341186269af",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "First, second, third, HOME! The crowd (one gnome) goes wild.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "ee2b85dadd6a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "One, two, three, four. Top of the class; the fire dog would be proud.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "3ef6293af76d",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "It hums, it glows, it is definitely not the groundskeeper's work. glonk.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a1e08583eefd",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A chest! Inside: a lot of chocolate coins, and a note: 'the real treasure was the attic'.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "0625e15417ff",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "All eight are home, the door is open and the light is on. They have voted you an honorary gnome, 8 to 0.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "cdd06bde7846",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Six bowls, six cats, all present. They came down by themselves the minute you stopped looking.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "73af920c7f56",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A trunk, a map and a red X in a back yard on W 6th Ave. Somebody buried something.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "77e36383f5fb",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "The star is on. A lit tree in the attic in the wrong month: somebody could not wait, and now neither could you.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "02e863200378",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Through the eyepiece: the moon, a satellite and Mrs. Larsen's weathervane.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "beec03a2b2c3",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Five accordions and a trophy. The neighbours remember.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "29b7b8bb26c0",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Behind the fur coats, behind the picture: a lamp-post, and snow. You back out very quietly.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "9dfab983a750",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Forty-eight shoes, every one of them a left. Do not ask about the rights.",
+  "tier": 2
+ },
+ {
+  "how": "wondering",
+  "id": "02200f7b1e53",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Two glowing eyes in the dark... on a kitten the size of a mitten. Fearsome.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "c3943acbfe30",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A cupboard under the stairs with a tiny bed, a lamp and a firmly worded sign.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "935a3b80171a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A mouse hole with a doormat, a lit window and a wedge of cheese by the door.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "373b40d49bd5",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "SMASH. Eleven dollars and a button. It will have to be a small boat.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "61194d9a94c0",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "CRASH. Empty, except for a note: 'I.O.U. six cookies. - Dad'.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "5e50c28fc3e2",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Thirty-six cereal boxes from 1979 to 1994, unopened. The prizes are still inside.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "c20f141b3840",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Eleven bonsai and a rake the size of a fork. Please do not water. (He means it, Dale.)",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "8ef742c3c34e",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Through the windmill. Par 1. You are now the club champion and the club.",
+  "tier": 2
+ },
+ {
+  "how": "cheerful",
+  "id": "d9e4e545a690",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Yellow, red, green: 'Hot Cross Buns', nearly. Encore!",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "865fb2f6c42d",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "The fish on the wall turns its head and SINGS. You will hear it in your sleep.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f15361a808bf",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "An armchair knitted over completely, in nine colours. There may still be a person in it.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "3c1be986211e",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Forty-five snow globes, and one of them is this town, with a tiny drone in it.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "60dffd5d606b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A wall-sized ant farm. The tunnels spell HI. The ants deny everything.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "dc2795af8528",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "You asked the giant 8-ball if you would crash today. It was not reassuring.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "613aa613a765",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "CLUNK. The safe is open: one cheque, uncashed, for seven dollars.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b19994632367",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "THUNK. Dead centre, from across the room. The house record was 'the wall'.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "aed84e850262",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "SWAT. The cat on the top bunk of the cat tree has rank, and used it.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "239ccc0693c1",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Forty glow-in-the-dark stars on the ceiling, stuck up by somebody who knew their constellations.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "75a25bcd8a5d",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A raccoon on the fridge with a slice of pie, caught red-handed. He offers you some.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "341d2f3161d8",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "CRUNCH. Behind the fake wall: the snacks the family hides from each other.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "e559368e6c25",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Click. Three years, 4,999 pieces, and you put the last one in. They will never know.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "e1ed187ed574",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A stuffed monkey riding the ceiling fan. He has been up there since a birthday party in 2009.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "5d206cfb615b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "FWOOSH. Baking soda everywhere. It was the best volcano; the judges were wrong.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f4f8155c1a67",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Sixty souvenir spoons, each one from somewhere. The gold ones are from Reno.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "63e37877db0f",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Five retired whoops on a shelf with candles and medals. Cause of death, mostly: ceiling fans.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "a6d245ba7d7c",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Red, blue, yellow. NEW HIGH SCORE: 999,999. Enter initials: you have no hands.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "26558748b34a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "One tape in the returns box, 9,214 days overdue. It has not been rewound.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "35f54687be2b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Caught, it says, in very cold water. The fur is rabbit. The pride is real.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f07eb7b43b7d",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Letters to Santa, to Bigfoot and to 'the cow people'. The top one is for you.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "037f75f5f05a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "CUCKOO! It is never noon in this shop, and now it is always noon.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "ab5c15603bf8",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "An empty stand under a spotlight. Four hundred dollars. Case extra.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "2bd82b3ca33f",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "All of Central Avenue in gingerbread, with a liquorice drone on a wire.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "9701ac97d379",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "It hums, it glows violet, and it is full of single socks. So THAT is where they go.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a5ad01cd4343",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "CLANG. The visor drops. You touched. Everybody touches.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d6e2fea10140",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Three whole seconds of perfect quiet. The librarian nods, once.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "8e57c1e17f9a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "HI-YAH! Four boards, one whoop. Sensei is speechless.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "ea76ac5d1b67",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "'DRONE SEEN OVER TOWN; COWS UNIMPRESSED'. You made the paper. Above the fold!",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "538afb2fc798",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "You bumped the big die. It spun, it wobbled, it came up 20. Roll for initiative.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "0b0d3664ebcf",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Three laps of the shop floor and he rolled right back into his cage. He just wanted a race.",
+  "tier": 2
+ },
+ {
+  "how": "stunned",
+  "id": "a590fdabd545",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "...BOING! You knew it was coming. You jumped anyway.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "183bc0c655ce",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Four notes in a row, almost a hymn. Choir practice is Thursday.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "32f28ed42889",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Twelve pancakes high. Finish it and it is free. You landed on it: that is a start.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "56cc3a964e1a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Clean through the giant donut. No sprinkles were harmed.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "ca6094bf3959",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "All the swept-up hair, in one ball, with googly eyes. His name is Gary. Do not sweep Gary.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f00065f0560a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Five teddy bears, tucked in. You hovered so quietly that not one of them woke.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "07ce194a0bed",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "One apple pie, table to window sill, not a crumb lost. Grandma waves a tea towel at you.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "98a2af7d7c8f",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "The plywood snowman has his top hat back. He has been bare-headed since the wind in March.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d498d367ef2a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Pip the kitten, delivered to her basket. She will be back up the tree by supper.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "03052f01bd76",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "The Sutherlin Sun, on the doormat for once instead of the gutter. Front page: you.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "e0c339ab3031",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Three splats and a smiley on the back of the water tower. The class of '99 has competition.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "7b6f6ff8518e",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "A hill, a sun and a cow, on the blank side of the billboard. Sutherlin's newest and only mural.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "62d2387511df",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Four practice hydrants, four new colours. The fire chief pretends not to like it.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "c828d7697245",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Five boards, five colours. Somebody's aunt is going to love it or move out.",
+  "tier": 2
+ },
+ {
+  "how": "wondering",
+  "id": "606a5cb69843",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Bzzt... EAT, in pink neon, for the first time since 2004. Half the street looks up.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "c3153322ae75",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "The headlights flicker, the radio comes on mid-song, and the old car remembers what year it is.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "0f6a42dca485",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Three splats: a field, a sun, a cow. The artist will say they meant it.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b7efbc7d69e0",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "POP-POP-POP-POP! Fifteen years of kernels in one second. The smell will last a week.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "121a4d5410ca",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Thirty alarm clocks, all ringing, for the first time ever. Somebody upstairs falls out of bed.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "8eadf1744025",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Five robot vacuums wake up at once and start chasing each other round the shop floor.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "706ad7246be3",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/sets",
+  "text": "All eight escaped gnomes accounted for. They are not coming back, but they send their regards.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "0fee175f3fab",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/sets",
+  "text": "Every roof cat in Sutherlin found. Not one of them needed rescuing, and they want that on record.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "7af0933d4a68",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/sets",
+  "text": "All five painted rocks. Whoever hides them says thank you for looking.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "868850da27c8",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/sets",
+  "text": "Three weathervanes spinning. Sutherlin's forecast: yes.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "9ea18d5cf44b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/sets",
+  "text": "Four runaway balloons found in four treetops. The party goes on.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "019e86b194ca",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "'THE CANYON WIND...' There must be more of these up the road.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "058db49d6396",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "'...IS FULL OF TRICKS...'",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "9e2e26310d33",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "'...IT TURNS YOUR WHOOP...' You do not like where this is going.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "e40a7d223434",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "'...TO PICK-UP STICKS.' Rude, but fair.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "e3cf0bc90848",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "'Umpqua-Shave.' You still do not know what they sell.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "789dca75f3e2",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "'HIS BATTERY...' The rest must be further west.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "aba821a9533e",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "'...WAS IN THE RED...' You check yours. Just in case.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "b63395c2d29f",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "'...HE CHASED AN ELK...'",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "f6cb5f777e3f",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "'...AND WALKED INSTEAD.' A cautionary tale.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "c32abc309baf",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "'Umpqua-Shave.' Whatever it is, the elk are not buying.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "0936c23bdf04",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You sign with a skid mark. Previous entry: 'Nice view. Lost a sandwich.'",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "8929ab0733af",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Signed. Previous entry: 'Are we there yet. - Dad'",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "7bdfd7b70401",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Signed. The only other entry: 'First! (2003)'. You are second.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "721ac3a54cfa",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Signed. Previous entry: 'Saw a fridge. Several. Going home.'",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "63a98642e225",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Signed. Previous entry: 'Trail ends here. So do I. (Fine, just tired.)'",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "413680ee76b8",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Signed. Every previous entry just says 'WINDY'.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6d52cccd5f95",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Signed. Previous entry: 'Came for the benchmark. Stayed because my legs quit.'",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "e2900879ee2b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Signed. Previous entry: 'Is this still Oregon?' Nobody answered.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f149a2cb081d",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Signed. The page before yours is blank. And the one before that.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "63c90d7561c3",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Signed. Previous entry: 'You can ALMOST see the sea.' You cannot.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "4f974f37cf3f",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Signed, right under a muddy hoof print. The elk keep better records than the hikers.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d14415373c6e",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Signed. Previous entry: 'My hat is in the next county.'",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "580cd63d4874",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Seven rubber ducks are already in. They have been in a while. They are fine.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "c66e751408dc",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "NO DIVING. You hover in the steam instead, which is nearly as good.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "59c6c4df646f",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You order the Long Soak. It is free. The towel is not available.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "7f2d820ccb17",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Six frogs on the rim shuffle up to make room. Barely.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "285e9b07b6f4",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "A towel, two flip-flops, and a note: BACK IN 5 MIN. The note is from 2019.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "1588f75c5d4d",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Too hot to soak in. Someone is using it to cook noodles. They are nearly done.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "92c86e8ceb8c",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "The elk opens one eye, decides you are not a wolf, and goes back to sleep.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "1cd6b6d900c9",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You look around for the marmot. It is looking at you already.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "ba5dd4d9b66a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You have never met Gary and you already know.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "0760609eda8f",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Good to know the log pulled through.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "ab44d8d4e48b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "The sign is four metres up a tree. Sure, Dale.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b70769964883",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Technically you are still above it.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f096f059cf97",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Your motors echo back off the ridge. Hello. Hello. Hello.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "5412679b0328",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Somewhere out there is a man with two buckets and no shame.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "494b487d2b76",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "They do not look either way, to be honest.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "bf8b3d11a861",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Three culverts threaded. The county has no plans for these pipes and now neither do you.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "61774df9ad38",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "A raccoon has moved into the junction box and is running some kind of business. Mostly spoons.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "80cf01bdc2c0",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You hover. The owl stares. You lose.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "21db328fe870",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Landed on the tractor seat. It has not moved since the roof did.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a2c0df2cf2bd",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "In through the hole, out through the hay door, like you live here.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d63208f32d3b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Lunch delivered to the high platform. It is one squashed sandwich and nine cookies.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f052f5c5391c",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Captain on deck. The flag is a pillowcase with a skull drawn on it. The skull is smiling.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "98a650e0a50b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "DING. Somewhere, three kids look up from three different video games.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "3c51169ff854",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Jam. Forty years of jam. The labels say PLUM 1983 and DO NOT.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "3e352c457ba0",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You nudge the tricycle and it rolls like it remembers how.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "ae4ff9a49069",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "The house is gone but the chimney still has tenants. They circle you once, politely.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "917039fd9be3",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Through the booth. The projector is still warm. The film is nine hundred metres of static.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "bc927e71bd38",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Three splats on a seven-metre screen. Best thing it has shown in decades.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f9b07f26a6fd",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Speakers one to four crackle on in order. They are playing the snack bar jingle.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "2ba61a62c50c",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Straight through the tire. Nothing but rubber.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d18c291fb3e0",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You land on the end of the board and think about it. You do not jump. Wise.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "23baeaab0b88",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "The inner tube leaves the dock. It is free now.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d54084bc22d3",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Lamb returned. The ewe checks it over, then checks YOU over. You pass.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f617c06c6e07",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You ping the bobber. Something enormous under it leaves in a hurry.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "01e360c72c19",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Six stumps gnawed into chess pieces. Beaver to move, mate in three trees.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "747cec7e8ee7",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Blanket, basket, one apple, and a column of ants who think this is the best day of their lives.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "362a3266860a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Three notes. All of them are moss.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b7c66676760c",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "A lawn chair tied to a great many balloons. You take the seat, and the seat takes off. Land in it again any time for another ride.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "290b0eb7dedf",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You hover inside the mushroom ring. Nothing magical happens, which is exactly what they want you to think.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b4cebd21e111",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "A-maze-ing. It was straight.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "c05e4da7d237",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "A weather balloon, down. Its last reading: 'altitude 0, grass, some cows'.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "52ee0c3cc43a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "A geocache! Inside: a logbook, a plastic dinosaur and a coupon that expired in 2011.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6b268e9f3e6e",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Kite returned to the wagon. A small voice somewhere says 'YESSS'.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "8681b5127e44",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Occupied. By you. The view really is the other way.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "8ce2b71e7792",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You flip the flag on the trout-shaped mailbox. The trout has mail. It is a seed catalogue.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "07b6ba3b5f94",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "A scarecrow with its thumb out. It has been waiting a while. It is very patient.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "22231cc2bf3d",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Pear left. The honesty box rattles approvingly.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d67f0933d27b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Four forks, ringing. It is the dinner bell of a much stranger house.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "9d5a844c2ebf",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "The ball drops. Par was 'yes'. You made par.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "7fb075cf16f2",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Wheee. You may not tell the other drones.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b936475cbbec",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You escort the turtle all the way to the pond. It took a while. It did not thank you. It is a turtle.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "96a7c433b382",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You line up with the eyepiece. Someone has been watching the candy city. For 212 days.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "c0858a56d398",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Seven bats, asleep. One of them is snoring. You did not know they did that.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6dd732cbf0bf",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Through the squeeze! The treasure of the back room: one crate and a truly staggering number of traffic cones.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "19d202f0025e",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "The bats are out. You hover in the empty cave and keep their spot warm.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d17151812d33",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "In, round the corner, to the very end. There is no gold. There is a calendar from 1931.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "e79fdc818660",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "The ore cart bumps the buffer. First delivery since the Hoover administration.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a704819bb57b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "The canary is out in the sunshine. It sings exactly one note, and it is a good one.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "57e4fbad74ff",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You land on the warm flat rock with the towel on it. Reserved, apparently. For you, apparently.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "dd39acf04f1b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Round the back between the pillars, in the warm drip. Your props needed a rinse.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "34e96ae4fca0",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You land on the hanging cot. It swings. You regret nothing.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "4a9c572bd22b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Ting, ting, ting. The kettle would like you to know it was already boiling.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "81d081453e37",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Food bag hung. Somewhere a bear sighs and goes back to berries.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "2992fc15bb7c",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Nose to tail through the cabin. The in-flight magazine is from 1968 and mostly about hats.",
+  "tier": 2
+ },
+ {
+  "how": "wondering",
+  "id": "92a8219d549b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "The radio crackles awake: '...repeat, we have landed slightly short. Send sandwiches.'",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "4c81993e563a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Suitcase delivered to Lost Luggage, which makes it Found Luggage. The system works.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "9cf252537992",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Under the deck, over the water. The troll shouts something about a toll. You are already gone.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "c6c8cf3222da",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "TOLL: 1 GOAT OR EXACT CHANGE. Two yellow eyes in the booth look you over and wave you through. No goat.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "ac746cab71cb",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You land in the middle of the bridge. It sways. The river does not care.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "dc3e14a9398d",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "In through the viewing slot, out through the door. Forty photographs on the wall. All of them are a thumb.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "5144d4dd67ef",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "FLASH. Tomorrow a researcher will find one photo of a very small helicopter and lose their mind.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "0983505d71c5",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Six plaster casts of mysterious footprints. All six are the same size 11 hiking boot.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "305aa3930d0d",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Through Ranger Dale's office. On the desk: a half-written sign that starts 'TO WHOEVER KEEPS'.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "c8ce1bf511fd",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Seven lost hiking boots on the porch rail. All left feet. Dale has questions.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a61b63103105",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You hold a hover at the top of the flagpole. Somewhere, faintly, a bugle.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "03f0c28f9360",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You land on the sacred couch at the centre of Fridgehenge. It is surprisingly comfortable.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "cedb6f2c3e84",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Twelve unplugged fridges, humming in the dark, in harmony. One of them makes ice. You leave quietly.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "3d4833c2c01b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "All three arches threaded. The ancients (1970s appliance owners) would be proud.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "28e6b8568c9d",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You hover under the crane hook like the world's smallest load. Lift approved.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "2146c7b3601c",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "The dynamite shed. EMPTY. WE CHECKED. TWICE. You check a third time. Empty.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "03f9d02542c2",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "The boulder rolls into the pond with a deeply satisfying bloop.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "d72ba0f0dd9c",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Parcel on the porch. From inside, a voice: 'I DIDN'T ORDER ANYTHING.' A pause. '...IS IT THE GNOME?'",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f2ae0bd4cb97",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You hover in front of the dish. You are now the strongest signal the hermit has ever received.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "8db68cbf2376",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Fourteen garden gnomes in ranks. They are facing the mailbox. They are ready.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "8eb6f4851aa7",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Gold! No. Pyrite. But it IS shiny and you ARE a fool for it.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d60605bf9477",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You land in a canoe that is four metres up a tree. Nobody will say how it got there.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "1b94a123d16e",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Checked in to the Hotel Raft. One deck chair, one umbrella, no mini-bar.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "1c204e442413",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "SALMON 14, RAPIDS 3. Fourth quarter. The rapids are not coming back from this.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "67f5370b6c71",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Four paddles, one to four. Each marks where a kayaker and their dignity parted ways.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a40646f8bdcc",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "BWAAAAAAP. The canyon answers: bwaaap. Test result: yes.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "a2c5fa694dcd",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "A pile of shed antlers and a ticket dispenser. NOW SHEDDING: 47. You are number 112.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "753a4c3f2ddc",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You are parked in an alien space. The meter is running. In Earth hours.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "78ed07f783f7",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You land in a clawfoot bathtub on the canyon rim. The rubber duck was here first.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "5bed4ddf6c66",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "The enormous sock is back on the line. Whose sock is this. Seriously.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "3838464c10d1",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "The phone rings. It is a robot calling about your drone's extended warranty.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "89eef738c305",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Eight metres of old-growth log, end to end. It is older than your firmware. It is older than firmware.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "2c1acb3f553b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Three jugs marked XXX go plink. This is DEFINITELY a maple syrup operation.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d6529cd277c3",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "The bees ignore you completely. You hope Steve is not around.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "bf629ad882f4",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You land in the balloon basket. The balloon is draped over three trees. Tours are suspended.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "2fabfb7736cd",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You take the speaker's stump. The gnome parliament falls silent. The motion on the flamingo carries.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "7f83ffc330e5",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You land on a trampoline. It does absolutely nothing for you. You weigh 30 grams.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "db2971d682f5",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "A pole of seven lost hats. The wind knows what it did.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "ed18f390d1d7",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "A small satellite, beeping in a crater. IF FOUND RETURN TO: SPACE. You do not have the range.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "491638b01f36",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Egg back in the nest. You were never here. The eagles must never know.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "ece9274abb19",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "A hang glider in a tree, with a tag: FOR SALE, USED ONCE. No takers.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "6b0b5093e340",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "The map was right! X marks the spot! The hole is empty! The note says TOO LATE! You are rich in experience.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "10221338faee",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Half a treasure map on a tin plate. 'Go west, cross the river, keep on till the hills get lonely.'",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "91daed510c40",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "'You went too far. The X is back east, on the west bank by the canyon mouth.' Of course it is.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "47f98240de7a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Dusk at the bat condos. Two hundred tenants leave for work at once and every one of them misses you.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "eed1299cd588",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You land on the one chair of a ski lift that has been opening soon since 1971.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "567749f001fd",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "In through the dome, down to the eyepiece. Saturn. It has rings and everything. You wave. Sorry, sign.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "71fa4b138e2d",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Smoke signals. You are fairly sure they say SEND SNACKS.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "9f144597fdb5",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Pop. Pop. Pop. The sign said be nice. You were not nice. It was great.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "ef0dc9ce32d5",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "A helipad for very small helicopters. Finally, somewhere that gets you.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a08c65350593",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Under the flags. You feel luckier. Results vary.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "08d1b0caa164",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You land on the top rock. Gary the goat has been king for 72 days. He looks at you. You leave.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "33c02e197d59",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Through the bunkhouse. Three cots, made. Whoever left, left tidy.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "7fb20523aae5",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "TING-A-LING-A-LING. No loggers come. A chipmunk does.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "8e591c4ebc13",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You land on the boiler of the old steam donkey. It has not pulled a log since 1940. It could, though.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a71dd973805d",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "In through the shutter. On the table: a lunchbox and one apple, forgotten since 1996. The apple has opinions now.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "1631543ab797",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Landed on the catwalk. No smoke in any direction. Shift's over.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "ac257af26b9f",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You hover at the tip of a lightning rod in the rain. It hums. Every hair you do not have stands up.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "a61d3b3e91bd",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Through the hazmat tent. The clipboard says WEATHER BALLOON forty times, each less convincingly.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "5aeeb8e00fa8",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "The core lights up, plays four notes of something, and goes back to humming. Smugly.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "7c68f6e58ad2",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Glowing shard in the cooler. The cooler is now also glowing. Science.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "e357c4baaf10",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "In the back door, out the windshield. The field trip is ongoing.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "fef9353d1a39",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "HONK. A startled owl leaves the engine bay.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "557b12f5d886",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Landed on the bus's roof lawn. Somebody put a deck chair up here. Somebody had the right idea.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "de0ceec3bd32",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "KUMP 88.1 is back: 'You're listening to all elk, all the time. Here's an elk.' (Bugling.)",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "1c48c2c95224",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "All three antenna loops, bottom to top. You are briefly a very good signal.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "3a197270477a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "The DJ booth. One record on the turntable: 'Elk Bugles Of The Pacific Northwest, Vol. 6'.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "cc7a75007324",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You take the podium. Nine scarecrows give you their full attention. Tough crowd.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "3a37c59bbaf1",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "The blank scarecrow has a colour now. It looks thrilled. As thrilled as straw gets.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "0b10b6b48756",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "At night every scarecrow is facing the other way. Towards you. The keynote is over.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "3432df5f8710",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Inside the lodge: a drafting table, a blueprint, and a tiny slide rule. The dam is to code.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a604ec778b74",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You shove the sluice lever to CHAOS. Somewhere downstream a beaver looks up, slowly.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a619f92c529e",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Landed on the lodge roof by three very small hard hats. Site safety record: excellent.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "cafb07931778",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Through the office. The calendar is from 1962 and the coffee is from slightly later.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "7a4a2f0f376c",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "DING. Nobody comes. The service was always terrible.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "f6ca6a2c797d",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "REGULAR 31 cents. PREMIUM 34 cents. DRONE FUEL: ASK. You ask. Nobody answers.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "8873c434c841",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Through the wheelhouse of a fishing boat on a ridge sixty kilometres from the sea. Heading: unclear.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b7bcc3cb4441",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Clang. All hands on deck. All zero of them.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "5e5c14426423",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "The anchor is down. In dirt. The boat is not going anywhere, and has not been for some time.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b7f1dac09e72",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You hover in the smoke over the old charcoal kiln. It is still warm. Nobody knows why.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "3cc06074a10c",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You finish the big delivery drone's route for it. The parcel was rubber ducks. There is no house. There is a mat.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "904abcd4fd34",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You cross the finish line of a fun run that was cancelled due to elk. You win. The elk also win.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "9e143d040a9e",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "The vultures are circling a picnic cooler. They are waiting for the potato salad. It has been days.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "40fded674f99",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "The little green light leads you up the hill to a bench with a view, bobs once, and goes out. You are seated.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "83de645eb565",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "A geocache clue on a tin plate. 'Climb to the crest and go north. East side, below the wind.'",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "fb9b3e8b678a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "'Wrong end of the ridge! Go south a kilometre. West side.' Geocachers are like this.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "bbb179d90df9",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "'Nearly! The cache is on the high eastern spur. Bring a pen.' You did not bring a pen.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f575193171c7",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "The cache! Inside: the logbook (four names), a marble, and a note: 'Wasn't that fun? - the geocacher'.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6bf390ac93a7",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Landed at base camp for the summit expedition. The summit is 300 metres up. They brought oxygen.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "9d17c3e34156",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "DONG. You are halfway up Windy Summit. The bell is for regrets. It gets rung a lot.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f1edcc35e4a5",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You hover nose to nose with a driftwood dragon. It blinks first. It does not have eyelids. You are unsettled.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "bc887266d6c3",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "A chainsaw-carved bear, fishing. Catch of the day: boot. A left one. Dale will want to know.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "2c4494dd4343",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "A waterwheel driving a blender. Today's flavour is creek. It is always creek.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "932647d5016c",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Landed on the deck of a houseboat on a creek twenty centimetres deep. She floats on hope.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a4bfafea9af6",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You land on the giant surfboard. Surf is 80 kilometres that way. The wax is in stock.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "5e11a640f516",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "The edge of the map, and a sea serpent in a creek. It is made of tractor tires. It is still the best one you have seen.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f5e8174295db",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Two splats of colour. The boat still needs a name. You suggest 'Splat'.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "3540bc88b760",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "A crop circle, but square. Aliens, but with a ruler.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "258b6e5632e0",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "A scale model of the solar system. You are at the Sun. Pluto is four kilometres that way. They think.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "01f82af3e552",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "A coat rack made of antlers, with one coat on it. The elk would like both back.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "0ef602d2f6d2",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You land on the moon dial at night. It reads 'late'. It is correct.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "af23ab81e1b3",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "A four-poster bed in a clear-cut. You land on the duvet. Just five minutes.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "5f37d11a3187",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "STRIKE. Well. The ball arrived. Let's call it a strike.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "2994a4f79258",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You hit the launch button. The rocket (three barrels and a traffic cone) thinks about it. Countdown resumes: T-minus four. Still.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "ac07d71c8c41",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You fly through the drive-thru tree. Toll: 25 cents. You owe the forest a quarter.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6f48710dbad5",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Three hammocks. One of them is snoring. There is nobody in it.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "5352f8c234dc",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You escort one hiking boot all the way down the zip line. It sticks the landing.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "552be5c0cd85",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Nine arrows on one post. Every single one says TRAIL. Thanks.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "96c304bd0d80",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You land in the town square of a 1:20 scale village. Population 31. They have a sign about you.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "4355750bf916",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Through the A-frame of a ski lodge that opens in winter 1974, snow permitting.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "9075446c0a2c",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "The gondola of a small blimp, parked long term. The envelope is on two trees and a rock.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "81f90bb1989b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Three gongs off three hubcaps. Hubcaps: found. Cars: not.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "3546924cc589",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Three tractor tires in a row. The tractor got away.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "7f0987239a24",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You hit the little door. A wooden bird pops out, says 'cuck', and gets stuck. Close enough.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "db9655ce40f1",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "The Oregon bobsled team's training facility. It is a bobsled on a hillside. Their times are improving.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "752a946e6baa",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Three knocks on the round green door. Nobody home. The note says GONE ADVENTURING.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "273be993913a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "It is raining and the frog band is ON. Five frogs, one bandstand, one song. They play it eleven times.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "50b1f3f019b8",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You land at the top of a staircase with no building. The second floor is to be determined.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f7fb05539f26",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Giant white letters on the hill: UMPQUAWOO. The D is on order.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "054b67609f78",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You hover level with the goat on top of the goat tower. Stairs: for goats. View: for goats. You: tolerated.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b68789a482e3",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "A bear-proof grill, manned by a bear. The bear is a shrub. Probably.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a24157e841c6",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "You nudge the marble and it runs the whole chute. You did not lose the marble.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "3d2d373347fe",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "A snowman in summer. DAYS WITHOUT MELTING: 4,112. He is plaster. He is so proud.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "839ea55543e9",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "A jar of fireflies as tall as a person, glowing in the dark. The lid is off. They stay anyway.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "cb99d8bafe08",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Through the slot with millimetres to spare. Thin drone's mild concern.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "62551fdd05b9",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "wilds/finds",
+  "text": "Pawn to somewhere. It has been your move since August, and now it isn't.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "36ee662d9985",
+  "radio": false,
+  "speaker": "glorp",
+  "src": "candy/bit_parts",
+  "text": "We do not know what the queue is for. It is going very well.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "68ba0b7c5843",
+  "radio": false,
+  "speaker": "glorp",
+  "src": "candy/bit_parts",
+  "text": "No pushing in. The back is that way. So is the front, we think.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "7a814cee7624",
+  "radio": false,
+  "speaker": "glorp",
+  "src": "candy/bit_parts",
+  "text": "I have been here since Tuesday. I am second. I was first.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "7084357eb554",
+  "radio": false,
+  "speaker": "wim",
+  "src": "candy/bit_parts",
+  "text": "BZZ. BZZZT. BZ. (I am told that means 'hello, your invoice is overdue'.)",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "db12faf46c2b",
+  "radio": false,
+  "speaker": "wim",
+  "src": "candy/bit_parts",
+  "text": "BZZZ? No? I spent six years on that accent.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6b360f157fde",
+  "radio": false,
+  "speaker": "wim",
+  "src": "candy/bit_parts",
+  "text": "Your dialect is 'whine, high'. Mine is textbook. One of us is wrong and it is you.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "2fd56a7a2fea",
+  "radio": false,
+  "speaker": "fudd",
+  "src": "candy/bit_parts",
+  "text": "I am a statue. Statues do not talk. Drat.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "8652c639cef3",
+  "radio": false,
+  "speaker": "fudd",
+  "src": "candy/bit_parts",
+  "text": "Please move along. I am being art.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "c2ac05e6ace6",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/bit_parts",
+  "text": "Class, this is an Earth insect. Do not feed it. Nib, stop feeding it.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6ddb41d77618",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/bit_parts",
+  "text": "Today: 'Earth: why?' Tomorrow: 'Earth: still?'",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "47c3c4dcf7f3",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/bit_parts",
+  "text": "Who can tell me what a human is for? Nobody? Correct.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "2d00a8f2c961",
+  "radio": false,
+  "speaker": "glorp",
+  "src": "candy/bit_parts",
+  "text": "Evening, Tiramisu.",
+  "tier": 2
+ },
+ {
+  "how": "wondering",
+  "id": "06c3dc49ef95",
+  "radio": false,
+  "speaker": "glorp",
+  "src": "candy/bit_parts",
+  "text": "Name? ...You look like a tiramisu. In you go, Tiramisu.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "7988091e5bff",
+  "radio": false,
+  "speaker": "glorp",
+  "src": "candy/bit_parts",
+  "text": "Desserts only. You are an insect. I can tell. It is the buzzing.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "42453a21f7a1",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "On the board. The teacup is directly below. Probably.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b2cdc3ccbb82",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "SPLOSH. Sixty metres into a teacup. The judges give it a 9. The tea gives it a 2.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "186dd2e0b2d5",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "Plop. That was a paddle. The dive starts on the springboard, and it is FAST.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "4d83ef89aa1b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "Still waiting. The timetable says 'any minute now'. It has said that since Tuesday.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "88ea29f379d2",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "The cloud bus! It does not stop. It has never stopped. But you saw it.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "2952cb566061",
+  "radio": false,
+  "speaker": "zeep",
+  "src": "candy/bit_parts",
+  "text": "Ah, the missing dessert. Table four ordered you an hour ago. Do not move.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "9eb87f571902",
+  "radio": false,
+  "speaker": "zeep",
+  "src": "candy/bit_parts",
+  "text": "There is an insect on my trolley. If you were a dessert, that would be different.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "c1189a0db20b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "You sat on Jawbreaker Jr. for three seconds. It is warm. It is ticking. Best not.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "7714a7d97c75",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "A slot opens. An eye stalk looks you over. The door slides down.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "127a787a5b0e",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "A voice behind the door: \"That is not the knock.\"",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "ff9e137e2667",
+  "radio": false,
+  "speaker": "dot",
+  "src": "candy/bit_parts",
+  "text": "SHHH. Back to the start. Slowly.",
+  "tier": 2
+ },
+ {
+  "how": "stunned",
+  "id": "d1b2838ba08e",
+  "radio": false,
+  "speaker": "dot",
+  "src": "candy/bit_parts",
+  "text": "...Acceptable.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "3faa2516181d",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "Chocolate, then sprinkles. You are, technically, a truffle.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "190a5ba35dd4",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "Form 27-B, approved in triplicate, in order, on time. You now officially exist.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "68cf5a43fc26",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "The gong, the strongman bell and the school bell, all inside ninety seconds. Lunch, victory and home time at once.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "20dde0a4023a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "Through the hoop, by catapult. Zibbet is calling it 'the first insect in sub-orbit'.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "63cd6836e75f",
+  "radio": false,
+  "speaker": "dot",
+  "src": "candy/bit_parts",
+  "text": "Shh. I am listening to the hive. So far: humming. I have 400 pages of humming.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "1f8eae133bdf",
+  "radio": false,
+  "speaker": "dot",
+  "src": "candy/bit_parts",
+  "text": "You are very loud. I have you down as 'thunder, small'.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "d98482ece05e",
+  "radio": false,
+  "speaker": "dot",
+  "src": "candy/bit_parts",
+  "text": "If anyone asks, this is a bird box.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f9374087cd17",
+  "radio": false,
+  "speaker": "nib",
+  "src": "candy/bit_parts",
+  "text": "Everything grows down here. That is the direction things grow. Look it up.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "5ddb6520c91f",
+  "radio": false,
+  "speaker": "nib",
+  "src": "candy/bit_parts",
+  "text": "You are upside down. I did not like to say.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "091ace80ac2b",
+  "radio": false,
+  "speaker": "nib",
+  "src": "candy/bit_parts",
+  "text": "The carrots went well. We have not found them yet.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "8f1f6865ea78",
+  "radio": false,
+  "speaker": "zeep",
+  "src": "candy/bit_parts",
+  "text": "The toll is no crystals. It has always been no crystals. Exact change only.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6f1ff8858724",
+  "radio": false,
+  "speaker": "zeep",
+  "src": "candy/bit_parts",
+  "text": "You flew UNDER the bridge. There is no toll for under. I checked. I am furious.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b5301774725d",
+  "radio": false,
+  "speaker": "zeep",
+  "src": "candy/bit_parts",
+  "text": "Wim inspects the top. I inspect the bottom. We do not speak.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "4750fde2c3f7",
+  "radio": false,
+  "speaker": "fudd",
+  "src": "candy/bit_parts",
+  "text": "It is called 'White, On White, By Nobody'. I hate it. If only something would HIT it.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "1e0542a5fc60",
+  "radio": false,
+  "speaker": "fudd",
+  "src": "candy/bit_parts",
+  "text": "A paintball launcher would be a start. I am told the shop has one.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "55cd022008c5",
+  "radio": false,
+  "speaker": "fudd",
+  "src": "candy/bit_parts",
+  "text": "Art is suffering. Mine is mostly waiting.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "e3dddf97850f",
+  "radio": false,
+  "speaker": "fudd",
+  "src": "candy/bit_parts",
+  "text": "FIVE splats. It is finished. It is called 'Assault By Insect'. It will hang in the gallery.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "a984512dcee1",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "The gobstopper is now YOUR colour. It will sulk back to its own in a hit or two.",
+  "tier": 2
+ },
+ {
+  "how": "excited",
+  "id": "ff7f32a27ed4",
+  "radio": false,
+  "speaker": "fudd",
+  "src": "candy/bit_parts",
+  "text": "AAGH! Cold! ...I mean. Statues enjoy paint. This is fine. Tell no one I moved.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "0644f04c547e",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "Every pop rock at once. For one second Cocoa Falls was a drum kit.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "2c1fc4c169e7",
+  "radio": false,
+  "speaker": "quarka",
+  "src": "candy/bit_parts",
+  "text": "Thank you. That is the first time this class has all been awake at once.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "7a153a135dbf",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "A jump start! The carousel turns on its own for the first time since somebody ate the motor.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "c9f161d829d9",
+  "radio": false,
+  "speaker": "moop",
+  "src": "candy/bit_parts",
+  "text": "I WAS DOING FIELD WORK.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "25842929e5f5",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "Fssss. The fuse is lit.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "647f1490f83b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "All three sheep penned. They will have forgotten why in a minute.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "233067e68cae",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "That was over. Limbo goes under.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "48760c22965c",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "Re-dipped. Sixty more seconds of chocolate.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "95bce4d50010",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "The chocolate has set and flaked off. You are an insect again.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "cb5aadbe6165",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "Five whacks. The worm would like it noted that it has feelings.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "5db197db1cf2",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "Ding. The complaint is typed. It is about you.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "5075bbf3a8d6",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "Three cherries! The machine pays out in gumballs and looks faintly ill.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "76f73108b5e6",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "Three, one, four, one, five. The choir knows this one: 'Pi, a Round'. They cannot stop now.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "f602df510182",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "Both hourglasses turned inside fifteen seconds. Time is now officially confused.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "22b12d6fea01",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "A clean glissando. Somewhere a Glonk weeps, and makes a note of it.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "18a34db1e526",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "The carousel reaches escape velocity. The riders have filed for a refund.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "5202d17509fa",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "Gold. It only does that after dark, and it would rather you had not seen.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "473572a4be62",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "Seven hits, seven colours, and it is not one millimetre smaller.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "249dcd37fa5b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "Going up. Hold on to the string.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "6803afdc6b7a",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "Top floor: weather. Mind the step. There is no step.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "313c3a355eca",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "BOO. (Sorry. It is the only thing he knows how to do.)",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "414340bc342b",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "Launch! Trajectory: up. Then: not up.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "3a6e23d784ec",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "Three photographs of a blur. Collect your strip at the desk. There is no desk.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "23068e769273",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "A full night display. Every Glonk in the city says 'ooh'. It is in the minutes.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "ae394861196d",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "Whee, pop. Pretty. They say it is better after dark.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "b2af585cfee0",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "The pinata gives up its sweets. It is what it would have wanted.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "1fb458fcf1b2",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "Ploink. One wish per insect. The well was quite clear about that.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "e90282ba5b92",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "The claw has chosen. You are the prize. Please collect yourself from the chute.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "633616f6af36",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "GOAL! Insects 1, Nobody 0.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "586f2b3ba97c",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "All three vents are blocked. The mountain has noticed.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "27f747f48e02",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "Fourteen dominoes, one ding. Nobody knows who stands them back up.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "4882123ca1b8",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "Ding. (From the first one, next time, and it counts.)",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "7bdeb21e7b23",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "STRIKE. All six. The pins request a transfer to a quieter department.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "0a1bed4e91f1",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "candy/toys",
+  "text": "Gutter ball. The gumball is embarrassed for both of you.",
   "tier": 2
  }
 ]

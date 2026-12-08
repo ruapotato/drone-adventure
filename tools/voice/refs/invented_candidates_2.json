@@ -1,0 +1,310 @@
+[
+ {
+  "seed": 143,
+  "f0": 312.8,
+  "clear": 1.0,
+  "secs": 7.58,
+  "file": "voice_143.wav"
+ },
+ {
+  "seed": 105,
+  "f0": 262.5,
+  "clear": 0.978,
+  "secs": 7.48,
+  "file": "voice_105.wav"
+ },
+ {
+  "seed": 101,
+  "f0": 257.9,
+  "clear": 1.0,
+  "secs": 7.58,
+  "file": "voice_101.wav"
+ },
+ {
+  "seed": 127,
+  "f0": 253.5,
+  "clear": 1.0,
+  "secs": 7.6,
+  "file": "voice_127.wav"
+ },
+ {
+  "seed": 114,
+  "f0": 253.4,
+  "clear": 0.978,
+  "secs": 7.6,
+  "file": "voice_114.wav"
+ },
+ {
+  "seed": 132,
+  "f0": 250.6,
+  "clear": 0.96,
+  "secs": 7.58,
+  "file": "voice_132.wav"
+ },
+ {
+  "seed": 113,
+  "f0": 246.4,
+  "clear": 0.143,
+  "secs": 7.7,
+  "file": "voice_113.wav"
+ },
+ {
+  "seed": 123,
+  "f0": 246.4,
+  "clear": 1.0,
+  "secs": 7.6,
+  "file": "voice_123.wav"
+ },
+ {
+  "seed": 139,
+  "f0": 245.7,
+  "clear": 0.978,
+  "secs": 7.62,
+  "file": "voice_139.wav"
+ },
+ {
+  "seed": 122,
+  "f0": 241.0,
+  "clear": 1.0,
+  "secs": 7.58,
+  "file": "voice_122.wav"
+ },
+ {
+  "seed": 138,
+  "f0": 241.0,
+  "clear": 0.978,
+  "secs": 7.6,
+  "file": "voice_138.wav"
+ },
+ {
+  "seed": 100,
+  "f0": 234.6,
+  "clear": 1.0,
+  "secs": 7.57,
+  "file": "voice_100.wav"
+ },
+ {
+  "seed": 116,
+  "f0": 233.3,
+  "clear": 0.978,
+  "secs": 7.59,
+  "file": "voice_116.wav"
+ },
+ {
+  "seed": 117,
+  "f0": 233.3,
+  "clear": 1.0,
+  "secs": 7.59,
+  "file": "voice_117.wav"
+ },
+ {
+  "seed": 120,
+  "f0": 233.3,
+  "clear": 0.96,
+  "secs": 7.6,
+  "file": "voice_120.wav"
+ },
+ {
+  "seed": 129,
+  "f0": 232.1,
+  "clear": 1.0,
+  "secs": 7.62,
+  "file": "voice_129.wav"
+ },
+ {
+  "seed": 119,
+  "f0": 229.7,
+  "clear": 1.0,
+  "secs": 7.62,
+  "file": "voice_119.wav"
+ },
+ {
+  "seed": 121,
+  "f0": 228.5,
+  "clear": 1.0,
+  "secs": 7.6,
+  "file": "voice_121.wav"
+ },
+ {
+  "seed": 110,
+  "f0": 222.7,
+  "clear": 0.978,
+  "secs": 7.59,
+  "file": "voice_110.wav"
+ },
+ {
+  "seed": 102,
+  "f0": 221.6,
+  "clear": 1.0,
+  "secs": 7.63,
+  "file": "voice_102.wav"
+ },
+ {
+  "seed": 140,
+  "f0": 214.1,
+  "clear": 1.0,
+  "secs": 7.58,
+  "file": "voice_140.wav"
+ },
+ {
+  "seed": 141,
+  "f0": 213.0,
+  "clear": 1.0,
+  "secs": 7.6,
+  "file": "voice_141.wav"
+ },
+ {
+  "seed": 125,
+  "f0": 212.5,
+  "clear": 1.0,
+  "secs": 7.62,
+  "file": "voice_125.wav"
+ },
+ {
+  "seed": 126,
+  "f0": 211.0,
+  "clear": 0.978,
+  "secs": 7.63,
+  "file": "voice_126.wav"
+ },
+ {
+  "seed": 124,
+  "f0": 199.5,
+  "clear": 0.978,
+  "secs": 7.57,
+  "file": "voice_124.wav"
+ },
+ {
+  "seed": 135,
+  "f0": 197.8,
+  "clear": 0.96,
+  "secs": 7.59,
+  "file": "voice_135.wav"
+ },
+ {
+  "seed": 112,
+  "f0": 196.9,
+  "clear": 1.0,
+  "secs": 7.6,
+  "file": "voice_112.wav"
+ },
+ {
+  "seed": 104,
+  "f0": 193.4,
+  "clear": 0.978,
+  "secs": 7.57,
+  "file": "voice_104.wav"
+ },
+ {
+  "seed": 118,
+  "f0": 190.9,
+  "clear": 1.0,
+  "secs": 7.59,
+  "file": "voice_118.wav"
+ },
+ {
+  "seed": 107,
+  "f0": 190.1,
+  "clear": 0.978,
+  "secs": 7.58,
+  "file": "voice_107.wav"
+ },
+ {
+  "seed": 128,
+  "f0": 187.7,
+  "clear": 1.0,
+  "secs": 7.56,
+  "file": "voice_128.wav"
+ },
+ {
+  "seed": 134,
+  "f0": 186.1,
+  "clear": 1.0,
+  "secs": 7.58,
+  "file": "voice_134.wav"
+ },
+ {
+  "seed": 103,
+  "f0": 178.5,
+  "clear": 1.0,
+  "secs": 7.58,
+  "file": "voice_103.wav"
+ },
+ {
+  "seed": 115,
+  "f0": 173.6,
+  "clear": 0.978,
+  "secs": 7.57,
+  "file": "voice_115.wav"
+ },
+ {
+  "seed": 111,
+  "f0": 170.9,
+  "clear": 0.978,
+  "secs": 7.59,
+  "file": "voice_111.wav"
+ },
+ {
+  "seed": 106,
+  "f0": 168.3,
+  "clear": 0.978,
+  "secs": 7.5,
+  "file": "voice_106.wav"
+ },
+ {
+  "seed": 130,
+  "f0": 166.7,
+  "clear": 1.0,
+  "secs": 7.58,
+  "file": "voice_130.wav"
+ },
+ {
+  "seed": 136,
+  "f0": 156.9,
+  "clear": 0.96,
+  "secs": 7.62,
+  "file": "voice_136.wav"
+ },
+ {
+  "seed": 133,
+  "f0": 154.5,
+  "clear": 0.978,
+  "secs": 7.64,
+  "file": "voice_133.wav"
+ },
+ {
+  "seed": 142,
+  "f0": 153.1,
+  "clear": 1.0,
+  "secs": 7.59,
+  "file": "voice_142.wav"
+ },
+ {
+  "seed": 108,
+  "f0": 139.6,
+  "clear": 1.0,
+  "secs": 7.51,
+  "file": "voice_108.wav"
+ },
+ {
+  "seed": 131,
+  "f0": 136.3,
+  "clear": 1.0,
+  "secs": 7.64,
+  "file": "voice_131.wav"
+ },
+ {
+  "seed": 109,
+  "f0": 116.5,
+  "clear": 0.978,
+  "secs": 7.59,
+  "file": "voice_109.wav"
+ },
+ {
+  "seed": 137,
+  "f0": 110.4,
+  "clear": 1.0,
+  "secs": 7.49,
+  "file": "voice_137.wav"
+ }
+]

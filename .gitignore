@@ -10,3 +10,9 @@ build/
 
 # Voice reference samples (includes the owner's own voice): kept local until cleared for a public repo
 tools/voice/refs/*.wav
+
+# CSVs that are data, not translations: ignore what the importer makes of them
+docs/*.translation
+docs/*.csv.import
+features/wilds/tools/*.translation
+features/wilds/tools/*.csv.import

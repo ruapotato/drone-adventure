@@ -111,7 +111,7 @@ static func create(slot: int, player_name: String) -> bool:
 		player_name = "Tiny Drone"
 	# "training": features/training starts its welcome dialog on a new save.
 	var ok = write_json_atomic(path(slot), {"crystals": 0, "name": player_name.strip_edges(),
-		"training": {"state": "pending", "step": 0}})
+		"training": {"state": "pending", "step": 0}, "save_version": 2})   # drone.gd SAVE_VERSION
 	if _m().has_section(_sec(slot)):
 		_m().erase_section(_sec(slot))
 	touch(slot)

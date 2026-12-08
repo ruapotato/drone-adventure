@@ -224,6 +224,8 @@ func _ready():
 		save_index = get_parent().game_index
 		save_file = "user://savegame_" + str(save_index) + ".json"
 		inventory = load_save(save_file)
+		if has_meta("save_reset"):
+			_save_reset_notice.call_deferred()
 		if "control_sensitivity" in inventory:
 			world.control_sensitivity_effector = inventory["control_sensitivity"]
 	
@@ -243,11 +245,33 @@ func save_game():
 	# Crash-safe: write .tmp, keep the previous file as .bak, then rename.
 	SaveSlots.write_json_atomic(save_file, inventory)
 
+func _save_reset_notice():
+	# Tell the pilot once the HUD exists (it is built after the drone).
+	await get_tree().create_timer(4.0).timeout
+	var h = get_tree().get_first_node_in_group("ui_hud")
+	if h and h.has_method("toast"):
+		h.toast("This save is from an older version. You keep your %d crystals; the adventure starts fresh." % int(get_meta("save_reset")), 8.0)
+	remove_meta("save_reset")
+
+
+## Bump when saves from older builds can no longer be loaded as they are.
+const SAVE_VERSION := 2
+
 func load_save(save_file):
 	# Falls back to the .bak copy if the main file is missing or corrupt.
 	var save_data = SaveSlots.read(save_index)
 	if save_data == null:
 		save_data = {"crystals": 0, "name": "Tiny Drone"}
+	# A save from before this version of the game cannot be carried over (the
+	# story, tools and finds all changed): it keeps its name and every crystal
+	# it had, on the drone and in the vault, and starts again.
+	if int(save_data.get("save_version", 0)) < SAVE_VERSION:
+		var had_progress = save_data.size() > 4
+		var kept = int(float(save_data.get("crystals", 0))) + int(float(save_data.get("bank", 0)))
+		save_data = {"crystals": kept, "name": str(save_data.get("name", "Tiny Drone")), "save_version": SAVE_VERSION,
+			"training": {"state": "pending", "step": 0}}
+		if had_progress:
+			set_meta("save_reset", kept)
 	save_data["using"] = "gun"
 	save_data["claw"] = true   # the grabber claw comes with every drone (old saves too)
 	return(save_data)

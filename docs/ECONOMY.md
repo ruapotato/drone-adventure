@@ -335,5 +335,5 @@ Added December 2026. All one-time, saved in `inventory["town_finds"]`.
 | House stashes (379) | 4-20 each, 3,792 in total | 36% of houses; jar, tin, wall safe or attic box |
 | Shop stashes (89) | 4-20 each, 906 in total | 62% of shop rooms; till, top shelf or safe |
 | One-of-a-kind rooms (51) | 30 each, 1,530 in total | count toward Sutherlin's completion |
-| Second batch of one-offs (166) | 6-20 each, about 1,630 in total | outdoors, interactive, hard and tool finds; rewards halved from the first draft to limit inflation |
+| Second batch of one-offs (166) | 12-40 each, about 3,255 in total | outdoors, interactive, hard and tool finds. Generous on purpose: repairs, batteries and props are a constant drain |
 | Set bonuses (5) | 50-100 each, 340 in total | gnomes, roof cats, painted rocks, balloons, weathervanes |

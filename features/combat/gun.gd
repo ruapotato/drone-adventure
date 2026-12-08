@@ -358,6 +358,10 @@ func _dry():
 func _on_round_hit(body, point: Vector3, target: bool, killed: bool):
 	if not target:
 		return
+	# A boss said this round landed on armour (this very tick): no hit marker,
+	# or the marker would promise damage the clink denies.
+	if is_instance_valid(body) and body.has_meta("armour_frame") and int(body.get_meta("armour_frame")) == Engine.get_physics_frames():
+		return
 	hits += 1
 	get_tree().call_group("achievements", "on_round_hit", body, point, killed)
 	var sp = null

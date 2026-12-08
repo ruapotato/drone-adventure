@@ -494,6 +494,7 @@ func on_part_hit(part, amount: float) -> void:
 		kind = "hull"
 	match kind:
 		"hull":
+			part.set_meta("armour_frame", Engine.get_physics_frames())   # gun.gd: no hit marker
 			_clink(part)
 		"plate":
 			part.hp -= amount

@@ -393,6 +393,8 @@ func on_hit(amount: float, from) -> void:
 			# guard pods are the way in.
 			Fx.sfx(self, SHIELD_SFX, core.global_position, -8.0, 1.6, 60.0)
 			shield_mat.albedo_color.a = 0.5
+			if from is Node:
+				from.set_meta("armour_frame", Engine.get_physics_frames())   # gun.gd: no hit marker
 			return
 		core_hp -= amount
 		_hurt = 1.0

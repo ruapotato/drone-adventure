@@ -601,6 +601,7 @@ func on_part_hit(part, amount: float):
 				_pop_pod(part, true)
 		"core":
 			if not core_open or state == "phase_change":
+				part.set_meta("armour_frame", Engine.get_physics_frames())
 				_hull_hit(amount)
 				return
 			life -= amount * CORE_DAMAGE_SCALE
@@ -610,6 +611,8 @@ func on_part_hit(part, amount: float):
 			_play("core_hit")
 			_shake(0.12)
 		_:
+			if part is Node:
+				part.set_meta("armour_frame", Engine.get_physics_frames())   # gun.gd: no hit marker
 			_hull_hit(amount)
 
 ## Armour: a clink and a small white flash. Nothing comes off the bar.

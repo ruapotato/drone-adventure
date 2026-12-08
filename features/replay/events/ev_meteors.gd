@@ -1,17 +1,21 @@
 extends "res://features/replay/event_base.gd"
-## Crystal meteor shower: glowing crystals fall for a minute. Catch them in
-## the air (fly through one before it lands). The first few that land stay
-## as ordinary small crystals (world.add_crystal_to_world).
+## Crystal meteor shower: glowing crystals streak down for a minute. Each one
+## that lands lies there, still glowing, for HOT_TIME seconds: fly to it to
+## collect it. After that it cools into an ordinary small crystal
+## (world.add_crystal_to_world). Catching one in the air counts too.
 
 const TOTAL := 14
 const NEED := 5
 const EVERY := 4.2
-const FALL_SPEED := 6.5
+const FALL_SPEED := 16.0
+const HOT_TIME := 15.0
+const GRAB := 2.2
 const SPREAD := 26.0
 const LANDED_MAX := 6
 
 var centre := Vector3.ZERO
 var falling: Array = []      # MeshInstance3D
+var hot: Array = []          # landed, still collectible: [mesh, seconds left]
 var launched := 0
 var caught := 0
 var landed := 0
@@ -21,10 +25,10 @@ var _next := 1.5
 func _init() -> void:
 	title = "Crystal meteor shower"
 	announce = "Valley event: a crystal meteor shower is about to come down close by."
-	detail = "Catch %d falling crystals in the air before they hit the ground." % NEED
+	detail = "Collect %d fallen meteors. Each one glows where it landed for %d seconds before it cools." % [NEED, int(HOT_TIME)]
 	label = "Meteors"
-	win_text = "Caught fresh from orbit. Still warm."
-	duration = TOTAL * EVERY + 14.0
+	win_text = "Fresh from orbit. Still warm."
+	duration = TOTAL * EVERY + HOT_TIME + 14.0
 	base_pay = 50
 	engage_radius = 40.0
 
@@ -56,24 +60,55 @@ func tick(delta: float) -> void:
 		m.add_child(l)
 		falling.append(m)
 	var dp = dpos()
-	var low = null
+	var best = null
+	var best_d := INF
 	for m in falling.duplicate():
 		m.global_position.y -= FALL_SPEED * delta
-		if m.global_position.distance_to(dp) < 1.7:
-			caught += 1
+		if m.global_position.distance_to(dp) < GRAB:
+			_collect(m)
 			falling.erase(m)
-			m.queue_free()
 		elif m.global_position.y <= float(m.get_meta("floor")) + 0.3:
-			landed += 1
-			if landed <= LANDED_MAX:
-				world.add_crystal_to_world(rng.randi_range(2, 5), m.global_position + Vector3(0, 0.3, 0))
+			# Landed: it lies there glowing, with a thin beam to find it by.
 			falling.erase(m)
+			m.global_position.y = float(m.get_meta("floor")) + 0.35
+			var b = part(m, cyl(0.05, 0.05, 14.0), Vector3(0, 7.0, 0), mat(Color(0.8, 0.55, 1.0, 0.35), 2.0, true))
+			b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			hot.append([m, HOT_TIME])
+	for h in hot.duplicate():
+		var m: MeshInstance3D = h[0]
+		h[1] -= delta
+		var d = m.global_position.distance_to(dp)
+		if d < GRAB:
+			_collect(m)
+			hot.erase(h)
+			continue
+		if h[1] <= 0.0:
+			# Cooled off: an ordinary crystal now.
+			world.add_crystal_to_world(rng.randi_range(2, 5), m.global_position + Vector3(0, 0.3, 0))
 			m.queue_free()
-		elif low == null or m.global_position.y < low.global_position.y:
-			low = m
-	marker = low.global_position if low != null else centre + Vector3(0, 6, 0)
-	progress = "Caught %d / %d" % [caught, NEED]
+			hot.erase(h)
+			continue
+		# Pulses, faster and smaller as it cools.
+		var left = h[1] / HOT_TIME
+		var pulse = 1.0 + 0.25 * sin(time_left * (6.0 + 10.0 * (1.0 - left)))
+		m.scale = Vector3.ONE * (0.6 + 0.9 * left) * pulse
+		if d < best_d:
+			best_d = d
+			best = m
+	if best == null:
+		for m in falling:
+			if best == null or m.global_position.y < best.global_position.y:
+				best = m
+	marker = best.global_position if best != null else centre + Vector3(0, 6, 0)
+	progress = "Collected %d / %d" % [caught, NEED]
 	if caught >= NEED:
 		succeed()
-	elif launched >= TOTAL and falling.is_empty():
-		fail("The shower has passed. You caught %d." % caught)
+	elif launched >= TOTAL and falling.is_empty() and hot.is_empty():
+		fail("The shower has passed. You collected %d." % caught)
+
+
+func _collect(m: MeshInstance3D) -> void:
+	caught += 1
+	m.queue_free()
+	if world.has_method("message"):
+		world.message("Meteor collected  %d / %d" % [caught, NEED])

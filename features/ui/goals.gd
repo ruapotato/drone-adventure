@@ -30,9 +30,9 @@ const TOUR := [
 		"detail": "Its doors are open and crystals are hidden inside.", "radius": 7.0},
 	{"id": "silo", "title": "Explore the Old Silo", "label": "Old Silo",
 		"detail": "Right next to the barn. Fly in and look up.", "radius": 4.5},
-	{"id": "hoops", "title": "Fly a hoop trail", "label": "Hoop trail",
-		"detail": "Fly through the glowing first hoop, then beat each hoop's timer."},
 ]
+# (No hoop trail here: the trails by the pad run past the home pad's video
+# range, and the first relay is not up yet. They show as nearby finds later.)
 const TOUR_GIVE_UP_DIST := 450.0   # flew off on their own: skip the tour
 const NEARBY_DIST := 350.0
 const BUILDING_DIST := 160.0

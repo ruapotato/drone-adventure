@@ -72,6 +72,33 @@ var _status := ""
 var _status_color := DIM
 var _opened_frames := 0
 var _keys_prev := {}
+## Up / down in the list. The D-pad and the arrow keys always count. The left
+## stick (which is also the throttle) only counts once it has been back to
+## the middle since the menu opened: hovering at a counter holds it up.
+var _stick_armed := false
+func _nav_dir() -> int:
+	var up = Input.is_key_pressed(KEY_UP)
+	var down = Input.is_key_pressed(KEY_DOWN)
+	var stick := 0.0
+	for dev in Input.get_connected_joypads():
+		up = up or Input.is_joy_button_pressed(dev, JOY_BUTTON_DPAD_UP)
+		down = down or Input.is_joy_button_pressed(dev, JOY_BUTTON_DPAD_DOWN)
+		var v = Input.get_joy_axis(dev, JOY_AXIS_LEFT_Y)
+		if absf(v) > absf(stick):
+			stick = v
+	if up != down:
+		return -1 if up else 1
+	if not _stick_armed:
+		if absf(stick) < 0.25 and not _held(["ui_up", "menu_up", "ui_down", "menu_down"]):
+			_stick_armed = true
+		return 0
+	if _held(["ui_up", "menu_up"]):
+		return -1
+	if _held(["ui_down", "menu_down"]):
+		return 1
+	return 0
+
+
 var _joy_prev := {}
 var _shown := [-1, -1]   # the balances on screen
 
@@ -209,6 +236,7 @@ func open(p_drone, title := "CRYSTAL BANK", subtitle := "") -> void:
 	root.visible = true
 	_status = ""
 	_opened_frames = 0
+	_stick_armed = false
 	_repeat_dir = 0
 	_h_dir = 0
 	sel = 0   # "Deposit all": one press does the common thing
@@ -324,11 +352,7 @@ func _process(delta: float) -> void:
 	if _just(["ui_cancel", "menu_close", "pause"]):
 		close()
 		return
-	var dir = 0
-	if _held(["ui_up", "menu_up"]):
-		dir = -1
-	elif _held(["ui_down", "menu_down"]):
-		dir = 1
+	var dir = _nav_dir()
 	if dir != 0:
 		if dir != _repeat_dir:
 			_repeat_dir = dir

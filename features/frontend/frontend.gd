@@ -475,6 +475,7 @@ func _input(event: InputEvent) -> void:
 		for a in Controls.AXES:
 			if event.is_action(a) and absf(event.axis_value) > 0.3:
 				_kb_active = false # a real stick took over
+				_centre_synth()
 				break
 	for a in Controls.AXES:
 		if get_setting("flight", "invert_" + a) and event.is_action(a):
@@ -567,6 +568,21 @@ func _send_axis(action: String, value: float) -> void:
 	ev.axis = axis
 	ev.axis_value = value
 	Input.parse_input_event(ev)
+
+
+## Leaves the keyboard's pretend joypad centred, so a throttle it was holding
+## does not keep reading as "stick up" in menus.
+func _centre_synth() -> void:
+	for action in _kb_sent.keys():
+		var axis = Controls.joy_axis_of(action)
+		if axis < 0:
+			continue
+		var ev = InputEventJoypadMotion.new()
+		ev.device = SYNTH_DEVICE
+		ev.axis = axis
+		ev.axis_value = 0.0
+		Input.parse_input_event(ev)
+	_kb_sent.clear()
 
 
 ## Keyboard throttle level 0..1 (for the HUD / tests).

@@ -1,5 +1,5 @@
 extends Node
-## The shock pulse: one press, a burst around the drone. A defensive tool for
+## The shock pulse: one press, a ball of lightning around the drone. A defensive tool for
 ## when aiming is not going well: everything within RADIUS m is hit at once.
 ##
 ##   * mini UFOs and crows are stunned and knocked back (their own shock_hit);
@@ -19,10 +19,10 @@ extends Node
 const Bullet = preload("res://bullet.gd")
 
 const KEY := "shock_pulse"
-const RADIUS := 8.0
+const RADIUS := 14.0
 const COOLDOWN := 4.0
 const POWER := 14.0
-const DAMAGE := 0.5            # a gun round is 1.2
+const DAMAGE := 2.4            # two gun rounds point blank (a round is 1.2)
 const RING_TIME := 0.45
 const SND_ZAP = preload("res://import/Audio/forceField_002.ogg")
 const SND_CRACK = preload("res://import/Audio/laserLarge_001.ogg")
@@ -33,7 +33,7 @@ var cooldown := 0.0
 var bursts := 0                # for tests
 var last_hits := 0
 var ring: MeshInstance3D
-var ring_mat: StandardMaterial3D
+var ring_mat: ShaderMaterial
 var flash: OmniLight3D
 var ring_t := 0.0
 var zap: AudioStreamPlayer
@@ -45,20 +45,32 @@ func setup(g, d) -> void:
 	gun = g
 	drone = d
 	_shape.radius = RADIUS
-	var tor = TorusMesh.new()
-	tor.inner_radius = 0.96
-	tor.outer_radius = 1.0
-	tor.rings = 48
-	tor.ring_segments = 6
-	ring_mat = StandardMaterial3D.new()
-	ring_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	ring_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	ring_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	ring_mat.albedo_color = Color(0.45, 0.85, 1.0, 0.9)
-	ring_mat.emission_enabled = true
-	ring_mat.emission = Color(0.4, 0.8, 1.0)
-	ring_mat.emission_energy_multiplier = 6.0
-	ring_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	# A ball of lightning that swells out in every direction. Drawn from the
+	# inside as well (the pilot's camera sits at its centre): a cage of bright
+	# arcs on a faint shell.
+	var tor = SphereMesh.new()
+	tor.radius = 1.0
+	tor.height = 2.0
+	tor.radial_segments = 48
+	tor.rings = 24
+	var sh = Shader.new()
+	sh.code = """shader_type spatial;
+render_mode unshaded, blend_add, cull_disabled, depth_draw_never, shadows_disabled;
+uniform float fade = 1.0;
+uniform float spin = 0.0;
+void fragment() {
+	vec2 g = vec2(UV.x * 28.0 + spin, UV.y * 14.0 - spin * 0.5);
+	float wob = sin(UV.y * 60.0 + spin * 7.0) * 0.12 + sin(UV.x * 90.0 - spin * 5.0) * 0.12;
+	float lx = smoothstep(0.42, 0.5, abs(fract(g.x + wob) - 0.5));
+	float ly = smoothstep(0.42, 0.5, abs(fract(g.y + wob) - 0.5));
+	float arcs = max(lx, ly);
+	float rim = pow(1.0 - abs(dot(NORMAL, VIEW)), 2.0);
+	ALBEDO = mix(vec3(0.25, 0.6, 1.0), vec3(0.8, 0.97, 1.0), arcs) * 2.5;
+	ALPHA = clamp((0.10 + 0.75 * arcs + 0.5 * rim) * fade, 0.0, 1.0);
+}
+"""
+	ring_mat = ShaderMaterial.new()
+	ring_mat.shader = sh
 	ring = MeshInstance3D.new()
 	ring.mesh = tor
 	ring.material_override = ring_mat
@@ -131,7 +143,7 @@ func burst() -> void:
 	q.collide_with_areas = false
 	q.exclude = gun.exclude
 	q.transform = Transform3D(Basis.IDENTITY, centre)
-	for r in drone.get_world_3d().direct_space_state.intersect_shape(q, 48):
+	for r in drone.get_world_3d().direct_space_state.intersect_shape(q, 160):
 		var body = r.collider
 		if body == null or not is_instance_valid(body) or done.has(body.get_instance_id()):
 			continue
@@ -223,8 +235,9 @@ func _process(delta: float) -> void:
 	var k = 1.0 - clampf(ring_t / RING_TIME, 0.0, 1.0)
 	var r = lerpf(0.4, RADIUS, 1.0 - (1.0 - k) * (1.0 - k))
 	var at: Vector3 = drone.get_global_transform_interpolated().origin
-	ring.global_transform = Transform3D(Basis.from_scale(Vector3(r, 0.6 + 1.4 * (1.0 - k), r)), at + Vector3(0, -0.25, 0))
-	ring_mat.albedo_color.a = 0.9 * (1.0 - k)
+	ring.global_transform = Transform3D(Basis.from_scale(Vector3(r, r, r)), at)
+	ring_mat.set_shader_parameter("fade", (1.0 - k) * (1.0 - k * 0.5))
+	ring_mat.set_shader_parameter("spin", k * 1.5)
 	flash.global_position = at
 	flash.light_energy = 5.0 * (1.0 - k)
 	if ring_t <= 0.0:

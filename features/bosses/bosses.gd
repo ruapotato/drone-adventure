@@ -38,7 +38,7 @@ const Sfx = preload("res://features/wanted/sfx.gd")
 ## instead when the pilot already owns it, weapon to select ("" = none)].
 ## Owning one is its key being in drone.inventory (as features/shop sets it).
 const TOOLS := {
-	"pennant": ["rival_pennant", "Jinx's Race Pennant", "A hot-pink streamer on your tail. Purely for showing off.", 40, ""],
+	"pennant": ["rival_pennant", "Jinx's Race Pennant", "A long hot-pink ribbon that streams off your tail and ripples when you fly fast. Purely for showing off.", 40, ""],
 	"shock": ["shock_pulse", "Shock Pulse", "Fire: a burst that stuns everything within 8 m.", 250, "shock_pulse"],
 	"paint": ["paintball", "Paintball Launcher", "Hold fire: lobbed paintballs. Harmless, messy.", 250, "paintball"],
 	"grapple": ["antigrav_grapple", "Anti-Grav Grapple", "Your claw now lifts heavy things: cows, cars, gumball machines.", 400, "claw"],
@@ -804,15 +804,32 @@ func _parked_tick(dp: Vector3) -> void:
 	parked.place(o)
 
 
-## Jinx's pennant: a little streamer on the whoop's tail.
+## Jinx's pennant: a long hot-pink ribbon streaming off the whoop's tail,
+## five hinged pieces that ripple harder the faster you fly.
+var _ribbon: Array = []
 func _pennant_tick() -> void:
-	if _pennant != null or not owns("pennant"):
+	if not owns("pennant"):
 		return
-	_pennant = Node3D.new()
-	_pennant.name = "pennant"
-	drone.add_child(_pennant)
-	_pennant.position = Vector3(0, 0.035, 0.05)
-	var pm = PrismMesh.new()
-	pm.size = Vector3(0.03, 0.05, 0.002)
-	Base.add(_pennant, pm, Vector3(0, 0.012, 0.028), Base.mat(Color(1.0, 0.25, 0.65), 0.6), Vector3(0, 90, -90))
-	Base.cyl(_pennant, 0.0015, 0.0015, 0.04, Vector3(0, 0.0, 0), Base.mat(Color(0.9, 0.9, 0.9)), Vector3.ZERO, 5)
+	if _pennant == null:
+		_pennant = Node3D.new()
+		_pennant.name = "pennant"
+		drone.add_child(_pennant)
+		_pennant.position = Vector3(0, 0.02, 0.045)
+		var pink = Base.mat(Color(1.0, 0.2, 0.62), 0.8)
+		pink.cull_mode = BaseMaterial3D.CULL_DISABLED
+		var parent: Node3D = _pennant
+		for i in 5:
+			var seg = Node3D.new()
+			parent.add_child(seg)
+			seg.position = Vector3(0, 0, 0.0 if i == 0 else 0.028)
+			# Each piece a touch narrower: it tapers to a point like a pennant.
+			Base.box(seg, Vector3(0.0012, 0.026 - i * 0.0045, 0.028), Vector3(0, 0, 0.014), pink)
+			_ribbon.append(seg)
+			parent = seg
+	var speed = clampf(drone.linear_velocity.length() / 8.0, 0.0, 1.0)
+	var t = Time.get_ticks_msec() * 0.001
+	for i in _ribbon.size():
+		var seg: Node3D = _ribbon[i]
+		seg.rotation.y = sin(t * (5.0 + 7.0 * speed) - i * 0.9) * (0.18 + 0.3 * speed)
+		# Hangs limp at a hover, streams out flat at speed.
+		seg.rotation.x = -(1.0 - speed) * (0.5 if i == 0 else 0.22)

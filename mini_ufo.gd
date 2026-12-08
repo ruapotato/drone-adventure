@@ -153,7 +153,7 @@ func shock_hit(from_drone, strength: float) -> void:
 	away = away.normalized() if away.length() > 0.05 else Vector3.UP
 	away.y = maxf(away.y, 0.2)
 	body.linear_velocity = away.normalized() * (4.0 + 8.0 * strength)
-	life -= 0.5 * strength
+	life -= 0.7 + 0.8 * strength      # a near burst pops a mini outright
 	set_mode("stun")
 
 

@@ -886,12 +886,15 @@ func try_drop_beacon(from_menu := false):
 			world.message("Too close to another beacon - spread them out.")
 			return
 	var at = p
-	var q = PhysicsRayQueryParameters3D.create(p, p + Vector3(0, -4, 0), 1)
+	# It falls to whatever is below: a beacon never hangs in the air.
+	var q = PhysicsRayQueryParameters3D.create(p, p + Vector3(0, -600, 0), 1)
 	q.exclude = [drone.get_rid()]
 	var hit = get_world_3d().direct_space_state.intersect_ray(q)
 	if not hit.is_empty():
 		at = hit.position
 	place_beacon(at)
+	if last_relay != null and is_instance_valid(last_relay.node) and last_relay.node.has_method("drop_from"):
+		last_relay.node.drop_from(p)
 
 
 func place_beacon(at: Vector3):

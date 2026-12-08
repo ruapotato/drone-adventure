@@ -72,6 +72,31 @@ func antenna_point() -> Vector3:
 	return global_position + Vector3(0, 0.5, 0)
 
 
+## Shown falling from `from` to where it stands (the relay itself is already
+## at the landing spot).
+var _fall: Node3D = null
+var _fall_v := 0.0
+func drop_from(from: Vector3) -> void:
+	var h = from.y - global_position.y
+	if h < 0.3:
+		return
+	_fall = Node3D.new()
+	add_child(_fall)
+	for c in get_children():
+		if c != _fall:
+			c.reparent(_fall, false)
+	_fall.position = Vector3(0, h, 0)
+	_fall_v = 0.0
+
+
 func _process(delta):
+	if _fall != null:
+		_fall_v += 14.0 * delta
+		_fall.position.y = maxf(_fall.position.y - _fall_v * delta, 0.0)
+		if _fall.position.y <= 0.0:
+			for c in _fall.get_children():
+				c.reparent(self, false)
+			_fall.queue_free()
+			_fall = null
 	_t += delta
 	_light.light_energy = 1.4 + 0.3 * sin(_t * 3.0)

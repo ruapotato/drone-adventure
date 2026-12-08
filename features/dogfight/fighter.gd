@@ -62,6 +62,8 @@ func take_hit(amount: float, from, point: Vector3) -> bool:
 		last_hit_by = from
 		last_hit_t = arena.clock
 		from.hits += 1
+		if from.has_method("note_hit"):
+			from.note_hit(from.pos().distance_to(pos()))
 	arena.on_hit(self, from, point)
 	if shield > 0:
 		shield -= 1
@@ -71,6 +73,7 @@ func take_hit(amount: float, from, point: Vector3) -> bool:
 		return false
 	hp -= amount
 	stat_damage += amount
+	arena.telemetry.hit(self, from, amount)
 	recent_damage += amount
 	_on_hurt(amount, from, point)
 	if hp <= 0.0:

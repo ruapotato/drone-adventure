@@ -20,6 +20,7 @@ const Pellets = preload("res://features/dogfight/pellets.gd")
 const Pickups = preload("res://features/dogfight/pickups.gd")
 const Hud = preload("res://features/dogfight/arena_hud.gd")
 const Menu = preload("res://features/dogfight/arena_menu.gd")
+const Telemetry = preload("res://features/dogfight/telemetry.gd")
 const Sfx = preload("res://features/wanted/sfx.gd")
 const BulletScript = preload("res://bullet.gd")
 
@@ -103,6 +104,7 @@ var _ui_t := 0.0
 var _count_shown := -1
 var _pellet_hit := true
 var _gone: Array = []                # knocked-out juniors waiting to be swept up
+var telemetry = Telemetry.new()
 var stat_ticks := 0
 var stat_usec := 0
 var stat_usec_max := 0
@@ -348,6 +350,7 @@ func on_hit(victim, from, point: Vector3) -> void:
 
 
 func on_pickup(f, kind: String, at: Vector3) -> void:
+	telemetry.pickup(f, kind)
 	var info = Data.POWERUPS[kind]
 	sound("pickup", at, -8.0, 1.3)
 	spark(at, info.color, false, 0.9)
@@ -356,6 +359,7 @@ func on_pickup(f, kind: String, at: Vector3) -> void:
 
 
 func on_knockout(victim, by) -> void:
+	telemetry.knockout(victim, by)
 	if by != null and by != victim and is_instance_valid(by):
 		by.kos += 1
 		_feed("%s  knocked out  %s" % [by.display, victim.display], by.color)
@@ -463,7 +467,10 @@ func act(action: String, arg = null) -> void:
 		"board":
 			open_board()
 		"difficulty":
-			progress["difficulty"] = (clampi(int(progress.get("difficulty", 1)), 0, 2) + 1) % 3
+			progress["difficulty"] = (clampi(int(progress.get("difficulty", 1)), 0, 3) + 1) % 4
+			open_board()
+		"telemetry":
+			progress["telemetry_off"] = not bool(progress.get("telemetry_off", false))
 			open_board()
 		"again":
 			if level_i >= 0:
@@ -577,6 +584,7 @@ func begin_custom(l: Dictionary, index: int) -> void:
 		_make_shuttle()
 	for f in fighters:
 		_send_home(f)
+	telemetry.start(self)
 	state = "intro"
 	if auto or format == "free":
 		_start_countdown(0.6 if auto else 1.5)
@@ -727,6 +735,7 @@ func _tick(delta: float) -> void:
 					f.set_frozen(false)
 		"fight":
 			clock += delta
+			telemetry.tick(delta)
 			for f in fighters:
 				f.tick(delta)
 			pellets.tick(delta)
@@ -1046,7 +1055,7 @@ func _conclude() -> void:
 			res.reward += Data.STAR_BONUS
 		res.best = float(rec.get("best", 0.0)) <= 0.0 or clock < float(rec.get("best", 0.0))
 		rec["wins"] = int(rec.get("wins", 0)) + 1
-		rec["tier"] = maxi(int(rec.get("tier", -1)), clampi(int(progress.get("difficulty", 1)), 0, 2))
+		rec["tier"] = maxi(int(rec.get("tier", -1)), clampi(int(progress.get("difficulty", 1)), 0, 3))
 		rec["stars"] = maxi(int(rec.get("stars", 0)), stars)
 		if res.best:
 			rec["best"] = snappedf(clock, 0.1)
@@ -1060,6 +1069,7 @@ func _conclude() -> void:
 		if res.best:
 			progress["exhibition_best"] = seat.kos
 	last_result = res
+	telemetry.finish(res)
 	if manager != null and bot_seat == "":
 		manager.on_result(res)
 	_end_seat()

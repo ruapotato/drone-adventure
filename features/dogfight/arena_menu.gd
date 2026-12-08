@@ -176,7 +176,7 @@ func show_board() -> void:
 		b.add_child(mid)
 		var right_text = ""
 		if int(rec.get("wins", 0)) > 0:
-			right_text = "%s   %s   %s" % [stars_text(int(rec.get("stars", 0))), Data.fmt_time(float(rec.get("best", 0.0))), str(Data.DIFFICULTY[clampi(int(rec.get("tier", 1)), 0, 2)])]
+			right_text = "%s   %s   %s" % [stars_text(int(rec.get("stars", 0))), Data.fmt_time(float(rec.get("best", 0.0))), str(Data.DIFFICULTY[clampi(int(rec.get("tier", 1)), 0, 3)])]
 		elif open:
 			right_text = "+%d crystals" % int(l.reward)
 		var right = UiTheme.label(right_text, UiTheme.FONT_SMALL, UiTheme.GOLD if int(rec.get("wins", 0)) > 0 else UiTheme.GREEN)
@@ -195,16 +195,18 @@ func show_board() -> void:
 	var row = HBoxContainer.new()
 	row.add_theme_constant_override("separation", 12)
 	col.add_child(row)
-	var ex = _button("Exhibition" if done else "Exhibition (win the ladder)", "ex_setup", null, 54.0)
+	var ex = _button("Exhibition" if done else "Exhibition (locked)", "ex_setup", null, 54.0)
 	ex.disabled = not done
 	ex.focus_entered.connect(func(): foot.text = "Endless free-for-all: pick how many and how good. Best so far: %d knockouts." % int(arena.progress.get("exhibition_best", 0)))
-	var diff = _button("Pilots: %s" % str(Data.DIFFICULTY[clampi(int(arena.progress.get("difficulty", 1)), 0, 2)]), "difficulty", null, 54.0)
-	diff.focus_entered.connect(func(): foot.text = "How sharp the club pilots are: Club (easy going), Pro, or Ace. Same whoops, same gun; only their hands and eyes change. The board shows the hardest setting each match was won on.")
+	var diff = _button("Pilots: %s" % str(Data.DIFFICULTY[clampi(int(arena.progress.get("difficulty", 1)), 0, 3)]), "difficulty", null, 54.0)
+	diff.focus_entered.connect(func(): foot.text = "How sharp the club pilots are: Club (the gentle one, for an easy evening), Pro (the default: a real fight from the first match), Ace, or Unfair (the hardest: no handicaps on their aim, reactions or hands). Same whoops, same gun; only their hands and eyes change. The board shows the hardest setting each match was won on.")
 	var free = _button("Free flight", "free", null, 54.0)
 	free.focus_entered.connect(func(): foot.text = "The gym to yourself: learn the cover, the tunnel and the pickups.")
 	var leave = _button("Leave the gym", "leave", null, 54.0)
 	leave.focus_entered.connect(func(): foot.text = "Back outside, exactly as you came in.")
-	for b in [diff, ex, free, leave]:
+	var log_b = _button("Match log: %s" % ("off" if bool(arena.progress.get("telemetry_off", false)) else "on"), "telemetry", null, 54.0)
+	log_b.focus_entered.connect(func(): foot.text = "Each match you fly is logged to a file on this computer (what hit what, where and when) so the club pilots can be tuned against real play. Nothing leaves the machine. Switch it off here.")
+	for b in [diff, log_b, ex, free, leave]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		row.add_child(b)

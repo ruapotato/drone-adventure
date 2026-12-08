@@ -109,6 +109,20 @@ var cov_eval_t := 0.0
 var cov_used: Array = []          # the last few hiding places (not straight back to the same edge)
 var peek_fired := false
 var _cov_fail := 0
+var anchor = null                 # tests: hold this arena-local point (the brain still looks, aims and fires)
+var camp_set := false
+var _wait_n := 0
+var _unseen_t := 0.0
+var stat_sight := 0.0           # seconds with a clear line to the target
+var stat_idle := 0.0            # ...of those, not firing and not on the way to or from cover
+var stat_busy := 0.0            # ...of those, firing or between bursts
+var stat_rng := {}              # range band -> [rounds, hits]
+var unfair := false             # the top setting: no handicaps on eyes, hands or nerve
+var last_seen_vel := Vector3.ZERO
+var stat_peeks := 0
+var stat_peeks_fired := 0
+var stat_peeks_cut := 0
+var _jink_t := 0.0
 var _tracked_t := 0.0
 var peek_hp := 0.0
 var last_seen := Vector3.ZERO     # where the target was last actually seen (arena-local)
@@ -138,6 +152,8 @@ var _down_t := 0.0
 var _blink := 0.0
 var stat_unstuck := 0
 
+## Tests only: fly the tactics as they were before the long-range fixes (for before / after numbers).
+static var legacy := false
 static var _yaw_table := PackedFloat32Array()     # yaw rate (rad/s) at stick 0, 1/32 .. 1
 
 
@@ -175,13 +191,38 @@ func setup(p_arena, pilot_id: String, p_rng: RandomNumberGenerator) -> void:
 	_kp = float(P.sharp) / (tau + 0.13)
 	_kz = float(P.sharp) * 1.4 / (tau + 0.1)
 	# The ladder's difficulty setting sharpens or dulls the pilot (never the airframe).
-	var dk = clampi(int(arena.progress.get("difficulty", 1)), 0, 2) if not is_seat_sheet(pilot_id) else 1
-	P.err = float(P.err) * [1.6, 1.0, 0.7][dk]
-	P.react = float(P.react) * [1.5, 1.0, 0.75][dk]
-	P.lag = float(P.lag) * [1.3, 1.0, 0.8][dk]
-	P.hide = float(P.hide) * [1.5, 1.0, 0.75][dk]
-	P.expose = float(P.expose) * [1.3, 1.0, 0.85][dk]
-	P.tell = float(P.tell) * [1.3, 1.0, 0.7][dk]
+	var dk = clampi(int(arena.progress.get("difficulty", 1)), 0, 3) if not is_seat_sheet(pilot_id) else 1
+	if legacy:
+		P.err = float(P.err) * [1.6, 1.0, 0.7, 1.0][dk]
+		P.react = float(P.react) * [1.5, 1.0, 0.75, 1.0][dk]
+		P.lag = float(P.lag) * [1.3, 1.0, 0.8, 1.0][dk]
+		P.hide = float(P.hide) * [1.5, 1.0, 0.75, 0.25][dk]
+		P.expose = float(P.expose) * [1.3, 1.0, 0.85, 1.0][dk]
+		P.tell = float(P.tell) * [1.3, 1.0, 0.7, 0.0][dk]
+	else:
+		# Club is the gentle setting; Pro (the default) is meant to be a real fight
+		# from the first match; Ace is most of the way to Unfair.
+		P.err = float(P.err) * [1.7, 0.55, 0.4, 1.0][dk]
+		P.react = float(P.react) * [1.5, 0.65, 0.5, 1.0][dk]
+		P.lag = float(P.lag) * [1.3, 0.8, 0.65, 1.0][dk]
+		P.hide = float(P.hide) * [1.5, 0.7, 0.5, 0.25][dk]
+		P.expose = float(P.expose) * [1.3, 0.85, 0.75, 1.0][dk]
+		P.tell = float(P.tell) * [1.3, 0.6, 0.4, 0.0][dk]
+		P.gap = float(P.gap) * [1.2, 0.5, 0.35, 1.0][dk]
+		P.burst = int(P.burst) + [0, 2, 3, 0][dk]
+	P["predict"] = [0.0, 0.3, 0.7, 1.0][dk] if legacy else [0.0, 0.6, 0.85, 1.0][dk]
+	P["notice"] = 999.0 if legacy else [2.5, 1.0, 0.5, 0.15][dk]
+	if dk == 2:
+		P.peeks = mini(int(P.peeks), 2)
+		P.duck = maxf(float(P.duck), 0.8)
+		P.lead = maxf(float(P.lead), 0.95)
+	unfair = dk == 3
+	if unfair:
+		# Same whoop, same gun, same hit points; everything else at the limit.
+		P.merge({"err": 0.15, "react": 0.1, "lag": 0.034, "smooth": 0.03, "sharp": 0.55, "stick": 1.0, "comp": 1.0, "wobble": 0.2,
+			"bobble": 0.005, "crash": 0.0, "expose": 0.9, "peeks": 1, "duck": 1.0, "hold": 2.0, "lead": 1.0, "vert": 1.0, "gimbal": 1.0,
+			"pickup": 1.0, "burst": 6, "gap": 0.3, "margin": 0.5, "nerve": 15.0, "fov": 140.0, "speed": maxf(float(P.speed), 7.0),
+			"turn": 280.0, "attack": [0.9, 0.0, 0.1]}, true)
 	tau = float(P.lag) + float(P.smooth) + 0.06
 	_tau = float(P.lag) + float(P.smooth)
 	_kyaw = float(P.sharp) * 2.2 / tau
@@ -220,11 +261,23 @@ func _exit_tree() -> void:
 
 
 static func is_seat_sheet(id: String) -> bool:
-	return id == "human" or id == "ace"
+	return id == "human" or id == "ace" or id == "expert" or id == "camper"
 
 
 func aim_vector() -> Vector3:
 	return gun_dir() if body != null else Vector3.ZERO
+
+
+static func _band(d: float) -> int:
+	return 10 if d < 15.0 else (20 if d < 25.0 else (30 if d < 34.0 else 38))
+
+
+## fighter.gd: one of this pilot's rounds landed, from this far.
+func note_hit(d: float) -> void:
+	var band = _band(d)
+	if not stat_rng.has(band):
+		stat_rng[band] = [0, 0]
+	stat_rng[band][1] += 1
 
 
 ## Held still on the pad (the countdown).
@@ -393,6 +446,12 @@ func tick(delta: float) -> void:
 			_los_at = -1.0
 		if body.aim_held:
 			stat_aim_held += delta
+		if sight_ok and target != null:
+			stat_sight += delta
+			if burst_left > 0 or gap_t > 0.0:
+				stat_busy += delta
+			elif cps != "to_cover" and cps != "duck":
+				stat_idle += delta
 	_show()
 
 
@@ -450,6 +509,9 @@ func _think() -> void:
 	_pick_target()
 	_look(here)
 	holding = false
+	if bool(P.get("camper", false)) and target != null:
+		_camp_think(here)
+		return
 	var fmt: String = arena.format
 	if unstick_t > 0.0:
 		unstick_t -= 0.14
@@ -517,6 +579,7 @@ func _look(here: Vector3) -> void:
 	var tp: Vector3 = target.pos()
 	sight_ok = arena.sight(global_position, tp)
 	if not sight_ok:
+		_unseen_t = 0.0
 		return
 	var to = tp - global_position
 	var d = to.length()
@@ -524,10 +587,55 @@ func _look(here: Vector3) -> void:
 	var seen_now = d < 3.5 or (target == last_hit_by and arena.clock - last_hit_t < 2.0)
 	if not seen_now and d > 0.01:
 		seen_now = fwd.dot(Vector3(to.x, 0.0, to.z).normalized()) > cos(deg_to_rad(float(P.fov)))
+	# Nobody stares dead ahead for long: a target in plain view gets noticed on the next glance round.
+	if seen_now:
+		_unseen_t = 0.0
+	else:
+		_unseen_t += 0.14
+		if _unseen_t > float(P.get("notice", 1.0)):
+			seen_now = true
 	if seen_now:
 		los = true
 		last_seen = tp - origin
+		last_seen_vel = target.vel
 		last_seen_t = arena.clock
+
+
+## The test "camper": takes a spot with a long view, hovers there in aim
+## mode and shoots whatever shows; steps behind the corner when hit, then
+## comes back out and waits. Never goes looking.
+func _camp_think(here: Vector3) -> void:
+	mode = "hunt"
+	pattern = "peek"
+	holding = true
+	if not camp_set:
+		camp_set = true
+		var best = -1
+		cov_pos = here
+		peek_pos = here
+		for c in nav.cover:
+			if (c as Vector3).distance_to(here) > 11.0 or c.y < 1.5:
+				continue
+			for off in [Vector3(1.2, 0, 0), Vector3(-1.2, 0, 0), Vector3(0, 0, 1.2), Vector3(0, 0, -1.2), Vector3(0, 1.3, 0)]:
+				var q: Vector3 = c + off
+				if q.y > 9.2 or nav.inside_solid(q) or not arena.sight(c + origin, q + origin):
+					continue
+				var n = 0
+				for k in 14:
+					var r = nav.random_free(rng)
+					if r.distance_to(q) > 14.0 and arena.sight(q + origin, r + origin):
+						n += 1
+				if n > best:
+					best = n
+					cov_pos = c
+					peek_pos = q
+	if arena.clock - last_hit_t < 2.5:
+		cps = "duck"
+		goal = cov_pos
+	else:
+		cps = "peek"
+		goal = peek_pos
+	_plan(here)
 
 
 ## Lost them: look round near where they were last seen.
@@ -594,8 +702,25 @@ func _cps_think(here: Vector3) -> void:
 				if cov_used.size() > 3:
 					cov_used.pop_front()
 				cps = "none"
+			elif cps_t <= 0.0 and not legacy and _exit_watched(peek_pos):
+				# They are aiming at the way out: come out another side, or wait, or go elsewhere.
+				var other = _peek_from(cov_pos, last_seen, true)
+				if other != Vector3.INF:
+					peek_pos = other
+					cps_t = 0.15
+				else:
+					_wait_n += 1
+					cps_t = 0.6
+					if _wait_n >= 3:
+						_wait_n = 0
+						cov_used.append(cov_pos)
+						if cov_used.size() > 3:
+							cov_used.pop_front()
+						cps = "none"
 			elif cps_t <= 0.0 and not (_tracked() and rng.randf() < float(P.duck)):
+				_wait_n = 0
 				cps = "peek"
+				stat_peeks += 1
 				cps_t = float(P.expose)
 				peek_fired = false
 				peek_hp = hp
@@ -609,7 +734,12 @@ func _cps_think(here: Vector3) -> void:
 				cps_t -= 0.05
 			var hurt = peek_hp - hp >= float(P.nerve)
 			var done = peek_fired and burst_left <= 0
-			if done or hurt or cps_t <= 0.0 or (burst_left <= 0 and _tracked() and rng.randf() < float(P.duck) * 0.5):
+			var seen_coming = _tracked() and (unfair or (burst_left <= 0 and rng.randf() < float(P.duck) * 0.5))
+			if done or hurt or cps_t <= 0.0 or seen_coming:
+				if peek_fired:
+					stat_peeks_fired += 1
+				if not done and (hurt or seen_coming):
+					stat_peeks_cut += 1
 				cps = "duck"
 				evade_cd = 1.0
 		"duck":
@@ -622,7 +752,7 @@ func _cps_think(here: Vector3) -> void:
 						cov_used.pop_front()
 					cps = "none"
 					cov_eval_t = 0.0
-					if arena.clock - last_seen_t > 6.0:
+					if legacy and arena.clock - last_seen_t > 6.0:
 						goal = last_seen          # nothing seen for a while: go and look
 						_end_peek_pattern()
 				else:
@@ -651,14 +781,20 @@ func _pick_cover(here: Vector3) -> bool:
 		if d_me > 16.0:
 			continue
 		var d_t = c.distance_to(tl)
-		if d_t < 3.5 or d_t > 20.0:
+		if d_t < 3.5 or d_t > (20.0 if legacy else 36.0):
 			continue
 		if arena.sight(c + origin, tl + origin):
 			continue                       # they could see me there
 		var pk = _peek_from(c, tl)
 		if pk == Vector3.INF:
 			continue
-		var s = -d_me * 0.5 - absf(d_t - float(P.range)) * 0.35
+		var want_r = float(P.range)
+		if not legacy and arena.clock - last_seen_t > 7.0:
+			want_r = 5.0                   # they are hiding: work round toward them, cover to cover
+		var s = -d_me * 0.5 - absf(d_t - want_r) * 0.35
+		if not legacy:
+			if arena.sight((here + c) * 0.5 + origin, tl + origin):
+				s -= 3.0                   # the way there crosses their view
 		for u in cov_used:
 			if (u as Vector3).distance_to(c) < 3.0:
 				s -= 6.0
@@ -678,7 +814,17 @@ func _pick_cover(here: Vector3) -> bool:
 
 
 ## A spot a short slide from a hiding place that has a line to the target.
-func _peek_from(c: Vector3, tl: Vector3) -> Vector3:
+func _exit_watched(q: Vector3) -> bool:
+	if target == null or not is_instance_valid(target):
+		return false
+	var av: Vector3 = target.aim_vector()
+	if av == Vector3.ZERO:
+		return false
+	var to = (q + origin) - target.pos()
+	return to.length() > 0.5 and av.dot(to.normalized()) > 0.978 and arena.sight(target.pos(), q + origin)     # about 12 degrees
+
+
+func _peek_from(c: Vector3, tl: Vector3, shun := false) -> Vector3:
 	var to = tl - c
 	var side = Vector3(to.x, 0.0, to.z).normalized().cross(Vector3.UP)
 	for off in [side * 1.1, -side * 1.1, Vector3(0, 1.2, 0), side * 1.9, -side * 1.9, Vector3(0, -1.0, 0), Vector3(0, 2.0, 0)]:
@@ -687,6 +833,8 @@ func _peek_from(c: Vector3, tl: Vector3) -> Vector3:
 			continue
 		if not arena.sight(c + origin, q + origin):
 			continue                       # something between the hiding place and the peek
+		if shun and _exit_watched(q):
+			continue
 		if arena.sight(q + origin, tl + origin):
 			return q
 	return Vector3.INF
@@ -740,6 +888,8 @@ func _pick_target() -> void:
 		var s = global_position.distance_to(f.pos())
 		if f == target:
 			s -= 4.0              # stick with the one I am on
+		if unfair and f.is_seat:
+			s -= 8.0              # everyone on the one that matters
 		if f == last_hit_by and arena.clock - last_hit_t < 3.0:
 			s -= 5.0              # ...unless someone else is shooting me
 		if arena.format == "king":
@@ -789,6 +939,12 @@ func _start_evade(here: Vector3) -> void:
 			best = c
 	if best_d == INF:
 		best = _far_from_enemies(here)
+	if not legacy and best.distance_to(here) > 7.0 and arena.format != "tag":
+		# Nowhere near enough to hide: turning tail across the hall loses; fight on.
+		evade_t = 0.0
+		evade_cd = 2.0
+		mode = "hunt"
+		return
 	goal = best
 
 
@@ -837,7 +993,10 @@ func _wants_pickup(here: Vector3) -> bool:
 		var d = here.distance_to(s.pos)
 		if absf(here.y - s.pos.y) > 1.5 and Vector2(here.x - s.pos.x, here.z - s.pos.z).length() < 3.0:
 			continue                       # right above or below it: something is in the way
-		if s.kind == "repair":
+		var deny = unfair and s.kind == "repair" and target != null and is_instance_valid(target) and target.hp < target.max_hp * 0.6
+		if unfair and (s.kind == "shield" or s.kind == "repair"):
+			d *= 0.5
+		if s.kind == "repair" and not deny:
 			if hp >= max_hp - 5.0:
 				continue
 			if want_repair:
@@ -902,7 +1061,10 @@ func _pick_pattern() -> void:
 		# Out in the open only when it pays: the target hurt, or looking the other way.
 		var av: Vector3 = target.aim_vector()
 		var busy = av != Vector3.ZERO and av.dot((global_position - target.pos()).normalized()) < 0.5
-		if not (busy or target.hp < target.max_hp * 0.5 or hp > target.hp + 30.0):
+		if legacy:
+			if not (busy or target.hp < target.max_hp * 0.5 or hp > target.hp + 30.0):
+				pattern = "peek"
+		elif not (target.hp < target.max_hp * 0.35 or (busy and global_position.distance_to(target.pos()) < 9.0)):
 			pattern = "peek"
 	if pattern != was and pattern != "peek":
 		cps = "none"
@@ -916,7 +1078,14 @@ func _steer() -> Vector3:
 	if arena.shuttle_holder == self and not is_seat:
 		speed *= Data.CARRY_SLOW
 	aim_mode = false
-	if mode == "hunt" and pattern == "peek" and cps != "none":
+	if anchor != null:
+		aim_mode = absf((anchor as Vector3).y + origin.y - p.y) < 0.35
+		return (((anchor as Vector3) + origin - p) * 1.8).limit_length(3.0)
+	# Caught in plain view on the way to cover with a way still to go: running only
+	# gets a whoop shot in the back, so stop, shoot back and edge toward the cover.
+	var caught = not legacy and cps == "to_cover" and los and target != null and p.y - origin.y > 0.8 \
+			and Vector2(goal.x + origin.x - p.x, goal.z + origin.z - p.z).length() > 3.0
+	if mode == "hunt" and pattern == "peek" and cps != "none" and not caught:
 		var gl = goal + origin
 		var dist = p.distance_to(gl)
 		if (cps == "settle" or cps == "peek") and dist < 2.6 and p.y - origin.y > 0.8:
@@ -962,6 +1131,14 @@ func _steer() -> Vector3:
 				var v = radial * speed
 				v.y = clampf((tp.y - 0.2 - p.y) * 1.5, -3.0, 3.0)
 				return v
+			"under" when not legacy and d > 4.0 and p.y - origin.y > 0.8:
+				# In the open: stop, strafe in aim mode and shoot (the gimbal does the pointing).
+				aim_mode = true
+				_jink_t -= TICK
+				if _jink_t <= 0.0:
+					_jink_t = (d / body.shoot_speed + 0.25) if unfair else rng.randf_range(0.6, 1.4)
+					orbit_dir = -orbit_dir
+				return tangent * (2.6 if unfair else 2.0)
 			"under":
 				# Orbit below the target so the tilted-up gun bears while moving.
 				var v = tangent * speed * 0.7 + radial * clampf((d - rng_pref) * 1.3, -speed * 0.7, speed)
@@ -970,9 +1147,23 @@ func _steer() -> Vector3:
 				return v
 			_:
 				# Caught in the open with a peek planned: stop, aim, shoot (then _cps_think moves on).
-				if d < 22.0 and p.y - origin.y > 0.8:
+				if d < (22.0 if legacy else 70.0) and p.y - origin.y > 0.8:
+					# No cover in reach: strafe in aim mode while shooting, changing direction
+					# (the sharpest pilots time it against the flight of the rounds coming back).
 					aim_mode = true
-					return tangent * 1.5
+					_jink_t -= TICK
+					if _jink_t <= 0.0:
+						# (How well a pilot times this comes with the difficulty setting.)
+						var timed = unfair or rng.randf() < float(P.get("predict", 0.0)) * 0.8
+						_jink_t = (d / body.shoot_speed + 0.25) if timed else rng.randf_range(0.7, 1.6)
+						if timed or rng.randf() < 0.6:
+							orbit_dir = -orbit_dir
+					var drift = Vector3.ZERO
+					if caught:
+						drift = goal + origin - p
+						drift.y = 0.0
+						drift = drift.limit_length(1.0) * 1.3
+					return tangent * (2.6 if unfair else lerpf(1.8, 2.6, float(P.get("predict", 0.0)))) + drift
 				return _to_waypoint(p, speed)
 	return _to_waypoint(p, speed)
 
@@ -1071,7 +1262,8 @@ func _aim(delta: float) -> float:
 		var tv: Vector3 = s[2]
 		var muzzle = global_position
 		aim_dist = muzzle.distance_to(tp)
-		var at: Vector3 = tp + tv * (aim_dist / body.shoot_speed + float(P.react)) * float(P.lead)
+		var closing = maxf(vel.dot((tp - muzzle).normalized()), 0.0)      # a round carries the shooter's forward speed
+		var at: Vector3 = tp + tv * (aim_dist / (body.shoot_speed + closing) + float(P.react)) * float(P.lead)
 		# The aim wanders round the true point (it does not jump shot to shot).
 		var sigma = deg_to_rad(float(P.err))
 		if arena.dark > 0.5 and not bool(P.get("night", false)):
@@ -1088,7 +1280,9 @@ func _aim(delta: float) -> float:
 			return atan2(-dir.x, -dir.z)
 	if target != null and mode == "hunt" and (cps == "settle" or cps == "peek"):
 		# In cover: already pointing at where the target was last seen.
-		var to_last = (last_seen + origin) - global_position
+		# (The better the pilot, the more they point at where the target is going to come out.)
+		var ahead = last_seen_vel * clampf(arena.clock - last_seen_t, 0.0, 1.0) * float(P.get("predict", 0.0))
+		var to_last = (last_seen + ahead + origin) - global_position
 		if to_last.length() > 0.5:
 			aim_dir = to_last.normalized()
 			aim_dist = to_last.length()
@@ -1257,7 +1451,7 @@ func _fire(delta: float) -> void:
 					_end_burst()
 		return
 	gap_t -= delta
-	if gap_t > 0.0 or aim_dir == Vector3.ZERO or aim_dist > 22.0 or not arena.fighting():
+	if gap_t > 0.0 or aim_dir == Vector3.ZERO or aim_dist > (22.0 if legacy else 70.0) or not arena.fighting():
 		return
 	if absf(angle_difference(yaw, atan2(-aim_dir.x, -aim_dir.z))) > 0.5:
 		return
@@ -1291,6 +1485,10 @@ func _shoot(dir: Vector3) -> void:
 	bloom = minf(bloom + body.gun_bloom_per_shot_deg, body.gun_bloom_max_deg)
 	since_shot = 0.0
 	peek_fired = true
+	var band = _band(aim_dist)
+	if not stat_rng.has(band):
+		stat_rng[band] = [0, 0]
+	stat_rng[band][0] += 1
 	stat_by["aim" if body.aim_held else pattern] = int(stat_by.get("aim" if body.aim_held else pattern, 0)) + 1
 	if _los_at >= 0.0:
 		stat_first[0] += arena.clock - _los_at
@@ -1375,6 +1573,7 @@ func _on_relaunch(at: Vector3, p_yaw: float) -> void:
 	gap_t = 0.6 + rng.randf() * 0.8
 	_pick_pattern()
 	cps = "none"
+	camp_set = false
 	cov_used.clear()
 	flips = 0.0
 	has_wp = false

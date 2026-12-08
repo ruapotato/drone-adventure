@@ -57,30 +57,30 @@ const PILOTS := {
 	"wobbles": {"name": "Pip", "call": "WOBBLES", "color": Color(0.45, 1.0, 0.7),
 		"say": ["Hi! Um, good luck! Please don't go easy on me. Or do. Either is fine.", "Oh no, sorry! Are you okay? That looked like it hurt.", "Eep! Okay. That's fair. That's totally fair."],
 		"tag": "Got her first whoop on Tuesday. Says sorry when she hits you.",
-		"stick": 0.56, "lag": 0.28, "smooth": 0.16, "sharp": 0.75, "comp": 0.45, "wobble": 4.0, "bobble": 0.06, "margin": 1.6, "carry": 0.4, "crash": 0.45, "attack": [0.5, 0, 0.5], "vert": 0.0, "gimbal": 0.5, "hold": 5.0, "dwell": 2.0,
-		"hide": 3.0, "expose": 4.0, "peeks": 3, "duck": 0.2, "nerve": 45.0,
-		"hp": 60.0, "speed": 3.4, "turn": 110.0, "err": 7.0, "react": 0.6, "lead": 0.5,
-		"burst": 4, "gap": 2.0, "range": 6.0, "cover": 0.1, "pickup": 0.15, "tell": 0.6},
+		"stick": 0.56, "lag": 0.28, "smooth": 0.16, "sharp": 0.75, "comp": 0.45, "wobble": 4.0, "bobble": 0.06, "margin": 1.6, "carry": 0.4, "crash": 0.45, "attack": [0.85, 0, 0.15], "vert": 0.0, "gimbal": 0.8, "hold": 5.0, "dwell": 2.0,
+		"hide": 2.2, "expose": 3.2, "peeks": 3, "duck": 0.4, "nerve": 45.0,
+		"hp": 70.0, "speed": 3.4, "turn": 110.0, "err": 5.0, "react": 0.45, "lead": 0.8,
+		"burst": 5, "gap": 1.4, "range": 6.0, "cover": 0.1, "pickup": 0.15, "tell": 0.6},
 	"slowroll": {"name": "Grandpa Dale", "call": "SLOW ROLL", "color": Color(1.0, 0.62, 0.25),
 		"say": ["No rush, young'un. The gym never closes.", "That's how we did it back when props were wood.", "Well, I'll be. Let me find my glasses."],
 		"tag": "Flies in reading glasses. Never in a hurry, never rattled.",
-		"stick": 0.60, "lag": 0.24, "smooth": 0.2, "sharp": 0.35, "comp": 0.85, "wobble": 1.0, "bobble": 0.02, "margin": 1.4, "carry": 0.5, "crash": 0.12, "attack": [0.7, 0, 0.3], "vert": 0.0, "gimbal": 0.6, "hold": 3.5, "dwell": 2.0,
-		"hide": 2.6, "expose": 3.5, "peeks": 3, "duck": 0.3, "nerve": 40.0,
-		"hp": 80.0, "speed": 3.6, "turn": 120.0, "err": 5.0, "react": 0.5, "lead": 0.7,
-		"burst": 5, "gap": 1.8, "range": 8.0, "cover": 0.2, "pickup": 0.3, "tell": 0.5},
+		"stick": 0.60, "lag": 0.24, "smooth": 0.2, "sharp": 0.35, "comp": 0.85, "wobble": 1.0, "bobble": 0.02, "margin": 1.4, "carry": 0.5, "crash": 0.12, "attack": [0.9, 0, 0.1], "vert": 0.0, "gimbal": 0.9, "hold": 3.5, "dwell": 2.0,
+		"hide": 1.8, "expose": 2.8, "peeks": 3, "duck": 0.5, "nerve": 40.0,
+		"hp": 100.0, "speed": 3.6, "turn": 120.0, "err": 3.0, "react": 0.35, "lead": 0.9,
+		"burst": 6, "gap": 1.2, "range": 8.0, "cover": 0.2, "pickup": 0.3, "tell": 0.5},
 	"tater": {"name": "Tater", "call": "TATER", "color": Color(1.0, 0.88, 0.2),
 		"say": ["Tot says I can't beat you. Tot says a lot of things.", "Did you see that? TOT. Did you SEE that?", "That one doesn't count. My battery was cold."],
 		"tag": "Half of the twins. Shares one charger and zero strategy with Tot.",
-		"stick": 0.90, "lag": 0.14, "smooth": 0.08, "sharp": 0.62, "comp": 0.65, "wobble": 2.5, "bobble": 0.04, "margin": 0.5, "carry": 0.9, "crash": 0.3, "attack": [0.5, 0.5, 0], "vert": 0.2, "hold": 5.0,
+		"stick": 0.90, "lag": 0.14, "smooth": 0.08, "sharp": 0.62, "comp": 0.65, "wobble": 2.5, "bobble": 0.04, "margin": 0.5, "carry": 0.9, "crash": 0.3, "attack": [0.7, 0.3, 0], "vert": 0.2, "hold": 5.0,
 		"hide": 1.4, "expose": 2.6, "peeks": 2, "duck": 0.3,
-		"hp": 70.0, "speed": 6.5, "turn": 200.0, "err": 6.0, "react": 0.45, "lead": 0.8,
+		"hp": 85.0, "speed": 6.5, "turn": 200.0, "err": 4.0, "react": 0.35, "lead": 0.8,
 		"burst": 6, "gap": 1.2, "range": 5.0, "cover": 0.05, "pickup": 0.45, "tell": 0.35},
 	"tot": {"name": "Tot", "call": "TOT", "color": Color(1.0, 0.35, 0.3),
 		"say": ["I'm the good twin. At flying. Probably.", "Ha! Tell Tater I got you first.", "Ow. Tater put you up to that, didn't he."],
 		"tag": "The other half. Will chase anything that moves, including Tater.",
-		"stick": 0.96, "lag": 0.14, "smooth": 0.08, "sharp": 0.66, "comp": 0.65, "wobble": 2.5, "bobble": 0.04, "margin": 0.5, "carry": 0.95, "crash": 0.35, "attack": [0.45, 0.55, 0], "vert": 0.2, "hold": 5.0,
+		"stick": 0.96, "lag": 0.14, "smooth": 0.08, "sharp": 0.66, "comp": 0.65, "wobble": 2.5, "bobble": 0.04, "margin": 0.5, "carry": 0.95, "crash": 0.35, "attack": [0.65, 0.35, 0], "vert": 0.2, "hold": 5.0,
 		"hide": 1.4, "expose": 2.6, "peeks": 2, "duck": 0.3,
-		"hp": 70.0, "speed": 6.8, "turn": 210.0, "err": 6.3, "react": 0.45, "lead": 0.8,
+		"hp": 85.0, "speed": 6.8, "turn": 210.0, "err": 4.2, "react": 0.35, "lead": 0.8,
 		"burst": 6, "gap": 1.3, "range": 4.5, "cover": 0.05, "pickup": 0.35, "tell": 0.35},
 	"whistle": {"name": "Coach Brenda", "call": "WHISTLE", "color": Color(0.35, 0.65, 1.0),
 		"say": ["My gym, my hoop, my rules. Rule one: have fun. Rule two: I win.", "And that is a foul on you. Take a lap.", "Good hustle! Shake it off, I'm coming back."],
@@ -152,6 +152,20 @@ const PILOTS := {
 		"tag": "", "stick": 0.9, "lag": 0.08, "smooth": 0.05, "sharp": 0.5, "comp": 0.95, "wobble": 0.6, "bobble": 0.015, "margin": 0.6, "carry": 0.9, "crash": 0.04, "attack": [0.85, 0.05, 0.1], "vert": 0.7, "gimbal": 1.0, "hold": 3.0, "dwell": 1.5,
 		"hide": 0.8, "expose": 1.8, "peeks": 2, "duck": 0.8, "nerve": 25.0,
 		"hp": 100.0, "speed": 7.0, "turn": 240.0, "err": 2.0, "react": 0.2, "lead": 0.95,
+		"burst": 8, "gap": 0.5, "range": 8.0, "cover": 0.6, "pickup": 0.6, "tell": 0.0},
+	# A stronger yardstick still: 1 degree, 0.12 s, cover and aim mode.
+	"expert": {"name": "Test Expert", "call": "YOU", "color": Color(1.0, 1.0, 1.0),
+		"say": ["", "", ""],
+		"tag": "", "stick": 0.9, "lag": 0.06, "smooth": 0.04, "sharp": 0.5, "comp": 0.95, "wobble": 0.6, "bobble": 0.015, "margin": 0.6, "carry": 0.9, "crash": 0.04, "attack": [0.85, 0.05, 0.1], "vert": 0.7, "gimbal": 1.0, "hold": 3.0, "dwell": 1.5,
+		"hide": 0.5, "expose": 1.3, "peeks": 2, "duck": 0.8, "nerve": 25.0,
+		"hp": 100.0, "speed": 7.0, "turn": 240.0, "err": 1.0, "react": 0.12, "lead": 0.95,
+		"burst": 8, "gap": 0.5, "range": 8.0, "cover": 0.6, "pickup": 0.6, "tell": 0.0},
+	# The owner's tactic as a test pilot: a long view, aim mode, shoot what shows, step back when hit.
+	"camper": {"name": "Test Camper", "call": "YOU", "color": Color(1.0, 1.0, 1.0),
+		"say": ["", "", ""],
+		"tag": "", "stick": 0.9, "lag": 0.06, "smooth": 0.04, "sharp": 0.5, "comp": 0.95, "wobble": 0.6, "bobble": 0.015, "margin": 0.6, "carry": 0.9, "crash": 0.04, "attack": [0.85, 0.05, 0.1], "vert": 0.7, "gimbal": 1.0, "hold": 3.0, "dwell": 1.5,
+		"hide": 0.5, "expose": 1.3, "peeks": 2, "duck": 0.8, "nerve": 25.0,
+		"camper": true, "hp": 100.0, "speed": 7.0, "turn": 240.0, "err": 2.0, "react": 0.2, "lead": 0.95,
 		"burst": 8, "gap": 0.5, "range": 8.0, "cover": 0.6, "pickup": 0.6, "tell": 0.0},
 }
 const JUNIOR_NAMES := ["BISCUIT", "PEANUT", "BOLT", "SPROUT", "ZIP", "MUFFIN", "DOODLE", "PICKLE", "BEAN", "COMET"]
@@ -230,7 +244,7 @@ const LEVELS := [
 ## The ladder's difficulty setting: how sharp the club pilots' hands and eyes
 ## are (whoop.gd scales aim error, reaction, stick lag, time in cover, peek
 ## length). Never the airframe, the gun or the hit points.
-const DIFFICULTY := ["Club", "Pro", "Ace"]
+const DIFFICULTY := ["Club", "Pro", "Ace", "Unfair"]
 const REPEAT_REWARD := 0.1        # of the first-clear reward, at least 10
 const STAR_BONUS := 30            # once per level, for the third star
 const EXHIBITION_PER_KO := 3

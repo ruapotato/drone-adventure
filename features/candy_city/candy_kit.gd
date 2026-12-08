@@ -199,12 +199,17 @@ func col_based(mesh_key: String, base: Vector3, r: float, h: float, bs := Basis(
 
 
 ## A hollow, two-sided collider from a primitive's triangles (dome shells).
-func col_shell(mesh_key: String, xf: Transform3D) -> void:
+func col_shell(mesh_key: String, xf: Transform3D, open_base := false) -> void:
 	var arr = mesh(mesh_key).get_mesh_arrays()
 	var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+	var idx: PackedInt32Array = arr[Mesh.ARRAY_INDEX]
 	var faces := PackedVector3Array()
-	for i in arr[Mesh.ARRAY_INDEX]:
-		faces.append(xf.basis * v[i])
+	for t in range(0, idx.size(), 3):
+		# open_base: leave out the flat cap under a dome (a way in from below).
+		if open_base and v[idx[t]].y < 0.001 and v[idx[t + 1]].y < 0.001 and v[idx[t + 2]].y < 0.001:
+			continue
+		for j in 3:
+			faces.append(xf.basis * v[idx[t + j]])
 	var s = ConcavePolygonShape3D.new()
 	s.backface_collision = true
 	s.set_faces(faces)
@@ -214,30 +219,55 @@ func col_shell(mesh_key: String, xf: Transform3D) -> void:
 # --- Commit -------------------------------------------------------------------------
 
 func commit() -> void:
-	if body != null and not body.is_inside_tree():
-		root.add_child(body)
-	for key in _inst:
-		var bits = key.split("|")
-		var e = _inst[key]
-		var mm = MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.use_colors = true
-		mm.mesh = mesh(bits[0])
-		mm.instance_count = e[0].size()
-		for i in e[0].size():
-			mm.set_instance_transform(i, e[0][i])
-			mm.set_instance_color(i, e[1][i])
-		var mi = MultiMeshInstance3D.new()
-		mi.name = key.replace("|", "_")
-		mi.multimesh = mm
-		mi.material_override = material(bits[1])
-		var detail = bits[2] != "f"
-		var scale = preload("res://graphics.gd").detail()
-		mi.visibility_range_end = (INTERIOR_RANGE * scale if bits[2] == "i" else DETAIL_RANGE * scale) if detail else FAR_RANGE
-		mi.visibility_range_end_margin = 10.0
-		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if detail or bits[1] in ["glass", "glow"] else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-		root.add_child(mi)
+	while commit_step(1 << 30):
+		pass
+
+
+var _commit_keys = null
+
+## One slice of commit(): the collision body first (a frame of its own),
+## then MultiMeshes until `budget` instances are done. True while there is
+## more. (candy_build.gd spreads an island's commit over frames.)
+func commit_step(budget := 1200) -> bool:
+	if _commit_keys == null:
+		_commit_keys = _inst.keys()
+		if body != null and not body.is_inside_tree():
+			root.add_child(body)
+			if budget < (1 << 30):
+				return true
+	var n = 0
+	while not _commit_keys.is_empty() and n < budget:
+		var key: String = _commit_keys.pop_back()
+		n += _inst[key][0].size()
+		_commit_key(key)
+	if not _commit_keys.is_empty():
+		return true
+	_commit_keys = null
 	_inst.clear()
+	return false
+
+
+func _commit_key(key: String) -> void:
+	var bits = key.split("|")
+	var e = _inst[key]
+	var mm = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = mesh(bits[0])
+	mm.instance_count = e[0].size()
+	for i in e[0].size():
+		mm.set_instance_transform(i, e[0][i])
+		mm.set_instance_color(i, e[1][i])
+	var mi = MultiMeshInstance3D.new()
+	mi.name = key.replace("|", "_")
+	mi.multimesh = mm
+	mi.material_override = material(bits[1])
+	var detail = bits[2] != "f"
+	var scale = preload("res://graphics.gd").detail()
+	mi.visibility_range_end = (INTERIOR_RANGE * scale if bits[2] == "i" else DETAIL_RANGE * scale) if detail else FAR_RANGE
+	mi.visibility_range_end_margin = 10.0
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if detail or bits[1] in ["glass", "glow"] else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	root.add_child(mi)
 
 
 static func material(surf: String) -> Material:

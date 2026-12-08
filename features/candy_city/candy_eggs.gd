@@ -40,10 +40,6 @@ func found(id: String) -> bool:
 	return city.st().eggs.has(id)
 
 
-func count() -> int:
-	return city.st().eggs.size()
-
-
 func find(id: String) -> void:
 	if found(id) or not D.EGGS.has(id):
 		return
@@ -54,7 +50,27 @@ func find(id: String) -> void:
 		city.pay(p)
 	city.save_soon()
 	city.hud.play("finish")
-	city.toast("Easter egg %d/%d: %s.  %s%s" % [count(), D.EGGS.size(), e.name, e.text, ("  +%d crystals" % p) if p > 0 else ""])
+	city.toast("Candy City finds %d/%d: %s.  %s%s" % [count(), D.EGGS.size(), e.name, e.text, ("  +%d crystals" % p) if p > 0 else ""])
+	# Sets (candy_data.gd SETS): the bonus is a find of its own.
+	for sid in D.SETS:
+		if not found(sid) and id in D.SETS[sid]:
+			var have = 0
+			for m in D.SETS[sid]:
+				if found(m):
+					have += 1
+			if have >= D.SETS[sid].size():
+				find(sid)
+			else:
+				city.toast("%s: %d of %d." % [D.EGGS[sid].name, have, D.SETS[sid].size()])
+
+
+## How many of the finds in the save are still in the catalogue.
+func count() -> int:
+	var n = 0
+	for id in city.st().eggs:
+		if D.EGGS.has(id):
+			n += 1
+	return n
 
 
 func tick(delta: float) -> void:

@@ -15,6 +15,9 @@ var auto_greet := true
 var look_at_camera := true
 ## How far away it is drawn (the ones indoors: much nearer).
 var see := 120.0
+## One of a crowd (a choir, a queue, a class): the whole body is one mesh
+## (4 draw calls instead of about 15). The eyes do not follow the drone.
+var simple := false
 var _animating := true
 
 func set_animating(on: bool) -> void:
@@ -45,6 +48,9 @@ func _ready() -> void:
 	var w = rng.randf_range(0.75, 0.95)
 	_body = Node3D.new()
 	add_child(_body)
+	if simple:
+		_build_simple(col, h, w)
+		return
 	# Gumdrop: a tapered cylinder with a domed top.
 	var jelly = StandardMaterial3D.new()
 	jelly.albedo_color = Color(col.r, col.g, col.b, 0.93)
@@ -155,6 +161,55 @@ func _ready() -> void:
 		for e in _eyes:
 			var g = _add(e, glasses, Vector3(0, 0.26, 0.05), dark)
 			g.rotation.x = PI / 2.0
+	_yaw0 = rotation.y
+
+
+static var _simple_mat: StandardMaterial3D = null
+
+func _build_simple(col: Color, h: float, w: float) -> void:
+	var bits = preload("res://features/candy_city/candy_breakables.gd").MeshBits.new()
+	var white = Color(1, 1, 1)
+	var dark = Color(0.08, 0.06, 0.1)
+	bits.cyl(Vector3.ZERO, w * 0.5, h * 0.7, col, "taper")
+	bits.p("dome", Transform3D(Basis.from_scale(Vector3(w * 0.62, w * 0.5, w * 0.62)), Vector3(0, h * 0.7, 0)), col)
+	bits.p("torus", Transform3D(Basis.from_scale(Vector3(w * 0.84, w * 0.5, w * 0.84)), Vector3(0, h * 0.66, 0)), white)
+	for s in [-1.0, 1.0]:
+		var foot = Vector3(s * w * 0.14, h * 0.9, w * 0.1)
+		bits.cyl(foot, 0.022, 0.22, col)
+		bits.sph(foot + Vector3(0, 0.26, 0), Vector3.ONE * 0.15, white)
+		bits.sph(foot + Vector3(0, 0.26, 0.055), Vector3.ONE * 0.07, dark)
+	if _simple_mat == null:
+		_simple_mat = StandardMaterial3D.new()
+		_simple_mat.vertex_color_use_as_albedo = true
+		_simple_mat.roughness = 0.35
+		_simple_mat.rim_enabled = true
+		_simple_mat.rim = 0.6
+		_simple_mat.rim_tint = 0.4
+	_add(_body, bits.commit(), Vector3.ZERO, _simple_mat)
+	var dm = StandardMaterial3D.new()
+	dm.albedo_color = dark
+	var mo = SphereMesh.new()
+	mo.radius = 0.07
+	mo.height = 0.07
+	mo.radial_segments = 8
+	mo.rings = 3
+	_mouth = _add(_body, mo, Vector3(0, h * 0.58, w * 0.4), dm)
+	_mouth.scale = Vector3(1.4, 0.35, 0.5)
+	var jm = StandardMaterial3D.new()
+	jm.albedo_color = col
+	jm.roughness = 0.35
+	for s in [-1.0, 1.0]:
+		var arm = Node3D.new()
+		arm.position = Vector3(s * w * 0.43, h * 0.5, 0.05)
+		_body.add_child(arm)
+		var am = CapsuleMesh.new()
+		am.radius = 0.055
+		am.height = 0.3
+		am.radial_segments = 6
+		am.rings = 2
+		var mi = _add(arm, am, Vector3(s * 0.12, -0.05, 0), jm)
+		mi.rotation.z = s * 1.1
+		_arms.append(arm)
 	_yaw0 = rotation.y
 
 

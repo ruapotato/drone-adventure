@@ -46,6 +46,7 @@ var _nb: Array = []
 var _na: Array = []
 var _np: Array = []
 var _scan := 0.0
+var _listeners := {}
 
 ## Stats (tests).
 var stat_toys: Array = []      # [name, city-space position, footprint radius]
@@ -152,9 +153,9 @@ static func dmat(col: Color, surf := "candy") -> StandardMaterial3D:
 
 ## One moving piece: a kit primitive ("box", "sph", "cyl", "cone", "dome",
 ## "torus"...) scaled to `size`. Parented to `parent` (default: the city).
-func dyn(mesh_key: String, p: Vector3, size: Vector3, col: Color, surf := "candy", see := 70.0, parent: Node3D = null) -> MeshInstance3D:
+func dyn(mesh_key, p: Vector3, size: Vector3, col: Color, surf := "candy", see := 70.0, parent: Node3D = null) -> MeshInstance3D:
 	var mi = MeshInstance3D.new()
-	mi.mesh = Kit.mesh(mesh_key)
+	mi.mesh = Kit.mesh(mesh_key) if mesh_key is String else mesh_key
 	mi.material_override = dmat(col, surf)
 	mi.position = p
 	mi.scale = size
@@ -162,6 +163,83 @@ func dyn(mesh_key: String, p: Vector3, size: Vector3, col: Color, surf := "candy
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	(parent if parent != null else self).add_child(mi)
 	return mi
+
+
+## One moving thing made of many pieces, drawn in one call: build(bits)
+## adds coloured primitives to a candy_breakables.gd MeshBits.
+func bits_node(build: Callable, p: Vector3, see := 70.0, parent: Node3D = null) -> MeshInstance3D:
+	var bits = Breakables.MeshBits.new()
+	build.call(bits)
+	var mi = MeshInstance3D.new()
+	mi.mesh = bits.commit()
+	mi.material_override = vmat()
+	mi.position = p
+	mi.visibility_range_end = see * Graphics.detail()
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	(parent if parent != null else self).add_child(mi)
+	return mi
+
+
+static func vmat() -> StandardMaterial3D:
+	if not _dmats.has("vertex"):
+		var m = StandardMaterial3D.new()
+		m.vertex_color_use_as_albedo = true
+		m.roughness = 0.3
+		m.metallic_specular = 0.6
+		_dmats["vertex"] = m
+	return _dmats["vertex"]
+
+
+## Many copies of one kit primitive that move or vanish on their own (one
+## draw call): set_instance_transform() them as you like.
+func multi(mesh_key: String, xfs: Array, cols: Array, see := 70.0, surf := "candy") -> MultiMesh:
+	var mm = MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.mesh = Kit.mesh(mesh_key)
+	mm.instance_count = xfs.size()
+	for i in xfs.size():
+		mm.set_instance_transform(i, xfs[i])
+		mm.set_instance_color(i, cols[i % cols.size()])
+	var mmi = MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = Kit.material(surf)
+	mmi.visibility_range_end = see * Graphics.detail()
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(mmi)
+	return mm
+
+
+## Throw the drone: a new velocity that does not count as a crash (drone.gd
+## reads a sudden change of speed as an impact).
+func fling(v: Vector3) -> void:
+	var d = city.drone
+	if d == null or d.dead:
+		return
+	d.linear_velocity = v
+	if d.get("last_velocity") is Vector3:
+		d.set("last_velocity", v)
+
+
+## Seconds on a clock that never stops (timers that outlive a visit).
+static func clock() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+
+## Toys tell each other things ("bell", "stamped", "cannon"...).
+func listen(what: String, fn: Callable) -> void:
+	if not _listeners.has(what):
+		_listeners[what] = []
+	_listeners[what].append(fn)
+
+
+func emit(what: String, arg = null) -> void:
+	for fn in _listeners.get(what, []):
+		fn.call(arg)
+
+
+func found(id: String) -> bool:
+	return city.eggs != null and city.eggs.found(id)
 
 
 func pivot(p: Vector3, yaw := 0.0, parent: Node3D = null) -> Node3D:
@@ -276,6 +354,7 @@ func gong(isl: Dictionary, b, at: Vector3, yaw: float) -> void:
 		if city.folk != null:
 			for n in city.folk.npcs:
 				n.person.duck()
+		emit("bell", "gong")
 		egg("gong"))
 	anim(centre, 70.0, func(delta: float):
 		if st.amp < 0.004:

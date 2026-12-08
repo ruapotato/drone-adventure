@@ -17,6 +17,7 @@ const D = preload("res://features/candy_city/candy_data.gd")
 const Kit = preload("res://features/candy_city/candy_kit.gd")
 const Breakables = preload("res://features/candy_city/candy_breakables.gd")
 const Homes = preload("res://features/candy_city/candy_homes.gd")
+const Finds = preload("res://features/candy_city/candy_finds.gd")
 const Person = preload("res://features/people/person.tscn")
 
 const PINK := Color(1.0, 0.5, 0.72)
@@ -42,20 +43,44 @@ var rng := RandomNumberGenerator.new()
 var prize_n := 0
 var homes
 var toys
+var finds
+var phase := ""        # what the running step is doing (candy_city.gd stat_steps)
 
 
 func _init(p_city) -> void:
 	city = p_city
 	toys = city.toys
 	homes = Homes.new(self, toys)
+	finds = Finds.new(self, toys)
 	rng.seed = 0xCA9D1
 
 
 func steps() -> Array:
 	var out = []
 	for island in [_plaza, _river, _market, _mast, _heights, _lab, _speedway, _graveyard, _small_islands, _sky]:
-		out.append_array([island, furnish_step, finish_step])
+		out.append_array([island, furnish_step, finds_queue_step, finds_step, finish_step])
 	return out
+
+
+## The one-off finds (candy_finds.gd) go on once an island's own content and
+## rooms are done, so they never disturb the city seed (prize ids), and
+## before its MultiMeshes are made, so they cost no extra draw calls.
+func finds_queue_step() -> void:
+	for isl in _pending:
+		if not isl.get("finds_queued", false):
+			isl["finds_queued"] = true
+			_find_jobs.append_array(finds.jobs(isl))
+
+
+var _find_jobs: Array = []
+
+## One find a frame; true while there are more.
+func finds_step() -> bool:
+	if _find_jobs.is_empty():
+		return false
+	phase = finds.building
+	_find_jobs.pop_front().call()
+	return not _find_jobs.is_empty()
 
 
 # =====================================================================================
@@ -119,10 +144,12 @@ func finish_step() -> bool:
 		return false
 	var isl: Dictionary = _pending[0]
 	if not isl.get("committed", false):
-		isl.kit.commit()
-		isl["committed"] = true
+		phase = "kit " + isl.id
+		if not isl.kit.commit_step():
+			isl["committed"] = true
 		return true
-	if isl.brk.build_step(90):
+	phase = "brk " + isl.id
+	if isl.brk.build_step(150):
 		return true
 	_pending.pop_front()
 	return not _pending.is_empty()

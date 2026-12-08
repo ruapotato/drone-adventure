@@ -17,6 +17,8 @@ extends Node3D
 ##   candy_races.gd  the rival candy drones and the gumdrop-hoop races
 ##   candy_eggs.gd   the Easter eggs
 ##   candy_toys.gd   the toys and everything that reacts in the houses
+##   candy_finds.gd  the hundred-odd one-off finds (toys, hidden places,
+##                   odd Glonks, hard ones, sets), built by finds_*.gd
 ## Save state: drone.inventory["candy_city"] (see st()).
 ##
 ## The way back down: the arch on Sprinkle Square. This script watches the
@@ -51,6 +53,7 @@ var folk = null
 var races = null
 var eggs = null
 var toys = null
+var finds = null
 var hud = null
 
 var _steps: Array = []
@@ -77,6 +80,9 @@ var stat_max_step := ""
 var stat_prizes := 0
 var stat_houses: Array = []     # {key, theme, isl, rooms: [{key, c, openings: [{p, out, brk, i, kind}]}]}
 var stat_returns := 0
+var stat_steps: Array = []      # [step name, usec] for every build step run
+## Tests: true / false overrides the clock (is_night()).
+var force_night = null
 
 
 func _ready() -> void:
@@ -139,6 +145,26 @@ func interact_pressed() -> bool:
 	return Input.is_action_just_pressed("interact") and drone != null and not drone.dead and not drone.is_paused()
 
 
+## Night on the valley's clock (world.gd friendly_time): 8.30 pm to 5.30 am.
+func is_night() -> bool:
+	if force_night != null:
+		return bool(force_night)
+	var h = world.get("friendly_time") if world != null else null
+	if h == null:
+		return false
+	h = float(h)
+	if not world.get("friendly_time_am"):
+		h += 12.0
+	if h >= 24.0:
+		h -= 24.0
+	return h >= 20.5 or h < 5.5
+
+
+## Wearing the Sugar-Coat Cloak (cloak_fx.gd)?
+func cloaked() -> bool:
+	return drone != null and bool(drone.get_meta("ufo_cloak", false))
+
+
 ## The drone in city space.
 func dpos() -> Vector3:
 	return drone.global_position - global_position
@@ -194,9 +220,14 @@ func _process(delta: float) -> void:
 		var more = _steps[0].call()
 		if not (more is bool and more):
 			_steps.pop_front()
-		stat_build_usec += Time.get_ticks_usec() - t0
-		if Time.get_ticks_usec() - t0 > stat_max_step_usec:
-			stat_max_step_usec = Time.get_ticks_usec() - t0
+		var took = Time.get_ticks_usec() - t0
+		stat_build_usec += took
+		if _builder.phase != "":
+			step_name += ":" + _builder.phase
+			_builder.phase = ""
+		stat_steps.append([step_name, took])
+		if took > stat_max_step_usec:
+			stat_max_step_usec = took
 			stat_max_step = step_name
 		if _steps.is_empty():
 			_finish_build()
@@ -313,6 +344,7 @@ func return_home() -> void:
 
 
 func _finish_build() -> void:
+	finds = _builder.finds
 	_builder = null
 	built = true
 	hud = HoopHud.new()

@@ -112,17 +112,23 @@ func build() -> void:
 
 
 var _build_i := 0
+var _home: Node = null
 
 ## Builds up to `n` props' hitboxes per call, then the MultiMeshes; true
 ## while there is more to do. (candy_build.gd spreads this over frames.)
 func build_step(n: int) -> bool:
 	if built:
 		return false
-	if _build_i == 0:
+	if _build_i == 0 and _home == null:
 		collision_layer = AirsoftBody.LAYER
 		collision_mask = 0
 		add_to_group("candy_breakables")
 		set_process(false)
+		# Shapes are added off the tree: every shape added to a body that is
+		# in the physics world rebuilds it (this was the city's worst hitch).
+		_home = get_parent()
+		if _home != null:
+			_home.remove_child(self)
 	var stop = mini(items.size(), _build_i + n)
 	for i in range(_build_i, stop):
 		var it: Dictionary = items[i]
@@ -159,14 +165,24 @@ func build_step(n: int) -> bool:
 	_build_i = stop
 	if _build_i < items.size():
 		return true
-	var by_kind := {}
-	for i in items.size():
-		var kind: String = items[i].kind
-		if not by_kind.has(kind):
-			by_kind[kind] = []
-		by_kind[kind].append(i)
-	for kind in by_kind:
-		var idx: Array = by_kind[kind]
+	if _home != null and not is_inside_tree():
+		_home.add_child(self)
+		if n < 100000:
+			return true
+	# The MultiMeshes: one kind a call.
+	if _kinds_left == null:
+		_by_kind = {}
+		for i in items.size():
+			var kind: String = items[i].kind
+			if not _by_kind.has(kind):
+				_by_kind[kind] = []
+			_by_kind[kind].append(i)
+		_kinds_left = _by_kind.keys()
+	var done = 0
+	while not _kinds_left.is_empty() and (done == 0 or done < n):
+		var kind: String = _kinds_left.pop_back()
+		var idx: Array = _by_kind[kind]
+		done += idx.size()
 		var mm = MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_custom_data = true
@@ -186,8 +202,15 @@ func build_step(n: int) -> bool:
 		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mmi)
 		_mm[kind] = [mmi, where]
+	if not _kinds_left.is_empty():
+		return true
+	_by_kind = {}
 	built = true
 	return false
+
+
+var _kinds_left = null
+var _by_kind := {}
 
 
 func _visual_xf(it: Dictionary) -> Transform3D:

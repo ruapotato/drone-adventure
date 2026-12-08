@@ -124,6 +124,7 @@ const PILOTS := {
 		"hide": 1.0, "expose": 1.4, "peeks": 2, "duck": 0.9,
 		"hp": 100.0, "speed": 4.8, "turn": 200.0, "err": 2.2, "react": 0.2, "lead": 1.0,
 		"burst": 5, "gap": 0.8, "range": 10.0, "cover": 0.5, "pickup": 0.45, "tell": 0.2},
+	"net": {"name": "The Net", "call": "THE NET", "color": Color(0.95, 0.95, 1.0), "say": ["", "", ""], "tag": "Nobody taught it. It learned by fighting itself."},
 	"blackout": {"name": "Odessa", "call": "BLACKOUT", "color": Color(0.3, 1.0, 1.0),
 		"say": ["You made it to the top of the ladder. I'd tell you to watch closely, but, well.", "It's darker than it looks, isn't it?", "Lights up. That was a clean shot. Do it again."],
 		"tag": "Three-time club champion. Brings her own light switch.", "night": true,
@@ -255,6 +256,7 @@ const TIERS := [
 	["Club night", ["whistle", "noodle", "skeeter", "tater", "tot"]],
 	["Regulars", ["skeeter", "pixel", "fridge", "knitpick", "noodle"]],
 	["Champions", ["blackout", "knitpick", "pixel", "skeeter"]],
+	["The Net", ["net", "net", "net"]],
 ]
 
 

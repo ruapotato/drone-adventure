@@ -15,6 +15,7 @@ const Geo = preload("res://features/dogfight/arena_geo.gd")
 const Nav = preload("res://features/dogfight/nav.gd")
 const Kit = preload("res://features/dogfight/mesh_kit.gd")
 const Whoop = preload("res://features/dogfight/whoop.gd")
+const NetPilot = preload("res://features/dogfight/net_pilot.gd")
 const PlayerFighter = preload("res://features/dogfight/player_fighter.gd")
 const Pellets = preload("res://features/dogfight/pellets.gd")
 const Pickups = preload("res://features/dogfight/pickups.gd")
@@ -593,7 +594,7 @@ func begin_custom(l: Dictionary, index: int) -> void:
 
 
 func _add_whoop(id: String, pad: int, team: int):
-	var w = Whoop.new()
+	var w = NetPilot.new() if id == "net" else Whoop.new()
 	add_child(w)
 	w.setup(self, id, rng)
 	w.fid = fighters.size()

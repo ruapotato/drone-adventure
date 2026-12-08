@@ -1,0 +1,86 @@
+extends SceneTree
+## Dumps what the fast simulator needs from the real game: the stock whoop's
+## flight / gun constants (read off drone.tscn through airframe.gd), the
+## arena rules, and every collision box of the gym. Run headless:
+##   OUT=/abs/path/arena.json godot --headless --script /abs/path/export_arena.gd
+const Arena = preload("res://features/dogfight/arena.gd")
+const Data = preload("res://features/dogfight/arena_data.gd")
+const Airframe = preload("res://features/dogfight/airframe.gd")
+const Geo = preload("res://features/dogfight/arena_geo.gd")
+
+var _started := false
+
+func _process(_d):
+	if not _started:
+		_started = true
+		_run()
+	return false
+
+
+func _v(v: Vector3) -> Array:
+	return [v.x, v.y, v.z]
+
+
+func _boxes(body: Node, arena: Node3D) -> Array:
+	var out = []
+	for cs in body.get_children():
+		if not (cs is CollisionShape3D) or not (cs.shape is BoxShape3D):
+			continue
+		var xf: Transform3D = arena.global_transform.affine_inverse() * cs.global_transform
+		var b: Basis = xf.basis
+		out.append({"c": _v(xf.origin), "size": _v(cs.shape.size), "bx": _v(b.x), "by": _v(b.y), "bz": _v(b.z)})
+	return out
+
+
+func _run():
+	var arena = Arena.new()
+	root.add_child(arena)
+	arena.auto = true
+	arena.mute = true
+	arena.bot_seat = "human"
+	arena.setup(null, null, null, {})
+	var s = Airframe.stock()
+	var out = {"fields": {}, "rules": {}, "geo": {}}
+	for f in s.fields:
+		out.fields[f] = s.fields[f]
+	out.fields["mass"] = s.mass
+	out.fields["com"] = _v(s.com) if int(s.com_mode) == 1 else [0, 0, 0]
+	out.fields["gravity"] = float(ProjectSettings.get_setting("physics/3d/default_gravity")) * float(s.gravity_scale)
+	out.fields["cam_init_pitch"] = s.cam_pitch
+	var shape = s.shape
+	if shape is ConvexPolygonShape3D:
+		var pts = []
+		for p in shape.points:
+			pts.append(_v(s.shape_xf * p))
+		out.fields["shape_points"] = pts
+	elif shape is BoxShape3D:
+		out.fields["shape_box"] = _v(shape.size)
+	out.rules = {"pellet_damage": Data.PELLET_DAMAGE, "whoop_radius": Data.WHOOP_RADIUS, "seat_radius": Data.SEAT_RADIUS,
+		"pellet_hit_pad": Data.PELLET_HIT_PAD, "seat_hp": Data.SEAT_HP, "protect_time": Data.PROTECT_TIME, "pellet_life": 1.6}
+	var g = arena.geo
+	out.geo["half"] = [Geo.HX, Geo.H, Geo.HZ]
+	out.geo["solid"] = _boxes(g.body, arena)
+	out.geo["thin"] = _boxes(g.thin_body, arena)
+	out.geo["hazard_hub"] = _v(g.hazard_hub)
+	out.geo["hazard_boxes"] = []
+	for cs in g.hazard.get_children():
+		if cs is CollisionShape3D:
+			out.geo.hazard_boxes.append({"c": _v(cs.position), "size": _v(cs.shape.size)})
+	out.geo["hazard_rate"] = 0.62
+	var pads = []
+	for pd in g.pads:
+		pads.append({"p": _v(pd[0]), "yaw": pd[1]})
+	out.geo["pads"] = pads
+	var cov = []
+	for c in arena.nav.cover:
+		cov.append(_v(c))
+	out.geo["cover"] = cov
+	var free = []
+	for i in arena.nav.free_cells:
+		free.append(_v(arena.nav.centre_i(i)))
+	out.geo["free"] = free
+	var f = FileAccess.open(OS.get_environment("OUT"), FileAccess.WRITE)
+	f.store_string(JSON.stringify(out, " "))
+	f.close()
+	print("EXPORT solid=", out.geo.solid.size(), " thin=", out.geo.thin.size(), " cover=", cov.size(), " free=", free.size())
+	quit()

@@ -20,11 +20,21 @@ const CandyData = preload("res://features/candy_city/candy_data.gd")
 
 const PLATES := 6
 const PLATE_HP := 7.0
-const GLOBE_HP := 40.0
+const GLOBE_HP := 30.0
 const CRANK_HP := 24.0
-const CLOSED_SCALE := 0.15         # globe damage with the lid shut
+## Playtest (a sloppy pilot who mostly hits "the machine", not the part the
+## pointer is on): one round in six did anything, the glass with its lid shut
+## barely moved the bar, and a gumball every three seconds left no moment to
+## set down and recharge: four minutes in, still on the glass, cell mostly
+## under half. Now every hit on the machine counts for something, the lobs
+## come slower and sting less, and a power cell drifts in all fight long.
+const CLOSED_SCALE := 0.4          # globe damage with the lid shut
+const HULL_SHARE := 0.35           # a hit anywhere else on the machine, passed to the part the phase is about
 const BUBBLE_DAMAGE := 14.0
-const LOB_COST := 12.0
+const LOB_COST := 9.0
+const LOB_GAP_1 := 4.5             # seconds between gumballs, phase 1
+const LOB_GAP_2 := 5.0
+const CELL_EVERY := 14.0
 const WAVE_COST := 16.0
 const JET_COST := 8.0
 const JET_LEN := 26.0
@@ -73,6 +83,7 @@ var outro := 8.0
 var plates_down := 0
 var _said := {}
 var _little: Node3D = null
+var _cell_t := 12.0
 
 
 func begin() -> void:
@@ -81,7 +92,7 @@ func begin() -> void:
 	bar_label = "GUMBERT"
 	_build()
 	model.global_position = _perch_pos(0)
-	hint = "Shoot the six peppermint plates off its base. Keep moving when the chute glows."
+	hint = "Shoot the six peppermint plates off its base (a hit anywhere on it helps a little). Keep moving when the chute glows."
 	mgr.toast(BARKS.start, 3.5)
 
 
@@ -152,7 +163,12 @@ func _build() -> void:
 		plates.append(p)
 	globe = Hit.make(self, model, sphere_shape(3.2), Transform3D(Basis(), Vector3(0, 6.2, 0)), "globe", GLOBE_HP)
 	globe.shockable()
-	globe.set_on(false)
+	# The red base behind the plates: once a plate is gone, what is behind it
+	# still counts.
+	var base_shape = CylinderShape3D.new()
+	base_shape.radius = 2.7
+	base_shape.height = 3.2
+	Hit.make(self, model, base_shape, Transform3D(Basis(), Vector3(0, 1.6, 0)), "hull")
 	crank = Hit.make(self, model, sphere_shape(1.0), Transform3D(Basis(), Vector3(0, 2.0, 3.5)), "crank", CRANK_HP)
 	crank.set_on(false)
 	cyl(crank, 0.25, 0.25, 1.4, Vector3(0, 0, -0.5), chrome, Vector3(90, 0, 0))
@@ -191,6 +207,10 @@ func _bark(k: String) -> void:
 
 func tick(delta: float) -> void:
 	call = ""
+	_cell_t -= delta
+	if _cell_t <= 0.0:
+		_cell_t = CELL_EVERY
+		drop_cell(dpos() + Vector3(randf_range(-5.0, 5.0), 3.0, randf_range(-5.0, 5.0)))
 	stun = maxf(stun - delta, 0.0)
 	blind = maxf(blind - delta, 0.0)
 	var dp = dpos()
@@ -212,7 +232,10 @@ func tick(delta: float) -> void:
 	var done = 0.0
 	match phase:
 		1:
-			done = 0.35 * float(plates_down) / PLATES
+			var left = 0.0
+			for p in plates:
+				left += maxf(p.hp, 0.0)
+			done = 0.35 * (1.0 - left / (PLATES * PLATE_HP))      # every hit moves the bar
 		2:
 			done = 0.35 + 0.4 * (1.0 - globe.hp / GLOBE_HP)
 		3:
@@ -301,7 +324,7 @@ func _lobs(delta: float, dp: Vector3) -> void:
 		return
 	lob_t -= delta
 	if lob_t <= 0.0:
-		lob_t = 3.0 if phase == 1 else 3.6
+		lob_t = LOB_GAP_1 if phase == 1 else LOB_GAP_2
 		tell = 0.9
 		_bark("lob")
 		Sfx.play3d(self, "beep", model.global_position, 0.0, 1.1, 160.0)
@@ -386,7 +409,7 @@ func _hurt_globe(amount: float) -> void:
 	crank.set_on(true)
 	jets.visible = true
 	set_phase(3, "It spins with two sprinkle jets. Get behind it and shoot the crank on its back.")
-	hint = "Fly over or under the pink jets. The crank on its back only takes hits from behind."
+	hint = "Fly over or under the pink jets and keep shooting: the crank on its back, hit from behind, takes the most."
 
 
 # --- Phase 3: jets --------------------------------------------------------------------------
@@ -408,12 +431,28 @@ func _jets(delta: float, dp: Vector3) -> void:
 func on_part_hit(part, amount: float) -> void:
 	if over:
 		return
-	match part.part_kind:
+	var kind: String = part.part_kind
+	# Anything that is not what this phase is about is just "the machine":
+	# a share of the hit goes to the part that is.
+	if (kind == "globe" and phase != 2) or (kind == "plate" and part.hp <= 0.0):
+		kind = "hull"
+	match kind:
+		"hull":
+			Sfx.play3d(self, "tonk", part.global_position, -6.0, 1.6, 120.0)
+			match phase:
+				1:
+					for p in plates:
+						if p.hp > 0.0:
+							on_part_hit(p, amount * HULL_SHARE)
+							break
+				2:
+					_hurt_globe(amount * HULL_SHARE)
+				3:
+					_hurt_crank(amount * HULL_SHARE)
 		"plate":
-			if part.hp <= 0.0:
-				return
 			part.hp -= amount
 			if part.hp > 0.0:
+				burst(part.global_position, Color(1.0, 0.3, 0.35), 5, 3.0)
 				return
 			part.set_on(false)
 			part.visible = false
@@ -423,10 +462,9 @@ func on_part_hit(part, amount: float) -> void:
 			if plates_down % 2 == 0:
 				drop_cell(dpos() + Vector3(0, 2.0, 0), 30.0)
 			if plates_down >= PLATES:
-				globe.set_on(true)
 				hop_t = 2.0
 				set_phase(2, "Shell off! The glass only cracks while the lid is open: after every hop.")
-				hint = "Shoot the globe while its lid is open (after each hop). Or grab a gum bubble with the claw and carry it into the glass."
+				hint = "Shoot the globe: it cracks fastest while its lid is open (after each hop). Or grab a gum bubble with the claw and carry it into the glass."
 		"globe":
 			_hurt_globe(amount * (1.0 if lid_open > 0.0 else CLOSED_SCALE))
 			if lid_open <= 0.0:
@@ -436,17 +474,24 @@ func on_part_hit(part, amount: float) -> void:
 				return
 			var local = model.global_transform.affine_inverse() * dpos()
 			if local.z < 1.0:
+				# From the front or the side it is only a glancing hit.
 				Sfx.play3d(self, "tonk", part.global_position, -4.0, 1.6, 120.0)
-				return
-			part.hp -= amount
-			_bark("crank")
-			burst(part.global_position, Color(1.0, 0.85, 0.2), 6, 4.0)
-			if part.hp <= 0.0:
-				_pop()
+				amount *= HULL_SHARE
+			_hurt_crank(amount)
 		"bubble":
 			burst(part.global_position, Color(1.0, 0.55, 0.8), 12, 4.0)
 			bubbles.erase(part)
 			part.queue_free()
+
+
+func _hurt_crank(amount: float) -> void:
+	if phase != 3 or over:
+		return
+	crank.hp -= amount
+	_bark("crank")
+	burst(crank.global_position, Color(1.0, 0.85, 0.2), 6, 4.0)
+	if crank.hp <= 0.0:
+		_pop()
 
 
 func on_part_shock(_part, _strength: float) -> void:

@@ -322,9 +322,16 @@ func on_part_hit(part, amount: float) -> void:
 		return
 	# Anywhere on the machine counts in full; the glowing weak point of the
 	# phase counts double.
-	if not _from_hull and part.part_kind in ["lamp", "launcher", "cap"]:
-		amount *= 2.0
-	match part.part_kind:
+	var kind: String = part.part_kind
+	if not _from_hull and kind in ["lamp", "launcher", "cap"]:
+		# A weak point that is not this phase's (the launcher hangs under the
+		# belly and soaks up half of what is shot from below in phase 1) is
+		# just more hull: the hit still counts.
+		if kind != ["lamp", "launcher", "cap"][clampi(phase, 1, 3) - 1]:
+			kind = "hull"
+		else:
+			amount *= 2.0
+	match kind:
 		"lamp":
 			if phase != 1:
 				return
@@ -379,8 +386,10 @@ func on_part_hit(part, amount: float) -> void:
 				_from_hull = false
 
 
-func on_part_paint(part, _point: Vector3, color: Color) -> void:
-	if over or part.part_kind != "screen" and part.part_kind != "hull":
+func on_part_paint(_part, _point: Vector3, color: Color) -> void:
+	# Anywhere on the machine: a lobbed paintball that lands on the launcher
+	# or the lamp (both hang under the hull) used to do nothing at all.
+	if over:
 		return
 	blind = 8.0
 	_paint.visible = true

@@ -34,7 +34,7 @@ const INFO := {
 	# presents them. Weapons are changed with [weapon_prev] / [weapon_next].
 	"claw": ["Grabber Claw", "Aim and fire to grab something up to 15 m away; it is reeled in and hangs under the drone, and you feel its weight. Fire again to let go. Carries up to 0.6 kg; bigger animals go on a lead instead."],
 	"paintball": ["Paintball Launcher", "Hold fire for lobbed paintballs, five a second. Harmless, and the splats stay. (Three coats on the same person and they complain.)"],
-	"shock_pulse": ["Shock Pulse", "One press stuns and shoves back everything within 8 m: no aiming needed. Recharges in 4 seconds and takes a good bite of power."],
+	"shock_pulse": ["Shock Pulse", "One press stuns and shoves back everything within 14 m: no aiming needed. Recharges in 4 seconds and takes a good bite of power."],
 	"homing_darts": ["Homing Darts", "Just fire. Each dart hunts down the nearest thing it can smash, up to five at once, and finds its own target if you had none. Each dart hits like ten gun rounds."],
 	"antigrav_grapple": ["Anti-Grav Grapple", "An upgrade for the grabber claw: things too heavy to carry (up to 10 kg: cows, elk, bears) are lifted in an anti-gravity bubble, and you feel only a sliver of their weight."],
 	"vtx_tier": ["Video Transmitter", "More transmit power = more DISTANCE. Your video reaches further from each relay in the open."],

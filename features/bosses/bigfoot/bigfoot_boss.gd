@@ -17,11 +17,23 @@ const Harold = preload("res://features/bosses/bigfoot/harold.gd")
 const BUSHES := 4
 const LUNGES := 6
 const THORN_HP := 8.0
-const WALK := 6.5
-const RUN := 8.5
+## Playtest (a sloppy pilot at 5 m/s, 0.4 s late on every tell): he out-walked
+## the whoop, swatted it on the way to every lunge, and the lunge followed
+## the pilot until the instant it left, so side-stepping did nothing. Seven
+## whoops lost without once getting past the tag game. Now he is slower than
+## a whoop at a cruise, he commits to his line before he goes, and a tag
+## stings instead of taking a quarter of the cell.
+const WALK := 4.6
+const RUN := 5.5
 const REACH := 2.7
-const SWAT_COST := 22.0
-const CONE_COST := 12.0
+const SWAT_COST := 12.0
+const TAG_COST := 14.0
+const CONE_COST := 9.0
+const TELL := 1.2              # crouch before a lunge
+const TELL_LOCK := 1.0         # ...and from here on he no longer turns with you
+const LUNGE_SPEED := 22.0
+const LUNGE_TIME := 0.6
+const LUNGE_HIT := 2.0
 const LOW := 8.0               # metres above the ground: "low enough to chase"
 
 const BARKS := {
@@ -54,6 +66,8 @@ var _gy := 0.0
 var _gt := 0.0
 var _said := {}
 var _shot_cd := 0.0
+var _dg_t := 0.0
+var _dgy := 0.0
 
 
 func begin() -> void:
@@ -142,7 +156,14 @@ func tick(delta: float) -> void:
 	hitbox.global_transform = Transform3D(Basis(Vector3.UP, harold.rotation.y), hp + Vector3(0, 2.2 if state != "sit" else 1.2, 0))
 	match state:
 		"chase":
-			var low = height < LOW and flat < 40.0
+			# "Low" is low over the ground you are flying over, too: the
+			# hollow slopes, and skimming the grass uphill of him is not
+			# "too high to follow".
+			_dg_t -= delta
+			if _dg_t <= 0.0:
+				_dg_t = 0.2
+				_dgy = ground_y(dp.x, dp.z, hp.y)
+			var low = (height < LOW or dp.y - _dgy < LOW) and flat < 40.0
 			var v = (WALK if phase == 1 else RUN) * (1.2 if annoyed > 0.0 else 1.0)
 			if low:
 				_walk(dp, v, delta)
@@ -155,9 +176,9 @@ func tick(delta: float) -> void:
 				harold.speed = 0.0
 				_cones(delta, dp)
 				if cone_tell <= 0.0:
-					call = "Too far for him to follow. Fly low and close to lead him."
+					call = "Too far or too high for him to follow. Fly low and close to lead him."
 			# Caught.
-			if flat < REACH and height < 5.6 and height > -1.0 and swat_cd <= 0.0:
+			if phase == 1 and flat < REACH and height < 5.6 and height > -1.0 and swat_cd <= 0.0:
 				swat_cd = 2.5
 				var away = Vector3(dp.x - hp.x, 0, dp.z - hp.z).normalized()
 				hurt_drone(SWAT_COST, away * 9.0 + Vector3(0, 5.0, 0), "")
@@ -175,7 +196,7 @@ func tick(delta: float) -> void:
 						_bark("eat", false)
 						Sfx.play3d(self, "pop", b.pos, 0.0, 0.5, 80.0)
 						break
-			elif phase == 2 and low and flat < 11.0 and flat > 3.5 and st > 1.5:
+			elif phase == 2 and low and flat < 11.0 and st > 1.0:
 				state = "tell"
 				st = 0.0
 				harold.speed = 0.0
@@ -203,9 +224,13 @@ func tick(delta: float) -> void:
 			harold.arm_l = 40.0
 			harold.arm_r = 40.0
 			call = "He is crouching: LUNGE! Cut sideways!"
-			harold.rotation.y = lerp_angle(harold.rotation.y, atan2(-(dp.x - hp.x), -(dp.z - hp.z)), 1.0 - exp(-delta * 6.0))
-			if st > 0.8:
-				lunge_dir = Vector3(dp.x - hp.x, 0, dp.z - hp.z).normalized()
+			if st < TELL_LOCK or lunge_dir == Vector3.ZERO:
+				# He lines up on you, then commits: the last moment of the
+				# crouch is yours to get off the line.
+				harold.rotation.y = lerp_angle(harold.rotation.y, atan2(-(dp.x - hp.x), -(dp.z - hp.z)), 1.0 - exp(-delta * 6.0))
+				var to_d = Vector3(dp.x - hp.x, 0, dp.z - hp.z)
+				lunge_dir = to_d.normalized() if to_d.length() > 0.3 else Vector3(-sin(harold.rotation.y), 0, -cos(harold.rotation.y))
+			if st > TELL:
 				lunge_hit = false
 				state = "lunge"
 				st = 0.0
@@ -214,15 +239,16 @@ func tick(delta: float) -> void:
 			harold.arm_l = 100.0
 			harold.arm_r = 100.0
 			harold.speed = 12.0
-			hp += lunge_dir * 26.0 * delta
+			hp += lunge_dir * LUNGE_SPEED * delta
 			hp.y = ground_y(hp.x, hp.z, hp.y)
 			harold.global_position = hp
-			if not lunge_hit and Vector2(dp.x - hp.x, dp.z - hp.z).length() < 2.4 and height < 6.0:
+			if not lunge_hit and Vector2(dp.x - hp.x, dp.z - hp.z).length() < LUNGE_HIT and height < 6.0:
 				lunge_hit = true
-				hurt_drone(SWAT_COST + 2.0, lunge_dir * 8.0 + Vector3(0, 5.0, 0), "Tagged! You're 'it'. (He is delighted.) Dodge sideways next time.")
-			if st > 0.5:
+				hurt_drone(TAG_COST, lunge_dir * 8.0 + Vector3(0, 5.0, 0), "Tagged! You're 'it'. (He is delighted.) Dodge sideways next time.")
+			if st > LUNGE_TIME:
 				harold.crouch = 0.0
 				harold.speed = 0.0
+				lunge_dir = Vector3.ZERO
 				state = "pant"
 				st = 0.0
 				if not lunge_hit:
@@ -278,6 +304,9 @@ func _sit_down() -> void:
 	state = "sit"
 	st = 0.0
 	harold.sit = true
+	# Nothing of him is in the way of the claw now: the shard can be grabbed
+	# from any side, not only from exactly behind.
+	hitbox.set_on(false)
 	_bark("sit")
 	thorn = Hit.make(self, self, sphere_shape(0.6), Transform3D.IDENTITY, "thorn", THORN_HP)
 	thorn.top_level = true

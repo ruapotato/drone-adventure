@@ -263,6 +263,10 @@ func _splat(hit: Dictionary, color: Color, vel: Vector3) -> void:
 	var moving = valid and (body is RigidBody3D or body is CharacterBody3D or body is AnimatableBody3D or "owner_ref" in body)
 	if not handled and not moving:
 		_place_splat(point, normal, color)
+	elif not handled and body is Node3D:
+		# A UFO, a crow, a boss part: the paint sticks to it and rides along,
+		# so a hit is never a ball that simply vanishes.
+		Bullet.AirsoftBody.add_blob(body, point, color)
 	if is_inside_tree():
 		get_tree().call_group("wanted", "on_paint_impact", body, point, drone, color)
 		get_tree().call_group("achievements", "event", "paint_splat")

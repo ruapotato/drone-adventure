@@ -89,6 +89,10 @@ func update_mothership_dawn():
 		return
 	for u in ufos.get_children():
 		if u.has_method("_start_leaving") and u.get("state") != "leaving" and u.get("state") != "dying" and not u.get("dead"):
+			# Not in the middle of a fight the pilot is winning: a wounded
+			# one stays until it is beaten, outrun or has shot the pilot down.
+			if u.get("life") != null and u.get("start_life") != null and float(u.life) < float(u.start_life):
+				continue
 			u._start_leaving()
 
 func run_active_tasks(delta):

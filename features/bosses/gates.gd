@@ -241,6 +241,10 @@ func _complete() -> void:
 	if _done_t > 0.0:
 		return
 	_done_t = 0.6
+	if kind == "darts_gate":
+		# A spare dart picks its own target, and by the Sinkhole that can be a
+		# crow or a passing car: clearing the gnats must not end in a chase.
+		get_tree().call_group("wanted", "clear_heat", "")
 	Sfx.play3d(self, "beep", target(), 0.0, 1.6, 80.0)
 	if _beacon:
 		_beacon.visible = false

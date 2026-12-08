@@ -24,12 +24,24 @@ var index := 0
 var held := false
 
 const _FAKE := 1000.0
+var _slivers := 0.0
 var life: float:
 	get:
 		return _FAKE
 	set(value):
 		var amount = _FAKE - value
-		if amount > 0.0 and boss != null and is_instance_valid(boss) and boss.has_method("on_part_hit"):
+		if amount <= 0.0:
+			return
+		# The laser hurts every physics tick (a sliver each time): bundle the
+		# slivers into round-sized hits, or every boss would spawn a burst of
+		# particles and a clonk sixty times a second under the beam.
+		if amount < 0.6:
+			_slivers += amount
+			if _slivers < 1.0:
+				return
+			amount = _slivers
+			_slivers = 0.0
+		if boss != null and is_instance_valid(boss) and boss.has_method("on_part_hit"):
 			boss.on_part_hit(self, amount)
 
 
@@ -66,6 +78,9 @@ func shockable() -> void:
 func paint_hit(point: Vector3, _normal: Vector3, color: Color) -> void:
 	if boss != null and is_instance_valid(boss) and boss.has_method("on_part_paint"):
 		boss.on_part_paint(self, point, color)
+	else:
+		# Nobody has an opinion about being painted: the paint at least sticks.
+		load("res://features/wanted/airsoft_body.gd").add_blob(self, point, color)
 
 
 func shock_hit(_drone, strength: float) -> void:

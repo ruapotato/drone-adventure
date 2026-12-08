@@ -14,7 +14,8 @@ extends "res://features/bosses/boss_base.gd"
 const GATE_R := 3.2
 const CLEAR := 30.0                # gates at least this far above the ground: clear of the tallest firs
 const PELLET_SPEED := 30.0
-const PELLET_COST := 6.0
+const PELLET_COST := 5.0
+const CELL_EVERY := 16.0           # a power cell drifts in this often while she is shooting: the Cloud Mast has nowhere near to land
 const BURST := 3
 const DODGE_HEAT := 5.0            # "damage" for a burst that misses completely
 
@@ -72,6 +73,7 @@ var joust_dir := Vector3.ZERO
 var outro := 7.0
 var race_won := false
 var _said := {}
+var _cell_t := 10.0
 
 
 func begin() -> void:
@@ -126,7 +128,7 @@ func _build_jinx() -> void:
 	var tag = sign3d(jinx, "JINX", Vector3(0, 0.45, 0), 0.0035, Color(1.0, 0.45, 0.8), true)
 	tag.no_depth_test = true
 	jinx.scale = Vector3.ONE * 2.2     # a 9 cm whoop is a dot at 20 m: hers reads
-	body = Hit.make(self, self, sphere_shape(0.65), Transform3D.IDENTITY, "jinx")
+	body = Hit.make(self, self, sphere_shape(0.85), Transform3D.IDENTITY, "jinx")       # generous: one round in ten landed on 0.65 for a sloppy aim
 	body.top_level = true          # (not under the scaled model: physics bodies dislike scale)
 	body.shockable()
 
@@ -241,6 +243,11 @@ func tick(delta: float) -> void:
 			_joust(delta)
 	if mode != "race" or (bool(cfg.shoots) and racing):
 		_shooting(delta)
+	if mode != "race":
+		_cell_t -= delta
+		if _cell_t <= 0.0:
+			_cell_t = CELL_EVERY
+			drop_cell(dpos() + Vector3(randf_range(-4.0, 4.0), 2.5, randf_range(-4.0, 4.0)))
 	_face(delta)
 	body.global_position = jinx.global_position
 	if mode == "race":
@@ -432,7 +439,7 @@ func _shooting(delta: float) -> void:
 		return
 	burst_t -= delta
 	if burst_t <= 0.0 and stun <= 0.0:
-		burst_t = 3.6 if mode == "orbit" else (2.8 if mode == "tail" else 3.0)
+		burst_t = 3.6 if mode == "orbit" else (3.4 if mode == "tail" else 3.0)
 		if mode == "race":
 			burst_t = 5.0
 			if her_gate > my_gate:

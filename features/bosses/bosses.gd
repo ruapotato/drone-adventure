@@ -39,7 +39,7 @@ const Sfx = preload("res://features/wanted/sfx.gd")
 ## Owning one is its key being in drone.inventory (as features/shop sets it).
 const TOOLS := {
 	"pennant": ["rival_pennant", "Jinx's Race Pennant", "A long hot-pink ribbon that streams off your tail and ripples when you fly fast. Purely for showing off.", 40, ""],
-	"shock": ["shock_pulse", "Shock Pulse", "Fire: a burst that stuns everything within 8 m.", 250, "shock_pulse"],
+	"shock": ["shock_pulse", "Shock Pulse", "Fire: a burst that stuns everything within 14 m.", 250, "shock_pulse"],
 	"paint": ["paintball", "Paintball Launcher", "Hold fire: lobbed paintballs. Harmless, messy.", 250, "paintball"],
 	"grapple": ["antigrav_grapple", "Anti-Grav Grapple", "Your claw now lifts heavy things: cows, cars, gumball machines.", 400, "claw"],
 	"whistle": ["squatch_whistle", "Squatch Whistle", "Land outdoors and hold Interact: Harold comes and throws you sky-high.", 150, ""],
@@ -59,7 +59,7 @@ const TEASE := {
 ## id -> script, stage, save key (+ sub key), names, first-win crystals, gift.
 const BOSSES := {
 	"rival_race": {"script": "res://features/bosses/rival/rival_boss.gd", "stage": "race", "key": "boss_rival", "sub": "race",
-		"name": "Jinx: the Relay Dash", "label": "Jinx", "reward": 60, "gift": "pennant", "range": 14.0},
+		"name": "Jinx: the Relay Dash", "label": "Jinx", "reward": 60, "gift": "pennant", "range": 45.0},
 	"chopper": {"script": "res://features/bosses/chopper/chopper_boss.gd", "stage": "", "key": "boss_chopper", "sub": "",
 		"name": "Sky Hog One", "label": "Sky Hog One", "reward": 300, "gift": "shock", "range": 70.0},
 	"rival_duel": {"script": "res://features/bosses/rival/rival_boss.gd", "stage": "duel", "key": "boss_rival", "sub": "duel",
@@ -453,10 +453,15 @@ func _set_respawn(id: String) -> void:
 			back = Vector3(1, 0, 0)
 		var p = Vector3(a.x, 0, a.z) + back.normalized() * 55.0
 		var g = TQ.surface_height(p.x, p.z)
-		# Only for fights over the ground: the sky arenas need a landed spot.
 		if is_nan(g) or a.y - g > 80.0:
-			return
-		_respawn = Vector3(p.x, g + 10.0, p.z)      # above any roof or tree that may be there
+			# A sky arena has no ground under it. Candy City: back in the air
+			# over the edge of Sprinkle Square, not on the home pad 450 m
+			# below with a cabin portal to find again.
+			if id != "confection":
+				return
+			_respawn = a + Vector3(-17.0, -6.0, 15.0)
+		else:
+			_respawn = Vector3(p.x, g + 10.0, p.z)      # above any roof or tree that may be there
 	_respawn_until = Time.get_ticks_msec() / 1000.0 + 40.0
 
 
@@ -664,7 +669,8 @@ func boss_failed(_b: Node, reason: String) -> void:
 		toast("Whoop down! %s is waiting for a rematch: follow your pointer back." % name, 4.5)
 	else:
 		toast(reason, 4.5)
-	_cooldown = 6.0
+	# (Shot down: a few seconds more to get the sticks back before it starts again.)
+	_cooldown = 12.0 if reason == "destroyed" else 6.0
 	_end_fight(0.0)
 
 
@@ -779,6 +785,10 @@ func _relay_tick(step: String) -> void:
 	if not (relays is Array):
 		return
 	if _relay != null and (want == null or _relay.pos != want):
+		# After a fight the repeater stays up until the pilot has flown out of
+		# its reach: a win over Main Street must not end in a video failsafe.
+		if want == null and drone.global_position.distance_to(_relay.pos) < ARENA_LINK:
+			return
 		relays.erase(_relay)
 		_relay = null
 	if _relay == null and want != null:

@@ -26,6 +26,7 @@ const MiniUfo = preload("res://mini_ufo.tscn")
 
 const CORE_HP := 48.0           # 40 gun rounds
 const GUARD_HP := 6.0           # 5 rounds each
+const SHIELD_SHARE := 0.4       # of a hit on the jewel that gets through the shield
 const GUARD_COUNT := 3
 const GUARD_ORBIT := 11.0
 const SHIELD_DOWN_TIME := 14.0
@@ -119,6 +120,7 @@ func setup(owner_hive, c: Vector3, fy: float, defeated: bool) -> void:
 
 
 func _ready() -> void:
+	add_to_group("respawn_point")
 	global_position = Vector3(centre.x, floor_y + 13.0, centre.z)
 	_build_chamber()
 	core = Node3D.new()
@@ -382,12 +384,16 @@ func on_hit(amount: float, from) -> void:
 		_wake()
 	if from == core_body:
 		if shield_up:
+			# The shield soaks most of it, not all: three hits in four on her
+			# used to flash off it and do nothing at all.
 			Fx.sfx(self, SHIELD_SFX, core.global_position, -8.0, 1.6, 60.0)
 			shield_mat.albedo_color.a = 0.5
-			return
+			amount *= SHIELD_SHARE
+			_hurt = maxf(_hurt, 0.35)
+		else:
+			_hurt = 1.0
+			Fx.sfx(self, FIRE_SFX, core.global_position, -2.0, 0.6, 80.0)
 		core_hp -= amount
-		_hurt = 1.0
-		Fx.sfx(self, FIRE_SFX, core.global_position, -2.0, 0.6, 80.0)
 		var old_phase = phase
 		phase = 1 if core_hp > CORE_HP * 0.66 else (2 if core_hp > CORE_HP * 0.33 else 3)
 		if phase != old_phase and hive:
@@ -540,6 +546,8 @@ func _physics_process(delta: float) -> void:
 		return
 	var dp = drone.global_position
 	if dp.distance_to(core.global_position) > LEASH_RANGE or drone.get("dead"):
+		if drone.get("dead"):
+			_respawn_until = Time.get_ticks_msec() / 1000.0 + 30.0
 		_reset()
 		return
 	# Shield / guard cycle.
@@ -674,6 +682,19 @@ func _end_attack() -> void:
 	core_light.light_energy = 3.0
 	core_mat.set_shader_parameter("energy", 2.6)
 	whine.stop()
+
+
+## Shot down in her throne room, the pilot comes back just inside its door
+## (drone.gd asks group "respawn_point"), not on the home pad 300 m of tunnel
+## above. She keeps her wounds.
+var _respawn_until := 0.0
+func respawn_point():
+	if Time.get_ticks_msec() / 1000.0 > _respawn_until:
+		return null
+	_respawn_until = 0.0
+	if hive:
+		hive.banner("WHOOP DOWN", "Recovered at the throne room door. The Queen keeps her wounds.")
+	return global_position + Vector3(0, -5.0, 25.0)
 
 
 func _regrow_guards() -> void:

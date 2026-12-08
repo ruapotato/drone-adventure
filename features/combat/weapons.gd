@@ -13,7 +13,7 @@ const INFO := {
 	"gun": ["Gun", Color(1.0, 0.7, 0.25), "Hold fire: airsoft rounds, six a second.", true],
 	"claw": ["Grabber Claw", Color(0.75, 0.8, 0.9), "Fire to grab what you aim at (15 m). Fire again to let go.", true],
 	"paintball": ["Paintball", Color(1.0, 0.35, 0.75), "Hold fire: lobbed paintballs. Harmless, messy.", true],
-	"shock_pulse": ["Shock Pulse", Color(0.4, 0.85, 1.0), "Fire: a burst that stuns everything within 8 m. No aiming needed.", false],
+	"shock_pulse": ["Shock Pulse", Color(0.4, 0.85, 1.0), "Fire: a burst that stuns everything within 14 m. No aiming needed.", false],
 	"laser_gun": ["Laser", Color(1.0, 0.25, 0.35), "Hold fire: a steady, dead-straight beam.", true],
 	"land_making_gun": ["Land Gun", Color(0.35, 1.0, 0.4), "Fire: lobs a blob that becomes terrain.", true],
 	"weckingball": ["Wrecking Ball", Color(0.6, 0.6, 0.65), "Hold fire: become a heavy ball and smash through.", false],

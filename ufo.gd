@@ -2,7 +2,7 @@ extends Node3D
 ## The UFO mothership boss (sky, y > 750; also the 2 AM world event).
 ##
 ## Three phases, each with readable attacks sized for an underpowered whoop:
-##  1 SHIELDED  - the hull is armour. Shoot the 3 glowing pods on its rim.
+##  1 SHIELDED  - the hull is armour (hits chip it). Shoot the 3 glowing pods on its rim.
 ##                Attacks: sweeping beam, single mine.
 ##  2 HATCH     - pods gone. Its belly hatch opens (exposing the core) only
 ##                while it charges and runs its tractor beam.
@@ -37,8 +37,12 @@ const PHASE3_AT := 30.0
 ## pod), core hits 4 (8 per later phase, so one tractor can't end a phase).
 const POD_DAMAGE_SCALE := 2.5
 const CORE_DAMAGE_SCALE := 2.0
-## The hull is armour: hits clink and do nothing.
-const HULL_DAMAGE_SCALE := 0.0
+## The hull is armour, but not nothing. Playtest (a sloppy pilot who mostly
+## hits "the saucer"): nine hits in ten clinked off without moving the bar,
+## which reads as "I cannot hurt it". A hull hit (or one on the shut hatch)
+## now chips a little off the bar (0.15 of a round); pods and the open core are
+## still worth well over ten times that.
+const HULL_DAMAGE_SCALE := 0.15
 const POD_COUNT := 3
 const POD_HP := 10.0 # 3 x 10 = the whole of phase 1
 
@@ -596,7 +600,7 @@ func on_part_hit(part, amount: float):
 				_pop_pod(part, true)
 		"core":
 			if not core_open or state == "phase_change":
-				_ping()
+				_hull_hit(amount)
 				return
 			life -= amount * CORE_DAMAGE_SCALE
 			core_mat.emission_energy_multiplier = 30.0
@@ -605,9 +609,15 @@ func on_part_hit(part, amount: float):
 			_play("core_hit")
 			_shake(0.12)
 		_:
-			if HULL_DAMAGE_SCALE > 0.0 and phase > 1:
-				life -= amount * HULL_DAMAGE_SCALE
-			_ping()
+			_hull_hit(amount)
+
+## Armour: a clink, a small flash, and a chip off the bar.
+func _hull_hit(amount: float):
+	if HULL_DAMAGE_SCALE > 0.0 and state != "intro" and state != "phase_change":
+		life -= amount * HULL_DAMAGE_SCALE
+		flash_light.light_color = Color(1.0, 0.8, 0.5)
+		flash_light.light_energy = max(flash_light.light_energy, 8.0)
+	_ping()
 
 func _ping():
 	if ping_cooldown > 0.0:

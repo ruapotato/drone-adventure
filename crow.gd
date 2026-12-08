@@ -47,7 +47,30 @@ func airsoft_hit(_point: Vector3, _from_pos: Vector3, _shape_index := 0) -> void
 		if world.has_method("message"):
 			world.message("The crow dropped its shiny hoard. It will be telling the other birds about this.")
 
+## The shock pulse (features/combat/shock_pulse.gd): knocked tumbling for a
+## few seconds, then it flies off (unhurt, and it keeps its hoard).
+var _stun_t := 0.0
+var stuns := 0                # for tests
+func shock_hit(from_drone, strength: float) -> void:
+	stuns += 1
+	_stun_t = 2.0 + 2.0 * strength
+	mode = "stun"
+	sleeping = false
+	var away: Vector3 = global_position - from_drone.global_position
+	away = away.normalized() if away.length() > 0.05 else Vector3.UP
+	away.y = maxf(away.y, 0.4)
+	linear_velocity = away.normalized() * (3.0 + 6.0 * strength)
+	angular_velocity = Vector3(7.0, 3.0, 5.0)
+	animation_tree.set("parameters/fly/blend_position", 1.0)
+
+
 func _physics_process(delta):
+	if mode == "stun":
+		_stun_t -= delta
+		if _stun_t <= 0.0:
+			angular_velocity = Vector3.ZERO
+			mode = "run"
+		return
 	if mode == "run":
 		look_at(drone.global_position)
 		var wanted_speed = global_position.direction_to(drone.global_position) * speed
@@ -69,7 +92,7 @@ func _process(delta):
 			animation_tree.set("parameters/fly/blend_position", 0.0)
 			linear_velocity = Vector3.ZERO
 			global_position = init_pos
-	if dist < run_range:
+	if dist < run_range and mode != "stun":
 		mode = "run"
 	if mode == "run":
 		animation_tree.set("parameters/fly/blend_position", 1.0)

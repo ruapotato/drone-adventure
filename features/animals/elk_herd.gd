@@ -34,6 +34,7 @@ const Audio = preload("res://features/animals/wild_audio.gd")
 const TQ = preload("res://features/terrain/terrain_query.gd")
 const Guide = preload("res://features/animals/field_guide.gd")
 const React = preload("res://features/animals/reactions.gd")
+const Grapple = preload("res://features/animals/grapple.gd")
 
 const SCALE := [1.0, 0.9, 0.56]      # bull, cow, calf
 const BULL_HITS := 2
@@ -105,8 +106,60 @@ var _shapes: Array = []
 var _bolt := false
 
 
+var claw := Grapple.new()       # the grabber claw on one of the elk (grapple.gd)
+
+
 func keep_alive() -> bool:
-	return photo_t > 0.0 or charge > 0
+	return photo_t > 0.0 or charge > 0 or claw.active()
+
+
+# --- The grabber claw (features/combat/claw.gd, grapple.gd) ---------------------
+
+func claw_info(shape: int) -> Dictionary:
+	var r := role[clampi(shape, 0, n - 1)]
+	var d := {"name": ["Bull elk", "Elk", "Elk calf"][r], "mass": [7.0, 5.0, 2.0][r], "hang": 2.3 * SCALE[r]}
+	if r == 0:
+		d["breaks_free"] = 2.5    # the bull does not do leashes
+	return d
+
+
+func claw_pos(shape: int) -> Vector3:
+	var i := clampi(shape, 0, n - 1)
+	return pos[i] + Vector3(0, 1.5 * SCALE[role[i]], 0)
+
+
+func claw_grabbed(shape: int, _drone, lifted: bool) -> void:
+	var i := clampi(shape, 0, n - 1)
+	claw.grab(i, lifted, pos[i])
+	bark.global_position = pos[i] + Vector3(0, 1.6, 0)
+	bark.pitch_scale = 1.4 if lifted else 1.0
+	bark.play()
+	if state == "graze":
+		state = "alert"
+		nerves = maxf(nerves, NERVES_ALERT)
+	if lifted:
+		manager.toast("An elk, in the air, legs going. The herd cannot believe it either.")
+	elif role[i] == 0:
+		charge = 0
+		tell.visible = false
+		manager.toast("The bull digs in. He is not being led anywhere by a toy.")
+	else:
+		manager.toast("An elk on a lead. Go gently and it follows.")
+
+
+func claw_hold(_shape: int, p: Vector3, pull: float) -> void:
+	claw.hold(p, pull)
+
+
+func claw_released(shape: int, velocity: Vector3) -> void:
+	var i := clampi(shape, 0, n - 1)
+	var broke := not claw.lifted and role[i] == 0
+	claw.release(velocity)
+	if broke and charge == 0 and _charge_cd <= 0.0:
+		# In character: he shakes the line off and comes for you.
+		_on_hit(pos[0], pos[0], 0)
+		bull_hits = BULL_HITS
+		_on_hit(pos[0], pos[0], 0)
 
 
 func place(p: Vector3) -> void:
@@ -285,7 +338,7 @@ func _physics_process(delta: float) -> void:
 	var cdist := anchor.distance_to(dp)
 	var far := cdist > 130.0
 	_charge_cd -= delta
-	if cdist > 35.0 and photo_t <= 0.0 and state != "flee" and charge == 0:
+	if cdist > 35.0 and photo_t <= 0.0 and state != "flee" and charge == 0 and not claw.active():
 		var k := 4 if far else 2
 		_skip = (_skip + 1) % k
 		if _skip != 0:
@@ -366,7 +419,21 @@ func _physics_process(delta: float) -> void:
 	var watch := state == "alert"
 	var to_drone := Vector3(dp.x, 0, dp.z)
 	var charge_max := _charge_update(delta, dp) if charge > 0 else -1.0
+	if claw.perch >= 0:
+		claw.perch_step(delta, pos[claw.perch], anchor)
 	for i in n:
+		if claw.owns(i):
+			# On the claw's line, or dropping after it let go.
+			var air := claw.lifted or claw.falling == i
+			var np := claw.step(self, i, pos[i], delta, WALK * 1.6, anchor + offset[i])
+			pos[i] = np
+			ty[i] = np.y
+			spd[i] = 1.0 if (claw.moving or air) else 0.0
+			if claw.moving:
+				yaw[i] = lerp_angle(yaw[i], claw.heading, minf(delta * 3.0, 1.0))
+			phase[i] = fmod(phase[i] + delta * (1.5 if air else 0.6) * spd[i], 1.0)
+			head[i] = move_toward(head[i], -0.15, delta * 2.0)
+			continue
 		if i == 0 and charge_max >= 0.0:
 			# Charging (or pawing the ground before it).
 			spd[0] = move_toward(spd[0], charge_max, delta * 9.0)
@@ -424,7 +491,7 @@ func _physics_process(delta: float) -> void:
 			hw = -0.75
 		head[i] = move_toward(head[i], hw, delta * 1.6)
 	global_position = anchor
-	if cdist < 220.0:
+	if cdist < 220.0 or claw.active():
 		_upload(false)
 
 

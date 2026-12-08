@@ -249,6 +249,7 @@ func load_save(save_file):
 	if save_data == null:
 		save_data = {"crystals": 0, "name": "Tiny Drone"}
 	save_data["using"] = "gun"
+	save_data["claw"] = true   # the grabber claw comes with every drone (old saves too)
 	return(save_data)
 
 
@@ -338,16 +339,18 @@ func get_max_throttle():
 
 func _unhandled_input(event):
 
-	if event.is_action_pressed("select_gun"):
-		inventory["using"] = "gun"
-	if "land_making_gun" in inventory and event.is_action_pressed("select_build"):
-		inventory["using"] = "land_making_gun"
-	if "laser_gun" in inventory and event.is_action_pressed("select_laser"):
-		inventory["using"] = "laser_gun"
-	if "weckingball" in inventory and event.is_action_pressed("select_ball"):
-		inventory["using"] = "weckingball"
 	if is_paused():
 		return
+	# Weapons: next / previous among the ones owned (D-pad right / left, R / Q,
+	# the mouse wheel), or number keys 1-8 for a slot. The list, the HUD and
+	# the weapons themselves are in features/combat (weapons.gd, gun.gd).
+	if event.is_action_pressed("weapon_next"):
+		gun.cycle_weapon(1)
+	elif event.is_action_pressed("weapon_prev"):
+		gun.cycle_weapon(-1)
+	elif event is InputEventKey and event.pressed and not event.echo \
+			and event.physical_keycode >= KEY_1 and event.physical_keycode <= KEY_8:
+		gun.select_slot(event.physical_keycode - KEY_1 + 1)
 	
 	#if event.is_action("throttle"):
 	#	print(event.value)

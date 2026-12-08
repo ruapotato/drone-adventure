@@ -29,6 +29,7 @@ const Kit = preload("res://features/animals/animal_mesh.gd")
 const Audio = preload("res://features/animals/wild_audio.gd")
 const TQ = preload("res://features/terrain/terrain_query.gd")
 const React = preload("res://features/animals/reactions.gd")
+const Grapple = preload("res://features/animals/grapple.gd")
 
 const SIZE := 0.85
 const ANGRY_TIME := 8.0
@@ -91,8 +92,62 @@ var _fish_seen := false
 var _swat_cd := 0.0
 
 
+var claw := Grapple.new()       # the grabber claw (grapple.gd)
+
+
 func keep_alive() -> bool:
-	return state in ["stand", "windup", "swat"]
+	return state in ["stand", "windup", "swat"] or claw.active()
+
+
+# --- The grabber claw (features/combat/claw.gd, grapple.gd) ---------------------
+
+func claw_info(_shape: int) -> Dictionary:
+	# A leashed bear puts up with it for a couple of seconds, no more.
+	return {"name": "Black bear", "mass": 9.0, "hang": 2.0, "breaks_free": 2.5}
+
+
+func claw_pos(_shape: int) -> Vector3:
+	return global_position + Vector3(0, 0.9, 0)
+
+
+func claw_grabbed(_shape: int, _drone, lifted: bool) -> void:
+	if state == "fish":
+		fishing = false
+		_end_fishing()
+	claw.grab(0, lifted, global_position)
+	tell.visible = false
+	_roar()
+	if lifted:
+		manager.toast("A bear. In a bubble. Roaring. You may want a plan for when you let go.")
+	else:
+		manager.toast("You have clipped a line to a bear. The bear has noticed.")
+
+
+func claw_hold(_shape: int, p: Vector3, pull: float) -> void:
+	claw.hold(p, pull)
+
+
+func claw_released(_shape: int, velocity: Vector3) -> void:
+	claw.release(velocity)
+	home = global_position
+	# In character: up on its hind legs, roaring, and it will swat if you linger.
+	shot = maxi(shot, 1)
+	_on_hit(global_position, global_position)
+
+
+func _claw_update(delta: float) -> void:
+	var air := claw.lifted or claw.falling == 0
+	global_position = claw.step(self, 0, global_position, delta, 1.3, home)
+	ty = global_position.y
+	_t += delta
+	if claw.moving:
+		yaw = lerp_angle(yaw, claw.heading, minf(delta * 4.0, 1.0))
+		dir = Vector3(-sin(yaw), 0, -cos(yaw))
+	speed = 1.3 if (claw.moving or air) else 0.0
+	phase = fmod(phase + delta * speed * (1.8 if air else 0.7), 1.0)
+	rear = move_toward(rear, 0.45 if air else 0.0, delta * 2.0)
+	headp = move_toward(headp, -0.2, delta * 2.0)
+	_upload()
 
 
 func place(p: Vector3) -> void:
@@ -211,6 +266,12 @@ func _physics_process(delta: float) -> void:
 	if manager == null or not manager.drone_ok():
 		tell.visible = false
 		return
+	if claw.active():
+		if claw.perch >= 0:
+			claw.perch_step(delta, global_position, home)
+		if claw.owns(0):
+			_claw_update(delta)
+			return
 	var dp: Vector3 = manager.drone.global_position
 	var to_d := dp - global_position
 	var flat := Vector3(to_d.x, 0, to_d.z)

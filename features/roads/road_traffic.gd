@@ -85,7 +85,11 @@ func setup(owner_roads, routes: Array) -> void:
 		vehicles.append(vd)
 		var box = BoxShape3D.new()
 		box.size = half * 2.0
-		AirsoftBody.make(v, box, Transform3D(Basis(), Vector3(0, half.y, 0)), func(p, _f, _s): _hit(vd, p), "vehicle")
+		var hb = AirsoftBody.make(v, box, Transform3D(Basis(), Vector3(0, half.y, 0)), func(p, _f, _s): _hit(vd, p), "vehicle")
+		# Paintballs: the splat rides along, and the driver brakes to look.
+		hb.on_paint = func(p, _n, c, _s):
+			AirsoftBody.add_blob(vd.node, p, c, 10, 0.45)
+			hold_vehicle(vd, 1.5)
 		# The landing deck: a body the drone can set down on. It is moved once
 		# a physics tick and is only solid near the drone; a drone on it is
 		# carried along by _physics_process below.

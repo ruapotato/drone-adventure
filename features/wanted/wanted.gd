@@ -86,7 +86,10 @@ const HEAT_TABLE := {
 	"interceptor_hit": [2.0, 5],
 	"helicopter_hit": [3.0, 5],
 	"net_escape": [8.0, 5],       # shook off a net (tangle)
+	"paint_person": [4.0, 1],     # the 3rd paintball on the same townsperson (and every 3rd after)
+	"paint_police": [6.0, 3],     # every 2nd paintball on a deputy or a sheriff's vehicle
 }
+const PAINT_MEMORY := 40.0         # seconds before somebody's paint count starts over
 const SEARCH_BASE := 6.0
 const SEARCH_PER_STAR := 3.0
 const COOL_RATE := 7.0
@@ -471,6 +474,46 @@ func on_round_impact(body, point: Vector3, _shooter) -> void:
 	var office = get_tree().get_first_node_in_group("sheriff_office")
 	if office and office.is_ancestor_of(body):
 		report_mischief("sheriff_office", point)
+
+
+## Every paintball impact (features/combat/paintball.gd). Paint is not a
+## crime: the world, animals and traffic can be painted freely (a car just
+## honks). People put up with two; the third on the same person is a
+## complaint (one star at most). Deputies and the sheriff's vehicles take it
+## worse: every second one counts, up to three stars.
+var _paint := {}       # instance id -> [count, time of the last one]
+func on_paint_impact(body, point: Vector3, _shooter, _color := Color.WHITE) -> void:
+	if body == null or not is_instance_valid(body) or not ("owner_ref" in body):
+		return
+	var who = body.owner_ref
+	if who == null or not is_instance_valid(who):
+		return
+	var kind := str(body.kind)
+	if kind == "vehicle":
+		Sfx.play3d(self, "honk", point + Vector3(0, 0.5, 0), 0.0, randf_range(1.05, 1.2), 90.0)
+		return
+	var police := kind in ["responder", "jammer_dish", "interceptor", "helicopter"]
+	if kind == "person":
+		police = str(who.get("preset")) == "deputy"
+	elif not police:
+		return
+	var id: int = who.get_instance_id()
+	var e = _paint.get(id, [0, -1000.0])
+	if _now - float(e[1]) > PAINT_MEMORY:
+		e = [0, _now]
+	e = [int(e[0]) + 1, _now]
+	_paint[id] = e
+	if _paint.size() > 64:
+		_paint.clear()
+		_paint[id] = e
+	var n := int(e[0])
+	if police and n % 2 == 0:
+		report_mischief("paint_police", point)
+		radio("Suspect is... painting us. Repeat, we are being PAINTED.")
+	elif not police and n % 3 == 0:
+		report_mischief("paint_person", point)
+		if ui and ui.has_method("toast"):
+			ui.toast("That is three coats on the same person. They have complained.", 3.0)
 
 
 func _hook_traffic() -> void:

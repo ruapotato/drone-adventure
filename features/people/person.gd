@@ -290,6 +290,28 @@ func on_airsoft_hit(from_pos: Vector3) -> void:
 	airsoft_hit.emit(from_pos)
 
 
+## A paintball landed (features/combat/paintball.gd): the paint stays on, and
+## they jump, squeak and try to rub it off. Harmless; nobody runs from paint.
+var paint_count := 0
+func paint_hit(point: Vector3, _normal: Vector3, color: Color) -> void:
+	paint_count += 1
+	AirsoftBody.add_blob(self, point, color, 6, 0.26)
+	_flinch_t = 0.4
+	_rub_t = 2.2
+	if is_inside_tree():
+		Sfx.play3d(self, "eep" if paint_count % 2 == 1 else "hey", global_position + Vector3(0, 1.6 * scale.y, 0), -2.0, _voice_pitch * 1.1, 40.0)
+	if paint_count >= 3:
+		_fist_t = 1.6
+
+
+## The shock pulse went off nearby (features/combat/shock_pulse.gd): a jump.
+func shock_hit(_drone, strength: float) -> void:
+	_flinch_t = 0.3 + 0.4 * strength
+	duck(0.6 + strength)
+	if is_inside_tree():
+		Sfx.play3d(self, "eep", global_position + Vector3(0, 1.6 * scale.y, 0), -2.0, _voice_pitch * 1.25, 40.0)
+
+
 ## Buzzed by the drone (no hit): a jump, an "eep!", maybe a fist.
 func startle(_from_pos: Vector3) -> void:
 	_flinch_t = 0.35

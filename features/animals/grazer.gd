@@ -20,6 +20,7 @@ extends Node3D
 const Kit = preload("res://features/animals/animal_mesh.gd")
 const Audio = preload("res://features/animals/wild_audio.gd")
 const React = preload("res://features/animals/reactions.gd")
+const Grapple = preload("res://features/animals/grapple.gd")
 
 const BASE_SCALE := {"rabbit": 1.0, "deer": 0.78}
 const STAMP_TIME := 0.9
@@ -75,8 +76,75 @@ func place(p: Vector3) -> void:
 	state_t = randf_range(1.0, 5.0)
 
 
+var claw := Grapple.new()       # the grabber claw (grapple.gd)
+
+
 func keep_alive() -> bool:
-	return false
+	return claw.active()
+
+
+# --- The grabber claw (features/combat/claw.gd, grapple.gd) ---------------------
+
+func claw_info(_shape: int) -> Dictionary:
+	if species == "rabbit":
+		return {"name": "Rabbit", "mass": 0.15, "hang": 0.42}
+	var d := {"name": "White stag" if white else ("Buck" if stag else "Deer"), "mass": 4.0 if stag else 3.0, "hang": 1.9 * size}
+	if stag and not white:
+		d["breaks_free"] = 4.0
+	return d
+
+
+func claw_pos(_shape: int) -> Vector3:
+	return global_position + Vector3(0, (0.12 if species == "rabbit" else 1.05 * size), 0)
+
+
+func claw_grabbed(_shape: int, _drone, lifted: bool) -> void:
+	claw.grab(0, lifted, global_position)
+	speed = 0.0
+	if manager == null:
+		return
+	if species == "rabbit":
+		manager.toast("One rabbit, collected. Its legs have not stopped running.")
+	elif lifted:
+		manager.toast("The deer rises, stiff-legged and deeply offended.")
+	else:
+		manager.toast("A deer on a lead. Slow and steady, or it digs its hooves in.")
+
+
+func claw_hold(_shape: int, p: Vector3, pull: float) -> void:
+	claw.hold(p, pull)
+
+
+func claw_released(_shape: int, velocity: Vector3) -> void:
+	var broke := not claw.lifted and stag and not white
+	claw.release(velocity)
+	home = global_position
+	if broke:
+		_on_hit(global_position, global_position)     # stamps, snorts, may bluff-charge
+	else:
+		_set_state("flee", randf_range(2.0, 3.5))
+
+
+func _claw_update(delta: float) -> void:
+	var air := claw.lifted or claw.falling == 0
+	global_position = claw.step(self, 0, global_position, delta, float(cfg["walk"]) * 1.6, home)
+	target_y = global_position.y
+	if not claw.owns(0) and claw.perch < 0:
+		home = global_position      # landed: this is home now
+	if claw.moving:
+		rotation.y = lerp_angle(rotation.y, claw.heading, minf(delta * 5.0, 1.0))
+		dir = Vector3(-sin(rotation.y), 0, -cos(rotation.y))
+	_phase += delta * (14.0 if air else 6.0)
+	if air:
+		model.position.y = 0.0
+		model.rotation.x = sin(_phase) * 0.22      # legs going in the air
+	elif claw.moving:
+		model.position.y = absf(sin(_phase)) * float(cfg["hop"]) * 0.5
+		model.rotation.x = 0.0
+	else:
+		model.position.y = move_toward(model.position.y, 0.0, delta)
+		model.rotation.x = move_toward(model.rotation.x, 0.0, delta)
+	head.rotation.x = lerp(head.rotation.x, 0.3, minf(delta * 6.0, 1.0))
 
 
 func _ready() -> void:
@@ -201,6 +269,12 @@ func _set_state(s: String, t: float) -> void:
 func _physics_process(delta: float) -> void:
 	if manager == null or not manager.drone_ok():
 		return
+	if claw.active():
+		if claw.perch >= 0:
+			claw.perch_step(delta, global_position, home)
+		if claw.owns(0):
+			_claw_update(delta)
+			return
 	var dp: Vector3 = manager.drone.global_position
 	var to_d := dp - global_position
 	var dist := to_d.length()

@@ -18,6 +18,7 @@ extends Node3D
 const Kit = preload("res://features/animals/animal_mesh.gd")
 const Rewards = preload("res://features/animals/rewards.gd")
 const React = preload("res://features/animals/reactions.gd")
+const Grapple = preload("res://features/animals/grapple.gd")
 const TQ = preload("res://features/terrain/terrain_query.gd")
 
 const MOTHER_SCALE := 1.15
@@ -60,8 +61,62 @@ var _scatter_from := Vector3.ZERO
 var _shapes: Array = []
 
 
+var claw := Grapple.new()       # the grabber claw: 0 = the mother, i + 1 = duckling i (grapple.gd)
+
+
 func keep_alive() -> bool:
-	return not followers.is_empty() or drake != null
+	return not followers.is_empty() or drake != null or claw.active()
+
+
+# --- The grabber claw (features/combat/claw.gd, grapple.gd) ---------------------
+# The hitboxes carry meta "claw_owner" / "claw_index" (the ducklings' hitboxes
+# hang off their own nodes). Carrying a duckling home in the claw counts; the
+# mother can be carried too, and her family comes with her.
+
+func claw_info(index: int) -> Dictionary:
+	if index <= 0:
+		return {"name": "Mother duck", "mass": 0.12, "hang": 0.4}
+	if index > ducklings.size() or ducklings[index - 1]["state"] == "home":
+		return {}        # safe at home: leave it be
+	return {"name": "Duckling", "mass": 0.03, "hang": 0.3}
+
+
+func claw_pos(index: int) -> Vector3:
+	if index <= 0 or index > ducklings.size():
+		return global_position + Vector3(0, 0.2, 0)
+	return (ducklings[index - 1]["node"] as Node3D).global_position + Vector3(0, 0.06, 0)
+
+
+func claw_grabbed(index: int, _drone, lifted: bool) -> void:
+	if index <= 0:
+		claw.grab(0, lifted, global_position)
+		quack.pitch_scale = 1.3
+		quack.play()
+		_quack_t = 0.6
+		manager.toast("QUACK. The mother duck would like a word with your manager.")
+		return
+	var d: Dictionary = ducklings[index - 1]
+	claw.grab(index, lifted, (d["node"] as Node3D).global_position)
+	followers.erase(d)
+	(d["mark"] as Label3D).visible = false
+	(d["peep"] as AudioStreamPlayer3D).play()
+	manager.toast("Duckling aboard, peeping all the way. Set it down by its mother.")
+
+
+func claw_hold(_index: int, p: Vector3, pull: float) -> void:
+	claw.hold(p, pull)
+
+
+func claw_released(index: int, velocity: Vector3) -> void:
+	claw.release(velocity)
+	if index <= 0:
+		quack.play()
+		return
+	var d: Dictionary = ducklings[index - 1]
+	d["state"] = "follow"       # near its mother this turns into "home" at once
+	if not followers.has(d):
+		followers.append(d)
+	(d["peep"] as AudioStreamPlayer3D).play()
 
 
 func _ready() -> void:
@@ -111,7 +166,10 @@ func _make_duckling(p: Vector3) -> void:
 	n.add_child(mark)
 	var peep := Kit.player(Kit.chirp("peep", 2600, 3400, 0.12), -6.0, 35.0)
 	n.add_child(peep)
-	_shapes.append(React.hitbox(n, 0.12, Vector3(0, 0.06, 0), _on_hit)[1][0])
+	var hb := React.hitbox(n, 0.12, Vector3(0, 0.06, 0), _on_hit)
+	(hb[0] as Node).set_meta("claw_owner", self)
+	(hb[0] as Node).set_meta("claw_index", ducklings.size() + 1)
+	_shapes.append(hb[1][0])
 	ducklings.append({"node": n, "body": body, "mark": mark, "peep": peep, "state": "lost",
 			"ty": p.y, "probe": 0.0, "peep_t": randf_range(0.5, 3.0), "dir": Vector3.FORWARD,
 			"wander_t": 0.0, "phase": randf() * TAU, "slot": ducklings.size()})
@@ -246,13 +304,17 @@ func _physics_process(delta: float) -> void:
 	if drake != null:
 		_drake_update(delta, dp)
 	_scatter_t -= delta
-	if mdist > 120.0 and followers.is_empty():
+	if claw.owns(0):
+		# The mother in the claw: the whole family's home goes where she goes.
+		global_position = claw.step(self, 0, global_position, delta, 1.0, global_position)
+		_quack_t = minf(_quack_t, 0.7)
+	if mdist > 120.0 and followers.is_empty() and not claw.active():
 		_sleep_t -= delta
 		if _sleep_t > 0.0:
 			return
 		_sleep_t = 1.0
 		return
-	if mdist > 30.0 and followers.is_empty():
+	if mdist > 30.0 and followers.is_empty() and not claw.active():
 		_half = not _half
 		if _half:
 			return
@@ -301,6 +363,14 @@ func _update_duckling(d: Dictionary, delta: float, dp: Vector3, interact: bool) 
 	var dist := p.distance_to(dp)
 	var speed := 0.0
 	var goal := p
+	if claw.owns(int(d["slot"]) + 1):
+		p = claw.step(self, int(d["slot"]) + 1, p, delta, 1.0, global_position + Vector3(0.4, 0, 0))
+		n.global_position = p
+		d["ty"] = p.y
+		d["phase"] += delta * 18.0
+		(d["body"] as Node3D).position.y = 0.0
+		n.rotation.y += delta * 2.0 * sin(d["phase"] * 0.3)
+		return
 	match d["state"]:
 		"lost":
 			(d["mark"] as Label3D).visible = dist < 45.0

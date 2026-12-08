@@ -26,9 +26,17 @@ const CAMPAIGN_LEVELLED := {"vtx_tier": 3, "antenna_tier": 2}
 const CAMPAIGN_STACKED := ["relay_beacon", "spare_prop", "emergency_battery"]
 
 const INFO := {
-	"land_making_gun": ["Land-Making Gun", "Lobs blobs of dirt to build ramps and walls. Select: D-pad up or Y."],
-	"weckingball": ["Wrecking Ball", "Hold fire to turn into a heavy ball that smashes through terrain and anything it rolls into. Select: D-pad left or X."],
-	"laser_gun": ["Laser Gun", "Hold fire for a steady beam: dead straight, no recoil, half again the gun's damage, and it bores neat tunnels. Reaches 110 m. Select: D-pad right or B."],
+	"land_making_gun": ["Land-Making Gun", "Lobs blobs of dirt to build ramps and walls."],
+	"weckingball": ["Wrecking Ball", "Hold fire to turn into a heavy ball that smashes through terrain and anything it rolls into."],
+	"laser_gun": ["Laser Gun", "Hold fire for a steady beam: dead straight, no recoil, half again the gun's damage, and it bores neat tunnels. Reaches 110 m."],
+	# Not sold anywhere: the claw comes with the drone, the rest are boss
+	# rewards (drone.gun.grant_weapon(key)). The texts are here for whoever
+	# presents them. Weapons are changed with [weapon_prev] / [weapon_next].
+	"claw": ["Grabber Claw", "Aim and fire to grab something up to 15 m away; it is reeled in and hangs under the drone, and you feel its weight. Fire again to let go. Carries up to 0.6 kg; bigger animals go on a lead instead."],
+	"paintball": ["Paintball Launcher", "Hold fire for lobbed paintballs, five a second. Harmless, and the splats stay. (Three coats on the same person and they complain.)"],
+	"shock_pulse": ["Shock Pulse", "One press stuns and shoves back everything within 8 m: no aiming needed. Recharges in 4 seconds and takes a good bite of power."],
+	"homing_darts": ["Homing Darts", "Just fire. Each dart hunts down the nearest thing it can smash, up to five at once, and finds its own target if you had none. Each dart hits like ten gun rounds."],
+	"antigrav_grapple": ["Anti-Grav Grapple", "An upgrade for the grabber claw: things too heavy to carry (up to 10 kg: cows, elk, bears) are lifted in an anti-gravity bubble, and you feel only a sliver of their weight."],
 	"vtx_tier": ["Video Transmitter", "More transmit power = more DISTANCE. Your video reaches further from each relay in the open."],
 	"antenna_tier": ["Antenna Upgrade", "Better antennas PUNCH THROUGH: far less static behind hills and buildings (e.g. low in town) and much deeper underground, plus a little extra range."],
 	"emergency_battery": ["Emergency Battery", "A spare pack: swap it in from the pause menu for a full charge, anywhere."],

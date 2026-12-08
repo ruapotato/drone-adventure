@@ -25,6 +25,7 @@ const Kit = preload("res://features/animals/animal_mesh.gd")
 const Audio = preload("res://features/animals/wild_audio.gd")
 const TQ = preload("res://features/terrain/terrain_query.gd")
 const React = preload("res://features/animals/reactions.gd")
+const Grapple = preload("res://features/animals/grapple.gd")
 
 const WALK := 0.5
 const LENGTH := 0.88
@@ -74,10 +75,47 @@ var _probe_i := 0
 var _skip := 0
 var _shapes: Array = []
 var _t := 0.0
+var claw := Grapple.new()       # the grabber claw on one of the cows (grapple.gd)
 
 
 func keep_alive() -> bool:
-	return kick_state > 0
+	return kick_state > 0 or claw.active()
+
+
+# --- The grabber claw (features/combat/claw.gd, grapple.gd) ---------------------
+
+func claw_info(_shape: int) -> Dictionary:
+	return {"name": "Duchess" if _shape == 0 else "Cow", "mass": 8.0, "hang": 2.6}
+
+
+func claw_pos(shape: int) -> Vector3:
+	return pos[clampi(shape, 0, n - 1)] + Vector3(0, 1.4, 0)
+
+
+func claw_grabbed(shape: int, _drone, lifted: bool) -> void:
+	var i := clampi(shape, 0, n - 1)
+	claw.grab(i, lifted, pos[i])
+	look[i] = 3.0
+	if lifted:
+		_moo(i, 1.45)
+		manager.toast("The cow is airborne. She looks suitably surprised.")
+	else:
+		_moo(i, 0.95)
+		manager.toast("Cow on a lead. She will come along - at her own pace.")
+
+
+func claw_hold(_shape: int, p: Vector3, pull: float) -> void:
+	claw.hold(p, pull)
+
+
+func claw_released(shape: int, velocity: Vector3) -> void:
+	var i := clampi(shape, 0, n - 1)
+	var was_lifted := claw.lifted
+	claw.release(velocity)
+	# She grazes where you left her for a while before ambling back.
+	goal[i] = pos[i]
+	goal_t[i] = randf_range(40.0, 70.0)
+	_moo(i, 0.9 if was_lifted else 1.0)
 
 
 func place(p: Vector3) -> void:
@@ -205,7 +243,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var dp: Vector3 = manager.drone.global_position
 	var cdist := anchor.distance_to(dp)
-	if cdist > 40.0 and kick_state == 0:
+	if cdist > 40.0 and kick_state == 0 and not claw.active():
 		var k := 4 if cdist > 110.0 else 2
 		_skip = (_skip + 1) % k
 		if _skip != 0:
@@ -232,11 +270,29 @@ func _physics_process(delta: float) -> void:
 	if cdist < 30.0 and not licked:
 		_lick_update(delta, dp, dspeed)
 
+	if claw.perch >= 0:
+		var pi := claw.perch
+		if claw.perch_step(delta, pos[pi], anchor):
+			_moo(pi, 1.2)
 	for i in n:
 		var p := pos[i]
 		var d := p.distance_to(dp)
 		flick[i] = maxf(flick[i] - delta, 0.0)
 		look[i] = maxf(look[i] - delta, 0.0)
+		if claw.owns(i):
+			# On the claw's line, or dropping after it let go: no grazing.
+			var air := claw.lifted or claw.falling == i
+			p = claw.step(self, i, p, delta, 1.3, anchor)
+			pos[i] = p
+			ty[i] = p.y
+			spd[i] = WALK if (claw.moving or air) else 0.0
+			if claw.moving:
+				yaw[i] = lerp_angle(yaw[i], claw.heading, minf(delta * 3.0, 1.0))
+			phase[i] = fmod(phase[i] + delta * (1.6 if air else 0.9) * spd[i] / WALK, 1.0)
+			head[i] = move_toward(head[i], 0.0, delta * 2.0)
+			if air:
+				flick[i] = 0.3
+			continue
 		# Wander slowly between spots near the anchor.
 		goal_t[i] -= delta
 		if goal_t[i] <= 0.0:
@@ -279,7 +335,7 @@ func _physics_process(delta: float) -> void:
 			elif behind_t[i] < 0.0:
 				behind_t[i] = minf(behind_t[i] + delta, 0.0)
 	global_position = anchor
-	if cdist < 200.0:
+	if cdist < 200.0 or claw.active():
 		_upload()
 
 

@@ -9,6 +9,12 @@ extends Node
 const HitMarker = preload("res://features/combat/hit_marker.gd")
 const LaserBeam = preload("res://features/combat/laser_beam.gd")
 const Bullet = preload("res://bullet.gd")
+const Weapons = preload("res://features/combat/weapons.gd")
+const WeaponHud = preload("res://features/combat/weapon_hud.gd")
+const Claw = preload("res://features/combat/claw.gd")
+const Paintball = preload("res://features/combat/paintball.gd")
+const ShockPulse = preload("res://features/combat/shock_pulse.gd")
+const HomingDarts = preload("res://features/combat/homing_darts.gd")
 const SND_SHOT = [preload("res://import/Audio/laserSmall_000.ogg"), preload("res://import/Audio/laserSmall_002.ogg"), preload("res://import/Audio/laserSmall_004.ogg")]
 const SND_LAND = preload("res://import/Audio/laserLarge_003.ogg")
 const SND_DRY = preload("res://import/Audio/computerNoise_000.ogg")
@@ -30,6 +36,11 @@ var shots_fired := 0
 var hits := 0
 var beam               # features/combat/laser_beam.gd
 var ball_t := 0.0
+var claw               # features/combat/claw.gd (always owned)
+var paint              # features/combat/paintball.gd
+var shock              # features/combat/shock_pulse.gd
+var darts              # features/combat/homing_darts.gd
+var hud                # features/combat/weapon_hud.gd
 
 ## Where the tracer appears to come from, in camera space (just under the lens).
 const MUZZLE := Vector3(0.0, -0.03, -0.06)
@@ -79,6 +90,84 @@ func setup(d):
 	beam.name = "laser_beam"
 	add_child(beam)
 	beam.setup(self, drone)
+	claw = _add_weapon(Claw, "claw")
+	paint = _add_weapon(Paintball, "paintball")
+	shock = _add_weapon(ShockPulse, "shock_pulse")
+	darts = _add_weapon(HomingDarts, "homing_darts")
+	hud = WeaponHud.new()
+	hud.name = "weapon_hud"
+	hud.setup(self, drone)
+	add_child(hud)
+
+
+func _add_weapon(script, node_name: String):
+	var w = script.new()
+	w.name = node_name
+	add_child(w)
+	w.setup(self, drone)
+	return w
+
+
+# --- Selecting and granting weapons -------------------------------------------------
+
+## Next (+1) / previous (-1) owned weapon. Shows the HUD list.
+func cycle_weapon(step: int) -> String:
+	var before = Weapons.current(drone)
+	var id = Weapons.cycle(drone, step)
+	if id != before:
+		_switch_click()
+	return id
+
+
+## Number key n (1-8): that slot of Weapons.ORDER, if owned.
+func select_slot(n: int) -> bool:
+	var before = Weapons.current(drone)
+	var ok = Weapons.select_slot(drone, n)
+	if ok and Weapons.current(drone) != before:
+		_switch_click()
+	return ok
+
+
+## The one way to hand the player a weapon or weapon upgrade at run time (a
+## shop, a boss reward, a story step): `key` is its inventory key ("claw",
+## "paintball", "shock_pulse", "homing_darts", "laser_gun", "land_making_gun",
+## "weckingball", or the claw upgrade "antigrav_grapple"). It is usable at
+## once: with `select` it becomes the weapon in use, and the HUD shows the
+## list with its one-line description. Returns true if it was new. Saves.
+func grant_weapon(key: String, select := true) -> bool:
+	var was_new = not (key in drone.inventory)
+	if was_new:
+		drone.inventory[key] = true
+	if key in Weapons.ORDER:
+		if select:
+			Weapons.select(drone, key)
+		else:
+			drone.set_meta("weapon_switched", Time.get_ticks_msec())
+	elif key == Claw.UPGRADE:
+		if select:
+			Weapons.select(drone, "claw")
+		if was_new:
+			toast("Anti-Grav Grapple fitted: the claw now lifts up to %d kg in a bubble." % int(Claw.ANTIGRAV_LIMIT))
+	if was_new:
+		_switch_click()
+		if drone.has_method("save_game"):
+			drone.save_game()
+	return was_new
+
+
+func _switch_click() -> void:
+	shot_player.stream = SND_DRY
+	shot_player.pitch_scale = 3.0
+	shot_player.play()
+
+
+## A short message on the HUD (the unified HUD's toast, else the old message line).
+func toast(text: String, seconds := 3.5) -> void:
+	var ui = get_tree().get_first_node_in_group("ui_hud") if is_inside_tree() else null
+	if ui and ui.visible and ui.has_method("toast"):
+		ui.toast(text, seconds)
+	elif drone.world and drone.world.has_method("message"):
+		drone.world.message(text)
 
 func _collect_exclude(n: Node):
 	for c in n.get_children():
@@ -122,11 +211,16 @@ func _physics_process(delta):
 		flash_mesh.visible = false
 
 	var using = drone.inventory.get("using", "gun") if drone.inventory else "gun"
-	hit_marker.crosshair = (using == "gun" or using == "land_making_gun" or using == "laser_gun") and not drone.dead and not drone.is_paused()
+	hit_marker.crosshair = bool(Weapons.INFO.get(using, Weapons.INFO["gun"])[3]) and not drone.dead and not drone.is_paused()
 	var pressed = tap or Input.is_action_pressed("fire")
-	beam.step(delta, using == "laser_gun" and pressed)
 	var was_tap = tap
 	tap = false
+	var just = was_tap or Input.is_action_just_pressed("fire")
+	beam.step(delta, using == "laser_gun" and pressed)
+	claw.step(delta, using == "claw", just)
+	paint.step(delta, using == "paintball" and pressed)
+	shock.step(delta, using == "shock_pulse" and just)
+	darts.step(delta, using == "homing_darts", false, pressed)
 	if not pressed or drone.dead or drone.is_paused() or cooldown > 0.001:
 		return
 	match drone.inventory.get("using", "gun"):

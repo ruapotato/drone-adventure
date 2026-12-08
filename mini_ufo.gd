@@ -122,6 +122,15 @@ func _physics_process(delta):
 				return
 			if mode_time > LUNGE_TIME or to_drone.dot(lunge_dir) < -2.0:
 				set_mode("recover")
+		"stun":
+			# Shock pulse: lights out, tumbling, drifting to a stop.
+			warn_light.light_energy = 0.0
+			steer(Vector3(0, -0.6, 0), delta, 0.9)
+			body.angular_velocity = Vector3(0, 9.0, 3.0) * clampf(1.0 - mode_time / maxf(stun_time, 0.1), 0.0, 1.0)
+			$mini_ufo/AudioStreamPlayer3D.pitch_scale = 0.6
+			if mode_time > stun_time:
+				body.angular_velocity = Vector3.ZERO
+				set_mode("recover")
 		"recover":
 			warn_light.light_energy = lerp(warn_light.light_energy, 0.0, delta * 5.0)
 			$mini_ufo/AudioStreamPlayer3D.pitch_scale = 1.0
@@ -129,6 +138,24 @@ func _physics_process(delta):
 			steer(away, delta, 2.0)
 			if mode_time > RECOVER_TIME:
 				set_mode("stalk")
+
+## The shock pulse (features/combat/shock_pulse.gd): stunned for 2-4 s,
+## knocked away from the drone, and a little damage (a point-blank burst on a
+## mini that a round already winged finishes it).
+var stun_time := 0.0
+var stuns := 0                # for tests
+func shock_hit(from_drone, strength: float) -> void:
+	if dead:
+		return
+	stuns += 1
+	stun_time = 2.0 + 2.0 * strength
+	var away: Vector3 = body.global_position - from_drone.global_position
+	away = away.normalized() if away.length() > 0.05 else Vector3.UP
+	away.y = maxf(away.y, 0.2)
+	body.linear_velocity = away.normalized() * (4.0 + 8.0 * strength)
+	life -= 0.5 * strength
+	set_mode("stun")
+
 
 ## features/candy_city: true while the drone's Sugar-Coat Cloak is on.
 func cloaked() -> bool:

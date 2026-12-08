@@ -192,7 +192,12 @@ func _physics_process(delta: float) -> void:
 		_find_world()
 		return
 	if InputMap.has_action("fire") and Input.is_action_just_pressed("fire"):
-		noise(drone.global_position, 25.0)
+		# Gunfire spooks them; the claw, paintballs and the shock pulse (which
+		# makes its own noise call) are not gunshots.
+		var inv = drone.get("inventory")
+		var using := str(inv.get("using", "gun")) if inv is Dictionary else "gun"
+		if not (using in ["claw", "paintball", "shock_pulse"]):
+			noise(drone.global_position, 25.0)
 	guide.tick(delta)
 	_wild_tick -= delta
 	if _wild_tick <= 0.0:

@@ -21,10 +21,8 @@ const REBINDABLE := [
 	{"action": "fire", "label": "Fire"},
 	{"action": "aim", "label": "Aim (hover lock)"},
 	{"action": "interact", "label": "Interact / repair"},
-	{"action": "select_gun", "label": "Select gun"},
-	{"action": "select_laser", "label": "Select laser"},
-	{"action": "select_build", "label": "Select land gun"},
-	{"action": "select_ball", "label": "Select wrecking ball"},
+	{"action": "weapon_next", "label": "Next weapon"},
+	{"action": "weapon_prev", "label": "Previous weapon"},
 	{"action": "pause", "label": "Pause menu"},
 ]
 

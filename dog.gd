@@ -79,6 +79,25 @@ func _ready():
 	# themselves must not ram it.
 	add_collision_exception_with(drone)
 	_bark_t = randf_range(0.5, 3.0)
+	# The grabber claw (features/combat/claw.gd) can pick a dog up.
+	add_to_group("grabbable")
+	set_meta("claw_mass", 0.5)
+	set_meta("claw_name", "Dog")
+
+
+## Picked up by the claw: an indignant woof, and paddling legs.
+func claw_grabbed(_drone) -> void:
+	_bark_t = 0.0
+	_last_bark = 0.0
+	_woof(0.0, BARK_EVERY_CROSS)
+	animation_tree.set("parameters/walk_run/blend_position", 7.0)
+	if world and world.has_method("message"):
+		world.message("The dog is not sure about this. The tail is still going, though.")
+
+
+func claw_released(_drone, _velocity: Vector3) -> void:
+	_bark_t = 0.3
+	init_pos = global_position       # wherever it lands is its spot now
 
 
 func get_drone():

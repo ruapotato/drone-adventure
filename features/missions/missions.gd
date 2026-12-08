@@ -292,7 +292,7 @@ func talk_courier(giver):
 		text = "Urgent medicine for %s, %d m away. It's fragile and it can't be late - %s at most. Up to %d crystals." % [dest[0], int(job.distance), hud.format_time(job.par * kind["time_limit_factor"]), int(est)]
 	else:
 		text = "Parcel for %s, %d m away. Don't bash it about. Up to %d crystals if it's there within %s." % [dest[0], int(job.distance), int(est), hud.format_time(job.par)]
-	text += "\nHover over the plate to hook it on."
+	text += "\nHover over the plate to hook it on, or fetch it with the grabber claw."
 	say(giver, text, 8.0, VoiceLines.giver_job(giver.role, dest[0]))
 
 func pick_dropoff(role) -> int:

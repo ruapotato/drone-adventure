@@ -29,6 +29,7 @@ const Kit = preload("res://features/animals/animal_mesh.gd")
 const Audio = preload("res://features/animals/wild_audio.gd")
 const TQ = preload("res://features/terrain/terrain_query.gd")
 const React = preload("res://features/animals/reactions.gd")
+const Grapple = preload("res://features/animals/grapple.gd")
 
 const HITS_TO_MOB := 3
 const HIT_FORGET := 45.0
@@ -96,8 +97,54 @@ var _peck_cd := 0.0
 var _shapes: Array = []
 
 
+var claw := Grapple.new()       # the grabber claw on one of the birds (grapple.gd)
+
+
+# --- The grabber claw (features/combat/claw.gd, grapple.gd) ---------------------
+
+func claw_info(shape: int) -> Dictionary:
+	var tom := clampi(shape, 0, n - 1) < toms
+	return {"name": "Tom turkey" if tom else "Turkey", "mass": 0.55 if tom else 0.45, "hang": 0.75}
+
+
+func claw_pos(shape: int) -> Vector3:
+	return pos[clampi(shape, 0, n - 1)] + Vector3(0, 0.55, 0)
+
+
+func claw_grabbed(shape: int, _drone, lifted: bool) -> void:
+	var i := clampi(shape, 0, n - 1)
+	if friend == i:
+		_unfriend()
+	claw.grab(i, lifted, pos[i])
+	puff[i] = 4.0
+	gobble.global_position = pos[i] + Vector3(0, 0.8, 0)
+	gobble.pitch_scale = randf_range(1.0, 1.2)
+	gobble.play()
+	if i < toms and mob_t <= 0.0 and rally_t <= 0.0:
+		# Nobody picks up the tom. The flock sees to that.
+		hits = HITS_TO_MOB
+		rally_t = RALLY_TIME
+		scared = RALLY_TIME + MOB_TIME
+		_gobble_t = 0.3
+		manager.toast("You picked up the TOM. The flock takes this personally - here they come!")
+	else:
+		manager.toast("One turkey, flapping and gobbling about the indignity of it all.")
+
+
+func claw_hold(_shape: int, p: Vector3, pull: float) -> void:
+	claw.hold(p, pull)
+
+
+func claw_released(shape: int, velocity: Vector3) -> void:
+	var i := clampi(shape, 0, n - 1)
+	claw.release(velocity)
+	st[i] = 1
+	timer[i] = 1.5
+	vel[i] = Vector3.ZERO
+
+
 func keep_alive() -> bool:
-	if mob_t > 0.0 or rally_t > 0.0 or friend >= 0:
+	if mob_t > 0.0 or rally_t > 0.0 or friend >= 0 or claw.active():
 		return true
 	for i in n:
 		if st[i] == 2:
@@ -412,6 +459,20 @@ func _update_bird(i: int, delta: float, dp: Vector3) -> void:
 	puff[i] = maxf(puff[i] - delta, 0.0)
 	var p := pos[i]
 	var tom := i < toms
+	if claw.owns(i):
+		# In the claw (flapping), or fluttering down after it let go.
+		p = claw.step(self, i, p, delta, 1.5, anchor)
+		pos[i] = p
+		ty[i] = p.y
+		vel[i] = Vector3.ZERO
+		wing[i] = move_toward(wing[i], 1.0, delta * 8.0)
+		head[i] = move_toward(head[i], -0.35, delta * 4.0)
+		phase[i] = fmod(phase[i] + delta * 2.0, 1.0)
+		if claw.moving:
+			yaw[i] = lerp_angle(yaw[i], claw.heading, minf(delta * 5.0, 1.0))
+		return
+	if claw.perch == i:
+		claw.perch_step(delta, p, anchor)
 	if rally_t > 0.0 and st[i] != 2:
 		# The tell: everyone stops, turns on you, tails up.
 		vel[i] = vel[i].lerp(Vector3.ZERO, minf(delta * 6.0, 1.0))

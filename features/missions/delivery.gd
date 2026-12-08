@@ -134,6 +134,10 @@ func make_package():
 	package.add_child(strap)
 	add_child(package)
 	package.global_position = pickup_pos + Vector3(0, 0.06 + s * 0.4 + 0.01, 0)
+	# The grabber claw (features/combat/claw.gd) can fetch it from a distance:
+	# it reels the package in and calls attach(), the same as flying over it.
+	package.add_to_group("claw_package")
+	package.set_meta("delivery", self)
 	if missions.drone:
 		package.add_collision_exception_with(missions.drone)
 		missions.drone.add_collision_exception_with(package)

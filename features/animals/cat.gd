@@ -23,6 +23,7 @@ extends Node3D
 const Kit = preload("res://features/animals/animal_mesh.gd")
 const Audio = preload("res://features/animals/wild_audio.gd")
 const React = preload("res://features/animals/reactions.gd")
+const Grapple = preload("res://features/animals/grapple.gd")
 
 const SIZE := 0.87
 const SWIPE_RANGE := 1.1
@@ -82,8 +83,54 @@ func place(p: Vector3) -> void:
 	rotation.y = randf() * TAU
 
 
+var claw := Grapple.new()       # the grabber claw (grapple.gd)
+var _claw_home := Vector3.ZERO
+
+
 func keep_alive() -> bool:
-	return state == "pounce" or state == "fall"
+	return state == "pounce" or state == "fall" or claw.active()
+
+
+# --- The grabber claw (features/combat/claw.gd, grapple.gd) ---------------------
+
+func claw_info(_shape: int) -> Dictionary:
+	return {"name": "Cat", "mass": 0.35, "hang": 0.5}
+
+
+func claw_pos(_shape: int) -> Vector3:
+	return global_position + Vector3(0, 0.2, 0)
+
+
+func claw_grabbed(_shape: int, _drone, lifted: bool) -> void:
+	_claw_home = global_position
+	claw.grab(0, lifted, global_position)
+	tell.visible = false
+	speed = 0.0
+	meow.pitch_scale = 1.6
+	meow.play()
+	manager.toast("The cat goes limp, like a cat. The look it gives you is not limp at all.")
+
+
+func claw_hold(_shape: int, p: Vector3, pull: float) -> void:
+	claw.hold(p, pull)
+
+
+func claw_released(_shape: int, velocity: Vector3) -> void:
+	claw.release(velocity)
+	roof = false                 # wherever it lands is where it lives now
+	_go("startled", 2.5)
+
+
+func _claw_update(delta: float) -> void:
+	var air := claw.lifted or claw.falling == 0
+	global_position = claw.step(self, 0, global_position, delta, 1.5, _claw_home)
+	target_y = global_position.y
+	_t += delta
+	model.position.y = 0.0
+	model.rotation.x = move_toward(model.rotation.x, 0.5 if air else 0.0, delta * 3.0)   # dangling
+	tail.rotation.z = sin(_t * 12.0) * 0.6
+	if claw.moving:
+		rotation.y = lerp_angle(rotation.y, claw.heading, minf(delta * 6.0, 1.0))
 
 
 func _ready() -> void:
@@ -175,6 +222,12 @@ func _physics_process(delta: float) -> void:
 	if manager == null or not manager.drone_ok():
 		tell.visible = false
 		return
+	if claw.active():
+		if claw.perch >= 0:
+			claw.perch = -1          # a cat on a roof is where a cat belongs
+		if claw.owns(0):
+			_claw_update(delta)
+			return
 	var drone: Node3D = manager.drone
 	var dp: Vector3 = drone.global_position
 	var to_d := dp - global_position

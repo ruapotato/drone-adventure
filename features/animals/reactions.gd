@@ -77,7 +77,26 @@ static func hitbox(owner_node: Node3D, radius: float, at: Vector3, on_hit: Calla
 		cs.position = at
 		body.add_child(cs)
 		shapes.append(cs)
+	# Paintballs (features/combat/paintball.gd): the animal wears the splat
+	# (on its own sphere, which follows it) and takes it as a noise.
+	body.set("on_paint", func(point: Vector3, _normal: Vector3, color: Color, shape: int):
+		painted(owner_node, shapes, shape, point, color))
 	return [body, shapes]
+
+
+## A paintball landed on animal `shape` of a hitbox made by hitbox().
+static func painted(owner_node: Node3D, shapes: Array, shape: int, point: Vector3, color: Color) -> void:
+	if not is_instance_valid(owner_node) or shapes.is_empty():
+		return
+	var cs: CollisionShape3D = shapes[clampi(shape, 0, shapes.size() - 1)]
+	var r: float = (cs.shape as SphereShape3D).radius
+	# On the sphere's surface, towards where the ball came in.
+	var out: Vector3 = point - cs.global_position
+	out = out.normalized() * r * 0.9 if out.length() > 0.01 else Vector3(0, r, 0)
+	AirsoftBody.add_blob(cs, cs.global_position + out, color, 4, clampf(r * 0.7, 0.08, 0.4))
+	owner_node.set_meta("painted", int(owner_node.get_meta("painted", 0)) + 1)
+	if owner_node.has_method("hear_noise"):
+		owner_node.hear_noise(point)
 
 
 ## Call while the animal is awake. drone.gd's touching_ground() casts a

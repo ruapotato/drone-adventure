@@ -39,6 +39,7 @@ var _resting := true
 var _t := 0.0
 var _nag := 0.0
 var _done_t := -1.0
+var _finished := false             # reported to the manager: nothing more to do
 var _beacon: Node3D = null
 var _tired := false                # darts_gate safety valve: any weapon counts
 var _stall := 0.0
@@ -177,9 +178,17 @@ func _place_gnats(t: float) -> void:
 func _physics_process(delta: float) -> void:
 	_t += delta
 	_nag = maxf(_nag - delta, 0.0)
+	if _finished:
+		return
 	if _done_t > 0.0:
 		_done_t -= delta
 		if _done_t <= 0.0:
+			# Once: the booster lying on its pad used to "complete" again every
+			# 0.6 s, so busy() was nearly always true, the manager could not
+			# free this gate, and no later gate (the buoy...) was ever built.
+			_finished = true
+			if kind == "darts_gate":
+				get_tree().call_group("wanted", "clear_heat", "")
 			mgr.finish_gate(kind)
 		return
 	if kind == "darts_gate":
@@ -238,12 +247,14 @@ func _floor_under(p: Vector3) -> float:
 
 
 func _complete() -> void:
-	if _done_t > 0.0:
+	if _done_t > 0.0 or _finished:
 		return
 	_done_t = 0.6
 	if kind == "darts_gate":
 		# A spare dart picks its own target, and by the Sinkhole that can be a
 		# crow or a passing car: clearing the gnats must not end in a chase.
+		# (Again when the gate reports in: the last darts are still flying.)
+		_done_t = 2.5
 		get_tree().call_group("wanted", "clear_heat", "")
 	Sfx.play3d(self, "beep", target(), 0.0, 1.6, 80.0)
 	if _beacon:

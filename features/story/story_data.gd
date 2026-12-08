@@ -33,7 +33,8 @@ extends RefCounted
 ##   beat      radio call when the step is completed (it sets up the next one)
 ##   key       the call is played even if the step was already done when the
 ##             story reached it
-##   gift      inventory counters handed over on completion
+##   gift      inventory counters handed over on completion ("gift_from": who
+##             the toast says they are from; the Glonk if not given)
 ##   past      the journal's "story so far" sentence
 ## Lines are [speaker, text], as in features/quests/quest_data.gd. Speakers
 ## are quest characters or CAST ids below; {title} is the pilot's title.
@@ -103,7 +104,9 @@ const STEPS := [
 	{"id": "first_contact", "act": 1, "title": "Find out what is landing in Marge's field",
 		"detail": "Follow Marge's story: Rings in the Alfalfa.",
 		"past": "You photographed the rings in the alfalfa and shot down a probe. Marge has not stopped saying 'I told you so'.",
-		"cond": {"chain_done": "marge_truth"},
+		# (key: Marge's errands are often finished before the link upgrade can
+		# be paid for, and this call is what sends the pilot to Main Street.)
+		"cond": {"chain_done": "marge_truth"}, "key": true,
 		"beat": [["hank", "(radio) Pilot? Hank. Bessie and Moolan are gone. Gate's shut. Just a ring in the grass."],
 			["kim", "(radio) Bea never came back from her route. And Mayor Hobbs has been gone since Tuesday."], ["kim", "(radio) It took us till Thursday to notice."],
 			["marge", "(radio) They're not gone UP, people. They're gone DOWN. Pilot: find a way under the valley."],
@@ -119,16 +122,19 @@ const STEPS := [
 			["gus", "(radio) That capacitor's a Shock Pulse now. One burst stuns everything near you. Good timing, too."],
 			["gus", "(radio) I left a relay buoy at the Sinkhole east of the pad, so your video reaches underground. Battery's flat. Go jolt it."]]},
 	{"id": "shock_gate", "act": 1, "title": "Jump-start the Sinkhole buoy",
-		"detail": "Gus's relay buoy at the rim of the Sinkhole has a flat battery. Select the Shock Pulse and fire right beside it.",
+		"detail": "Gus's relay buoy at the rim of the Sinkhole has a flat battery. Select the Shock Pulse (change tool with [weapon_next]), fly right up to the buoy and press [fire].",
 		"past": "One shock pulse woke Gus's relay buoy, and half the frogs in the county.",
 		"cond": {"gate": "shock_gate"},
 		"beat": [["gus", "(radio) Buoy's alive! You'll have video all the way down. Dive into the Sinkhole and drop two beacons."],
 			["jinx", "(radio) Heard you grounded a helicopter. Cute. I've got a paint launcher that'd look GREAT on you. Later, rookie."]]},
 	# ------------------------------------------------------------------ Act 2: Underground
 	{"id": "go_under", "act": 2, "title": "Carry your signal underground", "campaign": "caves",
-		"detail": "Dive into a hive entrance (the Sinkhole east of the pad is closest) and drop 2 relay beacons below 99 m.",
+		"detail": "Dive into a hive entrance (the Sinkhole east of the pad is closest) and drop 2 relay beacons with [interact] once you are below -99 m.",
 		"past": "You followed the hum down a sinkhole and lit the dark with relay beacons.",
 		"cond": {"any": [{"campaign": 4}, {"nodes": 1}, {"rescued": 1}]},
+		# The two beacons the step asks for are spent in the shaft; the first
+		# hive node is some 200 m of tunnel further in.
+		"gift": {"relay_beacon": 3}, "gift_from": "Gus",
 		"beat": [["gus", "(radio) Picture from under the ground! That's... that's a hallway. Somebody BUILT that."],
 			["marge", "(radio) See the pulsing thing on the wall? A hive node. THAT's the hum. Shoot one."]]},
 	{"id": "first_node", "act": 2, "title": "Destroy a hive node",
@@ -167,14 +173,14 @@ const STEPS := [
 			["above", "(radio) Attention, small loud one. We observe from above. Your mast is invisible to us. Please colour it in."],
 			["above", "(radio) Three marker panels hang round it. Paint all three. Any colour. We are partial to pink."]]},
 	{"id": "paint_mast", "act": 3, "title": "Paint the Cloud Mast's markers",
-		"detail": "Somebody above the valley cannot see the Cloud Mast. Select the Paintball Launcher and paint the three white marker panels floating round it.",
+		"detail": "Somebody above the valley cannot see the Cloud Mast. Select the Paintball Launcher (change tool with [weapon_next]) and hold [fire] to paint the three white marker panels floating round it.",
 		"past": "You painted the Cloud Mast so loudly that it could be seen from orbit, which was the idea.",
 		"cond": {"gate": "paint_mast"},
 		"beat": [["above", "(radio) Markers visible. Splendid. Come up: the fireplaces of your log cabins are doors now."],
 			["above", "(radio) Bring the claw. Something heavy is brewing up here, and there may be a grapple in it for you."],
 			["gus", "(radio) I have no idea who that was. Fly into a log cabin's fireplace, I guess. That's a sentence I just said."]]},
 	{"id": "sky_relay", "act": 3, "title": "Reach the city in the sky", "campaign": "sky_relay",
-		"detail": "Fly into a log cabin's portal, then restore the Sky City relay on the south edge of the city.",
+		"detail": "Fly into a log cabin's portal, then restore the Sky City relay on Peppermint Point, at the west end of the city.",
 		"past": "You flew up a chimney and came out in a city made of dessert.",
 		"cond": {"relay": "sky_city"},
 		"beat": [["blip", "(radio) Attention, small loud one. This is Research Station Sucrose. We are the Glonk."],
@@ -204,7 +210,7 @@ const STEPS := [
 			["blip", "(radio) Contained! Your fee: the Anti-Grav Grapple. Your claw now lifts cows, cars and consequences."],
 			["blip", "(radio) Speaking of which: he is four kilos of regret. Please carry him home to Intern Moop at Cocoa Falls."]]},
 	{"id": "grapple_gate", "act": 3, "title": "Carry Gumbert home to Moop",
-		"detail": "Little Gumbert is too heavy for the plain claw. With the Anti-Grav Grapple, grab him in Sprinkle Square, carry him to Intern Moop at Cocoa Falls and set him down in the ring.",
+		"detail": "Little Gumbert is too heavy for a plain claw, but yours has the Anti-Grav Grapple now. Change tool to the Grabber Claw ([weapon_next]), press [fire] at him in Sprinkle Square, carry him to Intern Moop at Cocoa Falls and press [fire] again over the ring.",
 		"past": "You air-lifted four kilos of apologetic gumball machine back to its intern.",
 		"cond": {"gate": "grapple_gate"},
 		"beat": [["moop", "(radio) Gumbert! You're home! I'm putting a lock on your coin slot. A small one. A decorative one."],
@@ -242,7 +248,7 @@ const STEPS := [
 			["jinx", "(radio) They're not finished. They're just unfair. Point at trouble and fire: each dart picks its own target."],
 			["jinx", "(radio) Sentry gnats just boiled up out of the Sinkhole. Fast little things. Too fast for a gun. Perfect."]]},
 	{"id": "darts_gate", "act": 4, "title": "Clear the Queen's sentry gnats",
-		"detail": "Six sentry gnats circle the Sinkhole, too quick for the gun. Select the Homing Darts, face them and fire: each dart hunts its own gnat, up to five at once.",
+		"detail": "Six sentry gnats circle the Sinkhole, too quick for the gun. Select the Homing Darts (change tool with [weapon_next]), face them and press [fire]: each dart hunts its own gnat, up to five at once.",
 		"past": "Six sentry gnats met the Homing Darts. It was not a fair fight, and it was not meant to be.",
 		"cond": {"gate": "darts_gate"},
 		"beat": [["jinx", "(radio) SIX for six! Told you they were unfair. Go get her, rookie. I'll be on the pad. Watching. Not worried."],

@@ -51,6 +51,7 @@ const KEY := "story"
 const TIER_MAIN := 30
 const CITY_OFFSET := Vector3(0, 450, 0)   # candy_data.gd: world = city + this
 const BEAT_GAP := 3.0
+const LINK_PRICE := 250                   # features/shop/hobby_shop.tscn: the cheapest link upgrade
 const BEAM_STILL := 2.5
 const PARTY_RANGE := 45.0
 const CREDITS_TIME := 42.0
@@ -68,6 +69,9 @@ var _end := ""                # ending phase: "", quiet, await, beam_out, beam_i
 var _end_t := 0.0
 var _still := 0.0
 var _teleported := false
+var _level_t := 0.0
+var _net_t := 0.0
+var _net_at := Vector3.ZERO
 var _party_lines_done := false
 var _gathered := false
 var _canvas: CanvasLayer
@@ -289,8 +293,10 @@ func _cond(c: Dictionary) -> bool:
 			"throne":
 				ok = link_score() >= throne_need()
 			"ufo":
+				# (On the surface: the call is about a scout in the sky, and the
+				# hive's own minis come out of the walls long before that.)
 				ok = false
-				for u in get_tree().get_nodes_in_group("mini_ufos"):
+				for u in get_tree().get_nodes_in_group("mini_ufos") if drone.global_position.y > HiveLayout.CRUST_TOP else []:
 					if u is Node3D and u.global_position.distance_to(drone.global_position) < 90.0:
 						ok = true
 						break
@@ -437,6 +443,12 @@ func _pump_calls(delta: float) -> void:
 	if _training_active() or _busy_talking():
 		_gap = BEAT_GAP
 		return
+	# Never start a call across a voice that is still speaking (the coach's
+	# last words, a spoken banner): let it finish, then a short pause.
+	var v = get_node_or_null("/root/Voice")
+	if v != null and v.has_method("is_speaking") and v.is_speaking():
+		_gap = maxf(_gap, 0.6)
+		return
 	_gap -= delta
 	if _gap > 0.0:
 		return
@@ -485,7 +497,7 @@ func _advance() -> void:
 			s.gifts.append(st.id)
 			for item in st.gift:
 				_inv()[item] = int(_inv().get(item, 0)) + int(st.gift[item])
-				_toast("The Glonk gave you %d x %s." % [int(st.gift[item]), str(item).replace("_", " ")], 4.0)
+				_toast("%s gave you %d x %s." % [str(st.get("gift_from", "The Glonk")), int(st.gift[item]), str(item).replace("_", " ")], 4.0)
 		# Steps that were already done when the story got to them stay quiet,
 		# except the ones the plot hangs on.
 		if (k == 0 or st.get("key", false)) and not heart_down():
@@ -561,6 +573,17 @@ func _campaign_objective() -> String:
 	return str(camp.OBJECTIVES[i].id) if i < camp.OBJECTIVES.size() else ""
 
 
+## True while the campaign's current objective belongs to a later story step.
+func _campaign_ahead() -> bool:
+	var obj = _campaign_objective()
+	if obj == "" or heart_down():
+		return false
+	for i in Data.STEPS.size():
+		if str(Data.STEPS[i].get("campaign", "")) == obj:
+			return int(S().step) < i
+	return false
+
+
 ## The story's goal right now: a goals.gd candidate, or {} for none. With
 ## "merge": "campaign" the campaign's own card is the same task.
 func goal() -> Dictionary:
@@ -607,6 +630,13 @@ func shape_goals(c: Array) -> void:
 			ci = i
 	if ci >= 0 and c[ci].calm:
 		return   # "learn to fly": one calm card, nothing else
+	# A campaign objective the story has not got to yet stays off the card
+	# (it is still in the journal): "restore the Sky City relay" while Jinx
+	# still holds the Cloud Mast, or "climb to 750 m" before the harvester
+	# comes, sends the pilot ahead of the plot and of the tools for it.
+	if ci >= 0 and _campaign_ahead():
+		c.remove_at(ci)
+		ci = -1
 	var g = goal()
 	if g.is_empty():
 		return
@@ -630,10 +660,22 @@ func _detail(st: Dictionary) -> String:
 				var step = q.current_step("marge_truth")
 				if step != null:
 					return "Marge I: Rings in the Alfalfa - %s." % step.title
+		"link_up":
+			# The cheapest upgrade is not pocket money this early: say so,
+			# and where the crystals are.
+			var have = int(_inv().get("crystals", 0)) + int(_inv().get("bank", 0))
+			if have < LINK_PRICE:
+				return "%s  The Video Transmitter is the cheapest: %d crystals (you have %d). Marge's errands pay well." % [st.detail, LINK_PRICE, have]
+		"first_node":
+			if dp.y < HiveLayout.CRUST_TOP:
+				var n = int(_inv().get("relay_beacon", 0))
+				var tail = "You carry %d." % n if n > 0 else "You have none left: Gus sells them at the shop by the home pad."
+				return "%s  Down here your video only reaches about 60 m from a beacon: drop another with [interact] whenever the picture turns to snow. %s" % [st.detail, tail]
 		"deep_link":
 			return "%s  Link score now: %d." % [st.detail, link_score()]
 		"rescues":
-			return "%s  Freed: %d/%d." % [st.detail, rescued().size(), Data.RESCUES_NEEDED]
+			var beacons = "  Relay beacons carried: %d." % int(_inv().get("relay_beacon", 0)) if dp.y < HiveLayout.CRUST_TOP else "  It is a long way down: take plenty of relay beacons (Gus sells them)."
+			return "%s  Freed: %d/%d.%s" % [st.detail, rescued().size(), Data.RESCUES_NEEDED, beacons]
 		"sky_relay":
 			if dp.y < 300.0:
 				return "Fly into the glowing fireplace portal of a log cabin, then restore the Sky City relay up there."
@@ -670,6 +712,46 @@ func _hive_entrance():
 			best_d = d
 			best = p
 	return [best + Vector3(0, 2, 0), "Hive entrance"] if best != null else null
+
+
+## Underground the hive's own goals know the way (the next signal lock down,
+## the nearest captive): the story's marker takes the first of the kinds
+## asked for, so the main pointer leads there and not only a small dot.
+func _hive_lead(kinds: Array):
+	var h = _hive()
+	if h == null or not h.has_method("goal_candidates"):
+		return null
+	var cands = h.goal_candidates()
+	for k in kinds:
+		for c in cands:
+			if c is Dictionary and str(c.get("key", "")) == k and c.get("target") is Vector3:
+				return [c.target, str(c.get("label", "Hive"))]
+	return null
+
+
+## The nearest hive node still alive, for "Destroy a hive node": one on the
+## pilot's own layer (or above) if there is one, so the pointer never leads
+## through a signal lock that is still shut.
+func _hive_node():
+	var h = _hive()
+	var nodes = h.get("nodes") if h else null
+	if not (nodes is Dictionary):
+		return null
+	var dp = drone.global_position
+	var layer = maxi(HiveLayout.layer_of(dp), 1)
+	var best = null
+	var best_d = INF
+	for id in nodes:
+		var n = nodes[id]
+		if not is_instance_valid(n) or (h.has_method("is_node_destroyed") and h.is_node_destroyed(str(id))):
+			continue
+		var d = dp.distance_to(n.global_position)
+		if HiveLayout.layer_of(n.global_position) > layer:
+			d += 10000.0
+		if d < best_d:
+			best_d = d
+			best = n.global_position
+	return [best, "Hive node"] if best != null else null
 
 
 func _tower(id: String, label: String):
@@ -726,10 +808,16 @@ func _target(id: String):
 			return _tower("meadow_ridge", "Relay")
 		"meet_marge", "first_contact":
 			return _npc_target("marge")
-		"link_up", "deep_link":
+		"link_up":
 			return null if under else _shop()
-		"go_under", "first_node", "rescues":
-			return null if under else _hive_entrance()   # underground the hive's own goals lead
+		"deep_link":
+			return _hive_lead(["hive_lock", "hive_down"]) if under else _shop()
+		"first_node":
+			return _hive_node() if under else _hive_entrance()
+		"rescues":
+			return _hive_lead(["hive_captive", "hive_lock", "hive_down"]) if under else _hive_entrance()
+		"go_under":
+			return null if under else _hive_entrance()
 		"cloud_mast":
 			return _tower("cloud_mast", "Cloud Mast")
 		"claw_fuse", "rival_race", "chopper", "shock_gate", "darts_gate", "rival_final":
@@ -766,7 +854,7 @@ func _target(id: String):
 		"throne_lock":
 			if link_score() < throne_need() and not under:
 				return _shop()
-			return null if under else _hive_entrance()
+			return _hive_lead(["hive_lock", "hive_down"]) if under else _hive_entrance()
 		"queen":
 			var h = _hive()
 			var heart = h.get("heart") if h else null
@@ -909,6 +997,7 @@ func _fair_node():
 
 func _run_ending(delta: float) -> void:
 	_end_t -= delta
+	_fair_net(delta)
 	match _end:
 		"quiet":
 			if _end_t <= 0.0:
@@ -945,7 +1034,13 @@ func _run_ending(delta: float) -> void:
 			# Held in the white until the ground under the fair has streamed in
 			# (_end_t counts down from 0 while waiting), then a fade.
 			if drone.freeze:
-				if _end_t < -0.6 and (_ground_below() or _end_t < -8.0):
+				# The fairground levels its ground the first time the pilot is
+				# near it in a session, and the terrain's collision follows a
+				# moment later: wait until the floor under the drone IS the
+				# levelled one, or the drone is set down on ground that then
+				# rises over it, falls through and dies at its own party.
+				_level_t = _level_t + delta if _floor_ready() else 0.0
+				if _end_t < -0.6 and (_level_t > 0.5 or _end_t < -10.0):
 					_set_down()
 					_end_t = 1.3
 				return
@@ -998,6 +1093,7 @@ func _beam_home() -> void:
 	drone.reset_physics_interpolation()
 	drone.freeze = true   # a moment for the terrain to stream in
 	_teleported = true
+	_level_t = 0.0
 
 
 func _ray_down() -> Dictionary:
@@ -1011,7 +1107,34 @@ func _ground_below() -> bool:
 	return not _ray_down().is_empty()
 
 
+## The fairground the drone was beamed to (null: the home pad instead).
+func _beam_fair():
+	var fp = _fair_pos()
+	if fp != null and Vector2(fp.x - drone.global_position.x, fp.z - drone.global_position.z).length() < 12.0:
+		return fp
+	return null
+
+
+## Beamed in and held: is the floor under the drone the one it will stand on?
+func _floor_ready() -> bool:
+	var fp = _beam_fair()
+	if fp == null:
+		return _ground_below()
+	var q = _quests()
+	var f = q.props.get("fair") if q else null
+	if not (f is Dictionary) or not bool(f.get("snapped", false)):
+		return false     # not levelled yet
+	drone.global_position = fp + Vector3(0, 1.5, 4.0)   # (the levelling moved the fairground's height)
+	var hit = _ray_down()
+	return not hit.is_empty() and absf(hit.position.y - fp.y) < 0.3
+
+
 func _set_down() -> void:
+	var fp = _beam_fair()
+	if fp != null:
+		drone.global_position = fp + Vector3(0, 1.5, 4.0)
+		_net_t = 15.0
+		_net_at = drone.global_position
 	var p = drone.global_position
 	var hit = _ray_down()
 	if not hit.is_empty() and p.y - hit.position.y > 0.8:
@@ -1019,6 +1142,24 @@ func _set_down() -> void:
 		drone.reset_physics_interpolation()
 	drone.freeze = false
 	drone.set("last_velocity", drone.linear_velocity)
+
+
+## A safety net for the first seconds on the fairground: if the terrain's
+## collision was still changing and the drone has sunk under the levelled
+## floor, put it back on top (it would fall into the hill and be lost).
+func _fair_net(delta: float) -> void:
+	if _net_t <= 0.0:
+		return
+	_net_t -= delta
+	var fp = _fair_pos()
+	if fp == null or drone.freeze or drone.get("dead"):
+		return
+	var dp = drone.global_position
+	if dp.y < fp.y - 0.8 and Vector2(dp.x - _net_at.x, dp.z - _net_at.z).length() < 8.0:
+		drone.global_position = Vector3(dp.x, fp.y + 0.5, dp.z)
+		drone.linear_velocity = Vector3.ZERO
+		drone.set("last_velocity", Vector3.ZERO)
+		drone.reset_physics_interpolation()
 
 
 func _start_party() -> void:

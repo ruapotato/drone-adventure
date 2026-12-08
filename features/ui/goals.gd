@@ -27,7 +27,7 @@ const TOUR_KEY := "ui_tour"
 const VISITED_KEY := "ui_visited"
 const TOUR := [
 	{"id": "barn", "title": "Fly into the Big Barn", "label": "Big Barn",
-		"detail": "Its doors are open and crystals are hidden inside.", "radius": 7.0},
+		"detail": "Its doors are open and crystals are hidden inside. You will want 20 of them for the relay repair.", "radius": 7.0},
 	{"id": "silo", "title": "Explore the Old Silo", "label": "Old Silo",
 		"detail": "Right next to the barn. Fly in and look up.", "radius": 4.5},
 ]
@@ -481,22 +481,27 @@ func _main(c: Array, hs: Dictionary) -> void:
 		"meadow_relay":
 			cand.target = _tower_pos(camp, "meadow_ridge")
 			cand.detail = "Follow the red beam. Hover over its pad and hold [interact]."
+			# The repair is not free: say so before the pilot has flown there.
+			var tw = camp.get("towers")
+			var cost = int(tw["meadow_ridge"].get("cost", 0)) if tw is Dictionary and tw.has("meadow_ridge") else 0
+			if cost > 0 and camp.has_method("has_crystals") and not camp.has_crystals(cost):
+				cand.detail = "Follow the red beam. The repair costs %d crystals and you have %d: pick some up on the way (the Big Barn by the pad is full of them). Then hover over the relay's pad and hold [interact]." % [cost, int(camp.crystals_have())]
 			cand.label = "Relay"
 		"antenna":
 			if y > 300.0:
 				cand.target = camp.HUB_POS
-				cand.detail = "Buy a vtx_tier or antenna_tier upgrade at the shop uplink."
+				cand.detail = "Buy a Video Transmitter or Antenna upgrade at the shop uplink."
 				cand.label = "Shop uplink"
 			else:
 				# features/shop: the shop is at the home pad now.
 				var shop = get_tree().get_first_node_in_group("hobby_shop")
 				var at = shop.counter_position() if shop and shop.has_method("counter_position") else Vector3.ZERO
 				cand.target = at if at != Vector3.ZERO else world.spawn.global_position
-				cand.detail = "Buy a vtx_tier or antenna_tier upgrade at Umpqua Hobby & Drone, by the pad."
+				cand.detail = "Buy a Video Transmitter or Antenna upgrade at Umpqua Hobby & Drone, by the pad."
 				cand.label = "Shop"
 		"caves":
 			if y > -99.0:
-				cand.detail = "Dive below 99 m deep (now %d m), then drop 2 relay beacons." % int(y)
+				cand.detail = "Dive down a hive entrance to below -99 m (you are at %d m), then drop 2 relay beacons with [interact]." % int(y)
 		"sky_relay":
 			if y > 300.0:
 				cand.target = _tower_pos(camp, "sky_city")
@@ -513,6 +518,10 @@ func _main(c: Array, hs: Dictionary) -> void:
 		"mothership":
 			if world.get("boss_max_life") == null:
 				cand.detail = "Climb above 750 m (now %d m) and bring it down." % int(y)
+				# It only flies at night (world.mothership_allowed): say so by day,
+				# before the pilot has climbed 800 m to an empty sky.
+				if world.get("daylight") != null and float(world.daylight) > 0.15:
+					cand.detail = "The Mothership only flies at night. Once it is dark, climb above 750 m (now %d m) and bring it down." % int(y)
 				cand.progress = clampf(y / 750.0, 0.0, 1.0)
 	c.append(cand)
 

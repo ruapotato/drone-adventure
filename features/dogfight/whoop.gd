@@ -1,0 +1,1081 @@
+extends "res://features/dogfight/fighter.gd"
+## A club pilot. Three layers:
+##
+##   * the brain decides where to go and who to shoot (hunt, break to cover,
+##     pickups, the hoop / shuttle objectives, routes on nav.gd's grid);
+##   * the pilot turns that into the four stick axes a pad would send
+##     (throttle, yaw, pitch, roll, plus the aim button and the gimbal stick),
+##     through this pilot's reaction lag, hand smoothing, wobble and nerve;
+##   * the whoop is the player's whoop: airframe.gd, a RigidBody3D flown by
+##     features/flight/flight_model.gd, the code drone.gd flies the player
+##     with, with the stock drone's own constants and collision shape. It
+##     bumps into the gym, the other whoops and the player for real.
+##
+## So every pilot has the same craft, and the differences between Wobbles
+## and the champion are all in the hands: how far and how fast they move the
+## sticks, how late, how steadily, and how they choose to attack. The gun is
+## the player's: fixed along the FPV camera (tilted up 24.8 degrees), 90 m/s,
+## six rounds a second. To shoot, a pilot settles into aim mode (the
+## player's aim mode: a levelled hover with the gun gimbal free), charges
+## nose-down so the uptilt looks level, or orbits from below.
+## Each pilot's style is its row in arena_data.gd (FLIGHT defaults + PILOTS).
+##
+## Hittable by the player's real gun rounds through an airsoft hitbox
+## (features/wanted/airsoft_body.gd), and by pellets.gd directly.
+
+const Kit = preload("res://features/dogfight/mesh_kit.gd")
+const AirsoftBody = preload("res://features/wanted/airsoft_body.gd")
+const Airframe = preload("res://features/dogfight/airframe.gd")
+const Flight = preload("res://features/flight/flight_model.gd")
+const G := 9.8
+const TICK := 1.0 / 60.0
+const MODEL_SCALE := 0.75         # LED hoods on: the frame underneath is the player's 9 cm one
+
+var P := {}
+var rng: RandomNumberGenerator
+var nav = null
+var origin := Vector3.ZERO
+var body: RigidBody3D = null      # airframe.gd
+var model: Node3D
+var tell_mesh: MeshInstance3D
+var bubble: MeshInstance3D
+var hitbox: StaticBody3D
+var hit_shape: SphereShape3D
+
+# What the pilot reads off the craft each tick.
+var yaw := 0.0
+var lean := 1.0                   # how upright (1 = level)
+var aim_mode := false             # the brain wants the aim button held
+var stick := [0.0, 0.0, 0.667, 0.0, 0.0]     # after lag and smoothing: pitch, roll (share of full tilt), thrust, yaw rate, gimbal
+var _lag: Array = []              # the pilot's commands on their way to the sticks
+var _lag_i := 0
+var _kyaw := 1.5
+var _kp := 1.0
+var _kz := 1.5
+var _noise := Vector3.ZERO        # hand wobble (pitch, roll) and throttle bobble
+var _noise_to := Vector3.ZERO
+var _last_vel := Vector3.ZERO
+var _base := {}                   # airframe fields a pickup changes, as they were
+var shaken := 0.0                 # just clipped something: seconds of extra wobble
+var lost_t := 0.0                 # lost it after a knock: seconds with the sticks let go
+var turtle_t := 0.0               # seconds spent upside down on the floor
+var bloom := 0.0
+var since_shot := 9.0
+var manual = null                 # tests: {"want": Vector3, "yaw": float, "aim": bool} flown instead of the brain
+var popup_t := 0.0
+var _pop_dir := Vector3.ZERO
+var _unstuck_at := -99.0
+var _unstuck_p := Vector3.ZERO
+var stat_resets := 0
+var stat_bumps := 0
+var stat_tumbles := 0
+
+# Brain.
+var target = null
+var mode := "wander"
+var goal := Vector3.ZERO          # arena-local
+var wp := Vector3.ZERO            # the waypoint being flown to (arena-local)
+var has_wp := false
+var path := PackedVector3Array()
+var path_i := 0
+var path_t := 0.0
+var path_goal := Vector3(999, 999, 999)
+var think_t := 0.0
+var los := false
+var orbit_dir := 1.0
+var orbit_t := 0.0
+var flip_cd := 0.0
+var height_off := 0.0
+var alt_pref := 3.0
+var seen: Array = []              # [time, position, velocity] of the target
+var aim_err := Vector2.ZERO
+var aim_dir := Vector3.ZERO       # where the pilot is trying to put the crosshair
+var aim_dist := 0.0
+var pattern := "aim"              # how this attack is flown: aim, joust or under
+var joust_out := 0.0
+var joust_dir := Vector3.ZERO
+var burst_left := 0
+var burst_end := 0.0
+var shot_t := 0.0
+var gap_t := 1.0
+var tell_t := 0.0
+var evade_t := 0.0
+var evade_cd := 0.0
+var pick_t := 0.0
+var pick_spot = null
+var mode_t := 0.0
+var unstick_t := 0.0
+var stuck_p := Vector3.ZERO      # where it was at the last check, and the one before
+var stuck_p2 := Vector3.ZERO
+var stuck_t := 0.0
+var flips := 0.0
+var holding := false              # a deliberate hover (king of the hoop)
+var zone_a := 0.0
+var _resting := false
+var _down_t := 0.0
+var _blink := 0.0
+var stat_unstuck := 0
+
+static var _yaw_table := PackedFloat32Array()     # yaw rate (rad/s) at stick 0, 1/32 .. 1
+
+
+func setup(p_arena, pilot_id: String, p_rng: RandomNumberGenerator) -> void:
+	arena = p_arena
+	rng = p_rng
+	nav = arena.nav
+	origin = arena.global_position
+	P = Data.FLIGHT.duplicate()
+	P.merge(Data.PILOTS[pilot_id], true)
+	display = str(P["call"])
+	pilot_name = str(P.name)
+	tagline = str(P.tag)
+	color = P.color
+	max_hp = float(P.hp)
+	hp = max_hp
+	orbit_dir = 1.0 if rng.randf() < 0.5 else -1.0
+	height_off = rng.randf_range(-1.0, 1.5)
+	alt_pref = rng.randf_range(1.6, 6.5)
+	think_t = rng.randf() * 0.2
+	gap_t = 0.8 + rng.randf()
+	body = Airframe.new()
+	body.name = "airframe"
+	arena.add_child(body)
+	body.setup()
+	body.pilot = self
+	_base = {"thrust_to_weight": body.thrust_to_weight, "quadratic_drag": body.quadratic_drag, "gun_rate_of_fire": body.gun_rate_of_fire}
+	if _yaw_table.is_empty():
+		for i in 33:
+			_yaw_table.append(Flight.bf_rate(i / 32.0, body.yaw_rc_rate, body.yaw_super_rate, body.yaw_expo))
+	# How hard a pilot can correct without chasing their own tail depends on
+	# how late their hands are: gains follow from the lag (sharp > 0.5 overshoots).
+	var tau = float(P.lag) + float(P.smooth) + 0.06
+	_kyaw = float(P.sharp) / tau
+	_kp = float(P.sharp) / (tau + 0.13)
+	_kz = float(P.sharp) * 1.4 / (tau + 0.1)
+	_lag.resize(maxi(1, int(round(float(P.lag) / TICK))))
+	for i in _lag.size():
+		_lag[i] = [0.0, 0.0, 1.0 / body.thrust_to_weight, 0.0, 0.0, false]
+	_pick_pattern()
+	model = Node3D.new()
+	model.scale = Vector3.ONE * MODEL_SCALE
+	body.add_child(model)
+	var mi = MeshInstance3D.new()
+	mi.mesh = whoop_mesh(color, pilot_id)
+	mi.layers = Kit.LAYER
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	model.add_child(mi)
+	var k = Kit.new()
+	k.sphere("glow", Vector3(0, 0.02, 0), 0.13, Color(1, 1, 1), 8, 4)
+	tell_mesh = k.instance("tell")
+	tell_mesh.visible = false
+	model.add_child(tell_mesh)
+	var kb = Kit.new()
+	kb.sphere("clear", Vector3.ZERO, 0.5, Color(0.3, 0.9, 1.0, 0.22), 12, 6)
+	bubble = kb.instance("bubble")
+	bubble.visible = false
+	add_child(bubble)
+	hit_shape = SphereShape3D.new()
+	hit_shape.radius = Data.WHOOP_RADIUS
+	hitbox = AirsoftBody.make(self, hit_shape, Transform3D.IDENTITY, _on_round, "dogfight")
+
+
+func _exit_tree() -> void:
+	if body != null and is_instance_valid(body):
+		body.queue_free()
+
+
+## Held still on the pad (the countdown).
+func set_frozen(on: bool) -> void:
+	body.freeze = on
+
+
+## A pickup changes the airframe exactly as it changes the player's drone.
+func _fx_changed() -> void:
+	if body == null or not is_instance_valid(body):
+		return
+	body.gun_rate_of_fire = float(_base.gun_rate_of_fire) * (2.0 if fx.has("rapid") else 1.0)
+	body.thrust_to_weight = float(_base.thrust_to_weight) * (Data.TURBO_THRUST if fx.has("turbo") else 1.0)
+	body.quadratic_drag = float(_base.quadratic_drag) * (Data.TURBO_DRAG if fx.has("turbo") else 1.0)
+
+
+static var _meshes := {}
+
+## The whoop: four ducts, a canopy, an LED halo underneath, and one piece of
+## personal flair so you can tell who is who.
+static func whoop_mesh(col: Color, flair := "") -> ArrayMesh:
+	var key = col.to_html() + flair
+	if _meshes.has(key):
+		return _meshes[key]
+	var k = Kit.new()
+	var dark = Color(0.12, 0.12, 0.14)
+	var flat = Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var c = Vector3(sx * 0.16, 0.0, sz * 0.16)
+			k.torus("matte", c, flat, 0.11, 0.028, col, 12, 5)
+			k.cyl("clear", c + Vector3(0, 0.012, 0), c + Vector3(0, 0.016, 0), 0.1, Color(0.85, 0.9, 1.0, 0.3), 10)
+			k.cyl("matte", c + Vector3(0, -0.03, 0), c + Vector3(0, 0.03, 0), 0.025, dark, 6)
+	k.box("matte", Vector3.ZERO, Vector3(0.46, 0.025, 0.05), dark, Basis(Vector3.UP, PI * 0.25))
+	k.box("matte", Vector3.ZERO, Vector3(0.46, 0.025, 0.05), dark, Basis(Vector3.UP, -PI * 0.25))
+	k.sphere("matte", Vector3(0, 0.05, 0.0), 0.11, col, 10, 5, Vector3(0.9, 0.75, 1.3))
+	k.box("matte", Vector3(0, 0.035, -0.15), Vector3(0.07, 0.06, 0.05), dark)                 # camera
+	k.cyl("matte", Vector3(0, -0.035, -0.06), Vector3(0, -0.035, -0.24), 0.014, dark, 6)      # gun
+	k.torus("glow", Vector3(0, -0.04, 0), flat, 0.2, 0.014, col, 16, 4)                       # LED halo
+	k.sphere("glow", Vector3(0, 0.05, 0.16), 0.035, col, 6, 3)                                # tail light
+	k.sphere("glow", Vector3(0, 0.04, -0.18), 0.018, Color(1, 1, 1), 6, 3)
+	match flair:
+		"wobbles":      # an L-plate
+			k.box("matte", Vector3(0, 0.16, 0.05), Vector3(0.12, 0.12, 0.01), Color(1, 1, 1))
+			k.box("matte", Vector3(-0.015, 0.16, 0.057), Vector3(0.02, 0.08, 0.005), Color(0.9, 0.1, 0.1))
+			k.box("matte", Vector3(0.01, 0.13, 0.057), Vector3(0.05, 0.02, 0.005), Color(0.9, 0.1, 0.1))
+		"slowroll":     # reading glasses
+			for sx in [-1.0, 1.0]:
+				k.torus("matte", Vector3(sx * 0.04, 0.07, -0.15), Basis.IDENTITY, 0.03, 0.006, Color(0.75, 0.6, 0.2), 10, 4)
+		"tater", "tot": # a lumpy spud riding on top
+			k.sphere("matte", Vector3(0, 0.15, 0.0), 0.06, Color(0.72, 0.55, 0.3), 8, 4, Vector3(1.2, 0.8, 0.9))
+		"whistle":      # a whistle on a cord
+			k.cyl("matte", Vector3(-0.03, 0.14, 0), Vector3(0.03, 0.14, 0), 0.025, Color(0.95, 0.95, 0.95), 8)
+			k.box("matte", Vector3(0.05, 0.145, 0), Vector3(0.05, 0.02, 0.025), Color(0.95, 0.95, 0.95))
+		"noodle":       # a slice of pool noodle
+			k.cyl("matte", Vector3(-0.2, 0.13, 0), Vector3(0.2, 0.13, 0), 0.035, Color(0.3, 1.0, 0.5), 8)
+		"skeeter":      # a long whippy antenna
+			k.cyl("matte", Vector3(0, 0.08, 0.1), Vector3(0, 0.32, 0.18), 0.006, dark, 4)
+			k.sphere("glow", Vector3(0, 0.32, 0.18), 0.02, col, 6, 3)
+		"pixel":        # a bow
+			for sx in [-1.0, 1.0]:
+				k.sphere("matte", Vector3(sx * 0.05, 0.15, 0.02), 0.04, Color(1.0, 0.9, 0.2), 6, 3, Vector3(1.2, 0.8, 0.5))
+		"fridge":       # the lunchbox
+			k.box("matte", Vector3(0, 0.16, 0.0), Vector3(0.2, 0.12, 0.14), Color(0.75, 0.8, 0.85))
+			k.box("matte", Vector3(0, 0.225, 0.0), Vector3(0.08, 0.015, 0.02), Color(0.3, 0.3, 0.35))
+		"knitpick":     # a ball of yarn and two needles
+			k.sphere("matte", Vector3(0, 0.15, 0.02), 0.055, Color(0.85, 0.2, 0.3), 8, 4)
+			k.cyl("matte", Vector3(-0.08, 0.12, 0.08), Vector3(0.05, 0.22, -0.04), 0.005, Color(0.9, 0.9, 0.9), 4)
+			k.cyl("matte", Vector3(0.08, 0.12, 0.08), Vector3(-0.05, 0.22, -0.04), 0.005, Color(0.9, 0.9, 0.9), 4)
+		"blackout":     # sunglasses
+			k.box("matte", Vector3(0, 0.085, -0.13), Vector3(0.17, 0.035, 0.02), Color(0.02, 0.02, 0.03))
+		"junior":       # a propeller beanie
+			k.cyl("matte", Vector3(0, 0.12, 0), Vector3(0, 0.17, 0), 0.008, dark, 4)
+			k.box("glow", Vector3(0, 0.17, 0), Vector3(0.12, 0.008, 0.025), Color(1.0, 0.3, 0.3))
+	var m = k.build()
+	_meshes[key] = m
+	return m
+
+
+static func clear_cache() -> void:
+	_meshes.clear()
+	_yaw_table = PackedFloat32Array()
+	Airframe.clear_cache()
+
+
+func _on_round(point: Vector3, _from: Vector3, _shape: int) -> void:
+	arena.on_player_round(self, point)
+
+
+# =============================================================================
+# Per-tick
+# =============================================================================
+
+func tick(delta: float) -> void:
+	tick_common(delta)
+	# Read the craft.
+	var b: Basis = body.global_transform.basis
+	global_position = body.global_position
+	vel = body.linear_velocity
+	yaw = atan2(b.z.x, b.z.z)
+	lean = b.y.y
+	var knock = (vel - _last_vel).length()
+	_last_vel = vel
+	if not alive:
+		_tick_down(delta)
+		return
+	flip_cd = maxf(0.0, flip_cd - delta)
+	evade_cd = maxf(0.0, evade_cd - delta)
+	shaken = maxf(0.0, shaken - delta)
+	since_shot += delta
+	if since_shot > 0.25:
+		bloom = maxf(bloom - body.gun_bloom_recovery_deg * delta, 0.0)
+	if knock > 2.2 and not body.freeze:
+		_bump(knock)
+	if stun > 0.0:
+		# Scrambled, as the player is: the gun jams and the gyro twitches.
+		body.angular_velocity += Vector3(rng.randf_range(-1, 1), rng.randf_range(-0.5, 0.5), rng.randf_range(-1, 1)) * 14.0 * delta
+		burst_left = 0
+		tell_t = 0.0
+	_turtle(delta)
+	if lost_t > 0.0:
+		# Lost it: hands off the sticks until the pilot has their wits back.
+		lost_t -= delta
+		body.aim_held = false
+		body.axis_throttle = 0.0
+		body.axis_yaw = 0.0
+		body.axis_pitch = 0.0
+		body.axis_roll = 0.0
+		if lost_t <= 0.0:
+			_regain()
+		_show()
+		return
+	var want := Vector3.ZERO
+	var yaw_to := yaw
+	if manual != null:
+		want = manual.want
+		yaw_to = float(manual.get("yaw", yaw))
+		aim_mode = bool(manual.get("aim", false))
+		aim_dir = Vector3.ZERO
+	else:
+		_perceive()
+		think_t -= delta
+		if think_t <= 0.0:
+			think_t = 0.12 + rng.randf() * 0.05
+			var t0 = Time.get_ticks_usec()
+			_think()
+			arena.stat_think_max = maxi(arena.stat_think_max, Time.get_ticks_usec() - t0)
+		yaw_to = _aim(delta)
+		if popup_t > 0.0:
+			popup_t -= delta
+			aim_mode = false
+			want = Vector3(_pop_dir.x, 3.5 if local().y < 8.5 else 0.0, _pop_dir.z)
+		else:
+			want = _avoid(_steer())
+	_pilot(delta, want, yaw_to)
+	if manual == null and stun <= 0.0:
+		_fire(delta)
+	_show()
+
+
+func _show() -> void:
+	bubble.visible = shield > 0
+	tell_mesh.visible = tell_t > 0.0
+	var s = (0.5 if fx.has("mini") else 1.0) * MODEL_SCALE
+	if model.scale.x != s:
+		model.scale = Vector3.ONE * s
+		hit_shape.radius = hit_radius()
+	# Just launched: blink.
+	if protect > 0.0:
+		_blink += get_physics_process_delta_time()
+		model.visible = fmod(_blink, 0.2) < 0.12
+	elif not model.visible:
+		model.visible = true
+	var on = 0 if protect > 0.0 else AirsoftBody.LAYER
+	if hitbox.collision_layer != on:
+		hitbox.collision_layer = on
+
+
+func local() -> Vector3:
+	return global_position - origin
+
+
+func _perceive() -> void:
+	if target == null or not is_instance_valid(target) or not target.alive:
+		seen.clear()
+		return
+	seen.append([arena.clock, target.pos(), target.vel])
+	var cut = arena.clock - float(P.react)
+	while seen.size() > 2 and seen[1][0] <= cut:
+		seen.pop_front()
+
+
+# =============================================================================
+# Deciding
+# =============================================================================
+
+func _think() -> void:
+	var here = local()
+	# The pilot's hands: a slow wobble on the tilt and a bobble on the throttle.
+	_noise_to = Vector3(rng.randfn() * deg_to_rad(float(P.wobble)), rng.randfn() * deg_to_rad(float(P.wobble)), rng.randfn() * float(P.bobble))
+	_noise = _noise.lerp(_noise_to, 0.5)
+	# Stuck? (Wedged against a mat, dithering over a pillar, nose to a wall.)
+	if arena.clock - stuck_t > 1.0:
+		if here.distance_to(stuck_p2) < 1.2 and not holding and unstick_t <= 0.0 and not aim_mode and burst_left <= 0:
+			_unstick(here)
+		stuck_p2 = stuck_p
+		stuck_p = here
+		stuck_t = arena.clock
+		flips = maxf(0.0, flips - 1.0)
+	if (flips >= 3.0 or nav.inside_solid(here)) and unstick_t <= 0.0:
+		_unstick(here)
+	_pick_target()
+	los = target != null and arena.sight(global_position, target.pos())
+	holding = false
+	var fmt: String = arena.format
+	if unstick_t > 0.0:
+		unstick_t -= 0.14
+		mode = "unstick"
+	elif evade_t > 0.0:
+		evade_t -= 0.14
+		mode = "evade"
+		if here.distance_to(goal) < 1.5:
+			goal = here + Vector3(rng.randf_range(-2, 2), rng.randf_range(-1, 1), rng.randf_range(-2, 2))   # jink in cover
+	elif _should_evade():
+		_start_evade(here)
+	elif fmt == "tag" and arena.shuttle_holder == self:
+		mode = "carry"
+		mode_t -= 0.14
+		if mode_t <= 0.0 or here.distance_to(goal) < 2.0:
+			mode_t = 2.5
+			goal = _far_from_enemies(here)
+	elif fmt == "tag" and arena.shuttle_holder == null:
+		mode = "goal"
+		goal = arena.shuttle_pos - origin
+	elif _wants_pickup(here):
+		mode = "pickup"
+		goal = pick_spot.pos
+	elif fmt == "king":
+		mode = "zone"
+		var zc: Vector3 = arena.zone_centre
+		if here.distance_to(zc) < Data.ZONE_RADIUS - 0.4:
+			holding = true
+			zone_a += 0.14 * 1.1 * orbit_dir
+			goal = zc + Vector3(cos(zone_a) * 2.3, sin(zone_a * 0.7) * 0.6, sin(zone_a) * 2.3)
+		else:
+			goal = zc + Vector3(cos(zone_a) * 2.3, 0.0, sin(zone_a) * 2.3)
+	elif target != null:
+		mode = "hunt"
+		goal = target.pos() - origin
+	else:
+		mode = "wander"
+		mode_t -= 0.14
+		if mode_t <= 0.0 or here.distance_to(goal) < 1.5:
+			mode_t = 4.0
+			goal = nav.random_free(rng)
+	orbit_t -= 0.14
+	if orbit_t <= 0.0:
+		orbit_t = rng.randf_range(1.8, 4.5)
+		if rng.randf() < 0.6:
+			orbit_dir = -orbit_dir
+		height_off = rng.randf_range(-1.0, 1.5)
+		alt_pref = rng.randf_range(1.6, 6.5)
+	_plan(here)
+
+
+func _unstick(here: Vector3) -> void:
+	stat_unstuck += 1
+	if arena.clock - _unstuck_at < 7.0 and here.distance_to(_unstuck_p) < 1.5:
+		# Still there: a marshal carries it back to a pad (as at any whoop meet).
+		stat_resets += 1
+		_unstuck_at = -99.0
+		arena.marshal(self)
+		return
+	if arena.clock - _unstuck_at < 12.0 or here.y < 0.6 or lean < 0.9:
+		# Boxed in or leaning on something: back off it and climb, as a person would.
+		popup_t = 1.1
+		_pop_dir = Vector3.ZERO
+		for d in [Vector3(1, 0, 0), Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 0, -1)]:
+			if not arena.ray(global_position, global_position + d * 0.8).is_empty():
+				_pop_dir -= d * 1.5
+	_unstuck_at = arena.clock
+	_unstuck_p = here
+	unstick_t = 2.2
+	flips = 0.0
+	stuck_p2 = Vector3(999, 999, 999)
+	stuck_p = Vector3(999, 999, 999)
+	for k in 8:
+		goal = nav.random_free(rng)
+		if goal.distance_to(here) > 6.0:
+			break
+	path_goal = Vector3(999, 999, 999)
+
+
+func _pick_target() -> void:
+	var best = null
+	var best_s = INF
+	var forced = null
+	if arena.format == "tag" and arena.shuttle_holder != null and arena.shuttle_holder != self and enemy_of(arena.shuttle_holder):
+		forced = arena.shuttle_holder
+	for f in arena.fighters:
+		if f == self or not f.alive or not enemy_of(f):
+			continue
+		if forced != null and f != forced:
+			continue
+		var s = global_position.distance_to(f.pos())
+		if f == target:
+			s -= 4.0              # stick with the one I am on
+		if f == last_hit_by and arena.clock - last_hit_t < 3.0:
+			s -= 5.0              # ...unless someone else is shooting me
+		if arena.format == "king":
+			s = (f.pos() - origin).distance_to(arena.zone_centre) * 1.5 + s * 0.3
+		if s < best_s:
+			best_s = s
+			best = f
+	if best != target:
+		target = best
+		seen.clear()
+
+
+func _should_evade() -> bool:
+	if evade_cd > 0.0 or last_hit_by == null or arena.clock - last_hit_t > 1.0:
+		return false
+	if arena.format == "king" and holding:
+		return false
+	var hurt = recent_damage >= 25.0 or hp < max_hp * 0.35
+	return hurt and rng.randf() < float(P.cover) * 0.3
+
+
+func _start_evade(here: Vector3) -> void:
+	mode = "evade"
+	evade_t = rng.randf_range(2.0, 3.5)
+	evade_cd = evade_t + rng.randf_range(3.0, 6.0)
+	recent_damage = 0.0
+	# A repair kit beats hiding.
+	var kit_spot = arena.pickups.nearest(here, "repair") if arena.pickups != null else null
+	if kit_spot != null and hp < max_hp * 0.6:
+		goal = kit_spot.pos
+		return
+	var threat: Vector3 = (last_hit_by.pos() - origin) if is_instance_valid(last_hit_by) else here
+	var best = here
+	var best_d = INF
+	for k in 12:
+		var c = nav.random_free(rng)
+		if nav.clear(c, threat):
+			continue
+		var d = c.distance_to(here)
+		if d < best_d and d > 2.0:
+			best_d = d
+			best = c
+	if best_d == INF:
+		best = _far_from_enemies(here)
+	goal = best
+
+
+func _far_from_enemies(here: Vector3) -> Vector3:
+	var best = here
+	var best_s = -INF
+	for k in 10:
+		var c = nav.random_free(rng)
+		var s = 0.0
+		var hidden = 0.0
+		for f in arena.fighters:
+			if f == self or not f.alive or not enemy_of(f):
+				continue
+			var fl: Vector3 = f.pos() - origin
+			s += minf(fl.distance_to(c), 25.0)
+			if not nav.clear(c, fl):
+				hidden += 6.0
+		s += hidden - c.distance_to(here) * 0.3
+		if s > best_s:
+			best_s = s
+			best = c
+	return best
+
+
+func _wants_pickup(here: Vector3) -> bool:
+	if arena.pickups == null:
+		return false
+	if mode == "pickup" and pick_spot != null and pick_spot.live and mode_t > 0.0:
+		mode_t -= 0.14
+		return true
+	if pick_spot != null:
+		pick_spot = null
+		pick_t = rng.randf_range(5.0, 9.0)      # got it (or lost it): back to the fight for a while
+	pick_t -= 0.14
+	if pick_t > 0.0:
+		return false
+	pick_t = rng.randf_range(2.0, 4.0)
+	var want_repair = hp < max_hp * 0.5
+	var best = null
+	var best_d = 9.0
+	for s in arena.pickups.spots:
+		if not s.live:
+			continue
+		var d = here.distance_to(s.pos)
+		if s.kind == "repair":
+			if hp >= max_hp - 5.0:
+				continue
+			if want_repair:
+				d *= 0.3
+		elif s.kind == "shield" and shield > 0:
+			continue
+		if d < best_d:
+			best_d = d
+			best = s
+	if best == null:
+		return false
+	var keen = float(P.pickup) + (0.4 if want_repair and best.kind == "repair" else 0.0)
+	if rng.randf() > keen:
+		return false
+	pick_spot = best
+	mode_t = 5.0
+	return true
+
+
+## The next point to fly to: straight at the goal if the way is clear, else
+## along the grid path, skipping ahead to the furthest corner in view.
+func _plan(here: Vector3) -> void:
+	if mode == "hunt" and los:
+		has_wp = false          # attacking: _steer flies the pattern
+		return
+	path_t -= 0.14
+	if nav.clear(here, goal):
+		wp = goal
+		has_wp = true
+		return
+	if path_t <= 0.0 or path_goal.distance_to(goal) > 2.0 or path.is_empty():
+		path = nav.path(here, goal)
+		path_i = 0
+		path_t = 0.6
+		path_goal = goal
+	if path.is_empty():
+		wp = goal
+		has_wp = true
+		return
+	while path_i < path.size() - 1 and here.distance_to(path[path_i]) < 1.3:
+		path_i += 1
+	# Skip ahead to the furthest corner in plain view.
+	var j = mini(path_i + 3, path.size() - 1)
+	while j > path_i and not nav.clear(here, path[j]):
+		j -= 1
+	path_i = j
+	wp = path[j]
+	has_wp = true
+
+
+
+# =============================================================================
+# Flying: where the brain wants to go
+# =============================================================================
+
+func _pick_pattern() -> void:
+	var w: Array = P.attack           # weights: aim, joust, under
+	var r = rng.randf() * (float(w[0]) + float(w[1]) + float(w[2]))
+	pattern = "aim" if r < float(w[0]) else ("joust" if r < float(w[0]) + float(w[1]) else "under")
+	joust_out = 0.0
+
+
+## The velocity the pilot would like to have (world).
+func _steer() -> Vector3:
+	var p = global_position
+	var speed = float(P.speed) * (1.2 if fx.has("turbo") else 1.0)
+	if arena.shuttle_holder == self and not is_seat:
+		speed *= Data.CARRY_SLOW
+	aim_mode = false
+	if (mode == "hunt" or mode == "zone") and los and target != null:
+		var tp: Vector3 = target.pos()
+		var to = tp - p
+		var flat = Vector3(to.x, 0.0, to.z)
+		var d = flat.length()
+		if d < 0.01:
+			flat = Vector3(1, 0, 0)
+		var radial = flat.normalized()
+		var tangent = radial.cross(Vector3.UP) * orbit_dir
+		var rng_pref = float(P.range)
+		var shooting = burst_left > 0 or tell_t > 0.0
+		if mode == "zone":
+			# In the hoop: hover-strafe in aim mode whenever there is someone to shoot.
+			if holding and (shooting or gap_t < 0.8):
+				aim_mode = true
+				return tangent * 1.2
+			return _to_waypoint(p, speed)
+		match pattern:
+			"joust":
+				# A pass: charge nose-down (the gun's uptilt then looks level), break away, come round.
+				if joust_out > 0.0:
+					joust_out -= TICK
+					return joust_dir * speed
+				if d < 3.2:
+					joust_out = rng.randf_range(0.9, 1.6)
+					joust_dir = (radial.rotated(Vector3.UP, orbit_dir * rng.randf_range(0.5, 1.1)) + Vector3(0, rng.randf_range(-0.1, 0.25), 0)).normalized()
+					return joust_dir * speed
+				var v = radial * speed
+				v.y = clampf((tp.y - 0.2 - p.y) * 1.5, -3.0, 3.0)
+				return v
+			"under":
+				# Orbit below the target so the tilted-up gun bears while moving.
+				var v = tangent * speed * 0.7 + radial * clampf((d - rng_pref) * 1.3, -speed * 0.7, speed)
+				var below = d * tan(body.cam_init_pitch) * float(P.vert)
+				v.y = clampf((maxf(tp.y - below, origin.y + 0.9) - p.y) * 1.8, -3.0, 3.0)
+				return v
+			_:
+				# Close in, then settle into aim mode for the burst.
+				if d < rng_pref * 1.7 and (shooting or gap_t < 0.9) and p.y - origin.y > 1.0:
+					aim_mode = true
+					return tangent * 2.2 + radial * clampf((d - rng_pref) * 0.8, -2.0, 2.0)
+				var v = tangent * speed * 0.6 + radial * clampf((d - rng_pref) * 1.3, -speed * 0.7, speed)
+				v.y = clampf(((tp.y + height_off) * 0.5 + (alt_pref + origin.y) * 0.5 - p.y) * 1.6, -3.0, 3.0)
+				return v
+	return _to_waypoint(p, speed)
+
+
+func _to_waypoint(p: Vector3, speed: float) -> Vector3:
+	if not has_wp:
+		return Vector3.ZERO
+	var to_wp = (wp + origin) - p
+	var dist = to_wp.length()
+	if dist < 0.05:
+		return Vector3.ZERO
+	var k = 1.0
+	if wp == goal and mode != "hunt" and mode != "carry":
+		k = clampf(dist / 3.0, 0.25, 1.0)          # arriving: ease off
+	elif dist < 3.0 and vel.length() > 2.0 and vel.normalized().dot(to_wp / dist) < 0.5:
+		k = float(P.carry)                          # a corner: beginners brake for it, experts carry speed
+	var v = to_wp / dist * speed * k
+	# Height is flown on its own (a pilot holds a height, not a slope).
+	v.y = clampf(to_wp.y * 1.2, -1.5, 2.5)
+	return v
+
+
+## Look ahead as far as it takes this pilot to stop, and steer / brake early.
+func _avoid(want: Vector3) -> Vector3:
+	var p = global_position
+	var here = p - origin
+	var v = vel.length()
+	var margin = float(P.margin)
+	if v > 0.8:
+		var dir = vel / v
+		var reach = 0.3 + margin + v * (float(P.lag) + 0.25) + v * v / 14.0
+		var hit: Dictionary = arena.ray(p, p + dir * reach)
+		if not hit.is_empty():
+			var n: Vector3 = hit.normal
+			var close = 1.0 - p.distance_to(hit.position) / reach
+			var top = float(P.speed)
+			if absf(n.y) > 0.7:
+				# The floor, the ceiling, the top of something: just stop heading into it.
+				if want.dot(n) < 0.0:
+					want = want.slide(n)
+				want += n * close * 1.5
+			else:
+				# A wall ahead: turn along it, harder the nearer it is, and ease off.
+				if want.dot(n) < 0.0:
+					want = want.slide(n) * (1.0 - 0.5 * close * close)
+				want += n * top * close * close
+			if (mode == "hunt" or mode == "zone") and los and flip_cd <= 0.0:
+				orbit_dir = -orbit_dir
+				flip_cd = 0.9
+				flips += 1.0
+				if pattern == "joust":
+					joust_out = 0.0
+	var ws = want.length()
+	if ws > 0.5:
+		var wd = want / ws
+		var hit2: Dictionary = arena.ray(p, p + wd * (0.8 + margin))
+		if not hit2.is_empty():
+			var n2: Vector3 = hit2.normal
+			if want.dot(n2) < 0.0:
+				want = want.slide(n2)
+			want += n2 * 1.0
+	# Keep off the floor, the rafters and the walls.
+	var lo = 0.9 + margin * 0.3
+	if here.y < lo:
+		want.y += (lo - here.y) * 4.0
+	elif here.y > 9.2:
+		want.y -= (here.y - 9.2) * 4.0
+	var hx = arena.half.x - 0.5 - margin * 0.3
+	var hz = arena.half.z - 0.5 - margin * 0.3
+	if absf(here.x) > hx:
+		want.x -= signf(here.x) * (absf(here.x) - hx) * 4.0
+	if absf(here.z) > hz:
+		want.z -= signf(here.z) * (absf(here.z) - hz) * 4.0
+	# Do not fly inside each other.
+	for f in arena.fighters:
+		if f == self or not f.alive:
+			continue
+		var away: Vector3 = p - f.pos()
+		var d = away.length()
+		if d < 1.4 and d > 0.001:
+			want += away / d * (1.4 - d) * 4.0
+	return want
+
+
+# =============================================================================
+# Flying: the pilot's hands on the sticks
+# =============================================================================
+
+## Where the crosshair should go: returns the yaw the pilot turns to.
+func _aim(delta: float) -> float:
+	tell_t = maxf(0.0, tell_t - delta)
+	aim_dir = Vector3.ZERO
+	if target != null and not seen.is_empty() and los and mode != "evade" and mode != "unstick":
+		var s = seen[0]
+		var tp: Vector3 = s[1]
+		var tv: Vector3 = s[2]
+		var muzzle = global_position
+		aim_dist = muzzle.distance_to(tp)
+		var at: Vector3 = tp + tv * (aim_dist / body.shoot_speed + float(P.react)) * float(P.lead)
+		# The aim wanders round the true point (it does not jump shot to shot).
+		var sigma = deg_to_rad(float(P.err))
+		if arena.dark > 0.5 and not bool(P.get("night", false)):
+			sigma *= 1.5          # shooting at LEDs in the dark
+		aim_err += -aim_err * 2.5 * delta + Vector2(rng.randfn(), rng.randfn()) * sigma * sqrt(5.0 * delta)
+		var dir = (at - muzzle).normalized()
+		var side = dir.cross(Vector3.UP)
+		if side.length() > 0.01:
+			side = side.normalized()
+			var up = side.cross(dir).normalized()
+			dir = (dir + side * tan(aim_err.x) + up * tan(aim_err.y)).normalized()
+		aim_dir = dir
+		if not (pattern == "joust" and joust_out > 0.0):
+			return atan2(-dir.x, -dir.z)
+	# Nothing to shoot: fly nose first, as anyone on an FPV camera does.
+	if Vector2(vel.x, vel.z).length() > 1.0:
+		return atan2(-vel.x, -vel.z)
+	return yaw
+
+
+## The four axes (and the aim button) from what the pilot wants, through the
+## pilot's reaction time and hands, onto the airframe's sticks.
+func _pilot(delta: float, want: Vector3, yaw_to: float) -> void:
+	var twr: float = body.thrust_to_weight
+	var full = deg_to_rad(body.aim_max_tilt_deg if aim_mode else body.angle_max_tilt_deg)
+	# --- What the pilot asks for: a lean for the speed change wanted...
+	var e = want - vel
+	var hs = Vector2(vel.x, vel.z).length()
+	var kp = _kp
+	var ff = (body.linear_drag + body.quadratic_drag * hs) * 0.8      # holding a speed needs a steady lean
+	var ax = e.x * kp + vel.x * ff
+	var az = e.z * kp + vel.z * ff
+	var sy = sin(yaw)
+	var cy = cos(yaw)
+	var c_pitch = -atan2(-ax * sy - az * cy, G)
+	var c_roll = -atan2(ax * cy - az * sy, G)
+	var firing = burst_left > 0 and tell_t <= 0.0
+	if firing and not aim_mode and aim_dir != Vector3.ZERO and global_position.y - origin.y > 1.2:
+		# Shooting on the move: the nose goes where the gun must point, and the flying follows.
+		c_pitch = lerpf(c_pitch, asin(clampf(aim_dir.y, -1.0, 1.0)) - body.cam_init_pitch, 0.7)
+	var wob = 2.5 if shaken > 0.0 else 1.0
+	c_pitch += _noise.x * wob
+	c_roll += _noise.y * wob
+	var most = full * (1.0 if aim_mode else float(P.stick))            # how far this pilot pushes the stick
+	if not aim_mode:
+		# Past about 48 degrees a whoop sinks even at full throttle: a pilot eases
+		# the lean to keep (or win back) height.
+		var upright = clampf((1.12 + clampf(e.y * 0.12, -0.08, 0.3)) / twr, 0.3, 0.98)
+		most = minf(most, acos(upright))
+	var tl = sqrt(c_pitch * c_pitch + c_roll * c_roll)
+	if tl > most:
+		c_pitch *= most / tl
+		c_roll *= most / tl
+	# ...a throttle for the climb wanted (how well a bank is made up for is skill)...
+	var c_thr = clampf((G + maxf(e.y, -1.6) * _kz) / (twr * G) / lerpf(1.0, clampf(lean, 0.5, 1.0), float(P.comp)) + _noise.z * wob, 0.0, 1.0)
+	# ...a yaw rate, and in aim mode the gimbal.
+	var ymax = deg_to_rad(body.aim_yaw_rate_deg if aim_mode else float(P.turn))
+	var c_yaw = clampf(angle_difference(yaw, yaw_to) * _kyaw, -ymax, ymax)
+	var c_gim = 0.0
+	if aim_mode and aim_dir != Vector3.ZERO:
+		var now_el = asin(clampf((body.gun_basis() * Vector3(0, 0, -1)).y, -1.0, 1.0))
+		c_gim = clampf((asin(clampf(aim_dir.y, -1.0, 1.0)) - now_el) * _kyaw / 2.5, -1.0, 1.0) * float(P.gimbal)
+	# --- Through the pilot's reaction time and hands.
+	var slot: Array = _lag[_lag_i]
+	var d0: float = slot[0]
+	var d1: float = slot[1]
+	var d2: float = slot[2]
+	var d3: float = slot[3]
+	var d4: float = slot[4]
+	var d_aim: bool = slot[5]
+	slot[0] = c_pitch / full
+	slot[1] = c_roll / full
+	slot[2] = c_thr
+	slot[3] = c_yaw
+	slot[4] = c_gim
+	slot[5] = aim_mode
+	_lag_i = (_lag_i + 1) % _lag.size()
+	var k = 1.0 - exp(-delta / float(P.smooth))
+	stick[0] += (d0 - stick[0]) * k
+	stick[1] += (d1 - stick[1]) * k
+	stick[2] += (d2 - stick[2]) * k
+	stick[3] += (d3 - stick[3]) * k
+	stick[4] += (d4 - stick[4]) * k
+	# --- Onto the pad. (The mapping is the game's: see drone.gd / flight_model.gd.)
+	body.aim_held = d_aim
+	if d_aim:
+		# Aim mode: left stick strafes, right stick X turns, right stick Y tilts the gun.
+		body.axis_throttle = Flight.stick_for(body, stick[0])
+		body.axis_yaw = Flight.stick_for(body, -stick[1])
+		body.axis_roll = Flight.stick_for(body, -stick[3] / deg_to_rad(body.aim_yaw_rate_deg))
+		body.axis_pitch = Flight.stick_for(body, stick[4])
+	else:
+		body.axis_pitch = Flight.stick_for(body, stick[0])
+		body.axis_roll = Flight.stick_for(body, -stick[1])
+		body.axis_throttle = -Flight.stick_for(body, Flight.throttle_for(body, stick[2]))
+		body.axis_yaw = -signf(stick[3]) * Flight.stick_for(body, _yaw_stick(absf(stick[3])))
+
+
+## The yaw stick (0..1, after the deadzone) that gives a yaw rate (rad/s).
+func _yaw_stick(rate: float) -> float:
+	if rate <= 0.0:
+		return 0.0
+	for i in range(1, 33):
+		if _yaw_table[i] >= rate:
+			var lo = _yaw_table[i - 1]
+			return (i - 1 + (rate - lo) / maxf(_yaw_table[i] - lo, 0.00001)) / 32.0
+	return 1.0
+
+
+## Where the gun actually points.
+func gun_dir() -> Vector3:
+	return body.gun_basis() * Vector3(0, 0, -1)
+
+
+## A knock (a wall, the floor, another whoop): the hands shake for a moment,
+## and a hard one on a nervous pilot ends with the sticks let go.
+func _bump(knock: float) -> void:
+	stat_bumps += 1
+	shaken = minf(0.3 + knock * 0.1, 1.2)
+	if knock > 3.5 and lost_t <= 0.0 and rng.randf() < float(P.crash) * clampf(knock / 6.0, 0.5, 1.3):
+		stat_tumbles += 1
+		lost_t = rng.randf_range(1.2, 2.2)
+		burst_left = 0
+		tell_t = 0.0
+		aim_mode = false
+		body.angular_velocity += Vector3(rng.randf_range(-6, 6), rng.randf_range(-3, 3), rng.randf_range(-6, 6))
+
+
+func _regain() -> void:
+	var hover = 1.0 / body.thrust_to_weight
+	stick = [0.0, 0.0, hover, 0.0, 0.0]
+	for s in _lag:
+		s[0] = 0.0
+		s[1] = 0.0
+		s[2] = hover
+		s[3] = 0.0
+		s[4] = 0.0
+		s[5] = false
+	stuck_p = Vector3(999, 999, 999)
+	stuck_p2 = Vector3(999, 999, 999)
+	stuck_t = arena.clock
+	path_goal = Vector3(999, 999, 999)
+
+
+## Upside down on the floor for a while (the throttle usually flips a whoop
+## back, as it does the player's): a club mate sets it the right way up.
+func _turtle(delta: float) -> void:
+	if lean < 0.3 and vel.length() < 0.5:
+		turtle_t += delta
+		if turtle_t > 1.0:
+			turtle_t = 0.0
+			body.place(body.global_position + Vector3(0, 0.25, 0), yaw)
+			_regain()
+	else:
+		turtle_t = 0.0
+
+
+func _fire(delta: float) -> void:
+	if burst_left > 0:
+		if tell_t > 0.0:
+			return
+		shot_t -= delta
+		if arena.clock > burst_end or not los or not arena.fighting() or lost_t > 0.0:
+			_end_burst()
+			return
+		if shot_t <= 0.0 and aim_dir != Vector3.ZERO:
+			# Only when the crosshair is about on: the gun shoots where the airframe points it.
+			var gd = gun_dir()
+			if gd.angle_to(aim_dir) < deg_to_rad(float(P.hold)) + atan2(0.3, maxf(aim_dist, 1.0)):
+				shot_t = 1.0 / maxf(body.gun_rate_of_fire, 0.1)
+				burst_left -= 1
+				_shoot(gd)
+				if burst_left <= 0:
+					_end_burst()
+		return
+	gap_t -= delta
+	if gap_t > 0.0 or aim_dir == Vector3.ZERO or aim_dist > 22.0 or not arena.fighting():
+		return
+	if absf(angle_difference(yaw, atan2(-aim_dir.x, -aim_dir.z))) > 0.5:
+		return
+	if pattern == "aim" and not aim_mode:
+		return
+	if pattern == "joust" and joust_out > 0.0:
+		return
+	burst_left = int(P.burst) + (3 if fx.has("rapid") else 0)
+	tell_t = float(P.tell)
+	shot_t = 0.0
+	burst_end = arena.clock + tell_t + float(burst_left) / body.gun_rate_of_fire + float(P.dwell)
+	if tell_t > 0.0:
+		arena.sound("tell", global_position, -12.0, 1.8)
+
+
+func _end_burst() -> void:
+	burst_left = 0
+	gap_t = float(P.gap) * rng.randf_range(0.8, 1.25)
+	_pick_pattern()
+
+
+## One round, as features/combat/gun.gd fires the player's: along the gun,
+## inside a spread cone that blooms, with the craft's forward speed added
+## and the same small recoil.
+func _shoot(dir: Vector3) -> void:
+	var gb: Basis = body.gun_basis()
+	var cone = deg_to_rad(body.gun_spread_deg + bloom)
+	var a = rng.randf() * TAU
+	var r = cone * sqrt(rng.randf())
+	dir = (dir + gb.x * cos(a) * tan(r) + gb.y * sin(a) * tan(r)).normalized()
+	bloom = minf(bloom + body.gun_bloom_per_shot_deg, body.gun_bloom_max_deg)
+	since_shot = 0.0
+	var opts = {"speed": body.shoot_speed + maxf(vel.dot(dir), 0.0)}
+	if fx.has("bouncy"):
+		opts["bounces"] = 3
+	if seekers > 0:
+		seekers -= 1
+		opts["seek"] = true
+	var from = global_position + dir * 0.3
+	var dirs = [dir]
+	if fx.has("triple"):
+		var side = dir.cross(Vector3.UP).normalized()
+		dirs = [dir, (dir + side * 0.11).normalized(), (dir - side * 0.11).normalized()]
+	for d in dirs:
+		arena.pellets.fire(self, from, d, opts)
+		shots += 1
+	body.apply_central_impulse(-dir * body.gun_recoil_impulse)
+	body.angular_velocity += body.global_transform.basis.x * deg_to_rad(body.gun_recoil_kick_deg)
+	arena.sound("pew", global_position, -14.0 if not is_seat else -18.0, rng.randf_range(1.5, 1.8) if not is_seat else 1.3)
+
+
+# =============================================================================
+# Knocked out
+# =============================================================================
+
+func _on_hurt(_amount: float, _from, _point: Vector3) -> void:
+	shaken = maxf(shaken, 0.25)
+
+
+func _on_knocked_out() -> void:
+	# Motors cut (as a failsafe cuts the player's): the body just tumbles down.
+	body.cut = true
+	body.motor_thrust = 0.0
+	body.angular_velocity += Vector3(rng.randf_range(-9, 9), rng.randf_range(-4, 4), rng.randf_range(-9, 9))
+	body.linear_velocity += Vector3(0, 1.2, 0)
+	_resting = false
+	_down_t = 0.0
+	burst_left = 0
+	tell_t = 0.0
+	lost_t = 0.0
+	aim_mode = false
+	bubble.visible = false
+	tell_mesh.visible = false
+	hitbox.collision_layer = 0
+	model.visible = true
+
+
+func _tick_down(delta: float) -> void:
+	if _resting:
+		return
+	_down_t += delta
+	if (_down_t > 0.4 and vel.length() < 0.4) or _down_t > 2.5:
+		_resting = true
+		arena.puff(global_position, color)
+
+
+func _on_relaunch(at: Vector3, p_yaw: float) -> void:
+	body.place(at, p_yaw)
+	global_position = at
+	vel = Vector3.ZERO
+	_last_vel = Vector3.ZERO
+	yaw = p_yaw
+	lean = 1.0
+	_regain()
+	lost_t = 0.0
+	turtle_t = 0.0
+	shaken = 0.0
+	bloom = 0.0
+	model.visible = true
+	_resting = false
+	_blink = 0.0
+	target = null
+	seen.clear()
+	mode = "wander"
+	mode_t = 0.0
+	evade_t = 0.0
+	unstick_t = 0.0
+	burst_left = 0
+	gap_t = 0.6 + rng.randf() * 0.8
+	_pick_pattern()
+	flips = 0.0
+	has_wp = false
+	hitbox.collision_layer = 0

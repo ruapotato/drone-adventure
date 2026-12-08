@@ -42,6 +42,7 @@
 [ext_resource type="PackedScene" path="res://features/roads/roads.tscn" id="feat_roads"]
 [ext_resource type="PackedScene" path="res://features/town/town.tscn" id="feat_town"]
 [ext_resource type="PackedScene" path="res://features/wanted/wanted.tscn" id="feat_wanted"]
+[ext_resource type="Script" path="res://features/dogfight/dogfight.gd" id="feat_dogfight"]
 
 [sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_bi3jv"]
 sky_top_color = Color(0.25, 0.47, 0.82, 1)
@@ -687,6 +688,9 @@ script = ExtResource("grass_driver")
 [node name="town" parent="." instance=ExtResource("feat_town")]
 
 [node name="wanted" parent="." instance=ExtResource("feat_wanted")]
+
+[node name="dogfight" type="Node3D" parent="."]
+script = ExtResource("feat_dogfight")
 
 [connection signal="finished" from="music" to="." method="_on_music_finished"]
 [connection signal="body_entered" from="VoxelLodTerrain/VoxelInstancer/value_crystal" to="VoxelLodTerrain/VoxelInstancer/value_crystal" method="_on_body_entered"]

@@ -1,0 +1,251 @@
+extends CanvasLayer
+## The dogfight HUD, drawn over the game's own: arena hit points and shield,
+## pickups in effect, name tags and health bars over the other whoops, an
+## arrow to the nearest one off screen, the standings, the countdown, pickup
+## names, who-knocked-out-whom, hit direction, and what a pilot "says".
+## (The clock and the score line are on the game's own activity card.)
+
+const Data = preload("res://features/dogfight/arena_data.gd")
+const UiTheme = preload("res://features/frontend/ui_theme.gd")
+const Prompts = preload("res://features/frontend/prompts.gd")
+
+var arena = null
+var view: Control
+var font: Font
+var bold: Font
+var _hit_t := 0.0
+var _hit_dir := Vector3.ZERO
+var _hp_shown := 100.0
+
+
+func _ready() -> void:
+	layer = 12
+	view = Control.new()
+	view.set_anchors_preset(Control.PRESET_FULL_RECT)
+	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	view.draw.connect(_draw_hud)
+	add_child(view)
+	font = ThemeDB.fallback_font
+	bold = UiTheme.bold_font()
+	if bold == null:
+		bold = font
+
+
+func hit_from(world_pos: Vector3) -> void:
+	_hit_t = 0.5
+	_hit_dir = world_pos
+
+
+func _process(delta: float) -> void:
+	_hit_t = maxf(0.0, _hit_t - delta)
+	var show = arena != null and arena.state in ["countdown", "fight", "round_end", "over"] and arena.seat != null
+	if show and arena.drone != null and arena.drone.has_method("is_paused") and arena.drone.is_paused():
+		show = false
+	if view.visible != show:
+		view.visible = show
+	if show:
+		view.queue_redraw()
+
+
+func _text(pos: Vector2, text: String, size: int, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0, f: Font = null) -> void:
+	var ft = f if f != null else bold
+	var p = pos
+	if align == HORIZONTAL_ALIGNMENT_CENTER and width < 0.0:
+		width = 1200.0
+		p.x -= 600.0
+	elif align == HORIZONTAL_ALIGNMENT_RIGHT and width < 0.0:
+		width = 600.0
+		p.x -= 600.0
+	view.draw_string_outline(ft, p, text, align, width, size, maxi(4, size / 5), Color(0, 0, 0, 0.75 * col.a))
+	view.draw_string(ft, p, text, align, width, size, col)
+
+
+func _bar(r: Rect2, frac: float, col: Color, back := Color(0, 0, 0, 0.55)) -> void:
+	view.draw_rect(r.grow(2.0), back)
+	if frac > 0.0:
+		view.draw_rect(Rect2(r.position, Vector2(r.size.x * clampf(frac, 0.0, 1.0), r.size.y)), col)
+
+
+func _draw_hud() -> void:
+	var a = arena
+	if a == null or a.seat == null:
+		return
+	var size = view.get_viewport_rect().size
+	var k = size.y / 1080.0
+	var seat = a.seat
+	var cam: Camera3D = view.get_viewport().get_camera_3d()
+	# --- Tags over the other whoops, and an arrow to the nearest one off screen.
+	var nearest = null
+	var nearest_d = INF
+	if cam != null:
+		for f in a.fighters:
+			if f == seat:
+				continue
+			var wp: Vector3 = f.pos() + Vector3(0, 0.55, 0)
+			var d = cam.global_position.distance_to(wp)
+			var on_screen = false
+			if not cam.is_position_behind(wp):
+				var sp = cam.unproject_position(wp)
+				if sp.x > 40 and sp.x < size.x - 40 and sp.y > 40 and sp.y < size.y - 40:
+					on_screen = true
+					var al = clampf(1.4 - d / 40.0, 0.45, 1.0)
+					var w = 84.0 * k
+					_text(sp + Vector2(0, -14.0 * k), f.display if f.alive else f.display + "  (down)", int(17 * k), Color(f.color.r, f.color.g, f.color.b, al), HORIZONTAL_ALIGNMENT_CENTER)
+					if f.alive:
+						_bar(Rect2(sp.x - w * 0.5, sp.y - 8.0 * k, w, 6.0 * k), f.hp / f.max_hp, Color(f.color.r, f.color.g, f.color.b, al))
+						if f.shield > 0:
+							for i in f.shield:
+								view.draw_circle(Vector2(sp.x - w * 0.5 + 6.0 * k + i * 12.0 * k, sp.y + 6.0 * k), 4.0 * k, Color(0.3, 0.9, 1.0, al))
+						if a.shuttle_holder == f:
+							_text(sp + Vector2(0, -36.0 * k), "SHUTTLE", int(16 * k), Color(1.0, 0.85, 0.3), HORIZONTAL_ALIGNMENT_CENTER)
+			if f.alive and seat.enemy_of(f) and not on_screen and d < nearest_d:
+				nearest_d = d
+				nearest = f
+		if nearest != null and seat.alive:
+			var local = cam.global_transform.affine_inverse() * nearest.pos()
+			var dir = Vector2(local.x, -local.y)
+			if dir.length() < 0.001:
+				dir = Vector2(0, 1)
+			dir = dir.normalized()
+			var c = size * 0.5 + dir * minf(size.y * 0.42, 440.0 * k)
+			var side = Vector2(-dir.y, dir.x)
+			var pts = PackedVector2Array([c + dir * 22.0 * k, c - dir * 10.0 * k + side * 15.0 * k, c - dir * 10.0 * k - side * 15.0 * k])
+			view.draw_colored_polygon(pts, Color(0, 0, 0, 0.6))
+			var inner = PackedVector2Array([c + dir * 17.0 * k, c - dir * 7.0 * k + side * 11.0 * k, c - dir * 7.0 * k - side * 11.0 * k])
+			view.draw_colored_polygon(inner, nearest.color)
+			_text(c - dir * 34.0 * k + Vector2(0, 6.0 * k), "%s  %d m" % [nearest.display, int(nearest_d)], int(15 * k), nearest.color, HORIZONTAL_ALIGNMENT_CENTER)
+		# The hoop / the shuttle, as an on-screen marker.
+		var mark = null
+		var mark_text = ""
+		if a.format == "king":
+			mark = a.global_position + a.zone_centre
+			mark_text = "HOOP"
+			if a.zone_contested:
+				mark_text = "HOOP: contested"
+			elif a.zone_owner != null:
+				mark_text = "HOOP: " + ("yours" if a.zone_owner == seat else a.zone_owner.display)
+		elif a.format == "tag" and a.shuttle_holder == null:
+			mark = a.shuttle_pos
+			mark_text = "SHUTTLE"
+		if mark != null and not cam.is_position_behind(mark):
+			var sp = cam.unproject_position(mark)
+			var col = Color(1.0, 0.85, 0.3)
+			var r = 9.0 * k
+			view.draw_colored_polygon(PackedVector2Array([sp + Vector2(0, -r), sp + Vector2(r, 0), sp + Vector2(0, r), sp + Vector2(-r, 0)]), col)
+			_text(sp + Vector2(0, -16.0 * k), "%s  %d m" % [mark_text, int(cam.global_position.distance_to(mark))], int(16 * k), col, HORIZONTAL_ALIGNMENT_CENTER)
+	# --- Hit points, bottom left.
+	_hp_shown = lerpf(_hp_shown, seat.hp, 0.25)
+	var frac = _hp_shown / seat.max_hp
+	var hp_col = Color(0.4, 0.95, 0.55).lerp(Color(1.0, 0.35, 0.28), clampf(1.0 - frac * 1.4 + 0.2, 0.0, 1.0))
+	var x0 = 60.0 * k
+	var y0 = size.y - 168.0 * k
+	_text(Vector2(x0, y0 - 10.0 * k), "ARENA HP", int(18 * k), Color(0.8, 0.84, 0.88))
+	_text(Vector2(x0 + 360.0 * k, y0 - 10.0 * k), str(int(ceil(seat.hp))), int(26 * k), hp_col, HORIZONTAL_ALIGNMENT_RIGHT)
+	_bar(Rect2(x0, y0, 360.0 * k, 16.0 * k), frac, hp_col)
+	for i in seat.shield:
+		view.draw_circle(Vector2(x0 + 10.0 * k + i * 24.0 * k, y0 + 34.0 * k), 8.0 * k, Color(0.3, 0.9, 1.0))
+		view.draw_arc(Vector2(x0 + 10.0 * k + i * 24.0 * k, y0 + 34.0 * k), 8.0 * k, 0.0, TAU, 16, Color(1, 1, 1, 0.8), 1.5 * k)
+	if seat.protect > 0.0 and seat.alive:
+		_text(Vector2(x0 + 380.0 * k, y0 + 14.0 * k), "JUST LAUNCHED", int(16 * k), Color(1.0, 0.85, 0.35))
+	# --- Pickups in effect, stacked above the hit points.
+	var py = y0 - 52.0 * k
+	var rows = []
+	for id in seat.fx:
+		var info = Data.POWERUPS[id]
+		rows.append([str(info.name), float(seat.fx[id]) / maxf(float(info.time), 0.1), info.color, "%d s" % int(ceil(seat.fx[id])) if id != "shield" else "%d hits" % seat.shield])
+	if seat.seekers > 0:
+		rows.append(["SEEKERS", float(seat.seekers) / Data.SEEKER_AMMO, Data.POWERUPS.seeker.color, "x%d" % seat.seekers])
+	for r in rows:
+		_text(Vector2(x0, py - 6.0 * k), r[0], int(18 * k), r[2])
+		_text(Vector2(x0 + 360.0 * k, py - 6.0 * k), r[3], int(16 * k), Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_RIGHT)
+		_bar(Rect2(x0, py, 360.0 * k, 7.0 * k), r[1], r[2])
+		py -= 40.0 * k
+	# --- Standings, left.
+	if a.format in ["ffa", "king", "tag", "exhibition", "survival", "team"]:
+		var list = a.fighters.duplicate()
+		var by_score = a.format in ["king", "tag"]
+		list.sort_custom(func(p, q): return (p.score > q.score) if by_score else (p.kos > q.kos))
+		var sy = 330.0 * k
+		var shown = 0
+		for f in list:
+			if shown >= 5:
+				break
+			if a.format in ["survival", "team"] and f != seat:
+				continue
+			shown += 1
+			view.draw_rect(Rect2(x0, sy - 15.0 * k, 12.0 * k, 16.0 * k), f.color)
+			var val = str(int(f.score)) if by_score else str(f.kos)
+			_text(Vector2(x0 + 22.0 * k, sy), f.display, int(18 * k), Color(1, 1, 1) if f == seat else Color(0.85, 0.88, 0.92))
+			_text(Vector2(x0 + 260.0 * k, sy), val, int(20 * k), Color(1.0, 0.82, 0.3), HORIZONTAL_ALIGNMENT_RIGHT)
+			if not f.alive:
+				_text(Vector2(x0 + 270.0 * k, sy), "down", int(14 * k), Color(1.0, 0.5, 0.4))
+			sy += 28.0 * k
+		if a.format in ["survival", "team", "exhibition"]:
+			_text(Vector2(x0, sy + 6.0 * k), "Launches left", int(16 * k), Color(0.8, 0.84, 0.88))
+			for i in maxi(a.lives_left, 0):
+				view.draw_circle(Vector2(x0 + 150.0 * k + i * 22.0 * k, sy), 7.0 * k, Color(1.0, 0.85, 0.35))
+	elif a.format == "duel":
+		var sy = 330.0 * k
+		for row in [[seat, a.seat_rounds], [a.fighters[1] if a.fighters.size() > 1 else seat, a.foe_rounds]]:
+			var f = row[0]
+			view.draw_rect(Rect2(x0, sy - 15.0 * k, 12.0 * k, 16.0 * k), f.color)
+			_text(Vector2(x0 + 22.0 * k, sy), f.display, int(18 * k), Color(1, 1, 1))
+			for i in int(a.level.get("target", 2)):
+				var c = Vector2(x0 + 190.0 * k + i * 22.0 * k, sy - 7.0 * k)
+				if i < int(row[1]):
+					view.draw_circle(c, 7.0 * k, Color(1.0, 0.82, 0.3))
+				else:
+					view.draw_arc(c, 7.0 * k, 0.0, TAU, 16, Color(1, 1, 1, 0.6), 1.5 * k)
+			sy += 28.0 * k
+	# --- Who knocked out whom.
+	var fy = 470.0 * k
+	for e in a.feed:
+		_text(Vector2(x0, fy), e[0], int(16 * k), Color(e[1].r, e[1].g, e[1].b, clampf(e[2], 0.0, 1.0)))
+		fy += 24.0 * k
+	# --- What a pilot says.
+	if not a.speech.is_empty():
+		var al = clampf(a.speech[3], 0.0, 1.0)
+		var w = 900.0 * k
+		var box = Rect2(size.x * 0.5 - w * 0.5, size.y - 250.0 * k, w, 64.0 * k)
+		view.draw_rect(box, Color(0.02, 0.04, 0.07, 0.6 * al))
+		view.draw_rect(Rect2(box.position, Vector2(5.0 * k, box.size.y)), Color(a.speech[2].r, a.speech[2].g, a.speech[2].b, al))
+		_text(box.position + Vector2(18.0 * k, 24.0 * k), a.speech[0], int(16 * k), Color(a.speech[2].r, a.speech[2].g, a.speech[2].b, al))
+		_text(box.position + Vector2(18.0 * k, 50.0 * k), a.speech[1], int(19 * k), Color(1, 1, 1, al), HORIZONTAL_ALIGNMENT_LEFT, w - 30.0 * k, font)
+	# --- Pickup name.
+	if not a.toast.is_empty():
+		var al = clampf(a.toast[3] * 2.0, 0.0, 1.0)
+		var c: Color = a.toast[2]
+		_text(Vector2(size.x * 0.5, size.y * 0.68), a.toast[0], int(40 * k), Color(c.r, c.g, c.b, al), HORIZONTAL_ALIGNMENT_CENTER)
+		_text(Vector2(size.x * 0.5, size.y * 0.68 + 30.0 * k), a.toast[1], int(20 * k), Color(1, 1, 1, al), HORIZONTAL_ALIGNMENT_CENTER)
+	# --- Countdown and the other big words.
+	if a.big_t > 0.0 and a.big_text != "":
+		var al = clampf(a.big_t * 3.0, 0.0, 1.0)
+		var big = a.big_text.length() <= 1
+		_text(Vector2(size.x * 0.5, size.y * 0.36), a.big_text, int((150 if big else 84) * k), Color(1.0, 0.85, 0.35, al), HORIZONTAL_ALIGNMENT_CENTER)
+	if a.state == "countdown" and a.format != "free":
+		_text(Vector2(size.x * 0.5, size.y * 0.44), Prompts.fmt("[fire] shoots.  Fly through the glowing shapes to pick them up."), int(20 * k), Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, -1.0, font)
+	if a.format == "free" and a.state == "fight":
+		_text(Vector2(size.x * 0.5, size.y - 290.0 * k), "Free flight: fly into the green EXIT door when you are done.", int(20 * k), Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, -1.0, font)
+	if not seat.alive and a.state == "fight" and a.format != "duel":
+		_text(Vector2(size.x * 0.5, size.y * 0.5), "Relaunching in %d" % int(ceil(seat.down_t)), int(28 * k), Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_CENTER)
+	if seat.stun > 0.0 and seat.alive:
+		_text(Vector2(size.x * 0.5, size.y * 0.58), "SCRAMBLED", int(30 * k), Color(0.7, 0.9, 1.0), HORIZONTAL_ALIGNMENT_CENTER)
+	if a.dark > 0.5:
+		_text(Vector2(size.x * 0.5, 150.0 * k), "LIGHTS OUT", int(20 * k), Color(0.3, 1.0, 1.0, 0.8), HORIZONTAL_ALIGNMENT_CENTER)
+	# --- Being hit: red edges and a wedge toward whoever did it.
+	if _hit_t > 0.0:
+		var al = _hit_t / 0.5
+		var e = 46.0 * k
+		var red = Color(1.0, 0.15, 0.1, 0.35 * al)
+		view.draw_rect(Rect2(0, 0, size.x, e), red)
+		view.draw_rect(Rect2(0, size.y - e, size.x, e), red)
+		view.draw_rect(Rect2(0, e, e, size.y - 2 * e), red)
+		view.draw_rect(Rect2(size.x - e, e, e, size.y - 2 * e), red)
+		if cam != null:
+			var local = cam.global_transform.affine_inverse() * _hit_dir
+			var dir = Vector2(local.x, local.z)
+			if dir.length() > 0.001:
+				dir = dir.normalized()
+				var c = size * 0.5 + dir * 150.0 * k
+				var side = Vector2(-dir.y, dir.x)
+				view.draw_colored_polygon(PackedVector2Array([c + dir * 26.0 * k, c + side * 34.0 * k, c - side * 34.0 * k]), Color(1.0, 0.25, 0.2, 0.8 * al))

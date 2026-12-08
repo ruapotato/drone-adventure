@@ -1,5 +1,7 @@
 extends RigidBody3D
 const SaveSlots = preload("res://features/frontend/save_slots.gd")
+## The flight maths (sticks -> forces), shared with the dogfight arena's AI whoops.
+const Flight = preload("res://features/flight/flight_model.gd")
 
 @onready var bullet = preload("res://bullet.tscn")
 @onready var animation_tree = get_node("mesh/AnimationTree")
@@ -196,22 +198,14 @@ var landed = false
 func _ready():
 	# The flight controller below drives rotation and drag itself, so the
 	# engine's own damping (drone.tscn still says angular_damp = 100) is off.
-	angular_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
-	angular_damp = 0.0
-	linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
-	linear_damp = 0.0
-	can_sleep = false
-	# Small and fast: sweep collisions so hard knocks can't tunnel it into terrain.
-	continuous_cd = true
+	# (features/flight/flight_model.gd: shared with every other whoop.)
+	Flight.configure_body(self)
 	# Render faster than the 60 Hz physics tick without judder: interpolate
 	# the drone (and the FPV camera riding on it) between physics steps.
 	# Everything else in the world is moved from _process in places, so
 	# interpolation stays off for the rest of the tree.
 	get_tree().root.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON
-	flight_mass = mass
-	gravity = ProjectSettings.get_setting("physics/3d/default_gravity") * gravity_scale
-	physics_material_override = PhysicsMaterial.new()
 	world = get_parent()
 	global_position = world.find_child("spawn").global_position
 	skeleton = mesh.find_child("Skeleton3D")
@@ -280,21 +274,11 @@ func load_save(save_file):
 # --- Stick shaping -----------------------------------------------------------
 
 func apply_deadzone(value):
-	var amount = abs(value)
-	if amount <= stick_deadzone:
-		return 0.0
-	return sign(value) * (amount - stick_deadzone) / (1.0 - stick_deadzone)
+	return Flight.apply_deadzone(self, value)
 
 # Betaflight "Betaflight rates": stick (-1..1) -> rad/s.
 func bf_rate(stick, rc_rate, super_rate, expo):
-	var amount = abs(stick)
-	var command = stick * amount * amount * amount * expo + stick * (1.0 - expo)
-	if rc_rate > 2.0:
-		rc_rate += 14.54 * (rc_rate - 2.0)
-	var rate = 200.0 * rc_rate * command
-	if super_rate > 0.0:
-		rate /= clamp(1.0 - amount * super_rate, 0.01, 1.0)
-	return deg_to_rad(rate)
+	return Flight.bf_rate(stick, rc_rate, super_rate, expo)
 
 # The settings slider (-4..4) as a multiplier on rates.
 func sensitivity_scale():
@@ -307,43 +291,20 @@ func is_acro():
 
 # Throttle -> fraction of max thrust.
 func thrust_curve(command):
-	var amount = abs(command)
-	return sign(command) * amount * (thrust_curve_expo * amount + 1.0 - thrust_curve_expo)
+	return Flight.thrust_curve(self, command)
 
 # The throttle position that hovers on a full power cell.
 func hover_throttle():
-	var needed = 1.0 / thrust_to_weight
-	if thrust_curve_expo < 0.001:
-		return needed
-	var linear = 1.0 - thrust_curve_expo
-	return (-linear + sqrt(linear * linear + 4.0 * thrust_curve_expo * needed)) / (2.0 * thrust_curve_expo)
+	return Flight.hover_throttle(self)
 
 # Pilot throttle from the stick, 0..1 (negative only with reverse_thrust_fraction).
 func get_throttle_command():
-	#inventory init this really should not be here
-	if "throttle_zero_centered" not in inventory:
-		inventory["throttle_zero_centered"] = true
-	
-	if inventory["throttle_zero_centered"]:
-		# Centre = motors off, top = full. The lower half does nothing unless
-		# reverse_thrust_fraction is set.
-		var up = -apply_deadzone(axis_throttle)
-		if up < 0.0:
-			return(up * reverse_thrust_fraction)
-		return(up)
-	# Full range: bottom = motors off, top = full.
-	if full_range_centre_is_hover:
-		var up = -apply_deadzone(axis_throttle)
-		var hover = hover_throttle()
-		if up < 0.0:
-			return((up + 1.0) * hover)
-		return(hover + up * (1.0 - hover))
-	return((-axis_throttle + 1.0) / 2.0)
+	return Flight.throttle_command(self, _zero_centered())
 
 # Motor speed on the old 0..3.9 scale. Used by drone_sound.gd for the pitch of
 # the motor sound and by the power drain.
 func get_throttle():
-	return(sqrt(abs(motor_thrust)) * sign(motor_thrust) * max_throttle)
+	return Flight.get_throttle(self)
 
 # Both guns live in features/combat/gun.gd (rate of fire, spread, recoil,
 # power). These stay as the entry points.
@@ -357,9 +318,7 @@ func fire_normal():
 
 # Max thrust in newtons right now. Sags as the power cell runs down.
 func get_max_throttle():
-	var effect = 1 - clamp(power_cell / max_power_cell, 0.0, 1.0)
-	#print(effect)
-	return(flight_mass * gravity * thrust_to_weight * (1.0 - effect * power_sag_at_empty))
+	return Flight.get_max_throttle(self)
 
 func _unhandled_input(event):
 
@@ -461,17 +420,7 @@ func do_shake(delta):
 # Air drag: mostly quadratic (ducts), plus a little linear so drift settles.
 # Linear + quadratic drag; level top speed falls out of thrust_to_weight.
 func add_wind_push():
-	var speed = linear_velocity.length()
-	if speed < 0.001 or mass != flight_mass: # no drag on the wrecking ball
-		return
-	var linear = linear_drag * flight_mass
-	var quadratic = quadratic_drag * flight_mass
-	var drag = linear + quadratic * speed
-	# Falling gets its own (lower) drag so drops feel like a whoop dropping,
-	# not a leaf. Forward/sideways flight and climbing keep the full drag.
-	var down = min(linear_velocity.y, 0.0)
-	var horizontal = linear_velocity - Vector3(0, down, 0)
-	apply_central_force(-horizontal * drag - Vector3(0, down, 0) * drag * fall_drag_scale)
+	Flight.add_wind_push(self)
 
 func cooldowns(delta):
 	if tp_cooldown > 0:
@@ -501,21 +450,7 @@ func update_shield():
 var _pen_params := PhysicsTestMotionParameters3D.new()
 var _pen_result := PhysicsTestMotionResult3D.new()
 func resolve_penetration():
-	if mass != flight_mass: # the wrecking ball digs through on purpose
-		return
-	_pen_params.from = global_transform
-	_pen_params.motion = Vector3.ZERO
-	_pen_params.margin = 0.0005
-	if not PhysicsServer3D.body_test_motion(get_rid(), _pen_params, _pen_result):
-		return
-	var push = _pen_result.get_travel()
-	if push.length() <= ground_depenetration_slop:
-		return
-	global_position += push
-	var n = push.normalized()
-	var into = linear_velocity.dot(n)
-	if into < 0.0:
-		linear_velocity -= n * into
+	Flight.resolve_penetration(self)
 
 func add_power(power_to_add):
 	if power_cell < max_power_cell:
@@ -561,168 +496,48 @@ func draw_power(power_to_draw):
 # Spool the motors towards a thrust target (fraction of get_max_throttle(),
 # -1..1), push along the body's up axis and pay for it in power.
 func run_motors(delta, target):
-	target = clamp(target, -1.0, 1.0)
-	var spool_time = motor_spool_up_time
-	if abs(target) < abs(motor_thrust):
-		spool_time = motor_spool_down_time
-	motor_thrust = lerp(motor_thrust, target, 1.0 - exp(-delta / max(spool_time, 0.001)))
-	if abs(motor_thrust) < 0.0005:
-		motor_thrust = 0.0
-	
-	var cost = abs(get_throttle()) * delta * power_cost
-	if has_meta("claw_hanging") and bool(get_meta("claw_hanging")):
-		cost = 0.0     # hanging from the grapple (features/combat/claw.gd): the line holds it up
-	motors_powered = power_cell - 1 > cost
-	if not motors_powered:
-		motor_thrust = 0.0
-		return
-	var wash = propwash_amount()
-	apply_central_force(global_transform.basis.y * motor_thrust * get_max_throttle() * (1.0 - propwash_thrust_loss * wash))
-	draw_power(cost)
+	Flight.run_motors(self, delta, target)
 
 # 0..1: how much the props are chewing on their own dirty air. Happens when
 # the craft moves "down" along its own thrust axis with the motors working.
 func propwash_amount():
-	var sink = -linear_velocity.dot(global_transform.basis.y)
-	var working = clamp(abs(motor_thrust) * thrust_to_weight, 0.0, 1.0)
-	return smoothstep(propwash_start_speed, propwash_full_speed, sink) * working
+	return Flight.propwash_amount(self)
 
 # Rate (acro) commands from the sticks, as body rates in rad/s:
 # x = pitch, y = yaw, z = roll.
 func pilot_rates():
-	var rates = Vector3.ZERO
-	if not control_lock_yaw:
-		rates.y = bf_rate(-apply_deadzone(axis_yaw), yaw_rc_rate, yaw_super_rate, yaw_expo)
-	if not control_lock_tilt:
-		rates.x = bf_rate(apply_deadzone(axis_pitch), roll_pitch_rc_rate, roll_pitch_super_rate, roll_pitch_expo)
-		rates.z = bf_rate(-apply_deadzone(axis_roll), roll_pitch_rc_rate, roll_pitch_super_rate, roll_pitch_expo)
-	return rates * sensitivity_scale()
+	return Flight.pilot_rates(self)
 
 # Angle mode: body rates (rad/s) that steer towards the given pitch / roll
 # tilt (radians, same sense as rotation.x / rotation.z). Yaw stays a rate.
 func level_rates(pitch_angle, roll_angle, yaw_rate):
-	var b = global_transform.basis.orthonormalized()
-	# Which way are we heading? Use the nose, or the belly when the nose is
-	# pointing nearly straight up or down.
-	var forward = -b.z
-	forward.y = 0.0
-	if forward.length() < 0.2:
-		forward = b.y * sign(b.z.y)
-		forward.y = 0.0
-	if forward.length() < 0.001:
-		forward = Vector3.FORWARD
-	var wanted = Basis.looking_at(forward.normalized(), Vector3.UP) * Basis.from_euler(Vector3(pitch_angle, 0.0, roll_angle))
-	var error = (b.inverse() * wanted).get_rotation_quaternion()
-	if error.w < 0.0:
-		error = -error
-	var rates = Vector3.ZERO
-	var axis = Vector3(error.x, error.y, error.z)
-	if axis.length() > 0.00001:
-		rates = axis.normalized() * 2.0 * acos(clamp(error.w, -1.0, 1.0)) * angle_level_gain
-		rates.y = 0.0
-		rates = rates.limit_length(deg_to_rad(angle_max_rate_deg))
-	rates.y = yaw_rate
-	return rates
+	return Flight.level_rates(self, pitch_angle, roll_angle, yaw_rate)
 
 # Chase the commanded body rates like a Betaflight rate loop: the craft holds
 # whatever attitude it has when the command is zero, and a knock from a wall
 # is flown out again within a few frames. With engaged = false the motors are
 # idle and the body is left to the physics engine (resting on the ground).
 func run_attitude(delta, body_rates, engaged):
-	if not engaged:
-		var up = global_transform.basis.y
-		var ground_up = ground_normal()
-		if touching_ground() and up.dot(ground_up) > cos(deg_to_rad(landed_settle_max_tilt_deg)):
-			# Sitting on its ducts: settle flat (on the surface, so it sits
-			# on a slope rather than trying to stand level on it) and stop
-			# sliding, so you can sit and charge without rolling around.
-			# The last few degrees are left to gravity: driving them from
-			# here pivots the frame about its centre of mass and grinds the
-			# ducts against the ground, leaving it propped a degree or two off.
-			var off = up.cross(ground_up)
-			if off.length() > sin(deg_to_rad(4.0)):
-				var right_it = off * landed_settle_rate
-				angular_velocity = angular_velocity.lerp(right_it, 1.0 - exp(-delta * landed_settle_rate))
-			var slide = exp(-delta * landed_settle_rate * 0.5)
-			if Vector2(linear_velocity.x, linear_velocity.z).length() > 0.05:
-				linear_velocity.x *= slide
-				linear_velocity.z *= slide
-			return
-		# Tipped over on the ground: stop rocking (any stick input flips it
-		# back over). In the air: let it tumble.
-		angular_velocity *= exp(-delta * (8.0 if touching_ground() else 3.0))
-		return
-	var wash = propwash_amount()
-	if wash > 0.0:
-		propwash_time += delta
-		var wobble = deg_to_rad(propwash_wobble_deg) * wash
-		body_rates.x += wobble * (sin(propwash_time * 46.0) + 0.5 * sin(propwash_time * 71.0 + 1.3)) / 1.5
-		body_rates.z += wobble * (sin(propwash_time * 41.0 + 2.1) + 0.5 * sin(propwash_time * 83.0)) / 1.5
-	var wanted = global_transform.basis.orthonormalized() * body_rates
-	angular_velocity = angular_velocity.lerp(wanted, 1.0 - exp(-delta / max(rate_response_time, 0.001)))
+	Flight.run_attitude(self, delta, body_rates, engaged)
 
 
 # Aim mode: a levelled, altitude-holding hover so you can line up a shot.
 # Left stick strafes (small tilts), right stick X turns, right stick Y tilts
 # the camera / gun.
 func drone_aim_mode(delta):
-	# Hold height: thrust that carries the weight at this tilt, plus a push
-	# against any climb or sink.
-	var up_amount = global_transform.basis.y.y
-	var thrust_wanted = 0.0
-	if up_amount > 0.0:
-		var lift = flight_mass * (gravity - linear_velocity.y * aim_climb_damping)
-		thrust_wanted = clamp(lift / max(up_amount, 0.3) / get_max_throttle(), 0.0, 1.0)
-	run_motors(delta, thrust_wanted)
-	
-	var tilt = deg_to_rad(aim_max_tilt_deg)
-	var yaw_rate = -apply_deadzone(axis_roll) * deg_to_rad(aim_yaw_rate_deg) * sensitivity_scale()
-	var rates = level_rates(apply_deadzone(axis_throttle) * tilt, -apply_deadzone(axis_yaw) * tilt, yaw_rate)
-	run_attitude(delta, rates, motors_powered)
-	# Position hold: with the strafe stick centred, brake drift forward/back
-	# and left/right too (it used to hold height only).
-	if motors_powered:
-		var strafe = Vector2(apply_deadzone(axis_throttle), apply_deadzone(axis_yaw)).length()
-		var hold = 1.0 - clamp(strafe * 4.0, 0.0, 1.0)
-		var hv = Vector3(linear_velocity.x, 0.0, linear_velocity.z)
-		apply_central_force(-hv * flight_mass * aim_drift_brake * hold)
-	
-	# Camera / gun pitch, relative to the drone.
-	cam_pitch_add += apply_deadzone(axis_pitch) * delta * 2.5 * sensitivity_scale()
-	if cam_pitch_add > PI * 2:
-		cam_pitch_add -= PI * 2
-	if -cam_pitch_add > PI * 2:
-		cam_pitch_add += PI * 2
+	Flight.aim_step(self, delta)
 	camera.rotation = Vector3(cam_inti_rot.x + cam_pitch_add, 0.0, 0.0)
 
 # Something solid just under the frame (terrain, roofs, pads).
 func touching_ground():
-	if feet_on_ground:
-		return true
-	var space = get_world_3d().direct_space_state
-	var query = PhysicsRayQueryParameters3D.create(global_position, global_position + Vector3(0, -0.09, 0))
-	query.exclude = [get_rid()]
-	query.collision_mask = collision_mask  # only what the drone can stand on (not gun-only hitboxes)
-	return not space.intersect_ray(query).is_empty()
+	return Flight.touching_ground(self)
 
 # Normal of the surface just below the frame (Vector3.UP if nothing is there).
 func ground_normal():
-	var space = get_world_3d().direct_space_state
-	var query = PhysicsRayQueryParameters3D.create(global_position, global_position + Vector3(0, -0.12, 0))
-	query.exclude = [get_rid()]
-	var hit = space.intersect_ray(query)
-	if hit.is_empty() or hit.normal.y < 0.3:
-		return Vector3.UP
-	return hit.normal
+	return Flight.ground_normal(self)
 
 func on_ground():
-	# Slow and with the motors at less than half of hover thrust
-	# ...and actually touching something: slow, low-throttle flight in mid-air
-	# (e.g. motors cut on an empty battery) used to count as landed and got
-	# the fast at-rest recharge.
-	if linear_velocity.length() < 1 and abs(motor_thrust) * thrust_to_weight < 0.5 and touching_ground():
-		return(true)
-	return(feet_on_ground)
+	return Flight.on_ground(self)
 
 func ball_mode(delta):
 	vt.mode = VoxelTool.MODE_REMOVE
@@ -757,19 +572,13 @@ func drone_physics(delta):
 			weckingball_skin.visible = false
 			$drone_sound.play()
 	
-	#print("Normal mode")
-	#print(throttle)
-	#print(linear_velocity.y)
-	var throttle_command = get_throttle_command()
-	run_motors(delta, thrust_curve(throttle_command))
-	if on_ground():
+	# Throttle and attitude: features/flight/flight_model.gd (sets `landed`).
+	Flight.fly_step(self, delta, _zero_centered())
+	if landed:
 		add_power(power_gain_at_rest * delta)
-		landed = true
 		#var max_extra_power = drone.extra_power_per_upgrade * drone.inventory["extra_power"]
 	else:
 		add_power(power_gain * delta)
-		landed = false
-
 
 	if landed:
 		var current_blend = animation_tree.get("parameters/fly/blend_position")
@@ -780,23 +589,11 @@ func drone_physics(delta):
 		var new_blend = lerp(current_blend,1.0, delta * 5)
 		animation_tree.set("parameters/fly/blend_position", new_blend)
 
-	# Attitude. Acro: the sticks are rates and the craft stays where you
-	# leave it. Angle: the right stick is a tilt and it levels itself.
-	var rates = pilot_rates()
-	var sticks_idle = rates.length() < 0.01 and abs(throttle_command) < 0.02
-	if not is_acro():
-		var tilt = deg_to_rad(angle_max_tilt_deg)
-		var pitch_angle = 0.0
-		var roll_angle = 0.0
-		if not control_lock_tilt:
-			pitch_angle = apply_deadzone(axis_pitch) * tilt
-			roll_angle = -apply_deadzone(axis_roll) * tilt
-		sticks_idle = sticks_idle and pitch_angle == 0.0 and roll_angle == 0.0
-		rates = level_rates(pitch_angle, roll_angle, rates.y)
-	# Sitting on the ground with the sticks alone: motors idle, let it rest.
-	# Any stick input wakes it up, which also flips it back over if it
-	# landed on its back.
-	run_attitude(delta, rates, motors_powered and not (landed and sticks_idle))
+func _zero_centered() -> bool:
+	#inventory init this really should not be here
+	if "throttle_zero_centered" not in inventory:
+		inventory["throttle_zero_centered"] = true
+	return inventory["throttle_zero_centered"]
 
 func update_user_settings():
 	

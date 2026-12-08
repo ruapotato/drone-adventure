@@ -34,6 +34,7 @@ const WildsData = preload("res://features/wilds/wilds_data.gd")
 const AchData = preload("res://features/achievements/achievements_data.gd")
 const StoryData = preload("res://features/story/story_data.gd")
 const HoopRules = preload("res://features/hoops/hoop_rules.gd")
+const DogfightData = preload("res://features/dogfight/arena_data.gd")
 
 ## id, name, one-time reward for 100 %.
 const AREAS := [
@@ -57,6 +58,7 @@ const KIND_NAMES := {
 	"node": "Hive nodes", "run": "Tunnel runs", "boss": "The Queen", "egg": "Easter eggs",
 	"job": "Glonk jobs", "rival": "Rivals", "species": "Field guide", "wild": "Wildlife moments",
 	"townlife": "Townsfolk met", "achievement": "Achievements", "post": "Post-game",
+	"dogfight": "Dogfight ladder",
 }
 
 const RELAY_AREA := {"meadow_ridge": "meadow", "east_point": "meadow", "cloud_mast": "meadow",
@@ -284,6 +286,10 @@ static func items(inv: Dictionary, totals: Dictionary = {}) -> Array:
 			["candy", "rival_duel", _dict(rival.get("duel"))], ["candy", "confection", _dict(inv.get("boss_confection"))],
 			["wilds", "bigfoot", _dict(inv.get("boss_bigfoot"))], ["meadow", "rival_final", _dict(rival.get("final"))]]:
 		out.append(_item(b[0], "showdown", "boss_" + b[1], bool(b[2].get("beaten", false))))
+	# --- Friday Night Dogfights (features/dogfight): the ten ladder matches.
+	var dog = _dict(_dict(inv.get("dogfight")).get("levels"))
+	for l in DogfightData.LEVELS:
+		out.append(_item("town", "dogfight", "dogfight_" + str(l.id), int(float(_dict(dog.get(l.id)).get("wins", 0))) > 0))
 	# --- The Candy City.
 	var candy = _dict(inv.get("candy_city"))
 	var eggs = _dict(candy.get("eggs"))

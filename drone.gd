@@ -865,6 +865,13 @@ func dead_logic(delta):
 			world.add_crystal_to_world(inventory["crystals"], drop)
 			_place_death_marker(drop, int(inventory["crystals"]))
 		global_position = world.spawn.global_position
+		# A feature may put the pilot back somewhere closer (features/bosses:
+		# next to the fight that just shot them down).
+		for rp in get_tree().get_nodes_in_group("respawn_point"):
+			var at = rp.respawn_point() if rp.has_method("respawn_point") else null
+			if at is Vector3:
+				global_position = at
+				break
 		# Come back level and still (you can die mid-flip in acro)
 		rotation = Vector3(0.0, rotation.y, 0.0)
 		reset_physics_interpolation()

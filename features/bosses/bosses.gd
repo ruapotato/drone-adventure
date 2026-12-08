@@ -120,6 +120,7 @@ var stat_ticks := 0
 
 func _ready() -> void:
 	add_to_group("bosses")
+	add_to_group("respawn_point")
 	add_to_group("goal_source")
 	story = get_parent()
 	_build_hud()
@@ -416,6 +417,59 @@ func _busy() -> bool:
 	return str(story.get("_end")) != ""
 
 
+# --- Coming back next to the fight ---------------------------------------------------
+## Shot down in a boss fight, the pilot comes back near it, not at the home
+## pad half a kilometre away: at the last place the drone was landed within
+## reach of the arena, else on the ground a short flight from it.
+var _safe_spot = null            # Vector3
+var _safe_for := ""
+var _respawn = null              # Vector3 handed to the drone once
+var _respawn_until := 0.0
+
+func _track_safe_spot() -> void:
+	var id = fight_id if fight_id != "" else _story_step()
+	if not BOSSES.has(id) or drone.dead or not bool(drone.get("landed")):
+		return
+	var a = arena(id)
+	if a == null:
+		return
+	var d = drone.global_position.distance_to(a)
+	if d < 260.0 and (fight_id == "" or d > 25.0):
+		_safe_spot = drone.global_position + Vector3(0, 0.4, 0)
+		_safe_for = id
+
+
+func _set_respawn(id: String) -> void:
+	_respawn = null
+	if _safe_spot != null and _safe_for == id:
+		_respawn = _safe_spot
+	else:
+		var a = arena(id)
+		if a == null or world == null or world.get("spawn") == null:
+			return
+		var home: Vector3 = world.spawn.global_position
+		var back = Vector3(home.x - a.x, 0, home.z - a.z)
+		if back.length() < 1.0:
+			back = Vector3(1, 0, 0)
+		var p = Vector3(a.x, 0, a.z) + back.normalized() * 55.0
+		var g = TQ.surface_height(p.x, p.z)
+		# Only for fights over the ground: the sky arenas need a landed spot.
+		if is_nan(g) or a.y - g > 80.0:
+			return
+		_respawn = Vector3(p.x, g + 10.0, p.z)      # above any roof or tree that may be there
+	_respawn_until = Time.get_ticks_msec() / 1000.0 + 40.0
+
+
+## drone.gd asks every node in group "respawn_point" when it respawns.
+func respawn_point():
+	if _respawn == null or Time.get_ticks_msec() / 1000.0 > _respawn_until:
+		return null
+	var p = _respawn
+	_respawn = null
+	toast("Back in the air near the fight. Follow your pointer when you are ready.", 4.5)
+	return p
+
+
 func _story_step() -> String:
 	var st = story.current() if story.get("started") else null
 	return str(st.id) if st != null else ""
@@ -438,6 +492,7 @@ func _physics_process(delta: float) -> void:
 	if _tick_t > 0.0:
 		return
 	_tick_t = 0.25
+	_track_safe_spot()
 	var t0 = Time.get_ticks_usec()
 	_slow_tick()
 	stat_usec += Time.get_ticks_usec() - t0
@@ -605,6 +660,7 @@ func boss_failed(_b: Node, reason: String) -> void:
 	if reason == "left":
 		toast("You left the fight. %s will be waiting: follow your pointer back." % name, 4.5)
 	elif reason == "destroyed":
+		_set_respawn(id)
 		toast("Whoop down! %s is waiting for a rematch: follow your pointer back." % name, 4.5)
 	else:
 		toast(reason, 4.5)

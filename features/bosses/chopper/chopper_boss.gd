@@ -22,13 +22,19 @@ const LAUNCHER_HP := 30.0
 const CAP_HP := 12.0
 const FUEL := 100.0
 const BEAM_HALF := 9.0             # degrees
-const SPOT_TIME := 1.6             # seconds in the beam before the tell
-const TELL := 0.9
-const NET_SPEED := 22.0
-const NET_COST := 28.0
-const HATCH_OPEN := 3.5
-const VOLLEY_GAP := 4.5
-const WASH_COST := 9.0             # power per second under the rotor
+const SPOT_TIME := 2.6             # seconds in the beam before the tell
+const TELL := 1.4
+const NET_SPEED := 12.0
+const NET_COST := 11.0
+const HATCH_OPEN := 5.5
+const VOLLEY_GAP := 7.0
+const WASH_COST := 4.0             # power per second under the rotor
+## Playtest: "unable to do any damage whatsoever". Every hit on the machine
+## now counts: full on the glowing weak point, a share anywhere else, and a
+## share on the launcher while its hatch is shut.
+const HULL_SHARE := 0.35
+const SHUT_SHARE := 0.4
+const CELL_EVERY := 16.0           # a power cell drifts in this often, all fight long
 
 const BARKS := {
 	"start": "Skids: Sky Hog One has you on the lamp, little buddy. Nothing personal. It's a slow Tuesday.",
@@ -63,6 +69,8 @@ var _land_y := 0.0
 var _paint: MeshInstance3D
 var _ground := 0.0
 var nets_fired := 0
+var _cell_t := 10.0
+var _armour_said := 0.0
 
 
 func begin() -> void:
@@ -84,14 +92,16 @@ func begin() -> void:
 	if old:
 		old.collision_layer = 0
 	Hit.make(self, heli, box_shape(Vector3(2.0, 2.2, 5.0)), Transform3D.IDENTITY, "hull")
-	lamp = Hit.make(self, heli, sphere_shape(0.8), Transform3D(Basis(), Vector3(0, -1.6, -1.6)), "lamp", LAMP_HP)
+	# Weak points are big and bright: they are shot at from below, on the
+	# move, with a gun that blooms.
+	lamp = Hit.make(self, heli, sphere_shape(1.5), Transform3D(Basis(), Vector3(0, -1.9, -1.6)), "lamp", LAMP_HP)
 	lamp.shockable()
-	ball(lamp, 0.4, Vector3.ZERO, mat(Color(1.0, 0.95, 0.7), 4.0))
-	launcher = Hit.make(self, heli, sphere_shape(0.85), Transform3D(Basis(), Vector3(0, -1.75, 0.7)), "launcher", LAUNCHER_HP)
+	ball(lamp, 0.75, Vector3.ZERO, mat(Color(1.0, 0.95, 0.7), 5.0))
+	launcher = Hit.make(self, heli, sphere_shape(1.5), Transform3D(Basis(), Vector3(0, -2.0, 0.9)), "launcher", LAUNCHER_HP)
 	launcher_mat = mat(Color(0.25, 0.25, 0.28))
-	cyl(launcher, 0.35, 0.45, 0.6, Vector3.ZERO, launcher_mat)
-	cap = Hit.make(self, heli, sphere_shape(0.75), Transform3D(Basis(), Vector3(0, 0.35, 4.2)), "cap", CAP_HP)
-	ball(cap, 0.32, Vector3.ZERO, mat(Color(0.95, 0.75, 0.1), 0.6))
+	cyl(launcher, 0.7, 0.85, 0.9, Vector3.ZERO, launcher_mat)
+	cap = Hit.make(self, heli, sphere_shape(1.3), Transform3D(Basis(), Vector3(0, 0.35, 4.2)), "cap", CAP_HP)
+	ball(cap, 0.6, Vector3.ZERO, mat(Color(0.95, 0.75, 0.1), 2.5))
 	sign3d(cap, "FUEL", Vector3(0, 0.6, 0), 0.006, Color(1.0, 0.85, 0.2), true)
 	screen = Hit.make(self, heli, sphere_shape(0.9), Transform3D(Basis(), Vector3(0, 0.15, -1.75)), "screen")
 	_paint = ball(screen, 0.88, Vector3.ZERO, mat(Color(1.0, 0.3, 0.7), 0.3))
@@ -120,6 +130,10 @@ func _src() -> Vector3:
 
 func tick(delta: float) -> void:
 	var dp = dpos()
+	_cell_t -= delta
+	if _cell_t <= 0.0:
+		_cell_t = CELL_EVERY
+		drop_cell(dp + Vector3(randf_range(-5.0, 5.0), 3.0, randf_range(-5.0, 5.0)))
 	blind = maxf(blind - delta, 0.0)
 	_paint.visible = blind > 0.0 and _paint.visible
 	# --- Flying.
@@ -127,16 +141,16 @@ func tick(delta: float) -> void:
 	var want: Vector3
 	match phase:
 		1:
-			want = Vector3(dp.x, 0, dp.z) + Vector3(cos(orbit), 0, sin(orbit)) * 20.0
-			want.y = maxf(_ground + 24.0, dp.y + 12.0)
+			want = Vector3(dp.x, 0, dp.z) + Vector3(cos(orbit), 0, sin(orbit)) * 15.0
+			want.y = maxf(_ground + 12.0, dp.y + 6.0)
 		2:
-			want = Vector3(dp.x, 0, dp.z) + Vector3(cos(orbit * 1.6), 0, sin(orbit * 1.6)) * 13.0
-			want.y = maxf(_ground + 16.0, dp.y + 9.0)
+			want = Vector3(dp.x, 0, dp.z) + Vector3(cos(orbit * 1.3), 0, sin(orbit * 1.3)) * 12.0
+			want.y = maxf(_ground + 10.0, dp.y + 5.0)
 		_:
 			want = Vector3(dp.x, maxf(_ground + 10.0, dp.y + 7.0), dp.z)       # right on top of you
 	if blind > 0.0:
 		want = heli.global_position
-	var speed = 12.0 if phase < 3 else 9.5
+	var speed = 9.0 if phase < 3 else 8.0
 	vel = vel.move_toward((want - heli.global_position).limit_length(speed), 7.0 * delta)
 	heli.global_position += vel * delta
 	var fwd = Vector3(vel.x, 0, vel.z)
@@ -199,7 +213,7 @@ func _fire_net(from: Vector3, at: Vector3) -> void:
 	box(n, Vector3(0.03, 0.03, 2.0), Vector3.ZERO, m)
 	var dir = (at - from).normalized()
 	Sfx.play3d(self, "net", from, 0.0, 1.0, 100.0)
-	var p = throw(n, from, dir * NET_SPEED, 0.0, 1.6, 5.0, func(_at):
+	var p = throw(n, from, dir * NET_SPEED, 0.0, 1.5, 6.0, func(_at):
 		hurt_drone(NET_COST, Vector3(0, -3.0, 0), "Netted! Your props chew through it, but that cost power."))
 	p.floor = _ground + 0.3
 	if nets_fired == 1:
@@ -324,8 +338,8 @@ func on_part_hit(part, amount: float) -> void:
 			if phase != 2:
 				return
 			if hatch <= 0.0:
+				amount *= SHUT_SHARE       # hatch shut: it still counts, just less
 				Sfx.play3d(self, "tonk", part.global_position, -6.0, 1.8, 80.0)
-				return
 			part.hp -= amount
 			burst(part.global_position, Color(1.0, 0.6, 0.2), 8, 4.0)
 			if part.hp <= 0.0:
@@ -346,7 +360,16 @@ func on_part_hit(part, amount: float) -> void:
 				leaking = true
 				mgr.toast(BARKS.cap, 3.0)
 		_:
+			# Anywhere else on the machine: a share goes to whatever this
+			# phase is about, so no hit is ever wasted.
 			Sfx.play3d(self, "tonk", part.global_position, -6.0, 1.8, 80.0)
+			var weak = lamp if phase == 1 else (launcher if phase == 2 else cap)
+			if weak != null and is_instance_valid(weak) and part != weak:
+				_armour_said -= 1.0
+				if _armour_said <= 0.0:
+					_armour_said = 14.0
+					mgr.toast("Armour: that barely scratched it. The glowing %s takes full damage." % ["lamp under its nose", "launcher under its belly", "fuel cap on its tail"][phase - 1], 3.0)
+				on_part_hit(weak, amount * HULL_SHARE)
 
 
 func on_part_paint(part, _point: Vector3, color: Color) -> void:

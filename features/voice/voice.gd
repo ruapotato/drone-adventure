@@ -72,13 +72,13 @@ static func ensure_buses() -> void:
 		AudioServer.set_bus_name(i, BUS_RADIO)
 		AudioServer.set_bus_send(i, BUS)
 		var hp = AudioEffectHighPassFilter.new()
-		hp.cutoff_hz = 420.0
+		hp.cutoff_hz = 300.0
 		var lp = AudioEffectLowPassFilter.new()
-		lp.cutoff_hz = 3100.0
+		lp.cutoff_hz = 5200.0   # consonants live at 3-6 kHz: a narrower band made radio calls hard to follow
 		var grit = AudioEffectDistortion.new()
 		grit.mode = AudioEffectDistortion.MODE_OVERDRIVE
-		grit.drive = 0.18
-		grit.pre_gain = 2.0
+		grit.drive = 0.07
+		grit.pre_gain = 1.0
 		grit.post_gain = -2.0
 		AudioServer.add_bus_effect(i, hp)
 		AudioServer.add_bus_effect(i, lp)

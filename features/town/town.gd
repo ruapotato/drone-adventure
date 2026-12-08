@@ -60,8 +60,15 @@ extends Node3D
 ##
 ## Finds for other features: finds_summary() -> {"ready", "found", "total",
 ## "stashes_found", "stashes_total", "oneoffs_found", "oneoffs_total",
-## "oneoffs": [ids found]}; every find also calls group "achievements"
-## on_town_find(kind ("stash" / "oneoff"), id, finds_summary()).
+## "oneoffs": [ids found], "sets_found", "sets_total"}; every find also
+## calls group "achievements" on_town_find(kind ("stash" / "oneoff" /
+## "set"), id, finds_summary()).
+##
+## One-offs ("oddities") are indoors (built with their house or shop) and
+## outdoors (town_odd.gd: built with their tile, run when within
+## ODD_RANGE). Some want a tool: a gun round ("shoot"), the grabber claw
+## ("grab": find_target.gd bodies in group "grabbable"), a paintball
+## ("paint": paint_hit()) or the shock pulse ("shock": group "shockable").
 ##
 ## Status (group "town"): get_status() -> Dictionary
 ##   "ready": bool               built and attached
@@ -96,6 +103,8 @@ const AnimalKit = preload("res://features/animals/animal_mesh.gd")
 const Home = preload("res://features/town/home_kit.gd")
 const Shop = preload("res://features/town/shop_kit.gd")
 const Finds = preload("res://features/town/town_finds.gd")
+const Odd = preload("res://features/town/town_odd.gd")
+const Target = preload("res://features/town/find_target.gd")
 const Breakable = preload("res://features/wanted/breakable.gd")
 const Graphics = preload("res://graphics.gd")
 
@@ -122,6 +131,9 @@ const INTERIOR_LIVE := [4, 5, 6, 6]   # interiors alive at once, by graphics lev
 const INTERIOR_DRAW := 70.0       # interior meshes drawn inside this (x graphics detail)
 const BODY_CHUNK := 90            # collision shapes (boxes' worth) per body: one body enters the tree a frame
 const BREAK_CHUNK := 12           # breakables per set (one set enters the tree a frame)
+const ODD_DRAW := 150.0           # outdoor one-offs drawn inside this (x graphics detail)
+const ODD_RANGE := 60.0           # ... and their triggers run inside this
+const SPARK_RANGE := 9.0          # the faint sparkle over an unfound (not hard) one-off
 
 @export var threaded := true
 
@@ -187,6 +199,14 @@ var _one_live: Array = []         # one-off secrets in the live interiors: {"e",
 var _safe_live: Array = []        # stashes behind a picture: [interior entry]
 var _greeted := {}                # houses greeted this session
 var stat_finds_usec := 0
+var _odd_all: Array = []          # outdoor one-offs (town_odd.gd), same entries as _one_live: {"t", "def", "root", "blk", ...}
+var _odd_near: Array = []         # ... those within ODD_RANGE (refreshed on the tick)
+var _odd_scan := 0
+var _geo_civic := {}              # worker: civic id -> its frame (town)
+var _spark: MeshInstance3D = null
+var _spark_at = null              # town-frame point of the sparkle (null: none)
+var _spark_t := 0.0
+var _weather = null
 
 
 func _ready() -> void:
@@ -329,6 +349,8 @@ func _process(delta: float) -> void:
 				_spawn_person(pq[0], pq[1])
 			_update_night(delta)
 			_update_dog(delta)
+			if _spark_at != null or (_spark != null and _spark.visible):
+				_spark_step(delta)
 	if state == "ready" or state == "attach":
 		var us = Time.get_ticks_usec() - t0
 		stat_frame_max_usec = maxi(stat_frame_max_usec, us)
@@ -394,6 +416,7 @@ func _worker(job: Dictionary) -> void:
 	var by_block = {}
 	var n_stash = 0
 	var li = 0
+	var lot_h = {}
 	for lot in L.LOTS:
 		var h = L.house_plan(lot)
 		var fl = _floor_for(h, gy)
@@ -401,6 +424,7 @@ func _worker(job: Dictionary) -> void:
 		h["found"] = fl.found
 		h["idx"] = li
 		li += 1
+		lot_h[str(lot.id)] = h
 		if not Finds.house_stash(str(lot.id), str(lot.kit), str(lot.enter)).is_empty():
 			n_stash += 1
 		if not by_block.has(h.block):
@@ -438,6 +462,32 @@ func _worker(job: Dictionary) -> void:
 			n_one += 1
 	res["shop_plans"] = shop_plans
 	res["finds"] = {"house": n_stash, "shop": n_shop_stash, "one": n_one}
+	# The outdoor one-offs (town_odd.gd), by the tile their anchor stands in.
+	_geo_civic = {}
+	var tfp = Time.get_ticks_usec()
+	res["geo"] = {"lot": lot_h, "box": {}, "civic": _geo_civic, "fp": L.local_footprints()}
+	res.stats["odd_ms"] = (Time.get_ticks_usec() - tfp) / 1000.0
+	var lot_block = {}
+	for k in lot_h:
+		lot_block[k] = str(lot_h[k].block)
+	var box_tile = {}
+	for bx in L.BOXES:
+		box_tile[str(bx.id)] = L.tile_id(Vector2(float(bx.u), float(bx.v)))
+	var civic_tile = {}
+	for k in L.CIVIC:
+		var cc = L.CIVIC[k]
+		civic_tile[k] = L.tile_id(Vector2(cc.home[0], cc.home[1]) if k == "park" else Vector2(float(cc.u), float(cc.v)))
+	var odd_by = {}
+	for od in Finds.ONEOFFS:
+		if str(od.at) != "out":
+			continue
+		var tid = Odd.block_of(od, lot_block, box_tile, civic_tile)
+		if tid == "":
+			push_warning("town: one-off %s has no anchor" % str(od.id))
+			continue
+		if not odd_by.has(tid):
+			odd_by[tid] = []
+		odd_by[tid].append(od)
 	var civic_by = {}
 	for k in L.CIVIC:
 		var c = L.CIVIC[k]
@@ -449,7 +499,7 @@ func _worker(job: Dictionary) -> void:
 	var ids = []
 	for t in L.OSM.TILES:
 		ids.append(L.tile_id(Vector2(t[0] + 1.0, t[2] + 1.0)))
-	for id in by_block.keys() + boxes_by.keys() + civic_by.keys():
+	for id in by_block.keys() + boxes_by.keys() + civic_by.keys() + odd_by.keys():
 		if not id in ids:
 			ids.append(id)
 	var blks = {}
@@ -513,6 +563,8 @@ func _worker(job: Dictionary) -> void:
 		if blk.has("street_grp"):
 			_finish_group(blk, blk.street_grp)
 			blk.erase("street_grp")
+		if odd_by.has(id):
+			_oddities(res, blk, odd_by[id], gy)
 		_finish_block(res, blk)
 		if not blk.get("empty", false):
 			res.blocks.append(blk)
@@ -532,6 +584,7 @@ func _worker(job: Dictionary) -> void:
 	res.stats["storefronts"] = fronts
 	res.stats["shop_rooms"] = rooms
 	res.erase("shop_plans")
+	res.erase("geo")
 	job.result = res
 
 
@@ -771,6 +824,7 @@ func _civic_group(blk: Dictionary, gid: String, u: float, v: float, a: float, ha
 	grp["found"] = fl - hs[0] + 0.6
 	grp["x"] = XB.new(grp.b, Transform3D(Basis(Vector3.UP, a), Vector3(u, 0, -v)))
 	grp["town_xf"] = Transform3D(Basis(Vector3.UP, a), Vector3(u, fl, -v))
+	_geo_civic[gid] = grp.town_xf
 	return grp
 
 
@@ -841,6 +895,7 @@ func _civic(res: Dictionary, blk: Dictionary, id: String, gy: Callable) -> void:
 			g["x"] = XB.new(g.b, pxf)
 			var pg = _paint(blk, gy)
 			var park_y = g.y
+			_geo_civic["park"] = Transform3D(Basis(Vector3.UP, a), Vector3(hp.x, park_y, hp.z))
 			var ground = func(p: Vector3) -> float: return gy.call(pxf * Vector3(p.x, 0, p.z)) - park_y
 			var shifted = _shifted_paint(pg, g)
 			var fr = float(c.get("fence_r", 40.0))
@@ -915,7 +970,44 @@ func _boxes(res: Dictionary, blk: Dictionary, bxs: Array, gy: Callable) -> void:
 	grp.b.visibility_end = BOX_DETAIL * preload("res://graphics.gd").detail()
 	for i in bxs.size():
 		_box_poly(res, blk, grp, bxs[i], floors[i][0], floors[i][1])
+		res.geo.box[str(bxs[i].id)] = {"fl": floors[i][0], "bx": bxs[i]}
 	_finish_group(blk, grp)
+
+
+## Worker: this tile's outdoor one-offs (town_odd.gd) in one merged group
+## of their own (short draw range), their collision with the tile's bodies,
+## their triggers (town frame) in blk.odd for the manager.
+func _oddities(res: Dictionary, blk: Dictionary, defs: Array, gy: Callable) -> void:
+	var t0 = Time.get_ticks_usec()
+	var grp = _new_group(blk, "odd_" + str(blk.id), 0.0)
+	grp.b.visibility_end = ODD_DRAW * Graphics.detail()
+	grp.b.jitter = 0.0
+	var list = []
+	for def in defs:
+		var a = Odd.resolve(def, res.geo, gy, blk.props)
+		if a.is_empty():
+			push_warning("town: one-off %s: no place for it" % str(def.id))
+			continue
+		var xf: Transform3D = a.xf
+		var x = XB.new(grp.b, xf)
+		x.collide_default = false
+		var rng = RandomNumberGenerator.new()
+		rng.seed = Finds.mix("odd:" + str(def.id))
+		var t: Dictionary = Odd.build(str(def.id), {"x": x, "rng": rng, "def": def, "ground": a.ground})
+		t.pos = xf * (t.pos as Vector3)
+		if t.has("pts"):
+			var pts = []
+			for q in t.pts:
+				pts.append(xf * (q as Vector3))
+			t.pts = pts
+		t["basis"] = xf.basis
+		list.append(t)
+		if bool(a.ground):
+			res.clear.append(Vector4(xf.origin.x, xf.origin.y, xf.origin.z, maxf(2.5, float(a.cl) + 1.5)))
+		res.finds.one = int(res.finds.one) + 1
+	_finish_group(blk, grp)
+	blk["odd"] = list
+	res.stats["odd_ms"] = float(res.stats.get("odd_ms", 0.0)) + (Time.get_ticks_usec() - t0) / 1000.0
 
 
 const BOX_WALLS := ["#c9b99a", "#a7a196", "#b5654a", "#d8d0bf", "#8f9a8c", "#c4a882", "#9a8f7d", "#d2b48c", "#7f8b94"]
@@ -1357,6 +1449,9 @@ func _attach_some() -> void:
 	bl["people_spawned"] = false
 	bl["dy"] = 0.0
 	blocks.append(bl)
+	var got: Array = _finds_save().one if not (bl.get("odd", []) as Array).is_empty() else []
+	for tr in bl.get("odd", []):
+		_odd_all.append(_one_new(tr, bl.node.get_node_or_null("grp_odd_" + str(bl.id)), bl, null, str(tr.id) in got))
 	stat_attach_max_usec = maxi(stat_attach_max_usec, Time.get_ticks_usec() - t0)
 
 
@@ -1460,6 +1555,7 @@ func _tick_all() -> void:
 	_update_interiors(lp)
 	if not _safe_live.is_empty():
 		_finds_tick()
+	_odd_tick(lp)
 	# Gaps near the drone.
 	_near_gaps.clear()
 	for g in gaps:
@@ -1767,7 +1863,7 @@ func _finds_save() -> Dictionary:
 func finds_summary() -> Dictionary:
 	var out = {"ready": state == "ready", "found": 0, "total": 0, "stashes_found": 0,
 		"stashes_total": int(finds_totals.house) + int(finds_totals.shop), "oneoffs_found": 0, "oneoffs_total": int(finds_totals.one),
-		"oneoffs": []}
+		"oneoffs": [], "sets_found": 0, "sets_total": Finds.SETS.size()}
 	out.total = out.stashes_total + out.oneoffs_total
 	if not is_instance_valid(drone) or not (drone.get("inventory") is Dictionary):
 		return out
@@ -1775,6 +1871,7 @@ func finds_summary() -> Dictionary:
 	out.stashes_found = Finds.bit_count(str(t.h)) + Finds.bit_count(str(t.s))
 	out.oneoffs = (t.one as Array).duplicate()
 	out.oneoffs_found = out.oneoffs.size()
+	out.sets_found = (t.sets as Array).size()
 	out.found = out.stashes_found + out.oneoffs_found
 	return out
 
@@ -1812,12 +1909,9 @@ func _finds_attach(e: Dictionary) -> void:
 			_safe_live.append(e)
 	var tr: Dictionary = info.get("oneoff", {})
 	if not tr.is_empty():
-		var def = Finds.oneoff_def(str(tr.id))
-		var found = str(tr.id) in (_finds_save().one as Array)
-		var o = {"e": e, "t": tr, "def": def, "found": found, "hinted": false, "next": 0, "seq": [], "hold": 0.0, "last": 0.0, "cool": 0.0}
+		var o = _one_new(tr, e.node, e.blk, e, str(tr.id) in (_finds_save().one as Array))
 		_one_live.append(o)
-		if found and str(tr.get("anim_when", "")) == "found":
-			_one_anim(o, true)
+		_one_enter(o)
 
 
 static var _stash_meshes := {}
@@ -1898,13 +1992,158 @@ func _on_stash_body(body, e: Dictionary) -> void:
 	get_tree().call_group("achievements", "on_town_find", "stash", str(e.id), sum)
 
 
+## A one-off's run-time entry. root: the node its moving parts and targets
+## hang under (its frame is the trigger's frame); e: its interior (null
+## outdoors).
+func _one_new(tr: Dictionary, root, bl: Dictionary, e, found: bool) -> Dictionary:
+	return {"e": e, "t": tr, "def": Finds.oneoff_def(str(tr.id)), "found": found, "hinted": false, "next": 0, "seq": [], "hold": 0.0,
+		"last": 0.0, "cool": 0.0, "root": root, "blk": bl, "ok": true, "live": false, "hits": 0, "seen": {}, "targets": [], "held": false}
+
+
+func _one_node(o: Dictionary, nm: String) -> Node:
+	if nm == "" or o.root == null or not is_instance_valid(o.root):
+		return null
+	return (o.root as Node).get_node_or_null(nm)
+
+
 func _one_anim(o: Dictionary, on: bool) -> void:
-	var nm = str(o.t.get("anim", ""))
-	if nm == "" or not is_instance_valid(o.e.node):
-		return
-	var n = o.e.node.get_node_or_null(nm)
+	var n = _one_node(o, str(o.t.get("anim", "")))
 	if n != null and n.has_method("set_active"):
 		n.set_active(on)
+
+
+func _one_show(o: Dictionary, key: String, on: bool) -> void:
+	for nm in o.t.get(key, []):
+		var n = _one_node(o, str(nm))
+		if n != null and n.has_method("set_shown"):
+			n.set_shown(on)
+
+
+## Is the one-off's condition met (after dark, in the rain, after another
+## find or a whole set)?
+func _one_cond(o: Dictionary) -> bool:
+	var def: Dictionary = o.def
+	match str(def.get("when", "")):
+		"night":
+			if world == null or world.get("daylight") == null or float(world.get("daylight")) > 0.35:
+				return false
+		"rain":
+			if _weather == null or not is_instance_valid(_weather):
+				_weather = get_tree().get_first_node_in_group("weather")
+			if _weather == null or float(_weather.get("precip_world") if _weather.get("precip_world") != null else 0.0) < 0.08:
+				return false
+	var after = str(def.get("after", ""))
+	if after != "":
+		var t = _finds_save()
+		if after.begins_with("set:"):
+			for m in Finds.set_members(after.substr(4)):
+				if not (m in t.one):
+					return false
+		elif not (after in t.one):
+			return false
+	return true
+
+
+## The one-off's look for its state: what only shows when its condition is
+## met, what a find switches on and off.
+func _one_apply(o: Dictionary) -> void:
+	var tr: Dictionary = o.t
+	_one_show(o, "cond_node", bool(o.ok))
+	if o.found:
+		_one_show(o, "show_found", true)
+		_one_show(o, "paint_nodes", true)
+		_one_show(o, "hide_found", false)
+		for nm in tr.get("spin_found", []):
+			var n = _one_node(o, str(nm))
+			if n != null:
+				n.set_active(true)
+		if str(tr.get("anim_when", "")) == "found":
+			_one_anim(o, true)
+
+
+## The one-off comes into range: its state, and the bodies its tool hits.
+func _one_enter(o: Dictionary) -> void:
+	o.live = true
+	o.ok = _one_cond(o)
+	_one_apply(o)
+	if o.found or not (o.targets as Array).is_empty() or o.root == null or not is_instance_valid(o.root):
+		return
+	var tr: Dictionary = o.t
+	var type = str(tr.type)
+	var bs: Basis = tr.get("basis", Basis())
+	match type:
+		"shoot", "paint":
+			var pts: Array = tr.pts
+			for i in pts.size():
+				var shape: Shape3D
+				if tr.has("box"):
+					shape = BoxShape3D.new()
+					shape.size = tr.box
+				else:
+					shape = SphereShape3D.new()
+					shape.radius = float(tr.get("sr", 0.4))
+				o.targets.append(Target.make(o.root, "shot" if type == "shoot" else "paint", Transform3D(bs, pts[i]), shape, _one_event.bind(o), i))
+		"shock":
+			var sh = SphereShape3D.new()
+			sh.radius = 0.3
+			o.targets.append(Target.make(o.root, "shock", Transform3D(bs, tr.pos), sh, _one_event.bind(o), 0))
+		"grab":
+			var sh = SphereShape3D.new()
+			sh.radius = 0.3
+			var b = Target.make(o.root, "grab", Transform3D(Basis(), tr.pts[0]), sh, _one_event.bind(o), 0)
+			b.set_meta("claw_mass", float(tr.get("mass", 0.05)))
+			o.targets.append(b)
+
+
+func _one_leave(o: Dictionary) -> void:
+	o.live = false
+	if str(o.t.get("anim_when", "")) == "near":
+		_one_anim(o, false)
+
+
+func _one_drop_targets(o: Dictionary) -> void:
+	for b in o.targets:
+		if is_instance_valid(b):
+			b.queue_free()
+	o.targets = []
+
+
+## A round, a paintball, a shock pulse or the claw reached one of the
+## one-off's targets (find_target.gd).
+func _one_event(kind: String, idx: int, value, o: Dictionary) -> void:
+	if o.found or not o.ok or not is_instance_valid(drone) or drone.get("dead"):
+		return
+	var tr: Dictionary = o.t
+	match str(tr.type) + "/" + kind:
+		"shoot/shot", "paint/paint":
+			var pts: Array = tr.pts
+			var need = int(tr.get("hits", pts.size()))
+			if pts.size() > 1:
+				if o.seen.has(idx):
+					return
+				o.seen[idx] = true
+			o.hits = int(o.hits) + 1
+			var nodes: Array = tr.get("paint_nodes", [])
+			var k = idx if pts.size() > 1 else int(o.hits) - 1
+			if k < nodes.size():
+				var n = _one_node(o, str(nodes[k]))
+				if n != null:
+					n.set_shown(true)
+			if int(o.hits) >= need:
+				_one_found(o)
+			else:
+				sound("gate")
+				toast("%d / %d" % [int(o.hits), need], 1.2)
+		"shock/shock":
+			if float(value) >= 0.12:
+				_one_found(o)
+		"grab/grab":
+			o.held = true
+			if str(tr.get("carry_text", "")) != "":
+				toast(str(tr.carry_text), 3.0)
+		"grab/drop":
+			o.held = false
+			o.cool = 0.4          # (checked a moment later, where it came to rest)
 
 
 func _one_found(o: Dictionary) -> void:
@@ -1913,94 +2152,312 @@ func _one_found(o: Dictionary) -> void:
 	o.found = true
 	var t = _finds_save()
 	var id = str(o.t.id)
+	var def: Dictionary = o.def
 	if not (id in t.one):
 		t.one.append(id)
-	_pay(Finds.ONEOFF_REWARD)
+	var pay = Finds.reward_of(def)
+	_pay(pay)
+	var extra = ""
+	var sk = str(def.get("set", ""))
+	if sk != "" and Finds.SETS.has(sk):
+		var mem: Array = Finds.set_members(sk)
+		var have = 0
+		for m in mem:
+			if m in t.one:
+				have += 1
+		var sd: Dictionary = Finds.SETS[sk]
+		if have >= mem.size() and not (sk in t.sets):
+			t.sets.append(sk)
+			_pay(int(sd.reward))
+			extra = "\nSET COMPLETE: %s  +%d crystals\n%s" % [str(sd.name), int(sd.reward), str(sd.text)]
+		else:
+			extra = "\n%s: %d/%d" % [str(sd.name), have, mem.size()]
 	_save()
-	sound("gap")
+	sound("gap" if extra.find("SET COMPLETE") < 0 else "finish")
 	var sum = finds_summary()
-	toast("SECRET: %s\n%s  +%d crystals  (%d/%d)" % [str(o.def.get("name", id)), str(o.def.get("text", "")), Finds.ONEOFF_REWARD,
-		sum.oneoffs_found, sum.oneoffs_total], 6.0)
-	if str(o.t.get("anim_when", "")) == "found":
-		_one_anim(o, true)
+	toast("ODDITY: %s\n%s  +%d crystals%s\nSutherlin oddities %d/%d" % [str(def.get("name", id)), str(def.get("text", "")), pay, extra,
+		sum.oneoffs_found, sum.oneoffs_total], 7.0 if extra.find("SET COMPLETE") >= 0 else 6.0)
+	_one_apply(o)
+	_one_drop_targets(o)
+	if float(o.t.get("kick_up", 0.0)) > 0.0 and "linear_velocity" in drone:
+		drone.linear_velocity += Vector3(0, float(o.t.kick_up), 0)
+	_spark_at = null
 	get_tree().call_group("achievements", "on_town_find", "oneoff", id, sum)
+	if extra.find("SET COMPLETE") >= 0:
+		get_tree().call_group("achievements", "on_town_find", "set", sk, sum)
+	# What only shows after this one (the next link of a chain) may be in range.
+	for o2 in _one_live + _odd_near:
+		if not o2.found and str(o2.def.get("after", "")) != "":
+			o2.ok = _one_cond(o2)
+			_one_apply(o2)
 
 
-## The one-off secrets and house greetings in the live interiors (physics
-## rate: a handful of distance checks; nothing when no interior is live).
+## Outdoor one-offs near the drone (tick): which run, their conditions, and
+## the faint sparkle over the nearest plain one still to find.
+func _odd_tick(lp: Vector3) -> void:
+	# Which are in range: once a second is plenty (60 m at whoop speed).
+	_odd_scan -= 1
+	if _odd_scan <= 0:
+		_odd_scan = 4
+		for o in _odd_all:
+			var bl: Dictionary = o.blk
+			var near = float(bl.get("dist", INF)) < ODD_RANGE + 20.0 and (lp - Vector3(0, bl.dy, 0)).distance_to(o.t.pos) < float(o.t.get("reach", ODD_RANGE))
+			if near and not o.live:
+				_odd_near.append(o)
+				_one_enter(o)
+			elif not near and o.live:
+				_odd_near.erase(o)
+				_one_leave(o)
+	if _odd_near.is_empty() and _one_live.is_empty():
+		_spark_at = null
+		return
+	var best = null
+	var bd = SPARK_RANGE
+	for o in _odd_near + _one_live:
+		var ok = _one_cond(o) if not o.found else bool(o.ok)
+		if ok != bool(o.ok):
+			o.ok = ok
+			_one_apply(o)
+		if o.found or not ok or bool(o.def.get("hard", false)):
+			continue
+		var w = _one_town_pos(o)
+		var d = w.distance_to(lp)
+		if d < bd and d > float(o.t.r) * 0.6:
+			bd = d
+			best = w
+	_spark_at = best
+
+
+## The trigger's middle in the town frame.
+func _one_town_pos(o: Dictionary) -> Vector3:
+	var p: Vector3 = o.t.pos
+	if o.e != null:
+		p = (o.e.xf as Transform3D) * p
+	return p + Vector3(0, float(o.blk.get("dy", 0.0)), 0)
+
+
+## A faint twinkle a little above an unfound one-off close by (one shared
+## quad for the whole town).
+func _spark_step(delta: float) -> void:
+	if _spark == null:
+		_spark = MeshInstance3D.new()
+		_spark.name = "oddity_sparkle"
+		var q = QuadMesh.new()
+		q.size = Vector2(0.16, 0.16)
+		var m = StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		m.albedo_color = Color(1.0, 0.92, 0.6, 0.0)
+		q.material = m
+		_spark.mesh = q
+		_spark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_spark.visibility_range_end = SPARK_RANGE + 3.0
+		add_child(_spark)
+	_spark_t += delta
+	if _spark_at == null:
+		_spark.visible = false
+		return
+	_spark.visible = true
+	_spark.position = (_spark_at as Vector3) + Vector3(0, 0.3 + sin(_spark_t * 1.7) * 0.06, 0)
+	var tw = maxf(0.0, sin(_spark_t * 3.1)) * maxf(0.0, sin(_spark_t * 0.9 + 1.0))
+	(_spark.mesh.material as StandardMaterial3D).albedo_color.a = 0.12 + 0.5 * tw
+	_spark.rotation.z = _spark_t * 0.8
+	_spark.scale = Vector3.ONE * (0.7 + 0.6 * tw)
+
+
+## One physics step of one one-off. q: the drone in the trigger's frame
+## (its building indoors, the town outdoors); inside: in its building.
+func _one_step(o: Dictionary, q: Vector3, inside: bool, delta: float) -> void:
+	var tr: Dictionary = o.t
+	var d = q.distance_to(tr.pos)
+	var near = inside and d < float(tr.r)
+	var type = str(tr.type)
+	if str(tr.get("anim_when", "")) == "near":
+		_one_anim(o, inside and d < float(tr.r) + 2.5 and (bool(o.ok) or bool(o.found)))
+	if o.found:
+		if bool(tr.get("repeat", false)) and type == "bump":
+			o.cool = maxf(0.0, float(o.cool) - delta)
+			if near and float(o.cool) <= 0.0 and drone.linear_velocity.length() >= float(tr.get("speed", 1.0)):
+				o.cool = 1.5
+				var n = _one_node(o, str(tr.get("anim", "")))
+				if n != null:
+					n.kick(3.0)
+				sound("gap")
+		return
+	if inside and not o.hinted and d < float(tr.get("hint_r", float(tr.r) + 1.5)) and str(o.def.get("hint", "")) != "":
+		o.hinted = true
+		toast(str(o.def.hint), 4.5 if bool(o.def.get("hard", false)) else 3.5)
+	if not o.ok:
+		return
+	var speed: float = drone.linear_velocity.length() if "linear_velocity" in drone else 0.0
+	match type:
+		"near":
+			if near:
+				_one_found(o)
+		"hover":
+			var still = speed <= float(tr.get("still", 99.0))
+			o.hold = (float(o.hold) + delta) if (near and still) else 0.0
+			if float(o.hold) >= float(tr.get("hold", 2.0)):
+				_one_found(o)
+		"land":
+			# Set down on it and stay put.
+			o.hold = (float(o.hold) + delta) if (near and speed < 0.35) else 0.0
+			if float(o.hold) >= float(tr.get("hold", 2.0)):
+				_one_found(o)
+		"bump", "smash":
+			if near and speed >= float(tr.get("speed", 1.0)):
+				if str(tr.get("anim_when", "")) == "bump":
+					var n = _one_node(o, str(tr.get("anim", "")))
+					if n != null:
+						n.kick(3.0)
+				o.cool = 1.5
+				_one_found(o)
+		"break":
+			var it = tr.get("brk")
+			if it is Dictionary and bool((it as Dictionary).get("broken", false)):
+				_one_found(o)
+		"swat":
+			o.cool = maxf(0.0, float(o.cool) - delta)
+			if near and float(o.cool) <= 0.0:
+				o.cool = 1.5
+				var away = (q - (tr.pos as Vector3))
+				away.y = 0.0
+				away = away.normalized() if away.length() > 0.01 else Vector3(0, 0, 1)
+				if o.e != null:
+					away = (o.e.xf as Transform3D).basis * away
+				if "linear_velocity" in drone:
+					drone.linear_velocity = xform.basis * (away * 3.0) + Vector3(0, 1.2, 0)
+				sound("gap")
+				_one_found(o)
+		"gates", "seq":
+			var pts: Array = tr.pts
+			if float(o.last) > 0.0:
+				o.last = float(o.last) - delta
+				if float(o.last) <= 0.0:
+					o.next = 0
+					o.rev = false
+			if not inside:
+				return
+			var pr = float(tr.get("pr", 0.3))
+			var n = pts.size()
+			var i = int(o.next)
+			# (A two-ended thing can be flown from either end.)
+			if i == 0 and n > 1 and bool(tr.get("any_order", false)):
+				o["rev"] = q.distance_to(pts[n - 1]) < pr
+			var want: Vector3 = pts[(n - 1 - i) if bool(o.get("rev", false)) else i]
+			if q.distance_to(want) < pr:
+				if speed < float(tr.get("speed", 0.0)):
+					if float(o.cool) <= 0.0:
+						o.cool = 2.0
+						toast("Faster!", 1.2)
+				else:
+					o.next = i + 1
+					o.last = float(tr.get("time", 12.0))
+					if i + 1 >= n:
+						_one_found(o)
+					elif n > 1:
+						sound("gate")
+						toast("%d/%d" % [i + 1, n], 1.2)
+			elif type == "seq" and bool(tr.get("strict", false)) and i > 0:
+				for k in n:
+					if k != i and k != i - 1 and q.distance_to(pts[k]) < pr:
+						o.next = 0
+						o.last = 0.0
+						sound("fail")
+						toast("Wrong one. From the start!", 1.5)
+						break
+			o.cool = maxf(0.0, float(o.cool) - delta)
+		"all":
+			var pts: Array = tr.pts
+			if float(o.last) > 0.0:
+				o.last = float(o.last) - delta
+				if float(o.last) <= 0.0:
+					o.seen = {}
+			if inside:
+				for i in pts.size():
+					if not o.seen.has(i) and q.distance_to(pts[i]) < float(tr.get("pr", 0.3)):
+						o.seen[i] = true
+						o.last = float(tr.get("time", 12.0))
+						if o.seen.size() >= pts.size():
+							_one_found(o)
+						else:
+							sound("gate")
+							toast("%d/%d" % [o.seen.size(), pts.size()], 1.0)
+						break
+		"loop":
+			# All the way round the track, in either direction, from any corner.
+			var pts: Array = tr.pts
+			if float(o.last) > 0.0:
+				o.last = float(o.last) - delta
+				if float(o.last) <= 0.0:
+					o.seq = []
+			if inside:
+				for i in pts.size():
+					if q.distance_to(pts[i]) > float(tr.get("pr", 0.4)):
+						continue
+					var seq: Array = o.seq
+					if not seq.is_empty() and int(seq[-1]) == i:
+						break
+					var n = pts.size()
+					if seq.is_empty():
+						seq.append(i)
+					elif (i == (int(seq[-1]) + 1) % n or i == (int(seq[-1]) + n - 1) % n) and (not (i in seq) or (seq.size() == n and i == int(seq[0]))):
+						seq.append(i)
+					else:
+						seq = [i]
+					o.seq = seq
+					o.last = 10.0
+					if seq.size() > n:
+						_one_found(o)
+					break
+		"chase":
+			# It runs to its next stop each time the drone catches up.
+			var pts: Array = tr.pts
+			var i = int(o.next)
+			if inside and q.distance_to(pts[i]) < float(tr.get("pr", 0.6)):
+				if i + 1 >= pts.size():
+					_one_found(o)
+				else:
+					o.next = i + 1
+					var n = _one_node(o, str(tr.get("anim", "")))
+					if n != null:
+						n.move_to((pts[i + 1] as Vector3) + Vector3(0, float(tr.get("chase_y", 0.0)), 0), 0.7)
+					sound("gate")
+		"grab":
+			# The claw carries the body (find_target.gd); its look rides along.
+			if (o.targets as Array).is_empty() or not is_instance_valid(o.targets[0]):
+				return
+			var b: Node3D = o.targets[0]
+			var pts: Array = tr.pts
+			if not o.held and drone.has_meta("claw_holding") and drone.get_meta("claw_holding") == b:
+				o.held = true        # (a claw that does not call claw_grabbed)
+			elif o.held and drone.has_meta("claw_holding") and drone.get_meta("claw_holding") != b and float(o.cool) <= 0.0:
+				o.held = false
+				o.cool = 0.4
+			var vis = _one_node(o, str(tr.get("grab_node", "")))
+			if vis != null:
+				(vis as Node3D).global_position = b.global_position + (tr.get("grab_off", Vector3.ZERO) as Vector3)
+			if b.position.distance_to(pts[1]) < float(tr.get("pr", 0.6)):
+				_one_found(o)
+			elif not o.held and float(o.cool) > 0.0:
+				o.cool = float(o.cool) - delta
+				if float(o.cool) <= 0.0 and b.position.distance_to(pts[0]) > 0.05:
+					b.position = pts[0]
+					toast("Dropped. It is back where it was.", 2.0)
+
+
+## The one-off secrets (indoors: the live interiors; outdoors: those within
+## ODD_RANGE) and the house greetings, at physics rate: a handful of
+## distance checks, nothing when none is near.
 func _finds_physics(lp: Vector3, delta: float) -> void:
 	for o in _one_live:
 		var e: Dictionary = o.e
 		var q: Vector3 = (e.inv as Transform3D) * (lp - Vector3(0, e.blk.dy, 0))
-		var tr: Dictionary = o.t
-		var inside = (e.box as AABB).has_point(q)
-		var d = q.distance_to(tr.pos)
-		var near = inside and d < float(tr.r)
-		if str(tr.get("anim_when", "")) == "near":
-			_one_anim(o, inside and d < float(tr.r) + 2.5)
-		if o.found:
-			continue
-		if inside and not o.hinted and d < float(tr.get("hint_r", float(tr.r) + 1.5)) and str(o.def.get("hint", "")) != "":
-			o.hinted = true
-			toast(str(o.def.hint), 3.5)
-		match str(tr.type):
-			"near":
-				if near:
-					_one_found(o)
-			"hover":
-				o.hold = (float(o.hold) + delta) if near else 0.0
-				if float(o.hold) >= float(tr.get("hold", 2.0)):
-					_one_found(o)
-			"swat":
-				o.cool = maxf(0.0, float(o.cool) - delta)
-				if near and float(o.cool) <= 0.0:
-					o.cool = 1.5
-					var away = (q - (tr.pos as Vector3))
-					away.y = 0.0
-					away = (e.xf as Transform3D).basis * (away.normalized() if away.length() > 0.01 else Vector3(0, 0, 1))
-					if "linear_velocity" in drone:
-						drone.linear_velocity = xform.basis * (away * 3.0) + Vector3(0, 1.2, 0)
-					sound("gap")
-					_one_found(o)
-			"gates":
-				var pts: Array = tr.pts
-				if float(o.last) > 0.0:
-					o.last = float(o.last) - delta
-					if float(o.last) <= 0.0:
-						o.next = 0
-				if inside and q.distance_to(pts[int(o.next)]) < float(tr.get("pr", 0.3)):
-					o.next = int(o.next) + 1
-					o.last = 12.0
-					if int(o.next) >= pts.size():
-						_one_found(o)
-					else:
-						toast("Gate %d/%d" % [int(o.next), pts.size()], 1.2)
-			"loop":
-				# All the way round the track, in either direction, from any corner.
-				var pts: Array = tr.pts
-				if float(o.last) > 0.0:
-					o.last = float(o.last) - delta
-					if float(o.last) <= 0.0:
-						o.seq = []
-				if inside:
-					for i in pts.size():
-						if q.distance_to(pts[i]) > float(tr.get("pr", 0.4)):
-							continue
-						var seq: Array = o.seq
-						if not seq.is_empty() and int(seq[-1]) == i:
-							break
-						var n = pts.size()
-						if seq.is_empty():
-							seq.append(i)
-						elif (i == (int(seq[-1]) + 1) % n or i == (int(seq[-1]) + n - 1) % n) and (not (i in seq) or (seq.size() == n and i == int(seq[0]))):
-							seq.append(i)
-						else:
-							seq = [i]
-						o.seq = seq
-						o.last = 10.0
-						if seq.size() > n:
-							_one_found(o)
-						break
+		_one_step(o, q, (e.box as AABB).has_point(q), delta)
+	for o in _odd_near:
+		_one_step(o, lp - Vector3(0, float(o.blk.dy), 0), true, delta)
 	# "The Okafor house: a ham-radio operator's." (once a session per house)
 	for e in _interiors_live:
 		if str(e.kind) != "house" or _greeted.has(e.id) or e.has("parts"):
@@ -2303,7 +2760,7 @@ func _physics_process(_delta: float) -> void:
 		_last_pos = null
 		return
 	var p = xform.affine_inverse() * drone.global_position
-	if not _interiors_live.is_empty():
+	if not _interiors_live.is_empty() or not _odd_near.is_empty():
 		var tf = Time.get_ticks_usec()
 		_finds_physics(p, _delta)
 		stat_finds_usec = maxi(stat_finds_usec, Time.get_ticks_usec() - tf)

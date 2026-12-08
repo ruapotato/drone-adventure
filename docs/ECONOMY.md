@@ -95,6 +95,7 @@ easy to re-run, and its model is described under "Simulation".
 | Shield generators (new slot) | S1 200 (tier 1), S2 600 (tier 2) | | 800 |
 | Tier 4 parts (garage value 4,500) | Vortex props 2,200, Hyperion motors 2,600, race pack 2,000, Titan 750 pack 2,400, Carbon Dart frame 2,400, Aegis S4 shield 2,400 | | 14,000 (the new long-tail sink) |
 | Lander skin, land gun, wrecking ball, laser | 150, 600, 1,000, 1,600 | laser 2,000 | 3,350 |
+| Grabber claw, paintball launcher, shock pulse, homing darts, Anti-Grav Grapple (claw upgrade) | not sold: the claw comes with every drone; the other four are story unlocks handed over by bosses (`drone.gun.grant_weapon(key)`, features/combat/gun.gd) | | 0 |
 | Prop repair | 12 per prop, at most 36 | 20, at most 60 | about 1.5/min of flying |
 | Chihuahua restitution | 100 (situational) | same | |
 
@@ -305,6 +306,7 @@ farmable. State lives in `inventory["candy_city"]`.
 | Research jobs (5) | 120 / 100 / 150 / 80 / 130 = 580 | once each (`jobs`) |
 | Rival races (4) | 60 / 120 / 200 / 350 = 730 | first win in full; later wins pay 3 per second beaten off your own best, capped at a third of the reward; a win that is no new best, or a loss, pays nothing (`races`) |
 | Easter eggs (63) | 10-40 each, the jawbreaker 250: about 1,190 (18 originals about 700, 45 house and toy finds 492) | once each (`eggs`, `jaw`) |
+| Second batch of finds (121) | 8-40 each, set bonuses 80-100: about 2,220 | once each (`eggs`); seven need the paintball launcher or shock pulse |
 | Prize candy | about 60 props drop one 4-12 crystal (a few 25) | each prop id pays once (`prizes`); props come back after 4 minutes but stay empty |
 
 | Sink | Price |
@@ -333,3 +335,5 @@ Added December 2026. All one-time, saved in `inventory["town_finds"]`.
 | House stashes (379) | 4-20 each, 3,792 in total | 36% of houses; jar, tin, wall safe or attic box |
 | Shop stashes (89) | 4-20 each, 906 in total | 62% of shop rooms; till, top shelf or safe |
 | One-of-a-kind rooms (51) | 30 each, 1,530 in total | count toward Sutherlin's completion |
+| Second batch of one-offs (166) | 6-20 each, about 1,630 in total | outdoors, interactive, hard and tool finds; rewards halved from the first draft to limit inflation |
+| Set bonuses (5) | 50-100 each, 340 in total | gnomes, roof cats, painted rocks, balloons, weathervanes |

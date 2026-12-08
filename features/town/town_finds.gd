@@ -15,7 +15,7 @@ extends RefCounted
 ##
 ## Saved in drone.inventory["town_finds"]: {"v": 1, "h": hex bitset over
 ## town_layout LOTS (stash taken), "s": hex bitset over the shop units,
-## "one": [one-off ids]}.
+## "one": [one-off ids], "sets": [finished SETS keys]}.
 ##
 ## Static, worker-thread safe: town.gd's interior worker calls build_oneoff
 ## and draws the stash spots; the manager half lives in town.gd.
@@ -25,6 +25,7 @@ const XB = preload("res://features/town/xb.gd")
 const Builder = preload("res://features/indoor/builder.gd")
 const Breakable = preload("res://features/wanted/breakable.gd")
 const ANIM_PATH := "res://features/town/find_anim.gd"
+const MORE_PATH := "res://features/town/town_finds_in.gd"
 
 const SAVE_KEY := "town_finds"
 const HOUSE_PCT := 36              # houses with a stash
@@ -36,9 +37,10 @@ const STASH_TEXT := {"jar": "a crystal jar up on the shelf", "bed": "a coin tin 
 	"safe": "a wall safe behind the picture", "attic": "a dusty box in the attic", "corner": "a coin tin in the corner",
 	"till": "the lucky crystal in the till", "backroom": "a forgotten box on the top shelf"}
 
-## at: a lot id (town_layout LOTS) or "shop:<sign>". name: the toast's
-## title. text: what the pilot sees. hint: shown once on coming near, for
-## the ones that want something done.
+## at: a lot id (town_layout LOTS), "shop:<sign>" or "out" (outdoors, at
+## "where": see town_odd.gd). name: the toast's title. text: what the pilot
+## sees. hint: shown once on coming near, for the ones that want something
+## done. This list is the single source: features/replay counts its ids.
 const ONEOFFS := [
 	{"id": "train_set", "at": "h593", "name": "The Sutherlin & Umpqua Line", "text": "All aboard! The 4:15 to the sofa is running again.",
 		"hint": "A model railway. Fly a lap round the track and see what happens."},
@@ -99,7 +101,304 @@ const ONEOFFS := [
 	{"id": "big_ear", "at": "shop:Hearing Aid Center", "name": "The Big Ear", "text": "A two-metre ear. Fly close and whisper something nice."},
 	{"id": "backpack_king", "at": "shop:Backpack King", "name": "His Majesty", "text": "The King himself: one mannequin, a crown and fourteen backpacks."},
 	{"id": "sombrero_lobster", "at": "shop:Cancun Mexican & Seafood", "name": "Don Pinza", "text": "The lobster in the tank wears a tiny sombrero and answers to nobody."},
+	# --- second batch: outdoors (town_odd.gd), more houses and shops (town_finds_in.gd).
+	# "r": reward, "set": SETS key, "after": an id (or "set:<key>") that must be found first,
+	# "when": "night" | "rain", "hard": no sparkle, a hint instead.
+	{"id": "gnome_fishing", "at": "out", "where": ["yard", "h926", 0.5, 0.45], "name": "The Gnome Who Went Fishing", "text": "In a bird bath. He says they are biting.", "r": 6, "set": "gnomes"},
+	{"id": "gnome_roof", "at": "out", "where": ["roof", "h858", 0.2], "name": "The Gnome on the Ridge", "text": "A telescope, a roof and a lifelong dream of being taller.", "r": 6, "set": "gnomes"},
+	{"id": "gnome_hitchhiker", "at": "out", "where": ["front", "h656", 0.15, 0.25], "name": "The Hitch-Hiking Gnome", "text": "'PORTLAND (or anywhere)'. He has been waiting since spring.", "r": 6, "set": "gnomes"},
+	{"id": "gnome_trucker", "at": "out", "where": ["yard", "h387", 0.5, 0.45], "name": "The Gnome in the Dump Truck", "text": "Stolen, technically. He left a note and a button.", "r": 6, "set": "gnomes"},
+	{"id": "gnome_shoproof", "at": "out", "where": ["boxroof", "box_1117031771", 0, 0], "name": "The Sunbathing Gnome", "text": "A deck chair, a lemonade and the whole roof to himself.", "r": 6, "set": "gnomes"},
+	{"id": "gnome_playground", "at": "out", "where": ["civicg", "playground", 0.75, 11.9, 180], "name": "The Gnome in the Queue", "text": "Waiting politely for the slide. There is nobody else in the queue.", "r": 6, "set": "gnomes"},
+	{"id": "gnome_church", "at": "out", "where": ["civicg", "church", 2.5, 14.3, 0], "name": "The Gnome With the Suitcase", "text": "Sunday best, tiny umbrella. Running away to join a nicer garden.", "r": 6, "set": "gnomes"},
+	{"id": "gnome_umpire", "at": "out", "where": ["civicg", "park", 0.0, -1.6, 0], "name": "The Umpire", "text": "Black coat, chest pad, and he has already made up his mind. YER OUT.", "r": 6, "set": "gnomes"},
+	{"id": "cat_marmalade", "at": "out", "where": ["roof", "h780", 0.25], "name": "Marmalade", "text": "Marmalade is on the roof again and will come down when Marmalade feels like it.", "r": 6, "set": "cats"},
+	{"id": "cat_tux", "at": "out", "where": ["roof", "h461", -0.3], "name": "Mr. Tuxedo", "text": "Formally dressed, on a ridge, judging the whole street.", "r": 6, "set": "cats"},
+	{"id": "cat_smoke", "at": "out", "where": ["roof", "h987", 0.25], "name": "Smoke", "text": "Asleep in the one warm spot on the roof. Opens one eye. Closes it.", "r": 6, "set": "cats"},
+	{"id": "cat_snowball", "at": "out", "where": ["roof", "h205", -0.3], "name": "Snowball", "text": "White cat, dark roof. Not as hidden as she thinks.", "r": 6, "set": "cats"},
+	{"id": "cat_calico", "at": "out", "where": ["roof", "h632", 0.25], "name": "Patches", "text": "Up here since Tuesday, out of pure stubbornness.", "r": 6, "set": "cats"},
+	{"id": "cat_void", "at": "out", "where": ["roof", "h61", -0.25], "name": "The Void", "text": "A cat-shaped hole in the roof, with two green eyes in it.", "r": 6, "set": "cats"},
+	{"id": "rock_ladybug", "at": "out", "where": ["front", "h771", 0.85, 0.15], "name": "The Ladybug Rock", "text": "Somebody painted a rock and left it for somebody. That is you.", "r": 6, "set": "rocks"},
+	{"id": "rock_kind", "at": "out", "where": ["civic", "school", 9.38, 0.2, 10.35, 0], "name": "The 'Be Kind' Rock", "text": "BE KIND. (also: land softly)", "r": 6, "set": "rocks"},
+	{"id": "rock_rainbow", "at": "out", "where": ["civicg", "shelter", -5.4, 2.0, 0], "name": "The Rainbow Rock", "text": "Six stripes, slightly wonky. A masterpiece.", "r": 6, "set": "rocks"},
+	{"id": "rock_rock", "at": "out", "where": ["yard", "h382", 0.3, 0.8], "name": "The Rock Painted as a Rock", "text": "A rock, carefully painted to look like a slightly smaller rock.", "r": 6, "set": "rocks"},
+	{"id": "rock_drone", "at": "out", "where": ["civicg", "fire", -7.6, 4.0, 0], "name": "The Drone Rock", "text": "A painted whoop with four orange props. You have a fan in this town.", "r": 6, "set": "rocks"},
+	{"id": "vane_rooster", "at": "out", "where": ["roof", "h1006", -0.3], "name": "The Rooster Weathervane", "text": "PING! Round and round he goes. North is wherever he says it is.", "r": 8, "set": "vanes",
+		"hint": "A weathervane. It looks like it would spin if something small hit it."},
+	{"id": "vane_whale", "at": "out", "where": ["roof", "h740", -0.3], "name": "The Whale Weathervane", "text": "PING! Thar she blows, in every direction at once.", "r": 8, "set": "vanes",
+		"hint": "A weathervane. It looks like it would spin if something small hit it."},
+	{"id": "vane_pig", "at": "out", "where": ["roof", "h767", -0.3], "name": "The Flying Pig Weathervane", "text": "PING! Pigs do fly, clockwise.", "r": 8, "set": "vanes",
+		"hint": "A weathervane. It looks like it would spin if something small hit it."},
+	{"id": "balloon_red", "at": "out", "where": ["tree", "h957"], "name": "Happy Birthday, Somebody", "text": "A red balloon in a treetop. The party was three streets away.", "r": 6, "set": "balloons"},
+	{"id": "balloon_foil", "at": "out", "where": ["tree", "h594"], "name": "Congrats, Grad", "text": "Still shiny, still up a tree, class of whenever.", "r": 6, "set": "balloons"},
+	{"id": "balloon_unicorn", "at": "out", "where": ["tree", "h681"], "name": "The Unicorn", "text": "A unicorn balloon, loose since the fair, living its best life.", "r": 6, "set": "balloons"},
+	{"id": "balloon_get_well", "at": "out", "where": ["tree", "h255"], "name": "Get Well Soon", "text": "It got away at the door. They got well anyway.", "r": 6, "set": "balloons"},
+	{"id": "stork_nest", "at": "out", "where": ["chim", "h651"], "name": "The Stork on the Chimney", "text": "A nest, a stork and a bundle. Somebody on this street is getting news.", "r": 6},
+	{"id": "santa_legs", "at": "out", "where": ["chim", "h3"], "name": "Stuck Since December", "text": "Two boots and a sack. He says he is fine and to come back in eleven months.", "r": 6},
+	{"id": "frisbee_roof", "at": "out", "where": ["roof", "h410", 0.0], "name": "The Frisbee Graveyard", "text": "Seven frisbees, a boomerang and one ice-cream tub lid. Nothing comes back from this roof.", "r": 6},
+	{"id": "stargazer", "at": "out", "where": ["roof", "h147", 0.1], "name": "The Stargazer's Perch", "text": "Saturn, a thermos and a deck chair on the ridge. Best seat in Sutherlin.", "r": 18, "when": "night", "hard": true,
+		"hint": "A deck chair and a telescope on a roof. Nobody stargazes by day: come back after dark and take the seat."},
+	{"id": "wok_dish", "at": "out", "where": ["roof", "h225", 0.0], "name": "PHONE HOME", "text": "A satellite dish made from a wok and a coat hanger. It gets four channels and one of them is not from here.", "r": 6},
+	{"id": "sky_garden", "at": "out", "where": ["boxroof", "box_1117032073", 0, 0], "name": "The Garden Nobody Knows About", "text": "Tomatoes, a parasol and a deck chair, four metres above Central Avenue.", "r": 6},
+	{"id": "roof_golf", "at": "out", "where": ["boxroof", "box_1117031634", 0, 0], "name": "Hole 19", "text": "Par 2. The windmill has claimed a great many balls and now one drone.", "r": 9,
+		"hint": "Mini golf on a roof. Fly through the windmill."},
+	{"id": "roof_pool", "at": "out", "where": ["boxroof", "box_1117032021", 0, 0], "name": "The Rooftop Pool", "text": "SPLASH. No lifeguard on duty. No lifeguard on roof.", "r": 9,
+		"hint": "A paddling pool on a roof. Go on: land in it."},
+	{"id": "pigeon_loft", "at": "out", "where": ["boxroof", "box_1117040386", 0, 0], "name": "Ring for Service", "text": "DING! Seven pigeons, one bell, and now they are all up.", "r": 9,
+		"hint": "A pigeon loft with a little brass bell. Bump the bell."},
+	{"id": "billboard_cow", "at": "out", "where": ["uv", 1148, 84, 90], "name": "Udderly Charming", "text": "Welcome to Sutherlin. Somebody has given the cow a moustache and glasses, and it suits her.", "r": 8},
+	{"id": "water_tower", "at": "out", "where": ["uv", -652, 148, 0], "name": "On Top of the Water Tower", "text": "CLASS OF '99 RULES. You can see every roof in town from here. The hatch is open, by the way.", "r": 10,
+		"hint": "The old water tower. Land on the lid and take in the view."},
+	{"id": "tower_hatch", "at": "out", "where": ["uv", -652, 148, 0], "name": "The Top Secret Club", "text": "A rug, a sofa, fairy lights and a stack of comics, inside the water tower. Members: 1. Now 2.", "r": 20, "after": "water_tower", "hard": true,
+		"hint": "The hatch on top of the water tower is open. What is in a water tower with no water? (Land on the lid first.)"},
+	{"id": "treehouse", "at": "out", "where": ["yard", "h604", 0.5, 0.5], "name": "NO GROWN-UPS", "text": "A treehouse with a sleeping bag, a lantern and a sign. You are not a grown-up. You are barely a helicopter.", "r": 8,
+		"hint": "A treehouse. The window is open."},
+	{"id": "treehouse_bucket", "at": "out", "where": ["yard", "h604", 0.5, 0.5], "name": "Snack Delivery", "text": "Cheese puffs, delivered by air. The treehouse will remember this.", "r": 18, "after": "treehouse", "hard": true,
+		"hint": "'Send snacks up in the bucket.' Find the treehouse first; then grab the bag in the bucket with the claw and fly it up through the window."},
+	{"id": "backyard_railroad", "at": "out", "where": ["yard", "h867", 0.5, 0.5], "name": "The S & U Main Line", "text": "End of the line! The gnome on the handcar says you owe him a push back.", "r": 9,
+		"hint": "A back-yard railway with a handcar. Give it a nudge and keep up."},
+	{"id": "hedge_maze", "at": "out", "where": ["yard", "h275", 0.5, 0.5], "name": "The Maze", "text": "You made it. (You flew over, did you not. The duck saw.)", "r": 8,
+		"hint": "A hedge maze with a bird bath in the middle."},
+	{"id": "halfpipe", "at": "out", "where": ["yard", "h650", 0.5, 0.5], "name": "Drop In", "text": "Lip, bowl, lip. The skateboard on the deck approves.", "r": 9,
+		"hint": "A back-yard halfpipe. Drop in off one lip, through the bottom, up to the other."},
+	{"id": "drive_in", "at": "out", "where": ["yard", "h786", 0.5, 0.5], "name": "The Back-Yard Drive-In", "text": "Tonight: 'Attack of the 50 Foot Heifer'. Bring your own chair.", "r": 18, "when": "night", "hard": true,
+		"hint": "A bedsheet screen, a projector and three lawn chairs. The show starts after dark: hover in the audience."},
+	{"id": "troll_bridge", "at": "out", "where": ["uv", 324, -44, 30], "name": "The Troll Under the Bridge", "text": "Toll: one snack. He has enormous pink hair and no enforcement powers.", "r": 8,
+		"hint": "A little footbridge. Something lives under it."},
+	{"id": "shed_band", "at": "out", "where": ["yard", "h1007", 0.5, 0.5], "name": "The Lawn Darts", "text": "TSSSH! World tour: this shed. Next rehearsal: when Dale's mum says.", "r": 9,
+		"hint": "A garage band in a garden shed. Hit the cymbal."},
+	{"id": "shed_jars", "at": "out", "where": ["yard", "h202", 0.5, 0.5], "name": "Sorted by Vibes", "text": "Four hundred jars of screws, nails and washers, labelled 'sorted by vibes'.", "r": 6,
+		"hint": "A garden shed with the door open."},
+	{"id": "the_squeeze", "at": "out", "where": ["yard", "h809", 0.5, 0.5], "name": "The Squeeze", "text": "Ninety centimetres wide, six metres long, one tricycle. Threaded.", "r": 9,
+		"hint": "The gap between two fences. Fly it end to end."},
+	{"id": "tunnel_wall", "at": "out", "where": ["uv", -900, -68, 200], "name": "Painted Tunnel, Real Tunnel", "text": "CRASH! It was plywood all along. Inside: a crate marked ACME and a suspicious amount of glitter.", "r": 20, "hard": true,
+		"hint": "A wall painted like a tunnel. A slow drone bounces off. A fast one... (25 km/h or more)"},
+	{"id": "culvert", "at": "out", "where": ["front", "h526", 0.5, 0.5], "name": "Frog Was Here", "text": "Through the culvert and out the other side. Somebody small got here first.", "r": 9,
+		"hint": "A culvert under a grassy bank. Fly through it."},
+	{"id": "storm_drain", "at": "out", "where": ["front", "h713", 0.8, 0.5], "name": "Where the Balls Go", "text": "Every ball this street ever lost, and two green eyes that are probably a cat.", "r": 8,
+		"hint": "A storm drain with a slot just big enough. Something glints at the back."},
+	{"id": "bread_oven", "at": "out", "where": ["uv", -340, -132, 0], "name": "Still Warm", "text": "Down the stack of the old bread oven: one pizza, still warm. Whose? Nobody's now.", "r": 9,
+		"hint": "An old brick oven with a hollow stack. Drop down it from the top."},
+	{"id": "pumpkin_truck", "at": "out", "where": ["front", "h333", 0.5, 0.5], "name": "Three Dollars Each", "text": "A truck that ran great, a bed full of pumpkins. The big one is not for sale.", "r": 6},
+	{"id": "boat_trailer", "at": "out", "where": ["front", "h506", 0.5, 0.5], "name": "Unsinkable II", "text": "A boat that has not seen water since 2011 and has tomatoes growing in it. Nobody mentions Unsinkable I.", "r": 6},
+	{"id": "laundry_hoop", "at": "out", "where": ["yard", "h581", 0.5, 0.5], "name": "Through the Wash", "text": "Clean through the hula hoop, between the long johns. Fresh.", "r": 9,
+		"hint": "Somebody pegged a hula hoop on the washing line."},
+	{"id": "shoe_wire", "at": "out", "where": ["front", "h407", 0.5, 0.5], "name": "The Roller Skate Ring", "text": "Three pairs of sneakers and a skate on the wire. Threaded the hoop.", "r": 9,
+		"hint": "Shoes on a wire, and a ring of bent hose hanging among them."},
+	{"id": "feed_scale", "at": "out", "where": ["uv", 308, 28, 0], "name": "Honest Weight", "text": "0.03 kg. The needle barely bothered.", "r": 9,
+		"hint": "A platform scale. 'No hovering.' Land on it."},
+	{"id": "kevin_doghouse", "at": "out", "where": ["yard", "h761", 0.5, 0.5], "name": "Kevin", "text": "WOOF. Kevin is forty kilos of love and was asleep until now.", "r": 9,
+		"hint": "A very large dog, asleep half out of a very large doghouse."},
+	{"id": "pet_cemetery", "at": "out", "where": ["yard", "h962", 0.5, 0.5], "name": "Goldie, Goldie II and Goldie III", "text": "Five tiny headstones. Bubbles, it turns out, was a rock.", "r": 6},
+	{"id": "ghost_goldfish", "at": "out", "where": ["yard", "h962", 0.5, 0.5], "name": "Goldie IV (Deceased)", "text": "She glows, she bobs, she has forgiven everyone. Blub.", "r": 18, "when": "night", "hard": true,
+		"hint": "Five small graves in a back yard. They say something swims above them after dark."},
+	{"id": "wind_chimes", "at": "out", "where": ["yard", "h645", 0.5, 0.28], "name": "Five Notes", "text": "Ting, tang, tong, tung... close enough. The neighbours clap politely.", "r": 9,
+		"hint": "Wind chimes. Ring all five."},
+	{"id": "domino_yard", "at": "out", "where": ["yard", "h839", 0.5, 0.5], "name": "DO NOT", "text": "Clack-clack-clack-clack-clack. Twelve plywood dominoes, as instructed not to.", "r": 9,
+		"hint": "Twelve giant dominoes and a sign that says DO NOT."},
+	{"id": "scarecrow", "at": "out", "where": ["yard", "h346", 0.5, 0.5], "name": "The Staring Contest", "text": "You blinked. He is wearing FPV goggles, it was never fair.", "r": 9,
+		"hint": "A scarecrow in goggles. Hover in front of him and hold his gaze."},
+	{"id": "teddy_hot_tub", "at": "out", "where": ["yard", "h317", 0.5, 0.5], "name": "Bears Only", "text": "Two teddy bears in a hot tub with a rubber duck. They do not look up.", "r": 6},
+	{"id": "rocket_mower", "at": "out", "where": ["yard", "h778", 0.5, 0.5], "name": "0 to 60: Yes", "text": "A riding mower with two rockets and a stripe. The lawn is very short and partly on fire.", "r": 6},
+	{"id": "tire_swing", "at": "out", "where": ["yard", "h416", 0.5, 0.5], "name": "Nothing but Tire", "text": "Straight through the tire swing without touching rubber.", "r": 9,
+		"hint": "A tire swing. You are smaller than a child."},
+	{"id": "birdhouse_hotel", "at": "out", "where": ["yard", "h142", 0.5, 0.5], "name": "The Roost Regency", "text": "Twelve rooms, no vacancy, terrible reviews from the cat.", "r": 6},
+	{"id": "giant_pumpkin", "at": "out", "where": ["yard", "h810", 0.5, 0.5], "name": "Doug", "text": "412 kg and a blue rosette. His name is Doug and he is not for pie.", "r": 6},
+	{"id": "bird_table", "at": "out", "where": ["yard", "h718", 0.5, 0.5], "name": "One of the Birds", "text": "Three sparrows land beside you. For six whole seconds you were a very odd bird.", "r": 18, "hard": true,
+		"hint": "A bird table with crumbs on it and no birds. Land on it and hold still. Stiller. (Six seconds.)"},
+	{"id": "rain_frogs", "at": "out", "where": ["yard", "h42", 0.5, 0.5], "name": "The Frog Choir", "text": "Five frogs, one conductor, a puddle of a pond. They only sing in the rain.", "r": 20, "when": "rain", "hard": true,
+		"hint": "A little pond with lily pads and nobody home. The choir only turns up when it rains."},
+	{"id": "fireflies", "at": "out", "where": ["yard", "h264", 0.5, 0.5], "name": "The Jar With the Lid Off", "text": "Fourteen fireflies and a jar they are free to leave. They stay for the company.", "r": 18, "when": "night", "hard": true,
+		"hint": "An empty jam jar on a stump, lid off 'on purpose'. Try again after dark."},
+	{"id": "hammer_time_sign", "at": "out", "where": ["front", "h755", 0.1, 0.5], "name": "STOP: Hammer Time", "text": "A stop sign with one small, lovingly made addition.", "r": 6},
+	{"id": "sprinkler", "at": "out", "where": ["front", "h929", 0.5, 0.5], "name": "The Sprinkler", "text": "Fsssh-tk-tk-tk! It got you. It gets everyone.", "r": 9,
+		"hint": "A lawn sprinkler, off. Fly low over it."},
+	{"id": "xmas_switch", "at": "out", "where": ["front", "h414", 0.5, 0.5], "name": "Until December", "text": "Forty lights and a melted reindeer, in the wrong month. Beautiful.", "r": 9,
+		"hint": "A big switch on a post: DO NOT FLIP (until December)."},
+	{"id": "honey_stand", "at": "out", "where": ["front", "h492", 0.2, 0.5], "name": "The Honesty Box", "text": "Honey, five dollars, take change if you must. The bees are watching.", "r": 6},
+	{"id": "trout_mailbox", "at": "out", "where": ["front", "h169", 0.2, 0.5], "name": "The Bass Family Mailbox", "text": "A mailbox shaped like a trout, belonging to the Bass family. Nobody has explained.", "r": 6},
+	{"id": "lemonade", "at": "out", "where": ["front", "h603", 0.2, 0.5], "name": "Back in 5 Min", "text": "Landed on the counter. Still nobody. The sign is from 2019.", "r": 9,
+		"hint": "A lemonade stand, unattended. Land on the counter and wait to be served."},
+	{"id": "phone_booth", "at": "out", "where": ["front", "h529", 0.2, 0.5], "name": "It's for You", "text": "'glonk?' ...click. Wrong number. Probably.", "r": 9,
+		"hint": "A phone booth, and the phone is ringing. Hover inside and pick up."},
+	{"id": "little_library", "at": "out", "where": ["front", "h269", 0.2, 0.5], "name": "Take a Book", "text": "There is one book: 'Drone Repair for Dummies'. Somebody is trying to tell you something.", "r": 6},
+	{"id": "tv_couch", "at": "out", "where": ["front", "h282", 0.5, 0.5], "name": "Free (TV Works, Sort Of)", "text": "A couch at the curb and a TV still showing the weather. You watched three seconds of it.", "r": 9,
+		"hint": "A free couch facing a free TV. Land on the couch and watch."},
+	{"id": "puddle_regatta", "at": "out", "where": ["front", "h970", 0.5, 0.5], "name": "The Puddle Regatta", "text": "Three walnut-shell boats racing round a puddle. The red one cheats.", "r": 20, "when": "rain", "hard": true,
+		"hint": "A dip in a front lawn. When it rains it fills up, and somebody holds a regatta."},
+	{"id": "flamingo_arrow", "at": "out", "where": ["front", "h398", 0.5, 0.5], "name": "Forty Flamingos", "text": "Forty plastic flamingos planted in an arrow. It points along the street: there are more.", "r": 8},
+	{"id": "flamingo_2", "at": "out", "where": ["front", "h393", 0.5, 0.5], "name": "The Flamingo Circle", "text": "Twelve flamingos in a ring round one lying down, all of them staring up at a roof.", "r": 15, "after": "flamingo_arrow", "hard": true,
+		"hint": "The arrow of forty flamingos on E 2nd Ave points at another front lawn close by. (Find the arrow first.)"},
+	{"id": "flamingo_king", "at": "out", "where": ["roof", "h383", 0.0], "name": "The Golden Flamingo", "text": "On the ridge, in gold, wearing a crown: the one the other fifty-two answer to.", "r": 20, "after": "flamingo_2", "hard": true,
+		"hint": "The flamingo circle near E 1st Ave is staring at a roof. Whatever is up there only shows once you have met the circle."},
+	{"id": "bigfoot_xing", "at": "out", "where": ["front", "h278", 0.1, 0.5], "name": "BIGFOOT XING", "text": "A crossing sign, and fresh muddy prints heading off toward the back yards.", "r": 8},
+	{"id": "bigfoot_prints", "at": "out", "where": ["yard", "h974", 0.5, 0.5], "name": "Size 22", "text": "Seven prints across the lawn, and a dropped beef jerky. He went that way: toward the neighbours.", "r": 15, "after": "bigfoot_xing", "hard": true,
+		"hint": "Something big crossed a back yard near the BIGFOOT XING sign on W 1st Ave. (Find the sign first.)"},
+	{"id": "bigfoot_camp", "at": "out", "where": ["yard", "h976", 0.5, 0.5], "name": "Blurry on Purpose", "text": "A huge lawn chair, pink slippers the size of canoes and a memoir in progress. He is out. He is always out.", "r": 20, "after": "bigfoot_prints", "hard": true,
+		"hint": "The size 22 prints near Ash St lead to another back yard close by. (Follow the prints first.)"},
+	{"id": "kite_tree", "at": "out", "where": ["tree", "h210"], "name": "The Kite-Eating Tree", "text": "One red kite, five bows of tail, zero chance of getting it down.", "r": 6},
+	{"id": "drone_tree", "at": "out", "where": ["tree", "h474"], "name": "The Rival's Last Flight", "text": "A whoop in a treetop, still blinking. The note says: 'If found, keep it. I quit.'", "r": 6},
+	{"id": "tree_owls", "at": "out", "where": ["tree", "h577"], "name": "The Parliament", "text": "Four owls in a row, eight eyes. The small one has questions about you.", "r": 18, "when": "night", "hard": true,
+		"hint": "A good perching branch at the top of this tree, empty by day. Owls keep other hours."},
+	{"id": "spring_duck", "at": "out", "where": ["civicg", "playground", 4.4, 1.0, 0], "name": "The Wobbly Duck", "text": "Boing-oing-oing. The spring duck has not had a go this good since recess.", "r": 9,
+		"hint": "A spring rider shaped like a duck. Give it a bump."},
+	{"id": "field_goal", "at": "out", "where": ["civicg", "school", 0.0, -20.0, 0], "name": "It's Good!", "text": "Straight between the uprights, at speed. Bulldogs 3, Visitors 0. History.", "r": 9,
+		"hint": "Goalposts and a football on a tee. Through the uprights, above the bar, and not slowly."},
+	{"id": "flagpole_top", "at": "out", "where": ["civic", "school", 9.0, 9.0, 10.06, 0], "name": "The Salute", "text": "Three seconds at the top of the flagpole, level and steady. At ease.", "r": 9,
+		"hint": "The gold ball on top of the school flagpole. Hover over it and hold a salute."},
+	{"id": "church_bell", "at": "out", "where": ["civic", "church", 0.0, 14.1, 11.2, 0], "name": "BONG", "text": "BONG! ...sorry. Sorry, everyone. (BONG.)", "r": 9,
+		"hint": "The church bell. You are small, but you are fast."},
+	{"id": "mound_strike", "at": "out", "where": ["civicg", "park", 0.0, 14.02, 0], "name": "Strike Three", "text": "You stood on the mound for two seconds and felt like you could throw a no-hitter.", "r": 9,
+		"hint": "The pitcher's mound. Land on the rubber and take a breath."},
+	{"id": "run_bases", "at": "out", "where": ["civicg", "park", 0.0, 0.0, 0], "name": "Inside-the-Park Home Run", "text": "First, second, third, HOME! The crowd (one gnome) goes wild.", "r": 10,
+		"hint": "Home plate. Run the bases: first is on the right. Do not dawdle."},
+	{"id": "hydrant_school", "at": "out", "where": ["civicg", "fire", 10.5, 1.5, 0], "name": "Hydrant School", "text": "One, two, three, four. Top of the class; the fire dog would be proud.", "r": 10,
+		"hint": "Four practice hydrants, numbered. Tap the tops in order."},
+	{"id": "crop_circle", "at": "out", "where": ["civicg", "park", 0.0, 29.0, 0], "name": "The Outfield Circle", "text": "It hums, it glows, it is definitely not the groundskeeper's work. glonk.", "r": 20, "when": "night", "hard": true,
+		"hint": "The grass in centre field grows in a ring. By day it is just grass. Hover over the middle at night."},
+	{"id": "x_marks", "at": "out", "where": ["yard", "h643", 0.5, 0.6], "name": "X Marks the Spot", "text": "A chest! Inside: a lot of chocolate coins, and a note: 'the real treasure was the attic'.", "r": 20, "after": "treasure_map", "hard": true,
+		"hint": "The map in the attic shows an X in a back yard on W 6th Ave. (Find the map first.) Land on the X and wait while you dig."},
+	{"id": "gnome_door", "at": "out", "where": ["yard", "h700", 0.5, 0.5], "name": "G. Nome & Co.", "text": "All eight are home, the door is open and the light is on. They have voted you an honorary gnome, 8 to 0.", "r": 20, "after": "set:gnomes", "hard": true,
+		"hint": "A tiny red door at the foot of a tree. Nobody answers until all eight escaped gnomes are found."},
+	{"id": "cat_lady_porch", "at": "out", "where": ["front", "h404", 0.5, 0.3], "name": "Dinner Is at Six", "text": "Six bowls, six cats, all present. They came down by themselves the minute you stopped looking.", "r": 20, "after": "set:cats", "hard": true,
+		"hint": "Six bowls on a little deck, and nobody eating. Find all six cats on the roofs of the town first."},
+	{"id": "treasure_map", "at": "h350", "name": "The Map in the Attic", "text": "A trunk, a map and a red X in a back yard on W 6th Ave. Somebody buried something.", "r": 8},
+	{"id": "attic_xmas", "at": "h491", "name": "Christmas, All Year", "text": "The star is on. A lit tree in the attic in the wrong month: somebody could not wait, and now neither could you.", "r": 10,
+		"hint": "A Christmas tree in an attic, and its star on the floor. Grab the star with the claw and put it on top."},
+	{"id": "attic_telescope", "at": "h708", "name": "The Attic Observatory", "text": "Through the eyepiece: the moon, a satellite and Mrs. Larsen's weathervane.", "r": 9,
+		"hint": "A telescope in an attic. Hover at the eyepiece."},
+	{"id": "attic_accordions", "at": "h895", "name": "Polka Champion, 1971 to 1979", "text": "Five accordions and a trophy. The neighbours remember.", "r": 6},
+	{"id": "closet_coats", "at": "h69", "name": "Further In", "text": "Behind the fur coats, behind the picture: a lamp-post, and snow. You back out very quietly.", "r": 18, "hard": true,
+		"hint": "A closet full of fur coats. There is a picture on the back wall, and a cold draught from behind it. (Pictures break.)"},
+	{"id": "closet_shoes", "at": "h321", "name": "Left Shoes Only", "text": "Forty-eight shoes, every one of them a left. Do not ask about the rights.", "r": 6},
+	{"id": "closet_kitten", "at": "h384", "name": "The Monster in the Closet", "text": "Two glowing eyes in the dark... on a kitten the size of a mitten. Fearsome.", "r": 9,
+		"hint": "MONSTER (do not open). Hover in the doorway and wait for it."},
+	{"id": "under_stairs", "at": "h37", "name": "No Wizards Here", "text": "A cupboard under the stairs with a tiny bed, a lamp and a firmly worded sign.", "r": 6,
+		"hint": "The cupboard under the stairs."},
+	{"id": "mouse_hole", "at": "h731", "name": "Welcome", "text": "A mouse hole with a doormat, a lit window and a wedge of cheese by the door.", "r": 6,
+		"hint": "Something tiny glows at the bottom of a wall."},
+	{"id": "piggy_bank", "at": "h200", "name": "The College Fund (or a Boat)", "text": "SMASH. Eleven dollars and a button. It will have to be a small boat.", "r": 9,
+		"hint": "A piggy bank on a dresser. You know what you have to do."},
+	{"id": "cookie_jar", "at": "h187", "name": "Too High for You", "text": "CRASH. Empty, except for a note: 'I.O.U. six cookies. - Dad'.", "r": 9,
+		"hint": "The cookie jar on the top shelf: 'too high for you'. Is it."},
+	{"id": "cereal_museum", "at": "h521", "name": "Part of a Complete Breakfast", "text": "Thirty-six cereal boxes from 1979 to 1994, unopened. The prizes are still inside.", "r": 6},
+	{"id": "bonsai_forest", "at": "h866", "name": "The Smallest Forest", "text": "Eleven bonsai and a rake the size of a fork. Please do not water. (He means it, Dale.)", "r": 6},
+	{"id": "hall_golf", "at": "h274", "name": "Hole 1 of 1", "text": "Through the windmill. Par 1. You are now the club champion and the club.", "r": 9,
+		"hint": "A putting green down the room. Fly through the windmill."},
+	{"id": "piano_cab", "at": "h312", "name": "The Only Song I Know", "text": "Yellow, red, green: 'Hot Cross Buns', nearly. Encore!", "r": 10,
+		"hint": "A piano with three painted keys and a note. Play them in the right order."},
+	{"id": "fish_sings", "at": "h22", "name": "Take Me to the River", "text": "The fish on the wall turns its head and SINGS. You will hear it in your sleep.", "r": 9,
+		"hint": "A fish on a plaque with a red button under it."},
+	{"id": "yarn_bomb", "at": "h743", "name": "The Cosy Chair", "text": "An armchair knitted over completely, in nine colours. There may still be a person in it.", "r": 6},
+	{"id": "snow_globes", "at": "h536", "name": "It Is Snowing in Sutherlin", "text": "Forty-five snow globes, and one of them is this town, with a tiny drone in it.", "r": 6},
+	{"id": "ant_farm", "at": "h214", "name": "HI", "text": "A wall-sized ant farm. The tunnels spell HI. The ants deny everything.", "r": 6},
+	{"id": "magic_8", "at": "h907", "name": "Reply Hazy, Fly Again", "text": "You asked the giant 8-ball if you would crash today. It was not reassuring.", "r": 9,
+		"hint": "A magic 8-ball the size of a beach ball. Hover over it and ask."},
+	{"id": "keypad_safe", "at": "h123", "name": "Three, One, Two", "text": "CLUNK. The safe is open: one cheque, uncashed, for seven dollars.", "r": 18, "hard": true,
+		"hint": "A safe with three buttons, and somewhere near it a note somebody was told not to write down."},
+	{"id": "dart_board", "at": "h359", "name": "Bullseye", "text": "THUNK. Dead centre, from across the room. The house record was 'the wall'.", "r": 9,
+		"hint": "A dartboard. You have something better than darts."},
+	{"id": "cat_tree", "at": "h537", "name": "The Top Bunk", "text": "SWAT. The cat on the top bunk of the cat tree has rank, and used it.", "r": 9,
+		"hint": "A cat tree taller than a person. Guess who has the top."},
+	{"id": "night_stars", "at": "h82", "name": "The Big Dipper, Indoors", "text": "Forty glow-in-the-dark stars on the ceiling, stuck up by somebody who knew their constellations.", "r": 18, "when": "night", "hard": true,
+		"hint": "Little pale stickers all over this ceiling. They would only glow in the dark."},
+	{"id": "midnight_raccoon", "at": "h419", "name": "The Midnight Snacker", "text": "A raccoon on the fridge with a slice of pie, caught red-handed. He offers you some.", "r": 18, "when": "night", "hard": true,
+		"hint": "Crumbs on top of the fridge, and a paw print. Whoever it is comes after dark."},
+	{"id": "false_wall", "at": "h486", "name": "The Good Snacks", "text": "CRUNCH. Behind the fake wall: the snacks the family hides from each other.", "r": 20, "hard": true,
+		"hint": "One patch of this wall is thinner than the rest, with a picture on it. Slow gets you nowhere. (18 km/h or more.)"},
+	{"id": "jigsaw_last", "at": "h262", "name": "Piece 5,000", "text": "Click. Three years, 4,999 pieces, and you put the last one in. They will never know.", "r": 10,
+		"hint": "A jigsaw with one piece missing. The piece is on top of the bookcase: grab it with the claw and drop it in."},
+	{"id": "fan_monkey", "at": "h448", "name": "Round and Round", "text": "A stuffed monkey riding the ceiling fan. He has been up there since a birthday party in 2009.", "r": 6},
+	{"id": "volcano", "at": "h572", "name": "Second Place (Robbed)", "text": "FWOOSH. Baking soda everywhere. It was the best volcano; the judges were wrong.", "r": 9,
+		"hint": "A science-fair volcano. Hover over the crater and wait."},
+	{"id": "spoon_wall", "at": "h354", "name": "All Fifty States. And Guam.", "text": "Sixty souvenir spoons, each one from somewhere. The gold ones are from Reno.", "r": 6},
+	{"id": "drone_shrine", "at": "h358", "name": "Gone but Not Forgotten", "text": "Five retired whoops on a shelf with candles and medals. Cause of death, mostly: ceiling fans.", "r": 6},
+	{"id": "high_score", "at": "shop:Quarter Eater Arcade", "name": "AAA", "text": "Red, blue, yellow. NEW HIGH SCORE: 999,999. Enter initials: you have no hands.", "r": 10,
+		"hint": "An arcade cabinet with a cheat code taped to it. Tap the buttons in order."},
+	{"id": "late_fee", "at": "shop:Be Kind Rewind", "name": "The Late Fee", "text": "One tape in the returns box, 9,214 days overdue. It has not been rewound.", "r": 6},
+	{"id": "fur_trout", "at": "shop:Stuffed Shirts Taxidermy", "name": "The Fur-Bearing Trout", "text": "Caught, it says, in very cold water. The fur is rabbit. The pride is real.", "r": 6},
+	{"id": "dead_letters", "at": "shop:Post Office", "name": "Undeliverable", "text": "Letters to Santa, to Bigfoot and to 'the cow people'. The top one is for you.", "r": 6},
+	{"id": "cuckoo_noon", "at": "shop:About Time Clocks", "name": "Cuckoo", "text": "CUCKOO! It is never noon in this shop, and now it is always noon.", "r": 9,
+		"hint": "A cuckoo clock with a long pendulum. Give the pendulum a push."},
+	{"id": "air_guitar", "at": "shop:Strings Attached", "name": "The Air Guitar", "text": "An empty stand under a spotlight. Four hundred dollars. Case extra.", "r": 6},
+	{"id": "gingerbread_town", "at": "shop:The Rolling Pin", "name": "Do Not Eat Main Street", "text": "All of Central Avenue in gingerbread, with a liquorice drone on a wire.", "r": 6},
+	{"id": "sock_portal", "at": "shop:Suds & Duds", "name": "Dryer Seven", "text": "It hums, it glows violet, and it is full of single socks. So THAT is where they go.", "r": 8,
+		"hint": "Dryer 7 is out of order, and glowing. The door is open."},
+	{"id": "armor_visor", "at": "shop:Lucky Penny Antiques", "name": "Please Do Not Touch", "text": "CLANG. The visor drops. You touched. Everybody touches.", "r": 9,
+		"hint": "A suit of armour with its visor up and a sign."},
+	{"id": "shush_corner", "at": "shop:Library Annex", "name": "SHHHH", "text": "Three whole seconds of perfect quiet. The librarian nods, once.", "r": 9,
+		"hint": "The quiet corner. Hover by the armchair and do not move."},
+	{"id": "board_break", "at": "shop:Kick Start Dojo", "name": "Boards Do Not Hit Back", "text": "HI-YAH! Four boards, one whoop. Sensei is speechless.", "r": 10,
+		"hint": "Four boards across two blocks. Come down on them fast. (15 km/h or more.)"},
+	{"id": "headline_wall", "at": "shop:The Sutherlin Sun", "name": "Front Page News", "text": "'DRONE SEEN OVER TOWN; COWS UNIMPRESSED'. You made the paper. Above the fold!", "r": 6},
+	{"id": "nat_20", "at": "shop:Critical Hit Games", "name": "Natural Twenty", "text": "You bumped the big die. It spun, it wobbled, it came up 20. Roll for initiative.", "r": 9,
+		"hint": "A d20 the size of a pumpkin. Give it a roll."},
+	{"id": "hamster_ball", "at": "shop:Fins & Whiskers", "name": "Sir Squeaks Is Loose", "text": "Three laps of the shop floor and he rolled right back into his cage. He just wanted a race.", "r": 10,
+		"hint": "A hamster in a ball, loose on the floor. Catch him. Then catch him again."},
+	{"id": "jack_box", "at": "shop:Wooden Nickel Toys", "name": "Wait for It", "text": "...BOING! You knew it was coming. You jumped anyway.", "r": 9,
+		"hint": "A jack-in-the-box, wound up. Hover over the lid and wait."},
+	{"id": "organ_pipes", "at": "shop:Sutherlin Family Church", "name": "Four Pipes", "text": "Four notes in a row, almost a hymn. Choir practice is Thursday.", "r": 9,
+		"hint": "A little pipe organ. Sound all four pipes: fly over the top of each."},
+	{"id": "pancake_stack", "at": "shop:Eggs Over Sutherlin", "name": "The Lumberjack", "text": "Twelve pancakes high. Finish it and it is free. You landed on it: that is a start.", "r": 9,
+		"hint": "A stack of twelve pancakes. Land on top."},
+	{"id": "donut_hole", "at": "shop:Glazed & Confused", "name": "The Hole Is Free", "text": "Clean through the giant donut. No sprinkles were harmed.", "r": 9,
+		"hint": "A donut as tall as the door. Fly through the hole."},
+	{"id": "hair_gary", "at": "shop:Curl Up & Dye", "name": "Gary", "text": "All the swept-up hair, in one ball, with googly eyes. His name is Gary. Do not sweep Gary.", "r": 6},
+	{"id": "nap_time", "at": "shop:Tiny Timbers Daycare", "name": "Nap Time", "text": "Five teddy bears, tucked in. You hovered so quietly that not one of them woke.", "r": 9,
+		"hint": "Nap time. Hover over the bears and keep very still."},
+	{"id": "pie_window", "at": "out", "where": ["yard", "h852", 0.5, 0.5], "name": "Pie Delivery", "text": "One apple pie, table to window sill, not a crumb lost. Grandma waves a tea towel at you.", "r": 10,
+		"hint": "A pie on a picnic table and a window sill that wants it. Grab it with the claw (fire at it), carry it over, fire again to set it down."},
+	{"id": "snowman_hat", "at": "out", "where": ["front", "h435", 0.5, 0.5], "name": "Est. July", "text": "The plywood snowman has his top hat back. He has been bare-headed since the wind in March.", "r": 10,
+		"hint": "A snowman made of plywood, and a top hat in the grass. The claw can pick the hat up: put it on him."},
+	{"id": "cat_rescue", "at": "out", "where": ["yard", "h766", 0.5, 0.5], "name": "Pip Comes Down", "text": "Pip the kitten, delivered to her basket. She will be back up the tree by supper.", "r": 10,
+		"hint": "A kitten at the top of a tree and an empty basket at the bottom. Grab her gently with the claw and bring her down."},
+	{"id": "paper_route", "at": "out", "where": ["front", "h218", 0.5, 0.5], "name": "The Paper Route", "text": "The Sutherlin Sun, on the doormat for once instead of the gutter. Front page: you.", "r": 10,
+		"hint": "A newspaper thrown short of the house. Claw it up and drop it on the doormat."},
+	{"id": "paint_tower", "at": "out", "where": ["uv", -652, 148, 0], "name": "Class of Right Now", "text": "Three splats and a smiley on the back of the water tower. The class of '99 has competition.", "r": 20, "hard": true,
+		"hint": "The back of the water tower is bare. Three paintballs would fix that. (Needs the paintball launcher from the shop.)"},
+	{"id": "paint_billboard", "at": "out", "where": ["uv", 1148, 84, 90], "name": "Your Ad Here", "text": "A hill, a sun and a cow, on the blank side of the billboard. Sutherlin's newest and only mural.", "r": 20, "hard": true,
+		"hint": "The back of the billboard says YOUR AD HERE. Three paintballs make a start. (Needs the paintball launcher from the shop.)"},
+	{"id": "paint_hydrants", "at": "out", "where": ["civicg", "fire", 10.5, 1.5, 0], "name": "Tagged", "text": "Four practice hydrants, four new colours. The fire chief pretends not to like it.", "r": 18, "hard": true,
+		"hint": "Four practice hydrants in dull paint. Tag every one with a paintball. (Needs the paintball launcher from the shop.)"},
+	{"id": "paint_fence", "at": "out", "where": ["yard", "h418", 0.5, 0.5], "name": "Any Colour but White", "text": "Five boards, five colours. Somebody's aunt is going to love it or move out.", "r": 18, "hard": true,
+		"hint": "Five bare white fence boards and a sign: PAINT ME. One paintball each. (Needs the paintball launcher from the shop.)"},
+	{"id": "neon_sign", "at": "out", "where": ["boxroof", "box_1071436170", 0, 0], "name": "EAT", "text": "Bzzt... EAT, in pink neon, for the first time since 2004. Half the street looks up.", "r": 20, "hard": true,
+		"hint": "A dead neon sign on a roof: 'needs a jolt'. Set off a shock pulse next to it. (Needs the shock pulse from the shop.)"},
+	{"id": "jump_start", "at": "out", "where": ["front", "h175", 0.5, 0.5], "name": "Battery: Yes", "text": "The headlights flicker, the radio comes on mid-song, and the old car remembers what year it is.", "r": 20, "hard": true,
+		"hint": "A car with its hood up and jumper cables going nowhere. A shock pulse beside it would do. (Needs the shock pulse from the shop.)"},
+	{"id": "blank_canvas", "at": "h289", "name": "Untitled, Now Titled", "text": "Three splats: a field, a sun, a cow. The artist will say they meant it.", "r": 18, "hard": true,
+		"hint": "A blank canvas on an easel, 'waiting for inspiration'. Three paintballs. (Needs the paintball launcher from the shop.)"},
+	{"id": "popcorn", "at": "h505", "name": "All of It, at Once", "text": "POP-POP-POP-POP! Fifteen years of kernels in one second. The smell will last a week.", "r": 18, "hard": true,
+		"hint": "A popcorn machine full of kernels with a broken heater. A shock pulse beside it. (Needs the shock pulse from the shop.)"},
+	{"id": "alarm_clocks", "at": "h32", "name": "Six O'Clock, Finally", "text": "Thirty alarm clocks, all ringing, for the first time ever. Somebody upstairs falls out of bed.", "r": 18, "hard": true,
+		"hint": "Thirty alarm clocks and none of them work. One shock pulse would wake the lot. (Needs the shock pulse from the shop.)"},
+	{"id": "robo_vacs", "at": "shop:Suck It Up Vacuums", "name": "The Stampede", "text": "Five robot vacuums wake up at once and start chasing each other round the shop floor.", "r": 18, "hard": true,
+		"hint": "Five robot vacuums with flat batteries. A shock pulse in the middle of them. (Needs the shock pulse from the shop.)"},
 ]
+
+
+## Town-wide sets: every member is a one-off of its own ("set" in its
+## entry); finding the last one pays the bonus, once (saved in "sets").
+const SETS := {
+	"gnomes": {"name": "The Great Gnome Escape", "text": "All eight escaped gnomes accounted for. They are not coming back, but they send their regards.", "reward": 100},
+	"cats": {"name": "Six Cats, Six Roofs", "text": "Every roof cat in Sutherlin found. Not one of them needed rescuing, and they want that on record.", "reward": 80},
+	"rocks": {"name": "The Painted Rock Trail", "text": "All five painted rocks. Whoever hides them says thank you for looking.", "reward": 60},
+	"vanes": {"name": "Which Way Is the Wind", "text": "Three weathervanes spinning. Sutherlin's forecast: yes.", "reward": 50},
+	"balloons": {"name": "Up, Up and Stuck", "text": "Four runaway balloons found in four treetops. The party goes on.", "reward": 50},
+}
+
+
+static func reward_of(def: Dictionary) -> int:
+	return int(def.get("r", ONEOFF_REWARD))
+
+
+## The ids of the members of set `key`.
+static func set_members(key: String) -> Array:
+	var out = []
+	for o in ONEOFFS:
+		if str(o.get("set", "")) == key:
+			out.append(str(o.id))
+	return out
 
 
 static func oneoff_def(id: String) -> Dictionary:
@@ -191,6 +490,8 @@ static func save_of(inv: Dictionary) -> Dictionary:
 			t[k] = ""
 	if not (t.get("one") is Array):
 		t["one"] = []
+	if not (t.get("sets") is Array):
+		t["sets"] = []       # (saves from before the sets: none finished)
 	return t
 
 
@@ -257,7 +558,7 @@ static func _table(px, w: float, d: float, h: float, col: Color) -> void:
 static func build_oneoff(id: String, c: Dictionary) -> Dictionary:
 	var r: RandomNumberGenerator = c.rng
 	var pal: Dictionary = c.pal
-	var t = {"id": id, "type": "near", "r": 1.3, "pos": Vector3.ZERO}
+	var t = {"id": id, "type": "near", "r": 6.3, "pos": Vector3.ZERO}
 	match id:
 		"train_set":
 			var s = _spot(c, 2.3, 1.5, 1.0)
@@ -1269,6 +1570,9 @@ static func build_oneoff(id: String, c: Dictionary) -> Dictionary:
 			t.pos = (s.xf as Transform3D) * Vector3(-0.1, 1.1, 0.95)
 			t.r = 1.0
 		_:
+			# The second batch (town_finds_in.gd).
+			if load(MORE_PATH).build(id, c, t):
+				return t
 			# Unknown id: a pedestal with a question mark, so it can still be found.
 			var s = _spot(c, 0.6, 0.6, 1.2)
 			s.x.cube(-0.2, 0.2, 0.0, 0.9, 0.1, 0.5, pal.white)

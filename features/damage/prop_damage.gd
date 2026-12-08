@@ -294,6 +294,31 @@ func _toast_damage(i: int) -> void:
 	if worst_health() < 0.75:
 		text += " Repair it at the pad bench or the shop."
 	_message(text)
+	_first_break_tip()
+
+
+## The first chipped prop on a save: where repairs are, and how to get there.
+func _first_break_tip() -> void:
+	if drone == null or not (drone.get("inventory") is Dictionary):
+		return
+	var tips = drone.inventory.get("tips")
+	if not (tips is Dictionary):
+		tips = {}
+		drone.inventory["tips"] = tips
+	if tips.has("prop_break"):
+		return
+	tips["prop_break"] = true
+	var ui = get_tree().get_first_node_in_group("ui_hud")
+	if ui == null or not ui.has_method("toast"):
+		return
+	await get_tree().create_timer(4.5).timeout
+	if not is_instance_valid(ui):
+		return
+	ui.toast("A chipped prop makes the drone pull to one side. Umpqua Hobby & Drone, the shop beside your starting pad, repairs props.", 8.0)
+	await get_tree().create_timer(8.5).timeout
+	if not is_instance_valid(ui):
+		return
+	ui.toast("Long way back? Pause and choose 'Fast travel (map)': it flies you home, or to any relay tower you have restored.", 9.0)
 
 
 ## Push the drone toward the weak corner. drone.gd's rate loop pulls

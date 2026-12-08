@@ -77,6 +77,10 @@ const MOTHERSHIP_NIGHT_CHANCE = 0.25
 func mothership_allowed() -> bool:
 	if daylight > 0.15:
 		return false
+	# features/story: not before the story sends the pilot after it.
+	var story = get_tree().get_first_node_in_group("story")
+	if story and story.has_method("mothership_ok") and not story.mothership_ok():
+		return false
 	return Time.get_ticks_msec() / 1000.0 >= get_meta("boss_cooldown_until", 0.0)
 
 ## The Mothership is a night-time thing: send it home at dawn.

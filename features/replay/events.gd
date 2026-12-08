@@ -196,6 +196,11 @@ func candidates(place: String) -> Array:
 			continue
 		if now() - float(rec(def.id).last) < SAME_EVENT_GAP:
 			continue
+		# No UFO raids before the story has introduced them (features/story).
+		if def.id == "ufo_raid":
+			var story = get_tree().get_first_node_in_group("story")
+			if story != null and story.has_method("raid_chance") and story.raid_chance() <= 0.0:
+				continue
 		out.append(def)
 	return out
 

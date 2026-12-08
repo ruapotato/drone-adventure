@@ -792,7 +792,27 @@ func raid_chance() -> float:
 		return 1.0
 	if _end == "party" or _end == "credits" or _end == "beam_in":
 		return 0.0
-	return Data.POST_RAID_CHANCE if heart_down() else 1.0
+	if heart_down():
+		return Data.POST_RAID_CHANCE
+	# Nothing hunts a pilot who has only just taken off: night raids begin
+	# once the story has shown what is landing in Marge's field, and build up
+	# over the acts.
+	var first = _step_index("first_contact")
+	var now = int(S().step)
+	if first >= 0 and now <= first:
+		return 0.0
+	var act = int(Data.STEPS[mini(now, Data.STEPS.size() - 1)].get("act", 4))
+	return [0.3, 0.3, 0.6, 0.85, 1.0][clampi(act, 0, 4)]
+
+
+## The harvester (the Mothership) keeps away until the story sends the pilot
+## up after it; free to turn up again once that step has been reached.
+func mothership_ok() -> bool:
+	if not started:
+		return true
+	var at = _step_index("harvester")
+	return at < 0 or int(S().step) >= at
+
 
 
 ## features/quests: small talk that replaces a character's idle lines.

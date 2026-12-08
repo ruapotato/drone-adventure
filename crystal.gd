@@ -228,33 +228,81 @@ func _on_near_miss_exit(body) -> void:
 func _stick_tongue_out() -> void:
 	get_tree().call_group("achievements", "event", "crystal_tongue")
 	_taunting = true
-	var tongue = MeshInstance3D.new()
-	var cap = CapsuleMesh.new()
-	cap.radius = 0.05
-	cap.height = 0.22
-	tongue.mesh = cap
-	var m = StandardMaterial3D.new()
-	m.albedo_color = Color(1.0, 0.35, 0.5)
-	m.roughness = 0.35
-	tongue.material_override = m
-	add_child(tongue)
-	# Poke out of the side facing the drone, tip first.
+	# A face on the side toward the drone: two eyes with cross little brows,
+	# a mouth, and a flat pink tongue that flops out and waggles. It does not
+	# spin with the crystal.
 	var to = drone.global_position - global_position
 	to.y = 0.0
 	var dir = to.normalized() if to.length() > 0.01 else Vector3.FORWARD
-	tongue.global_position = global_position + Vector3(0, 0.35, 0) + dir * 0.12
-	tongue.look_at(tongue.global_position + dir, Vector3.UP)
-	tongue.rotate_object_local(Vector3.RIGHT, PI / 2.0)
-	tongue.scale = Vector3(1, 0.01, 1)
+	var face = Node3D.new()
+	face.top_level = true
+	add_child(face)
+	face.global_position = global_position + Vector3(0, 0.35, 0) + dir * 0.14
+	face.look_at(face.global_position + dir, Vector3.UP)      # -Z points at the drone
+	face.scale = Vector3.ONE * 1.5
+	var flat = func(c: Color) -> StandardMaterial3D:
+		var fm = StandardMaterial3D.new()
+		fm.albedo_color = c
+		fm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		return fm
+	var white = flat.call(Color(1, 1, 1))
+	var black = flat.call(Color(0.05, 0.04, 0.06))
+	var pink = StandardMaterial3D.new()
+	pink.albedo_color = Color(1.0, 0.38, 0.5)
+	pink.roughness = 0.3
+	var dark_pink = flat.call(Color(0.8, 0.2, 0.33))
+	var ball = func(parent: Node3D, r: float, at: Vector3, mat: Material, sc := Vector3.ONE) -> MeshInstance3D:
+		var mi = MeshInstance3D.new()
+		var sm = SphereMesh.new()
+		sm.radius = r
+		sm.height = r * 2.0
+		sm.radial_segments = 12
+		sm.rings = 6
+		mi.mesh = sm
+		mi.material_override = mat
+		mi.position = at
+		mi.scale = sc
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(mi)
+		return mi
+	var slab = func(parent: Node3D, size: Vector3, at: Vector3, mat: Material, rot_z := 0.0) -> MeshInstance3D:
+		var mi = MeshInstance3D.new()
+		var bm = BoxMesh.new()
+		bm.size = size
+		mi.mesh = bm
+		mi.material_override = mat
+		mi.position = at
+		mi.rotation.z = rot_z
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(mi)
+		return mi
+	for sx in [-1.0, 1.0]:
+		ball.call(face, 0.042, Vector3(sx * 0.06, 0.1, 0.0), white, Vector3(1, 1.15, 0.6))
+		ball.call(face, 0.02, Vector3(sx * 0.055, 0.095, -0.028), black)
+		slab.call(face, Vector3(0.075, 0.016, 0.01), Vector3(sx * 0.06, 0.155, -0.02), black, sx * -0.45)
+	ball.call(face, 0.05, Vector3(0, -0.005, 0.0), black, Vector3(1.3, 0.55, 0.4))
+	# The tongue hinges at the mouth and hangs out and down.
+	var tongue = Node3D.new()
+	tongue.position = Vector3(0, -0.01, -0.01)
+	tongue.rotation.x = -0.55
+	face.add_child(tongue)
+	slab.call(tongue, Vector3(0.085, 0.016, 0.17), Vector3(0, 0, -0.085), pink)
+	ball.call(tongue, 0.0425, Vector3(0, 0, -0.17), pink, Vector3(1, 0.19, 1))
+	slab.call(tongue, Vector3(0.008, 0.004, 0.15), Vector3(0, 0.009, -0.09), dark_pink)
+	tongue.scale = Vector3(1, 1, 0.05)
+	face.scale = Vector3.ONE * 0.01
 	var tw = create_tween()
-	tw.tween_property(tongue, "scale", Vector3.ONE, 0.12)
-	for i in 4:
-		tw.tween_property(tongue, "rotation:z", 0.35, 0.09)
-		tw.tween_property(tongue, "rotation:z", -0.35, 0.09)
-	tw.tween_interval(0.4)
-	tw.tween_property(tongue, "scale", Vector3(1, 0.01, 1), 0.15)
+	tw.tween_property(face, "scale", Vector3.ONE * 1.5, 0.12)
+	tw.tween_property(tongue, "scale", Vector3.ONE, 0.14).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	for k in 5:
+		tw.tween_property(tongue, "rotation:y", 0.4, 0.08)
+		tw.tween_property(tongue, "rotation:y", -0.4, 0.08)
+	tw.tween_property(tongue, "rotation:y", 0.0, 0.05)
+	tw.tween_interval(0.5)
+	tw.tween_property(tongue, "scale", Vector3(1, 1, 0.05), 0.12)
+	tw.tween_property(face, "scale", Vector3.ONE * 0.01, 0.12)
 	tw.tween_callback(func():
-		tongue.queue_free()
+		face.queue_free()
 		_taunting = false)
 	var p = AudioStreamPlayer3D.new()
 	p.stream = _raspberry_sound()

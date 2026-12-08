@@ -217,7 +217,7 @@ func _physics_process(delta):
 	tap = false
 	var just = was_tap or Input.is_action_just_pressed("fire")
 	beam.step(delta, using == "laser_gun" and pressed)
-	claw.step(delta, using == "claw", just)
+	claw.step(delta, using == "claw", just, pressed)
 	paint.step(delta, using == "paintball" and pressed)
 	shock.step(delta, using == "shock_pulse" and just)
 	darts.step(delta, using == "homing_darts", false, pressed)

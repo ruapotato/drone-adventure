@@ -65,6 +65,9 @@ func spawn_something():
 		# followed by another mothership 40 s later.
 		# Night only + cooldown (see world.mothership_allowed()).
 		var boss_ready = world.has_method("mothership_allowed") and world.mothership_allowed()
+		var story_gate = get_tree().get_first_node_in_group("story")
+		if story_gate and story_gate.has_method("mothership_ok") and not story_gate.mothership_ok():
+			boss_ready = false
 		if len(world.ufos.get_children()) == 0 and boss_ready and not drone.dead and not cloaked:
 			print("INIT UFO")
 			var new_ufo = ufo.instantiate()

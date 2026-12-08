@@ -12,6 +12,7 @@ var wings: Array = []
 var centre := Vector3.ZERO
 var angle := 0.0
 var framed := 0.0
+var _away := 0.0
 
 
 func _init() -> void:
@@ -50,7 +51,8 @@ func setup() -> bool:
 
 func _place(delta: float) -> void:
 	angle += SPEED / RADIUS * delta
-	var p = centre + Vector3(cos(angle) * RADIUS, sin(angle * 0.5) * 2.0, sin(angle) * RADIUS)
+	var rad = RADIUS + _away * 6.0
+	var p = centre + Vector3(cos(angle) * rad, sin(angle * 0.5) * 2.0, sin(angle) * rad)
 	bird.global_position = p
 	bird.rotation.y = -angle
 	var flap = sin(Time.get_ticks_msec() * 0.004) * 0.25
@@ -59,8 +61,12 @@ func _place(delta: float) -> void:
 
 
 func _process(delta: float) -> void:
-	if state != "done":
-		_place(delta)
+	# Photographed or not, it goes on being a bird: once the event is over it
+	# drifts up and away instead of hanging in the air.
+	if state == "done":
+		_away += delta
+		centre.y += 2.5 * delta
+	_place(delta)
 
 
 func tick(delta: float) -> void:

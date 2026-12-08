@@ -29,6 +29,7 @@ var mgr: Node = null
 var drone: RigidBody3D = null
 var kind := ""
 
+var _claw_hint := 2.0
 var item: StaticBody3D = null      # the carried thing (claw_fuse, grapple_gate)
 var dest := Vector3.ZERO
 var parts: Array = []              # panels / gnats still to do
@@ -186,6 +187,15 @@ func _physics_process(delta: float) -> void:
 		_tire_check(delta)
 	if item == null or not is_instance_valid(item):
 		return
+	# Nobody has been told how to change tools yet when the first of these
+	# comes up: say it, with the real button, until the claw is out.
+	_claw_hint -= delta
+	if _claw_hint <= 0.0 and not _held() and drone != null and is_instance_valid(drone) \
+			and str(drone.inventory.get("using", "gun")) != "claw" \
+			and drone.global_position.distance_to(item.global_position) < 30.0:
+		_claw_hint = 7.0
+		mgr.toast(preload("res://features/frontend/prompts.gd").fmt(
+			"Change tool with [weapon_next] until it says Grabber Claw. Then aim at it and press [fire]."), 5.0)
 	# The carried thing: the claw moves it while it is held; let go, it falls.
 	if _held():
 		_resting = false

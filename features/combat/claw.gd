@@ -50,6 +50,11 @@ const LEASH := 5.0             # line length to a leashed animal
 const LEASH_SNAP := 13.0       # the line slips off beyond this
 const LEASH_STIFF := 0.5       # N per metre of stretch
 const UPGRADE := "antigrav_grapple"
+## Hooking the world (anything solid the claw cannot carry): the line reels
+## the DRONE in, and holding fire at the end hangs it there.
+const HOOK_SPEED := 15.0       # m/s the line reels the drone in at
+const HOOK_ROPE := 0.75        # metres of line left when it hangs
+const HOOK_RECHARGE := 0.6     # of the landed recharge rate, while hanging
 const SND_FIRE = preload("res://import/Audio/laserSmall_004.ogg")
 const SND_LATCH = preload("res://import/Audio/impactMetal_003.ogg")
 const SND_CLINK = preload("res://import/Audio/impactMetal_000.ogg")
@@ -71,6 +76,13 @@ var carried_mass := 0.0        # what the drone feels (kg), for tests and the HU
 var grabs := 0                 # for tests
 var refused := 0
 var _leash_t := 0.0
+var hook_body: Node3D = null   # what the hook is in (null: the terrain)
+var hook_local := Vector3.ZERO # the hook point in that body's space (it may move: a truck)
+var hook_hanging := false
+var hook_tip_done := false
+var _floor_t := 0.0
+var _floor_y := -1e9
+var _floor_at := Vector3.ZERO
 var _exceptions: Array = []    # [body, seconds left]
 var line: MeshInstance3D
 var claw_mesh: MeshInstance3D
@@ -206,6 +218,8 @@ func holding() -> bool:
 
 ## A short status for the weapon HUD ("" = nothing to say).
 func status() -> String:
+	if state == "hook":
+		return "Hanging: recharging" if hook_hanging else "Hooked: hold fire"
 	if state == "leash":
 		return "Leading: %s" % held.get("name", "")
 	if state == "hold" or state == "reel":
@@ -223,8 +237,9 @@ func _play(stream: AudioStream, pitch: float) -> void:
 
 ## Called by gun.gd every physics tick. `selected` = the claw is the weapon in
 ## use; `fire` = the trigger was just pulled.
-func step(delta: float, selected: bool, fire: bool) -> void:
+func step(delta: float, selected: bool, fire: bool, fire_held := false) -> void:
 	debounce = maxf(debounce - delta, 0.0)
+	_floor_t = maxf(_floor_t - delta, 0.0)
 	for e in _exceptions:
 		e[1] -= delta
 	while not _exceptions.is_empty() and _exceptions[0][1] <= 0.0:
@@ -232,9 +247,18 @@ func step(delta: float, selected: bool, fire: bool) -> void:
 		if is_instance_valid(b) and b is PhysicsBody3D:
 			drone.remove_collision_exception_with(b)
 	if drone.dead:
+		if state == "hook":
+			_unhook()
 		if state != "idle":
 			release()
 			state = "idle"
+		return
+	if state == "hook":
+		# Let go of the trigger (or change tool) and the hook lets go.
+		if not fire_held or not selected or drone.is_paused():
+			_unhook()
+		else:
+			_hook(delta)
 		return
 	if selected and fire and debounce <= 0.0 and not drone.is_paused():
 		debounce = 0.2
@@ -272,6 +296,10 @@ func _fly(delta: float) -> void:
 		head_pos = hit.position
 		if _latch(hit):
 			return
+		if state == "back":
+			return                 # refused (too heavy): it has said so
+		if _hook_on(hit):
+			return
 		_play(SND_CLINK, 2.0)
 		state = "back"
 		return
@@ -279,6 +307,76 @@ func _fly(delta: float) -> void:
 	travelled += step_len
 	if travelled >= RANGE:
 		state = "back"
+
+
+# --- Hooking the world ---------------------------------------------------------
+
+## The claw bit into something it cannot carry: ground, rock, a wall, a roof,
+## a truck. Returns false for things that are not solid scenery.
+func _hook_on(hit: Dictionary) -> bool:
+	var body = hit.collider
+	if body == null or not is_instance_valid(body) or not (body is Node3D):
+		return false
+	if body.has_method("airsoft_hit") or body is RigidBody3D or body is CharacterBody3D:
+		return false
+	if not (body is CollisionObject3D) or (body.collision_layer & 1) == 0:
+		return false
+	hook_body = null if Bullet.is_terrain(body) else body
+	hook_local = hit.position if hook_body == null else hook_body.global_transform.affine_inverse() * hit.position
+	hook_hanging = false
+	state = "hook"
+	_play(SND_LATCH, 0.8)
+	if not hook_tip_done:
+		hook_tip_done = true
+		gun.toast("Hooked! Keep fire held to be reeled in, and to hang there: hanging costs no power and recharges.", 5.0)
+	return true
+
+
+func _hook_point() -> Vector3:
+	if hook_body != null and is_instance_valid(hook_body):
+		return hook_body.global_transform * hook_local
+	return hook_local
+
+
+func _hook(delta: float) -> void:
+	if hook_body != null and not is_instance_valid(hook_body):
+		_unhook()
+		return
+	var anchor = _hook_point()
+	head_pos = anchor
+	var to = anchor - drone.global_position
+	var dist = to.length()
+	if dist > RANGE * 1.6:
+		_unhook()                  # dragged off by something much faster
+		return
+	var dir = to / maxf(dist, 0.001)
+	var g = float(drone.gravity)
+	if dist > HOOK_ROPE:
+		# Reel in: steer the velocity along the line, easing off at the end so
+		# the arrival is a touch, not a crash. Gravity is carried by the line.
+		hook_hanging = false
+		var want = dir * minf(HOOK_SPEED, 2.0 + (dist - HOOK_ROPE) * 3.5)
+		drone.linear_velocity = drone.linear_velocity.lerp(want, 1.0 - exp(-7.0 * delta))
+		drone.apply_central_force(Vector3(0, drone.mass * g, 0))
+	else:
+		# Hanging: the line holds the weight and kills the swing.
+		hook_hanging = true
+		drone.apply_central_force(Vector3(0, drone.mass * g, 0))
+		drone.linear_velocity *= exp(-5.0 * delta)
+	if "last_velocity" in drone:
+		drone.last_velocity = drone.linear_velocity      # the line's doing, not an impact
+	drone.set_meta("claw_hanging", hook_hanging)
+	if hook_hanging and drone.has_method("add_power"):
+		drone.add_power(float(drone.power_gain_at_rest) * HOOK_RECHARGE * delta)
+
+
+func _unhook() -> void:
+	hook_body = null
+	hook_hanging = false
+	if drone.has_meta("claw_hanging"):
+		drone.remove_meta("claw_hanging")
+	state = "back"
+	_play(SND_DROP, 1.4)
 
 
 func _return(delta: float) -> void:
@@ -463,7 +561,24 @@ func _valid() -> bool:
 
 ## Where the held thing's origin goes (under the drone, world down).
 func _hang_point(from: Vector3) -> Vector3:
-	return from + Vector3(0, -float(held.hang), 0)
+	var p = from + Vector3(0, -float(held.hang), 0)
+	# Never through the floor: when the drone sits on the ground (too heavy
+	# to lift off, or just landed) what it holds rests on the ground beside
+	# the line instead of sinking in.
+	if _floor_t <= 0.0 or absf(from.x - _floor_at.x) + absf(from.z - _floor_at.z) > 0.25:
+		_floor_t = 0.1
+		_floor_at = from
+		var ex: Array[RID] = gun.exclude.duplicate()
+		var hn = held.get("node")
+		if hn is CollisionObject3D and is_instance_valid(hn):
+			ex.append(hn.get_rid())
+		var q = PhysicsRayQueryParameters3D.create(from + Vector3(0, 0.3, 0), from + Vector3(0, -float(held.hang) - 1.5, 0), 1, ex)
+		q.collide_with_areas = false
+		var hit = drone.get_world_3d().direct_space_state.intersect_ray(q)
+		_floor_y = float(hit.position.y) if not hit.is_empty() else -1e9
+	if p.y < _floor_y + 0.02:
+		p.y = _floor_y + 0.02
+	return p
 
 
 func _target_pos() -> Vector3:

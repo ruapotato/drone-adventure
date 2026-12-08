@@ -570,6 +570,8 @@ func run_motors(delta, target):
 		motor_thrust = 0.0
 	
 	var cost = abs(get_throttle()) * delta * power_cost
+	if has_meta("claw_hanging") and bool(get_meta("claw_hanging")):
+		cost = 0.0     # hanging from the grapple (features/combat/claw.gd): the line holds it up
 	motors_powered = power_cell - 1 > cost
 	if not motors_powered:
 		motor_thrust = 0.0

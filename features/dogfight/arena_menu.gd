@@ -373,8 +373,46 @@ func _input(event: InputEvent) -> void:
 		if not event.is_echo() and back_action != "":
 			_press(back_action)
 		return
+	# Buttons that sit side by side are stepped through with left / right
+	# (D-pad, stick or arrows), whatever the pad's ui_left / ui_right map to.
+	var side = _side_step(event)
+	if side != 0:
+		var cur = get_viewport().gui_get_focus_owner()
+		if cur != null and cur.get_parent() is HBoxContainer:
+			var sibs = []
+			for c in cur.get_parent().get_children():
+				if c is Button and c.visible and not c.disabled:
+					sibs.append(c)
+			var i = sibs.find(cur)
+			if i >= 0 and sibs.size() > 1:
+				sibs[clampi(i + side, 0, sibs.size() - 1)].grab_focus()
+				get_viewport().set_input_as_handled()
+				return
 	if UiTheme.is_nav_event(event):
 		var fo = get_viewport().gui_get_focus_owner()
 		if fo == null or not (fo in buttons):
 			_focus_first()
 			get_viewport().set_input_as_handled()
+
+
+## -1 / +1 when this event is a fresh "left" / "right" press, else 0.
+var _stick_x := 0
+func _side_step(event: InputEvent) -> int:
+	if event is InputEventJoypadButton and event.pressed:
+		if event.button_index == JOY_BUTTON_DPAD_LEFT:
+			return -1
+		if event.button_index == JOY_BUTTON_DPAD_RIGHT:
+			return 1
+	if event is InputEventKey and event.pressed and not event.echo:
+		if event.keycode == KEY_LEFT:
+			return -1
+		if event.keycode == KEY_RIGHT:
+			return 1
+	if event is InputEventJoypadMotion and (event.axis == JOY_AXIS_LEFT_X or event.axis == JOY_AXIS_RIGHT_X):
+		var now = 0 if absf(event.axis_value) < 0.6 else (1 if event.axis_value > 0.0 else -1)
+		if absf(event.axis_value) < 0.3:
+			_stick_x = 0
+		elif now != 0 and now != _stick_x:
+			_stick_x = now
+			return now
+	return 0

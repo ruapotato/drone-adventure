@@ -407,7 +407,13 @@ func calls_pending() -> bool:
 
 func _training_active() -> bool:
 	var tr = get_tree().get_first_node_in_group("training")
-	return tr != null and tr.has_method("is_active") and tr.is_active()
+	if tr == null:
+		return false
+	# "pending": a new save's welcome ("lessons, the test, or skip?") is still
+	# up or about to be; the story's first call waits for that too.
+	if tr.has_method("state") and str(tr.state()) in ["pending", "active", "exam"]:
+		return true
+	return tr.has_method("is_active") and tr.is_active()
 
 
 func _busy_talking() -> bool:

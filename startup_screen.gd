@@ -24,7 +24,7 @@ const TRAINING_SCENE := "res://features/training/training.tscn"
 const QUIET_TASKS := 6
 const QUIET_TIME := 1.0
 const SETTLE_TIME := 1.2
-const MAX_WAIT := 45.0
+const MAX_WAIT := 80.0
 const MIN_SHOW := 2.5
 const PROBE_OFFSETS := [Vector3(16, 0, 0), Vector3(-16, 0, 0), Vector3(0, 0, 16), Vector3(0, 0, -16)]
 
@@ -166,6 +166,14 @@ func _ground_under_pad() -> bool:
 	return hits >= PROBE_OFFSETS.size() - 1
 
 
+func _builders_ready() -> bool:
+	for g in ["roads", "town", "townlife"]:
+		for n in get_tree().get_nodes_in_group(g):
+			if n.has_method("is_ready") and not n.is_ready():
+				return false
+	return true
+
+
 func _wait_for_ground(delta: float) -> void:
 	if tutorial:
 		# The tutorial is a small static level: nothing to stream.
@@ -176,16 +184,28 @@ func _wait_for_ground(delta: float) -> void:
 	var tasks = _total_tasks()
 	_peak_tasks = maxi(_peak_tasks, tasks)
 	var ground = _ground_under_pad()
-	if tasks <= QUIET_TASKS and ground:
+	# The roads, the town and its people are built on worker threads and
+	# attached in bursts: wait for them here, behind the loading screen, or
+	# those bursts land as a frame drop on the first lift-off.
+	var built = _builders_ready()
+	if tasks <= QUIET_TASKS and ground and built:
 		_quiet_t += delta
 	else:
 		_quiet_t = 0.0
 	var stream_frac = 1.0 - clampf(float(tasks) / float(_peak_tasks), 0.0, 1.0)
 	if _quiet_t >= QUIET_TIME:
 		_settle_t += delta
+		# Let the drone drop onto its pad and come to rest now, out of sight.
+		if _frozen_drone and is_instance_valid(_frozen_drone) and _frozen_drone.freeze:
+			_frozen_drone.freeze = false
+			_frozen_drone.linear_velocity = Vector3.ZERO
+			_frozen_drone.angular_velocity = Vector3.ZERO
 		loading.set_status("Getting ready", 0.9 + 0.1 * clampf(_settle_t / SETTLE_TIME, 0.0, 1.0))
 	else:
-		loading.set_status("Streaming terrain", 0.55 + 0.35 * stream_frac * (1.0 if ground else 0.6))
+		loading.set_status("Streaming terrain" if not (tasks <= QUIET_TASKS and ground) else "Building Sutherlin", 0.55 + 0.35 * stream_frac * (1.0 if ground else 0.6))
+	# Nothing that happens before the game is shown counts as a crash.
+	if _frozen_drone and is_instance_valid(_frozen_drone) and "spawn_grace" in _frozen_drone:
+		_frozen_drone.spawn_grace = 2.0
 	if (_settle_t >= SETTLE_TIME and _t + timings.get("load", 0.0) >= MIN_SHOW) or _t >= MAX_WAIT:
 		timings["ground"] = _t
 		timings["ground_timed_out"] = _t >= MAX_WAIT
@@ -195,9 +215,13 @@ func _wait_for_ground(delta: float) -> void:
 func _reveal() -> void:
 	_phase = "playing"
 	if _frozen_drone and is_instance_valid(_frozen_drone):
-		_frozen_drone.freeze = false
-		_frozen_drone.linear_velocity = Vector3.ZERO
-		_frozen_drone.angular_velocity = Vector3.ZERO
+		if _frozen_drone.freeze:        # timed out before it could settle
+			_frozen_drone.freeze = false
+			_frozen_drone.linear_velocity = Vector3.ZERO
+			_frozen_drone.angular_velocity = Vector3.ZERO
+		if "spawn_grace" in _frozen_drone:
+			_frozen_drone.spawn_grace = 2.0
+		_frozen_drone.reset_physics_interpolation()
 	var fe = get_node_or_null("/root/Frontend")
 	if fe:
 		fe.sfx("start")

@@ -79,6 +79,7 @@ var _leash_t := 0.0
 var hook_body: Node3D = null   # what the hook is in (null: the terrain)
 var hook_local := Vector3.ZERO # the hook point in that body's space (it may move: a truck)
 var hook_hanging := false
+var hook_age := 0.0
 var hook_tip_done := false
 var _floor_t := 0.0
 var _floor_y := -1e9
@@ -254,11 +255,18 @@ func step(delta: float, selected: bool, fire: bool, fire_held := false) -> void:
 			state = "idle"
 		return
 	if state == "hook":
-		# Let go of the trigger (or change tool) and the hook lets go.
-		if not fire_held or not selected or drone.is_paused():
+		# Once it bites, the line reels the drone in by itself. Keeping fire
+		# held at the end hangs there; a fresh press, changing tool, or
+		# arriving without fire held lets go.
+		if not selected or drone.is_paused() or (fire and debounce <= 0.0 and hook_age > 0.25):
 			_unhook()
 		else:
+			hook_age += delta
 			_hook(delta)
+			if state == "hook" and hook_hanging and not fire_held:
+				_unhook()
+			elif state == "hook" and hook_age > 6.0 and not hook_hanging and not fire_held:
+				_unhook()          # snagged on the way: do not drag for ever
 		return
 	if selected and fire and debounce <= 0.0 and not drone.is_paused():
 		debounce = 0.2
@@ -317,19 +325,28 @@ func _hook_on(hit: Dictionary) -> bool:
 	var body = hit.collider
 	if body == null or not is_instance_valid(body) or not (body is Node3D):
 		return false
-	if body.has_method("airsoft_hit") or body is RigidBody3D or body is CharacterBody3D:
-		return false
-	if not (body is CollisionObject3D) or (body.collision_layer & 1) == 0:
-		return false
-	hook_body = null if Bullet.is_terrain(body) else body
+	# The terrain is not a CollisionObject3D, and the forest's trees are the
+	# instancer's own static bodies (a RigidBody3D subclass): both are scenery.
+	var scenery = Bullet.is_terrain(body) or _is_instancer_body(body)
+	if not scenery:
+		if body.has_method("airsoft_hit") or body is RigidBody3D or body is CharacterBody3D:
+			return false
+		if not (body is CollisionObject3D) or (body.collision_layer & 1) == 0:
+			return false
+	hook_body = null if scenery else body
 	hook_local = hit.position if hook_body == null else hook_body.global_transform.affine_inverse() * hit.position
 	hook_hanging = false
+	hook_age = 0.0
 	state = "hook"
 	_play(SND_LATCH, 0.8)
 	if not hook_tip_done:
 		hook_tip_done = true
-		gun.toast("Hooked! Keep fire held to be reeled in, and to hang there: hanging costs no power and recharges.", 5.0)
+		gun.toast("Hooked! The line reels you in. Hold fire to hang at the end: hanging costs no power and recharges.", 5.0)
 	return true
+
+
+static func _is_instancer_body(body: Object) -> bool:
+	return body != null and body.get_class() == "VoxelInstancerRigidBody"
 
 
 func _hook_point() -> Vector3:
@@ -476,7 +493,7 @@ func _latch(hit: Dictionary) -> bool:
 		if owner != null and is_instance_valid(owner) and owner.has_method("claw_info"):
 			return _take_animal(owner, int(body.get_meta("claw_index", int(hit.get("shape", 0)))))
 		return false
-	if body is RigidBody3D and not body.freeze and body != drone:
+	if body is RigidBody3D and not body.freeze and body != drone and not _is_instancer_body(body):
 		return _take_node(body, float(body.get_meta("claw_mass", body.mass)))
 	return false
 

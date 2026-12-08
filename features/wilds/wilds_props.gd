@@ -191,7 +191,7 @@ func b_balloon_chair(k, _f) -> void:
 			k.post(0.03, 0.5, V(sx, 0, sz), Kit.TIN, false)
 	k.box(V(0.3, 0.3, 0.3), V(0.9, 0.15, 0), Kit.ROCK_D)
 	k.box(V(0.3, 0.3, 0.3), V(-0.9, 0.15, 0), Kit.ROCK_D)
-	k.board("FLIGHT PLAN:\nUP", V(1.8, 0, 0.5), 200.0, 1.1, 0.7)
+	k.board("FLIGHT PLAN:\nUP\n(land on the seat)", V(1.8, 0, 0.5), 200.0, 1.3, 0.9)
 	k.pt("", V(0, 0.58, -0.05))
 
 

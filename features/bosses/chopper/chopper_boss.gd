@@ -17,8 +17,8 @@ extends "res://features/bosses/boss_base.gd"
 
 const WantedHeli = preload("res://features/wanted/helicopter.gd")
 
-const LAMP_HP := 20.0
-const LAUNCHER_HP := 30.0
+const LAMP_HP := 32.0
+const LAUNCHER_HP := 44.0
 const CAP_HP := 12.0
 const FUEL := 100.0
 const BEAM_HALF := 9.0             # degrees
@@ -32,8 +32,8 @@ const WASH_COST := 4.0             # power per second under the rotor
 ## Playtest: "unable to do any damage whatsoever". Every hit on the machine
 ## now counts: full on the glowing weak point, a share anywhere else, and a
 ## share on the launcher while its hatch is shut.
-const HULL_SHARE := 0.35
-const SHUT_SHARE := 0.4
+const HULL_SHARE := 1.0            # owner: "the helicopter should be able to take damage anywhere"
+const SHUT_SHARE := 1.0
 const CELL_EVERY := 16.0           # a power cell drifts in this often, all fight long
 
 const BARKS := {
@@ -71,6 +71,7 @@ var _ground := 0.0
 var nets_fired := 0
 var _cell_t := 10.0
 var _armour_said := 0.0
+var _from_hull := false
 
 
 func begin() -> void:
@@ -107,7 +108,7 @@ func begin() -> void:
 	_paint = ball(screen, 0.88, Vector3.ZERO, mat(Color(1.0, 0.3, 0.7), 0.3))
 	_paint.visible = false
 	aim = dpos()
-	hint = "It hunts with the searchlight. Stay out of the beam and shoot the lamp under its nose."
+	hint = "It hunts with the searchlight. Stay out of the beam and shoot it anywhere: the lamp under its nose takes double. A roof is cover."
 	mgr.say([["skids", "(radio) Sky Hog One to the unlicensed aircraft over Main Street. That's you, the small loud one."],
 		["skids", "(radio) Sheriff says a flying saucer fell on his cruiser and you were seen leaving. Hold still for the net."]], "chopper_start")
 	get_tree().call_group("wanted", "clear_heat", "")
@@ -257,7 +258,7 @@ func _fuel(delta: float, dp: Vector3) -> void:
 		drone.draw_power(WASH_COST * delta * (1.0 - flat / 6.0))
 	elif chasing:
 		call = "It is burning fuel chasing you. Keep moving!"
-	hint = "Fuel %d%%. Keep it chasing you, and shoot the yellow fuel cap on its tail." % int(maxf(fuel, 0.0))
+	hint = "Fuel %d%%. Keep it chasing you and keep shooting: the yellow fuel cap on its tail drains it fastest." % int(maxf(fuel, 0.0))
 	if fuel < 30.0 and not _low_said:
 		_low_said = true
 		mgr.toast(BARKS.low, 3.0)
@@ -319,6 +320,10 @@ func _beam_visual() -> void:
 func on_part_hit(part, amount: float) -> void:
 	if over:
 		return
+	# Anywhere on the machine counts in full; the glowing weak point of the
+	# phase counts double.
+	if not _from_hull and part.part_kind in ["lamp", "launcher", "cap"]:
+		amount *= 2.0
 	match part.part_kind:
 		"lamp":
 			if phase != 1:
@@ -333,7 +338,7 @@ func on_part_hit(part, amount: float) -> void:
 				drop_cell(dpos() + Vector3(0, 2.0, 0))
 				tell = 0.0
 				set_phase(2, "Lamp out! Now it fires nets blind. The hatch stays open after each shot.")
-				hint = "Dodge the net (break sideways on the beep), then shoot the launcher under its belly while the hatch glows."
+				hint = "Dodge the net (break sideways on the beep) and keep shooting: the launcher under its belly takes double."
 		"launcher":
 			if phase != 2:
 				return
@@ -368,8 +373,10 @@ func on_part_hit(part, amount: float) -> void:
 				_armour_said -= 1.0
 				if _armour_said <= 0.0:
 					_armour_said = 14.0
-					mgr.toast("Armour: that barely scratched it. The glowing %s takes full damage." % ["lamp under its nose", "launcher under its belly", "fuel cap on its tail"][phase - 1], 3.0)
+					mgr.toast("Good hit! The glowing %s takes double." % ["lamp under its nose", "launcher under its belly", "fuel cap on its tail"][phase - 1], 3.0)
+				_from_hull = true
 				on_part_hit(weak, amount * HULL_SHARE)
+				_from_hull = false
 
 
 func on_part_paint(part, _point: Vector3, color: Color) -> void:

@@ -339,6 +339,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var t0 = Time.get_ticks_usec()
 	var dp = drone.global_position
+	_balloon_ride(delta)
 	if not _active.is_empty() and not drone.dead:
 		for u in _active:
 			if u.state != 3:
@@ -346,6 +347,9 @@ func _physics_process(delta: float) -> void:
 			for m in u.members:
 				if not m.found:
 					_check(m, u, dp, delta)
+				elif m.def.id == "balloon_chair" and _ride_t <= 0.0 and _ride_cool <= 0.0 and drone.landed \
+						and Vector2(dp.x - m.wpt.x, dp.z - m.wpt.z).length() < 0.9 and absf(dp.y - m.wpt.y) < 1.6:
+					_start_ride()      # sit in it again, go up again
 	_prev_dp = dp
 	stat_usec += Time.get_ticks_usec() - t0
 	stat_phys_usec += Time.get_ticks_usec() - t0
@@ -992,10 +996,44 @@ func _hint(f: Dictionary, why: String) -> void:
 
 # --- Claiming ---------------------------------------------------------------------------
 
+## The balloon chair does what its sign says: sit in it and the balloons take
+## the drone up, then let go.
+var _ride_t := 0.0
+var _ride_cool := 0.0
+const RIDE_TIME := 6.0
+
+func _start_ride() -> void:
+	_ride_t = RIDE_TIME
+	_ride_cool = RIDE_TIME + 4.0
+	sound("ping", drone.global_position)
+	toast("The balloons take the hint. Going up!")
+
+
+func _balloon_ride(delta: float) -> void:
+	_ride_cool = maxf(_ride_cool - delta, 0.0)
+	if _ride_t <= 0.0:
+		return
+	if drone.dead:
+		_ride_t = 0.0
+		return
+	_ride_t -= delta
+	# A gentle, steady lift (about 45 m in all), easing in and out.
+	var k = sin(clampf(1.0 - _ride_t / RIDE_TIME, 0.0, 1.0) * PI)
+	var v: Vector3 = drone.linear_velocity
+	v.y = maxf(v.y, 2.0 + 9.5 * k)
+	drone.linear_velocity = v
+	if "last_velocity" in drone:
+		drone.last_velocity = v
+	if _ride_t <= 0.0:
+		toast("Pop! The balloons let go. Flight plan: complete.")
+
+
 func _found(m: Dictionary) -> void:
 	if m.found:
 		return
 	var f: Dictionary = m.def
+	if f.id == "balloon_chair":
+		_start_ride()
 	var st = state()
 	m.found = true
 	if not (f.id in st.found):

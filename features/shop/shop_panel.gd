@@ -76,6 +76,8 @@ var _held_state := {}
 var _prev_mouse := Input.MOUSE_MODE_VISIBLE
 var _repeat := 0.0
 var _repeat_dir := 0
+var _lock_key := ""
+var _lock_until := 0
 var _status := ""
 var _status_color := DIM
 var _opened_frames := 0
@@ -311,6 +313,10 @@ func _activate() -> void:
 	if rows.is_empty() or sel >= rows.size():
 		return
 	var r = rows[sel]
+	# A one-time unlock leaves the list when bought and the highlight lands on
+	# the next row: a quick second press must not buy that one too.
+	if Time.get_ticks_msec() < _lock_until and not (r.kind == "item" and str(r.entry.key) == _lock_key):
+		return
 	match r.kind:
 		"item":
 			var e = r.entry
@@ -321,6 +327,8 @@ func _activate() -> void:
 				if msg != "":
 					_say(msg, GREEN)
 					_play_sell()
+					_lock_key = str(e.key)
+					_lock_until = Time.get_ticks_msec() + 700
 		"led":
 			var q = _quests()
 			if q and q.set_led(r.id):

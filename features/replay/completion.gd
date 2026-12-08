@@ -105,6 +105,10 @@ func area_at(p: Vector3) -> String:
 	if p.y < HiveLayout.HIVE_TOP:
 		return "hive_%d" % clampi(HiveLayout.layer_of(p), 1, 4)
 	if p.y > 300.0:
+		# The dogfight gym is built high in the sky too: it is not the Candy City.
+		var df = get_tree().get_first_node_in_group("dogfight") if is_inside_tree() else null
+		if df != null and df.has_method("is_inside") and df.is_inside():
+			return area if area != "" else "meadow"      # wherever we came in from: no "entering" toast
 		return "candy"
 	var a = Data.surface_area(p.x, p.z)
 	if a == "meadow":

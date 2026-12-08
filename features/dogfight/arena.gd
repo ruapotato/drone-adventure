@@ -1002,6 +1002,7 @@ func _set_dark(v: float) -> void:
 	for l in geo.lights:
 		l[0].light_energy = l[1] * (1.0 - 0.94 * v)
 	Kit.material("lamp").set_shader_parameter("energy", lerpf(1.6, 0.03, v))
+	Kit.set_lamp(1.0 - v)
 
 
 # =============================================================================

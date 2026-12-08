@@ -5,15 +5,187 @@ extends RefCounted
 
 const LAYER := 1 << 11            # render layer 12: only the arena's own lights reach it
 
+var kind := 0.0                # the surface kind given to what is added next (K_*)
 var _v := {}
 var _n := {}
 var _c := {}
+var _u := {}
 
 static var _mats := {}
 
 
 ## Shared materials. matte: lit, colour from the vertices. glow: unshaded and
 ## emissive (neon, lamps, LEDs). clear: see-through (bubbles, nets).
+## Surface kinds for the "matte" material (set kit.kind before adding
+## geometry): one shared shader paints each kind procedurally from the
+## mesh-space position, so the whole gym is still one surface.
+const K_PAINT := 0.0        # plain painted surface
+const K_FLOOR := 1.0        # varnished maple strips (and the lamps mirrored in the varnish)
+const K_BLOCK := 2.0        # painted cinder block
+const K_WOOD := 3.0         # plank wood (bleacher seats, the vaulting horse)
+const K_VINYL := 4.0        # gym mats, wall pads: sheen and stitched seams
+const K_CARD := 5.0         # cardboard
+const K_FOAM := 6.0         # foam blocks, pool noodles
+const K_FABRIC := 7.0       # banners, the parachute, bunting
+const K_STEEL := 8.0        # brushed steel
+const K_TILE := 9.0         # acoustic ceiling tiles
+const K_BRICK := 10.0       # brick (the doors in the world)
+const K_RIBBED := 11.0      # corrugated roller door
+const K_LED := 12.0         # the scoreboard's dot matrix
+const K_CHECK := 13.0       # chequered hazard tape
+const K_GLOSS := 14.0       # paint on the varnished floor (court lines, the logo)
+const K_NET := 15.0         # netting ("net" material only: alpha-tested)
+
+const SHADER := """
+shader_type spatial;
+render_mode CULLMODE;
+uniform float lamp = 1.0;
+varying vec3 lp;
+varying vec3 ln;
+varying float kind;
+void vertex() {
+	lp = VERTEX;
+	ln = NORMAL;
+	kind = UV.x;
+}
+float hash(vec2 p) {
+	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+}
+float vnoise(vec2 p) {
+	vec2 i = floor(p);
+	vec2 f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+float edge(float x, float w) {
+	float e = min(fract(x), 1.0 - fract(x));
+	return 1.0 - smoothstep(0.0, w, e);
+}
+void fragment() {
+	vec3 col = pow(COLOR.rgb, vec3(2.2));
+	vec3 an = abs(ln);
+	vec2 uv = an.y > 0.6 ? lp.xz : (an.x > an.z ? lp.zy : lp.xy);
+	float rough = 0.85;
+	float spec = 0.3;
+	float metal = 0.0;
+	vec3 glow = vec3(0.0);
+	float dist = length(VERTEX);
+	float fine = 1.0 - smoothstep(10.0, 28.0, dist);      // fine detail fades with distance (no shimmer)
+	int k = int(kind + 0.5);
+	if (k == 1 || k == 14) {
+		if (k == 1) {
+			float pz = uv.y / 0.11;
+			float id = floor(pz);
+			float px = uv.x / 1.7 + hash(vec2(id, 3.0));
+			float tone = 0.9 + 0.2 * hash(vec2(id, floor(px)));
+			float grain = vnoise(vec2(uv.x * 2.5, uv.y * 55.0));
+			col *= mix(1.0, tone - 0.07 * grain, 0.35 + 0.65 * fine);
+			float seam = max(edge(pz, 0.06), edge(px, 0.004));
+			col *= 1.0 - 0.3 * seam * fine;
+		}
+		rough = 0.2;
+		spec = 0.6;
+		// The ceiling lamps, mirrored in the varnish.
+		vec3 vw = (INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz;
+		vec3 r = reflect(-vw, vec3(0.0, 1.0, 0.0));
+		if (r.y > 0.02) {
+			vec3 hit = lp + r * ((10.5 - lp.y) / r.y);
+			float dx = abs(mod(hit.x + 17.5, 5.0) - 2.5);
+			float dz = min(abs(hit.z), min(abs(hit.z - 7.0), abs(hit.z + 7.0)));
+			float m = (1.0 - smoothstep(0.3, 0.75, dx)) * (1.0 - smoothstep(0.7, 1.3, dz)) * step(abs(hit.x), 18.0);
+			float fres = 0.12 + 0.5 * pow(1.0 - clamp(vw.y, 0.0, 1.0), 3.0);
+			glow = vec3(1.0, 0.96, 0.86) * m * fres * 0.55 * lamp;
+		}
+	} else if (k == 2) {
+		float row = floor(uv.y / 0.2);
+		float x = uv.x / 0.4 + 0.5 * mod(row, 2.0);
+		float mortar = max(edge(x, 0.03), edge(uv.y / 0.2, 0.05));
+		col *= 0.95 + 0.08 * hash(vec2(floor(x), row));
+		col *= 1.0 - 0.16 * mortar * fine;
+		col *= 0.96 + 0.06 * vnoise(uv * 38.0) * fine;
+		float scuff = smoothstep(0.62, 0.8, vnoise(uv * vec2(1.3, 5.0) + 7.0)) * (1.0 - smoothstep(0.2, 1.6, lp.y));
+		col *= 1.0 - 0.18 * scuff;
+		rough = 0.8;
+	} else if (k == 3) {
+		float g = vnoise(vec2(uv.x * 1.8, uv.y * 38.0));
+		col *= 0.88 + 0.18 * g;
+		col *= 1.0 - 0.3 * edge(uv.y / 0.28, 0.03) * fine;
+		rough = 0.55;
+		spec = 0.4;
+	} else if (k == 4) {
+		col *= 0.95 + 0.06 * vnoise(uv * 9.0);
+		float st = edge(uv.x / 0.61, 0.012);
+		float dash = step(0.5, fract(uv.y * 28.0));
+		col *= 1.0 - 0.35 * st * fine * (0.4 + 0.6 * dash);
+		rough = 0.38;
+		spec = 0.55;
+	} else if (k == 5) {
+		col *= 0.9 + 0.14 * vnoise(uv * vec2(3.0, 26.0));
+		col *= 1.0 - 0.07 * (0.5 + 0.5 * sin(uv.y * 190.0)) * fine * step(an.y, 0.6);
+		col *= 1.0 - 0.3 * edge(uv.y, 0.012) * fine * step(an.y, 0.6);
+		rough = 0.95;
+	} else if (k == 6) {
+		col *= 0.88 + 0.16 * vnoise(uv * 60.0) * fine + 0.06 * vnoise(uv * 7.0);
+		rough = 0.97;
+		spec = 0.1;
+	} else if (k == 7) {
+		col *= 0.93 + 0.07 * sin(uv.x * 260.0) * sin(uv.y * 260.0) * fine;
+		col *= 0.95 + 0.07 * vnoise(uv * 3.0);
+		rough = 0.9;
+	} else if (k == 8) {
+		col *= 0.88 + 0.16 * vnoise(vec2(uv.x * 60.0, uv.y * 4.0));
+		rough = 0.42;
+		metal = 0.55;
+		spec = 0.6;
+	} else if (k == 9) {
+		vec2 t = uv / 1.2;
+		float grid = max(edge(t.x, 0.015), edge(t.y, 0.015));
+		col *= 0.9 + 0.12 * hash(floor(t));
+		col *= 1.0 - 0.45 * grid;
+		vec2 dots = fract(uv * 16.0) - 0.5;
+		col *= 1.0 - 0.3 * (1.0 - smoothstep(0.12, 0.2, length(dots))) * fine;
+		rough = 0.95;
+	} else if (k == 10) {
+		float row = floor(uv.y / 0.075);
+		float x = uv.x / 0.22 + 0.5 * mod(row, 2.0);
+		float mortar = max(edge(x, 0.045), edge(uv.y / 0.075, 0.13));
+		col *= 0.82 + 0.3 * hash(vec2(floor(x), row));
+		col = mix(col, vec3(0.55, 0.53, 0.5), mortar * 0.75);
+		col *= 0.93 + 0.1 * vnoise(uv * 50.0);
+		rough = 0.9;
+	} else if (k == 11) {
+		float rib = 0.5 + 0.5 * sin(uv.y * 105.0);
+		col *= 0.7 + 0.38 * rib;
+		rough = 0.4;
+		metal = 0.5;
+		spec = 0.6;
+	} else if (k == 12) {
+		vec2 dd = fract(uv * 14.0) - 0.5;
+		float dot_ = 1.0 - smoothstep(0.18, 0.3, length(dd));
+		col = vec3(0.012);
+		glow = vec3(0.55, 0.16, 0.05) * dot_ * 0.16 * fine;
+		rough = 0.5;
+	} else if (k == 13) {
+		float c = mod(floor(uv.x / 0.12) + floor(uv.y / 0.12), 2.0);
+		col = mix(vec3(0.02), col, c);
+		rough = 0.5;
+	} else {
+		col *= 0.96 + 0.06 * vnoise(uv * 5.0);
+	}
+	NETCODE
+	ALBEDO = col;
+	ROUGHNESS = rough;
+	SPECULAR = spec;
+	METALLIC = metal;
+	EMISSION = glow;
+}
+"""
+
+
+## Shared materials. matte: lit, colour from the vertices, texture from the
+## surface kind. matte2: the same, two-sided. net: the same, alpha-tested.
+## glow / glow_dim / lamp: unshaded and emissive (neon, lamps, LEDs).
+## clear: see-through (bubbles, prop discs).
 static func material(key: String) -> Material:
 	if _mats.has(key):
 		return _mats[key]
@@ -25,23 +197,30 @@ static func material(key: String) -> Material:
 		sm.set_shader_parameter("energy", 2.2 if key == "glow" else (1.6 if key == "lamp" else 1.0))
 		_mats[key] = sm
 		return sm
-	var m = StandardMaterial3D.new()
-	m.vertex_color_use_as_albedo = true
-	m.vertex_color_is_srgb = true
-	m.disable_fog = true
-	if key == "matte2":
-		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-		m.roughness = 0.9
-	elif key == "clear":
+	if key == "clear":
+		var m = StandardMaterial3D.new()
+		m.vertex_color_use_as_albedo = true
+		m.vertex_color_is_srgb = true
+		m.disable_fog = true
 		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	else:
-		m.roughness = 0.85
-		m.metallic = 0.0
-		m.metallic_specular = 0.25
-	_mats[key] = m
-	return m
+		_mats[key] = m
+		return m
+	var surf = Shader.new()
+	var net = "vec2 g = abs(fract(uv * 16.0) - 0.5);\n\tALPHA = step(0.38, max(g.x, g.y));\n\tALPHA_SCISSOR_THRESHOLD = 0.5;" if key == "net" else ""
+	surf.code = SHADER.replace("CULLMODE", "cull_back" if key == "matte" else "cull_disabled").replace("NETCODE", net)
+	var mat = ShaderMaterial.new()
+	mat.shader = surf
+	_mats[key] = mat
+	return mat
+
+
+## The floor's mirrored lamps follow the real ones (lights-out matches).
+static func set_lamp(v: float) -> void:
+	for key in ["matte", "matte2", "net"]:
+		if _mats.has(key):
+			_mats[key].set_shader_parameter("lamp", v)
 
 
 func _tri(key: String, a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vector3, nc: Vector3, ca: Color, cb: Color, cc: Color) -> void:
@@ -49,6 +228,9 @@ func _tri(key: String, a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vect
 		_v[key] = PackedVector3Array()
 		_n[key] = PackedVector3Array()
 		_c[key] = PackedColorArray()
+		_u[key] = PackedVector2Array()
+	var uvk = Vector2(kind, 0.0)
+	_u[key].append(uvk); _u[key].append(uvk); _u[key].append(uvk)
 	# Godot's front face winds clockwise: flip if this one does not.
 	if (b - a).cross(c - a).dot(na + nb + nc) > 0.0:
 		_v[key].append(a); _v[key].append(c); _v[key].append(b)
@@ -176,6 +358,7 @@ func build() -> ArrayMesh:
 		arr[Mesh.ARRAY_VERTEX] = _v[key]
 		arr[Mesh.ARRAY_NORMAL] = _n[key]
 		arr[Mesh.ARRAY_COLOR] = _c[key]
+		arr[Mesh.ARRAY_TEX_UV] = _u[key]
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 		mesh.surface_set_material(mesh.get_surface_count() - 1, material(key))
 	return mesh

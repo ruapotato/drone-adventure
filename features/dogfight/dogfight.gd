@@ -249,15 +249,24 @@ func _place_door(xf: Transform3D, standalone := false) -> void:
 			k.box("matte", Vector3(-1.8 + i * 0.6, -0.01, 1.74), Vector3(0.3, 0.03, 0.12), Color("#e8c22a") if i % 2 == 0 else dark, Basis.IDENTITY, 1.0)
 	if standalone:
 		# No gym wall here: the door stands in a little brick gable of its own.
-		k.box("matte", Vector3(0, 2.3, -0.16), Vector3(4.4, 4.6 + drop * 2.0, 0.3), Color("#8c4b3b"))
+		k.kind = Kit.K_BRICK
+		k.box("matte", Vector3(0, 2.3, -0.16), Vector3(4.4, 4.6 + drop * 2.0, 0.3), Color("#9a5442"))
+		k.kind = Kit.K_STEEL
 		k.box("matte", Vector3(0, 4.68, -0.16), Vector3(4.7, 0.16, 0.5), Color("#56616a"))
 	# Frame, roller housing, the door rolled most of the way up.
+	k.kind = Kit.K_STEEL
 	for sx in [-1.0, 1.0]:
 		k.box("matte", Vector3(sx * 1.5, 1.45, 0.14), Vector3(0.2, 2.9, 0.3), steel)
 	k.box("matte", Vector3(0, 3.05, 0.2), Vector3(3.3, 0.42, 0.42), steel, Basis.IDENTITY, 0.7)
-	for i in 4:
-		k.box("matte", Vector3(0, 2.78 - i * 0.12, 0.1), Vector3(2.8, 0.11, 0.06 + 0.02 * (i % 2)), Color("#aab3ba"), Basis.IDENTITY, 0.75)
+	# The corrugated roller door, rolled most of the way up, and its guide rails.
+	k.kind = Kit.K_RIBBED
+	k.box("matte", Vector3(0, 2.6, 0.09), Vector3(2.8, 0.52, 0.05), Color("#aab3ba"), Basis.IDENTITY, 0.8)
+	k.kind = Kit.K_STEEL
+	k.box("matte", Vector3(0, 2.33, 0.1), Vector3(2.8, 0.05, 0.08), Color("#3a4046"), Basis.IDENTITY, 1.0)
+	for sx in [-1.0, 1.0]:
+		k.box("matte", Vector3(sx * 1.38, 1.2, 0.1), Vector3(0.05, 2.35, 0.07), Color("#3a4046"), Basis.IDENTITY, 1.0)
 	k.box("matte", Vector3(0, 0.02, 0.5), Vector3(2.8, 0.04, 1.0), Color("#4a5056"))
+	k.kind = Kit.K_PAINT
 	# The doorway itself: a glow you fly into.
 	k.quad("glow_dim", Vector3(-1.4, 0.04, 0.03), Vector3(1.4, 0.04, 0.03), Vector3(1.4, 2.36, 0.03), Vector3(-1.4, 2.36, 0.03), Vector3(0, 0, 1),
 		Color(0.1, 0.75, 0.9), null, Color(0.85, 0.15, 0.6), Color(0.85, 0.15, 0.6))
@@ -537,6 +546,8 @@ func _process(_delta: float) -> void:
 	env.ambient_light_energy = lerpf(0.68, 0.06, dark)
 	env.fog_density = 0.0
 	env.volumetric_fog_density = 0.0
+	if world.get("sun") != null:
+		world.sun.shadow_enabled = false      # nothing of the valley's is in view from in here (world.gd switches it back each frame outside)
 	var moon = world.get("moon")
 	if moon != null and moon.light_cull_mask & Kit.LAYER:
 		_ret.lights.append([moon, moon.light_cull_mask])

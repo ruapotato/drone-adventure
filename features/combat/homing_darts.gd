@@ -24,6 +24,7 @@ extends Node
 ## Created and stepped by gun.gd. Owned when "homing_darts" is in the inventory.
 
 const Bullet = preload("res://bullet.gd")
+const AirsoftLayer = preload("res://features/wanted/airsoft_body.gd")
 const HiveDig = preload("res://features/hive/hive_dig.gd")
 const ImpactFx = preload("res://features/combat/impact_fx.gd")
 
@@ -289,7 +290,14 @@ func _scan(from: Vector3, fwd: Vector3, cone: float) -> void:
 	x = x.normalized()
 	q.transform = Transform3D(Basis(x, fwd, x.cross(fwd)), from + fwd * (LOCK_RANGE * 0.5))
 	var found = []
-	for r in space.intersect_shape(q, 64):
+	# Two passes: gun-only hitboxes on their own first (boss parts, wildlife,
+	# vehicles), then the world layer. One mixed query fills up with scenery.
+	var hits = []
+	q.collision_mask = AirsoftLayer.LAYER
+	hits.append_array(space.intersect_shape(q, 128))
+	q.collision_mask = 1
+	hits.append_array(space.intersect_shape(q, 192))
+	for r in hits:
 		var b = r.collider
 		if not lockable(b) or _has_lock(b):
 			continue
@@ -435,7 +443,12 @@ func _nearest(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3):
 	q.transform = Transform3D(Basis.IDENTITY, from + dir * SEEK_RADIUS * 0.6)
 	var best = null
 	var best_score := 1e9
-	for r in space.intersect_shape(q, 48):
+	var hits = []
+	q.collision_mask = AirsoftLayer.LAYER
+	hits.append_array(space.intersect_shape(q, 96))
+	q.collision_mask = 1
+	hits.append_array(space.intersect_shape(q, 128))
+	for r in hits:
 		var b = r.collider
 		if not lockable(b):
 			continue

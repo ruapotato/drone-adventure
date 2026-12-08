@@ -1,0 +1,372 @@
+extends "res://features/bosses/boss_base.gd"
+## SKY HOG ONE: the sheriff's helicopter, flown by Deputy "Skids" Malloy.
+## Nobody shoots a helicopter down in this valley. You take away the three
+## things it needs to catch you, one at a time:
+##   1 SEARCHLIGHT   It hunts you with the beam; hold you in it and the beam
+##                   flashes red, then a net drops. Shoot the lamp out (paint
+##                   on the windscreen blinds it, a shock pulse blacks it out).
+##   2 NET LAUNCHER  Blind, it closes in and fires on a rhythm. The belly
+##                   hatch stays open for a few seconds after every shot:
+##                   dodge sideways, then shoot the launcher.
+##   3 FUEL          No light, no nets: it tries to sit on you with its
+##                   downwash. Keep moving (a chopper at full throttle drinks
+##                   fuel) and shoot the fuel cap on the tail to make it leak.
+## Out of fuel it lands in a huff by the sheriff's office and stays there
+## (chopper/parked.gd). The model is features/wanted/helicopter.gd's, with
+## its own brain switched off.
+
+const WantedHeli = preload("res://features/wanted/helicopter.gd")
+
+const LAMP_HP := 20.0
+const LAUNCHER_HP := 30.0
+const CAP_HP := 12.0
+const FUEL := 100.0
+const BEAM_HALF := 9.0             # degrees
+const SPOT_TIME := 1.6             # seconds in the beam before the tell
+const TELL := 0.9
+const NET_SPEED := 22.0
+const NET_COST := 28.0
+const HATCH_OPEN := 3.5
+const VOLLEY_GAP := 4.5
+const WASH_COST := 9.0             # power per second under the rotor
+
+const BARKS := {
+	"start": "Skids: Sky Hog One has you on the lamp, little buddy. Nothing personal. It's a slow Tuesday.",
+	"net": "Skids: Net away! Hold still, would you?",
+	"lamp": "Skids: My LAMP! Do you know what a bulb for that costs the county?!",
+	"paint": "Skids: I can't see! Somebody painted my windscreen! Is that... magenta?",
+	"shock": "Skids: Whoa! Everything just went dark. And my radio's playing polka.",
+	"launcher": "Skids: The launcher's jammed. Fine. FINE. We do this the old way.",
+	"cap": "Skids: Is that... is that my fuel gauge going DOWN?",
+	"low": "Skids: Dispatch, I am on fumes. Repeat, FUMES.",
+}
+
+var heli: Node3D
+var lamp: StaticBody3D
+var launcher: StaticBody3D
+var cap: StaticBody3D
+var screen: StaticBody3D
+var launcher_mat: StandardMaterial3D
+var vel := Vector3.ZERO
+var orbit := 0.0
+var aim := Vector3.ZERO
+var in_beam := 0.0
+var tell := 0.0
+var blind := 0.0
+var hatch := 0.0
+var volley := 2.5
+var fuel := FUEL
+var leaking := false
+var outro := 9.0
+var _low_said := false
+var _land_y := 0.0
+var _paint: MeshInstance3D
+var _ground := 0.0
+var nets_fired := 0
+
+
+func begin() -> void:
+	phases = 3
+	leash = 200.0
+	bar_label = "SKY HOG ONE"
+	_ground = ground_y(origin.x, origin.z, origin.y - 24.0)
+	heli = Node3D.new()
+	heli.set_script(WantedHeli)
+	add_child(heli)
+	heli.set_physics_process(false)        # we fly it
+	heli.top_level = true
+	var cam = get_viewport().get_camera_3d()
+	var away = Vector3(90, 30, 0)
+	if cam:
+		away = cam.global_transform.basis.z * 110.0 + Vector3(0, 30, 0)
+	heli.global_position = origin + away
+	var old = heli.get_node_or_null("airsoft_hitbox")
+	if old:
+		old.collision_layer = 0
+	Hit.make(self, heli, box_shape(Vector3(2.0, 2.2, 5.0)), Transform3D.IDENTITY, "hull")
+	lamp = Hit.make(self, heli, sphere_shape(0.8), Transform3D(Basis(), Vector3(0, -1.6, -1.6)), "lamp", LAMP_HP)
+	lamp.shockable()
+	ball(lamp, 0.4, Vector3.ZERO, mat(Color(1.0, 0.95, 0.7), 4.0))
+	launcher = Hit.make(self, heli, sphere_shape(0.85), Transform3D(Basis(), Vector3(0, -1.75, 0.7)), "launcher", LAUNCHER_HP)
+	launcher_mat = mat(Color(0.25, 0.25, 0.28))
+	cyl(launcher, 0.35, 0.45, 0.6, Vector3.ZERO, launcher_mat)
+	cap = Hit.make(self, heli, sphere_shape(0.75), Transform3D(Basis(), Vector3(0, 0.35, 4.2)), "cap", CAP_HP)
+	ball(cap, 0.32, Vector3.ZERO, mat(Color(0.95, 0.75, 0.1), 0.6))
+	sign3d(cap, "FUEL", Vector3(0, 0.6, 0), 0.006, Color(1.0, 0.85, 0.2), true)
+	screen = Hit.make(self, heli, sphere_shape(0.9), Transform3D(Basis(), Vector3(0, 0.15, -1.75)), "screen")
+	_paint = ball(screen, 0.88, Vector3.ZERO, mat(Color(1.0, 0.3, 0.7), 0.3))
+	_paint.visible = false
+	aim = dpos()
+	hint = "It hunts with the searchlight. Stay out of the beam and shoot the lamp under its nose."
+	mgr.say([["skids", "(radio) Sky Hog One to the unlicensed aircraft over Main Street. That's you, the small loud one."],
+		["skids", "(radio) Sheriff says a flying saucer fell on his cruiser and you were seen leaving. Hold still for the net."]], "chopper_start")
+	get_tree().call_group("wanted", "clear_heat", "")
+
+
+func target() -> Vector3:
+	if not is_instance_valid(heli):
+		return origin
+	match phase:
+		1:
+			return lamp.global_position
+		2:
+			return launcher.global_position
+	return cap.global_position
+
+
+func _src() -> Vector3:
+	return heli.global_transform * Vector3(0, -1.6, -1.6)
+
+
+func tick(delta: float) -> void:
+	var dp = dpos()
+	blind = maxf(blind - delta, 0.0)
+	_paint.visible = blind > 0.0 and _paint.visible
+	# --- Flying.
+	orbit += delta * (0.22 if phase < 3 else 0.0)
+	var want: Vector3
+	match phase:
+		1:
+			want = Vector3(dp.x, 0, dp.z) + Vector3(cos(orbit), 0, sin(orbit)) * 20.0
+			want.y = maxf(_ground + 24.0, dp.y + 12.0)
+		2:
+			want = Vector3(dp.x, 0, dp.z) + Vector3(cos(orbit * 1.6), 0, sin(orbit * 1.6)) * 13.0
+			want.y = maxf(_ground + 16.0, dp.y + 9.0)
+		_:
+			want = Vector3(dp.x, maxf(_ground + 10.0, dp.y + 7.0), dp.z)       # right on top of you
+	if blind > 0.0:
+		want = heli.global_position
+	var speed = 12.0 if phase < 3 else 9.5
+	vel = vel.move_toward((want - heli.global_position).limit_length(speed), 7.0 * delta)
+	heli.global_position += vel * delta
+	var fwd = Vector3(vel.x, 0, vel.z)
+	if fwd.length() > 1.0:
+		var b = Basis.looking_at(fwd.normalized(), Vector3.UP)
+		heli.global_basis = heli.global_basis.slerp(b, 1.0 - exp(-delta * 2.0)).orthonormalized()
+	call = ""
+	match phase:
+		1:
+			_searchlight(delta, dp)
+		2:
+			_volleys(delta, dp)
+		3:
+			_fuel(delta, dp)
+	_beam_visual()
+	var done = 0.0
+	match phase:
+		1:
+			done = 0.3 * (1.0 - lamp.hp / LAMP_HP)
+		2:
+			done = 0.3 + 0.35 * (1.0 - launcher.hp / LAUNCHER_HP)
+		3:
+			done = 0.65 + 0.35 * (1.0 - fuel / FUEL)
+	progress = 1.0 - done
+
+
+# --- Phase 1 ------------------------------------------------------------------------
+
+func _searchlight(delta: float, dp: Vector3) -> void:
+	var src = _src()
+	var goal = dp
+	if blind > 0.0:
+		goal = origin + Vector3(sin(time * 1.3) * 14.0, -20.0, cos(time * 0.9) * 14.0)
+	aim = aim.move_toward(goal, (8.0 if blind <= 0.0 else 14.0) * delta)
+	var ang = rad_to_deg((dp - src).angle_to(aim - src))
+	var spotted = blind <= 0.0 and ang < BEAM_HALF and src.distance_to(dp) < 80.0
+	if tell > 0.0:
+		tell -= delta
+		call = "RED BEAM: NET DROP! Break sideways!"
+		if tell <= 0.0:
+			# Still in the light when the flash ends: it drops on you. Slipped
+			# out of the beam: it drops where the beam is pointing.
+			_fire_net(src, dp + drone.linear_velocity * 0.3 if spotted else aim)
+			in_beam = 0.0
+		return
+	in_beam = in_beam + delta if spotted else maxf(in_beam - delta * 2.0, 0.0)
+	if spotted:
+		call = "In the beam! Get out of the light."
+	if in_beam > SPOT_TIME:
+		tell = TELL
+		Sfx.play3d(self, "beep", src, 0.0, 0.9, 120.0)
+
+
+func _fire_net(from: Vector3, at: Vector3) -> void:
+	nets_fired += 1
+	var n = Node3D.new()
+	var m = mat(Color(0.95, 0.95, 0.85), 0.4, 0.0, 0.55)
+	torus(n, 0.9, 1.1, Vector3.ZERO, m)
+	box(n, Vector3(2.0, 0.03, 0.03), Vector3.ZERO, m)
+	box(n, Vector3(0.03, 0.03, 2.0), Vector3.ZERO, m)
+	var dir = (at - from).normalized()
+	Sfx.play3d(self, "net", from, 0.0, 1.0, 100.0)
+	var p = throw(n, from, dir * NET_SPEED, 0.0, 1.6, 5.0, func(_at):
+		hurt_drone(NET_COST, Vector3(0, -3.0, 0), "Netted! Your props chew through it, but that cost power."))
+	p.floor = _ground + 0.3
+	if nets_fired == 1:
+		mgr.toast(BARKS.net, 3.0)
+
+
+# --- Phase 2 ------------------------------------------------------------------------
+
+func _volleys(delta: float, dp: Vector3) -> void:
+	hatch = maxf(hatch - delta, 0.0)
+	launcher_mat.albedo_color = Color(1.0, 0.5, 0.1) if hatch > 0.0 else Color(0.25, 0.25, 0.28)
+	launcher_mat.emission_enabled = hatch > 0.0
+	launcher_mat.emission = Color(1.0, 0.5, 0.1)
+	launcher_mat.emission_energy_multiplier = 3.0
+	if hatch > 0.0:
+		call = "Hatch open: shoot the launcher!  %.1f" % hatch
+	if tell > 0.0:
+		tell -= delta
+		call = "NET INCOMING! Break sideways!"
+		if tell <= 0.0:
+			_fire_net(launcher.global_position, dp + drone.linear_velocity * 0.25)
+			hatch = HATCH_OPEN
+		return
+	volley -= delta
+	if volley <= 0.0 and blind <= 0.0:
+		volley = VOLLEY_GAP
+		tell = TELL + 0.1
+		Sfx.play3d(self, "beep", launcher.global_position, 0.0, 0.9, 120.0)
+
+
+# --- Phase 3 ------------------------------------------------------------------------
+
+func _fuel(delta: float, dp: Vector3) -> void:
+	var chasing = vel.length() > 5.0
+	fuel -= delta * (0.7 + (1.7 if chasing else 0.0) + (1.2 if leaking else 0.0))
+	var rel = dp - heli.global_position
+	var flat = Vector2(rel.x, rel.z).length()
+	if flat < 6.0 and rel.y < -0.5 and rel.y > -22.0:
+		call = "DOWNWASH! Get out from under it!"
+		drone.apply_central_force(Vector3(0, -1.6, 0) * (1.0 - flat / 6.0))
+		drone.draw_power(WASH_COST * delta * (1.0 - flat / 6.0))
+	elif chasing:
+		call = "It is burning fuel chasing you. Keep moving!"
+	hint = "Fuel %d%%. Keep it chasing you, and shoot the yellow fuel cap on its tail." % int(maxf(fuel, 0.0))
+	if fuel < 30.0 and not _low_said:
+		_low_said = true
+		mgr.toast(BARKS.low, 3.0)
+	if fuel <= 0.0:
+		_land()
+
+
+func _land() -> void:
+	_land_y = _ground + 1.4
+	heli.get("spot").visible = false
+	heli.get("cone").visible = false
+	win()
+
+
+## After the win: it settles onto the street in a huff.
+func _process(delta: float) -> void:
+	if not over or not is_instance_valid(heli) or _land_y == 0.0:
+		return
+	var p = heli.global_position
+	p.y = move_toward(p.y, _land_y, 3.5 * delta)
+	p.x = move_toward(p.x, origin.x + 8.0, 3.0 * delta)
+	p.z = move_toward(p.z, origin.z + 10.0, 3.0 * delta)
+	heli.global_position = p
+	if absf(p.y - _land_y) < 0.05:
+		heli.set_process(false)       # rotors stop
+		var a = heli.get("audio")
+		if a:
+			a.stop()
+
+
+func _beam_visual() -> void:
+	var spot: SpotLight3D = heli.get("spot")
+	var cone: MeshInstance3D = heli.get("cone")
+	var on = phase == 1 and lamp.hp > 0.0
+	spot.visible = on
+	cone.visible = on
+	if not on:
+		return
+	var src = _src()
+	var dir = (aim - src).normalized()
+	if dir.length() < 0.5:
+		dir = Vector3.DOWN
+	var red = tell > 0.0 and fmod(tell, 0.2) < 0.1
+	var up = Vector3.UP if absf(dir.y) < 0.98 else Vector3.FORWARD
+	spot.global_transform = Transform3D(Basis.looking_at(dir, up), src)
+	spot.spot_angle = BEAM_HALF
+	spot.light_color = Color(1.0, 0.3, 0.25) if red else Color(1.0, 0.97, 0.88)
+	var cc = Color(1.0, 0.3, 0.25, 0.07) if red else Color(1.0, 0.95, 0.8, 0.05)
+	heli.get("cone_shader_mat").set_shader_parameter("tint", cc)
+	var blen = 60.0
+	var x = dir.cross(Vector3.UP)
+	x = x.normalized() if x.length() > 0.01 else Vector3.RIGHT
+	var z = x.cross(dir).normalized()
+	cone.global_transform = Transform3D(Basis(x * blen, -dir * blen, z * blen), src + dir * blen * 0.5)
+
+
+# --- Getting hit --------------------------------------------------------------------
+
+func on_part_hit(part, amount: float) -> void:
+	if over:
+		return
+	match part.part_kind:
+		"lamp":
+			if phase != 1:
+				return
+			part.hp -= amount
+			burst(part.global_position, Color(1.0, 0.95, 0.6), 8, 4.0)
+			if part.hp <= 0.0:
+				part.hp = 0.0
+				part.visible = false
+				part.set_on(false)
+				mgr.toast(BARKS.lamp, 3.5)
+				drop_cell(dpos() + Vector3(0, 2.0, 0))
+				tell = 0.0
+				set_phase(2, "Lamp out! Now it fires nets blind. The hatch stays open after each shot.")
+				hint = "Dodge the net (break sideways on the beep), then shoot the launcher under its belly while the hatch glows."
+		"launcher":
+			if phase != 2:
+				return
+			if hatch <= 0.0:
+				Sfx.play3d(self, "tonk", part.global_position, -6.0, 1.8, 80.0)
+				return
+			part.hp -= amount
+			burst(part.global_position, Color(1.0, 0.6, 0.2), 8, 4.0)
+			if part.hp <= 0.0:
+				part.hp = 0.0
+				part.set_on(false)
+				hatch = 0.0
+				mgr.toast(BARKS.launcher, 3.5)
+				drop_cell(dpos() + Vector3(0, 2.0, 0))
+				set_phase(3, "No lamp, no nets. It will try to sit on you. Make it burn its fuel!")
+		"cap":
+			if phase != 3:
+				Sfx.play3d(self, "tonk", part.global_position, -6.0, 1.8, 80.0)
+				return
+			fuel -= amount * 2.0
+			part.hp -= amount
+			burst(part.global_position, Color(1.0, 0.85, 0.2), 6, 3.0)
+			if part.hp <= 0.0 and not leaking:
+				leaking = true
+				mgr.toast(BARKS.cap, 3.0)
+		_:
+			Sfx.play3d(self, "tonk", part.global_position, -6.0, 1.8, 80.0)
+
+
+func on_part_paint(part, _point: Vector3, color: Color) -> void:
+	if over or part.part_kind != "screen" and part.part_kind != "hull":
+		return
+	blind = 8.0
+	_paint.visible = true
+	_paint.material_override = mat(color, 0.3)
+	in_beam = 0.0
+	tell = 0.0
+	hatch = maxf(hatch, 5.0) if phase == 2 else hatch
+	mgr.toast(BARKS.paint, 3.0)
+
+
+func on_part_shock(_part, _strength: float) -> void:
+	if over:
+		return
+	blind = maxf(blind, 5.0)
+	in_beam = 0.0
+	tell = 0.0
+	if phase == 2:
+		hatch = 5.0
+	mgr.toast(BARKS.shock, 3.0)

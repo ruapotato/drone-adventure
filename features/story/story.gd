@@ -14,8 +14,14 @@ extends Node3D
 ##     fairground, a short credits roll), and the post-game after it (a
 ##     statue, new lines, rare raids, a few challenges).
 ##
+## The boss fights and tool gates on the spine live in features/bosses; the
+## manager (bosses.gd) is created here as a child node, and the story only
+## asks it "is this boss beaten / this gate done / where is it".
+##
 ## Saved in drone.inventory["story"]:
 ##   step    index of the current STEPS entry (== STEPS.size(): all done)
+##   step_id the same step by id ("" = all done). The id wins on load, so
+##           steps can be added or reordered without moving a save.
 ##   beats   side beats already heard
 ##   ending  0 not yet, 1 the Queen is down but the party has not happened,
 ##           2 seen (post-game)
@@ -39,6 +45,7 @@ const HiveLayout = preload("res://features/hive/hive_layout.gd")
 const CandyData = preload("res://features/candy_city/candy_data.gd")
 const QuestNPC = preload("res://features/quests/quest_npc.gd")
 const PersonScene = preload("res://features/people/person.tscn")
+const Bosses = preload("res://features/bosses/bosses.gd")
 
 const KEY := "story"
 const TIER_MAIN := 30
@@ -73,11 +80,16 @@ var _post_built := false
 var _returnees := {}          # captive id -> QuestNPC / Node3D
 var _names_done := false
 var stat_calls: Array = []    # ids of the calls queued this session (tests)
+var bosses: Node = null       # features/bosses/bosses.gd
 
 
 func _ready() -> void:
 	add_to_group("story")
 	add_to_group("journal_section")
+	bosses = Node3D.new()
+	bosses.set_script(Bosses)
+	bosses.name = "bosses"
+	add_child(bosses)
 	_canvas = CanvasLayer.new()
 	_canvas.layer = 6
 	add_child(_canvas)
@@ -123,6 +135,7 @@ func _try_start(delta: float) -> void:
 			if n != null and not n.get("started") and not n.get("disabled"):
 				return
 	drone = d
+	bosses.start(world, drone)
 	_init_state()
 	started = true
 	print("[story] started at step %d/%d (act %d), ending %d" % [int(S().step), Data.STEPS.size(), act(), int(S().ending)])
@@ -135,6 +148,14 @@ func _init_state() -> void:
 		inv[KEY] = {}
 	var s: Dictionary = inv[KEY]
 	s["step"] = clampi(int(s.get("step", 0)), 0, Data.STEPS.size())
+	# The step's id is what counts: the index is only where it was last time.
+	if s.has("step_id") and str(s.step_id) != _id_at(int(s.step)):
+		var at = _step_index(str(s.step_id))
+		if at >= 0:
+			s["step"] = at
+		elif str(s.step_id) == "":
+			s["step"] = Data.STEPS.size()
+	s["step_id"] = _id_at(int(s.step))
 	s["ending"] = clampi(int(s.get("ending", 0)), 0, 2)
 	for k in ["beats", "gifts", "post"]:
 		if not (s.get(k) is Array):
@@ -257,6 +278,10 @@ func _cond(c: Dictionary) -> bool:
 				ok = bool(inv.get("campaign_boss_defeated", false))
 			"heart":
 				ok = heart_down()
+			"beaten":
+				ok = bosses.is_beaten(str(v))
+			"gate":
+				ok = bosses.gate_done(str(v))
 			"near_glonk":
 				ok = drone.global_position.distance_to(_glonk_pos("blip")) < 14.0
 			"layer":
@@ -274,6 +299,18 @@ func _cond(c: Dictionary) -> bool:
 		if not ok:
 			return false
 	return true
+
+
+func _id_at(i: int) -> String:
+	return str(Data.STEPS[i].id) if i >= 0 and i < Data.STEPS.size() else ""
+
+
+## features/bosses: the story has moved past this step.
+func step_passed(id: String) -> bool:
+	if not started:
+		return false
+	var i = _step_index(id)
+	return i >= 0 and int(S().step) > i
 
 
 func _step_index(id: String) -> int:
@@ -308,6 +345,7 @@ func _catch_up() -> void:
 	if i == 0:
 		return   # a new game: the intro call opens the story
 	s.step = i
+	s.step_id = _id_at(i)
 	for b in Data.SIDE_BEATS:
 		if b.id == "intro" or _cond(b.cond) or (b.id == "first_ufo" and i > _step_index("first_contact")):
 			s.beats.append(b.id)
@@ -360,6 +398,11 @@ func _say(id: String, lines: Array, then = null) -> void:
 		return
 	stat_calls.append(id)
 	_queue.append({"id": id, "lines": lines, "then": then})
+
+
+## features/bosses: a radio call is playing or waiting to.
+func calls_pending() -> bool:
+	return not _queue.is_empty() or _busy_talking()
 
 
 func _training_active() -> bool:
@@ -428,6 +471,7 @@ func _advance() -> void:
 		s.step = int(s.step) + 1
 	if done_now.is_empty():
 		return
+	s.step_id = _id_at(int(s.step))
 	for k in done_now.size():
 		var st = Data.STEPS[done_now[k]]
 		print("[story] step done: ", st.id)
@@ -592,6 +636,9 @@ func _detail(st: Dictionary) -> String:
 				return "Take a log-cabin portal up to the Candy City and find Dr. Blip in Sprinkle Square."
 		"research":
 			return "%s  Jobs done: %d/%d." % [st.detail, jobs_done(), Data.THESIS_JOBS]
+		"bigfoot":
+			if not ("west_hollow" in _relays()):
+				return "Harold lives west of the West Hollow relay, and your video will not reach that far without it. Restore the relay first, then follow the pointer into the woods."
 		"throne_lock":
 			var need = throne_need()
 			var key = "  (The Glonk thesis key took one off.)" if lock_bonus(4) > 0 else "  Three Glonk research jobs would lower it by one."
@@ -679,6 +726,18 @@ func _target(id: String):
 			return null if under else _hive_entrance()   # underground the hive's own goals lead
 		"cloud_mast":
 			return _tower("cloud_mast", "Cloud Mast")
+		"claw_fuse", "rival_race", "chopper", "shock_gate", "darts_gate", "rival_final":
+			return null if under else bosses.story_target(id)
+		"rival_duel", "paint_mast":
+			return bosses.story_target(id) if dp.y < 300.0 and not under else null
+		"confection", "grapple_gate":
+			return bosses.story_target(id) if dp.y > 300.0 else _cabin()
+		"bigfoot":
+			if under:
+				return null
+			if not ("west_hollow" in _relays()):
+				return _tower("west_hollow", "West Hollow relay")
+			return bosses.story_target(id)
 		"sky_relay":
 			return _tower("sky_city", "Relay") if dp.y > 300.0 else _cabin()
 		"meet_glonk":
@@ -788,6 +847,7 @@ func journal_bbcode() -> String:
 				L.append("[color=#66ff88]  [x] %s[/color]" % p.title)
 			else:
 				L.append("[color=#ffd24d]  [ ] %s[/color]  [color=#889999]%s  (+%d crystals)[/color]" % [p.title, p.detail, int(p.reward)])
+	L.append_array(bosses.journal_lines())
 	if lock_bonus(4) > 0 and not heart_down():
 		L.append("  [color=#c8d0d8]Glonk thesis key: the Queen's throne lock opens at link score %d.[/color]" % throne_need())
 	return "\n".join(L)

@@ -52,7 +52,7 @@ const KIND_NAMES := {
 	"relay": "Relays", "objective": "Objectives", "race": "Race medals", "quest": "Side stories",
 	"poi": "Points of interest", "trial": "Time trials", "landmark": "Landmarks", "cache": "Caches",
 	"part": "Lost drone parts", "secret": "Secrets", "gap": "Gaps", "hoops": "Hoop trails",
-	"relic": "Relics", "nest": "Alien nests", "find": "Curiosities", "oddity": "One-of-a-kind rooms", "rescue": "Rescues",
+	"relic": "Relics", "nest": "Alien nests", "find": "Curiosities", "showdown": "Showdowns", "oddity": "One-of-a-kind rooms", "rescue": "Rescues",
 	"node": "Hive nodes", "run": "Tunnel runs", "boss": "The Queen", "egg": "Easter eggs",
 	"job": "Glonk jobs", "rival": "Rivals", "species": "Field guide", "wild": "Wildlife moments",
 	"townlife": "Townsfolk met", "achievement": "Achievements", "post": "Post-game",
@@ -269,6 +269,12 @@ static func items(inv: Dictionary, totals: Dictionary = {}) -> Array:
 		var layer = clampi(HiveLayout.layer_of(mid), 1, 4)
 		out.append(_item("hive_%d" % layer, "run", id, _dict(hruns.get(id)).get("best") != null))
 	out.append(_item("hive_4", "boss", "hive_heart", bool(inv.get("hive_heart_defeated", false))))
+	# --- Story showdowns (features/bosses).
+	var rival = _dict(inv.get("boss_rival"))
+	for b in [["meadow", "rival_race", _dict(rival.get("race"))], ["town", "chopper", _dict(inv.get("boss_chopper"))],
+			["candy", "rival_duel", _dict(rival.get("duel"))], ["candy", "confection", _dict(inv.get("boss_confection"))],
+			["wilds", "bigfoot", _dict(inv.get("boss_bigfoot"))], ["meadow", "rival_final", _dict(rival.get("final"))]]:
+		out.append(_item(b[0], "showdown", "boss_" + b[1], bool(b[2].get("beaten", false))))
 	# --- The Candy City.
 	var candy = _dict(inv.get("candy_city"))
 	var eggs = _dict(candy.get("eggs"))

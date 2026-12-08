@@ -55,6 +55,13 @@ var _frame_usec := 0
 
 func _ready() -> void:
 	add_to_group("regions")
+	# The Wilds (features/wilds): one-off finds and mini-locations all over
+	# the outer valley. Streams itself; nothing else here depends on it.
+	if ResourceLoader.exists("res://features/wilds/wilds.gd"):
+		var wilds = Node3D.new()
+		wilds.set_script(load("res://features/wilds/wilds.gd"))
+		wilds.name = "wilds"
+		add_child(wilds)
 	_noise.seed = 265
 	_noise.frequency = 1.0
 	var layer = CanvasLayer.new()

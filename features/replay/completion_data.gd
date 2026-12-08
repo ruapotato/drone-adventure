@@ -30,6 +30,7 @@ const CourseData = preload("res://features/missions/course_data.gd")
 const RegionData = preload("res://features/regions/region_data.gd")
 const CandyData = preload("res://features/candy_city/candy_data.gd")
 const TownFinds = preload("res://features/town/town_finds.gd")
+const WildsData = preload("res://features/wilds/wilds_data.gd")
 const AchData = preload("res://features/achievements/achievements_data.gd")
 const StoryData = preload("res://features/story/story_data.gd")
 const HoopRules = preload("res://features/hoops/hoop_rules.gd")
@@ -52,7 +53,7 @@ const KIND_NAMES := {
 	"relay": "Relays", "objective": "Objectives", "race": "Race medals", "quest": "Side stories",
 	"poi": "Points of interest", "trial": "Time trials", "landmark": "Landmarks", "cache": "Caches",
 	"part": "Lost drone parts", "secret": "Secrets", "gap": "Gaps", "hoops": "Hoop trails",
-	"relic": "Relics", "nest": "Alien nests", "find": "Curiosities", "showdown": "Showdowns", "oddity": "One-of-a-kind rooms", "rescue": "Rescues",
+	"relic": "Relics", "nest": "Alien nests", "find": "Curiosities", "showdown": "Showdowns", "oddity_wild": "Back-country oddities", "oddity": "One-of-a-kind rooms", "rescue": "Rescues",
 	"node": "Hive nodes", "run": "Tunnel runs", "boss": "The Queen", "egg": "Easter eggs",
 	"job": "Glonk jobs", "rival": "Rivals", "species": "Field guide", "wild": "Wildlife moments",
 	"townlife": "Townsfolk met", "achievement": "Achievements", "post": "Post-game",
@@ -269,6 +270,14 @@ static func items(inv: Dictionary, totals: Dictionary = {}) -> Array:
 		var layer = clampi(HiveLayout.layer_of(mid), 1, 4)
 		out.append(_item("hive_%d" % layer, "run", id, _dict(hruns.get(id)).get("best") != null))
 	out.append(_item("hive_4", "boss", "hive_heart", bool(inv.get("hive_heart_defeated", false))))
+	# --- Back-country oddities (features/wilds).
+	var wild_found = _arr(_dict(inv.get("wilds")).get("found"))
+	var site_region := {}
+	for st in WildsData.SITES:
+		site_region[str(st.id)] = str(st.get("r", "coast"))
+	for f in WildsData.FINDS:
+		var wreg = str(f.get("r", site_region.get(str(f.get("site", "")), "coast")))
+		out.append(_item("meadow" if wreg == "valley" else "wilds", "oddity_wild", "wild_" + str(f.id), str(f.id) in wild_found))
 	# --- Story showdowns (features/bosses).
 	var rival = _dict(inv.get("boss_rival"))
 	for b in [["meadow", "rival_race", _dict(rival.get("race"))], ["town", "chopper", _dict(inv.get("boss_chopper"))],

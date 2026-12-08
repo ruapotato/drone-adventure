@@ -337,3 +337,12 @@ Added December 2026. All one-time, saved in `inventory["town_finds"]`.
 | One-of-a-kind rooms (51) | 30 each, 1,530 in total | count toward Sutherlin's completion |
 | Second batch of one-offs (166) | 12-40 each, about 3,255 in total | outdoors, interactive, hard and tool finds. Generous on purpose: repairs, batteries and props are a constant drain |
 | Set bonuses (5) | 50-100 each, 340 in total | gnomes, roof cats, painted rocks, balloons, weathervanes |
+
+## Back-country finds (features/wilds)
+
+Added December 2026. All one-time, saved in `inventory["wilds"]`.
+
+| Source | Crystals | Notes |
+|---|---|---|
+| Finds (212) | 8-25 each, hard ones up to 40: 3,096 in total | home valley 41, canyon country 78, Coast Range 93 |
+| Set bonuses (4) | 120-200 each, 645 in total | Umpqua-Shave boards, trail registers, hot springs, Ranger Dale's signs |

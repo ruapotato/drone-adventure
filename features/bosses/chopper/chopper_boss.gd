@@ -186,7 +186,7 @@ func _searchlight(delta: float, dp: Vector3) -> void:
 		goal = origin + Vector3(sin(time * 1.3) * 14.0, -20.0, cos(time * 0.9) * 14.0)
 	aim = aim.move_toward(goal, (8.0 if blind <= 0.0 else 14.0) * delta)
 	var ang = rad_to_deg((dp - src).angle_to(aim - src))
-	var spotted = blind <= 0.0 and ang < BEAM_HALF and src.distance_to(dp) < 80.0
+	var spotted = blind <= 0.0 and ang < BEAM_HALF and src.distance_to(dp) < 80.0 and sees_drone(src)
 	if tell > 0.0:
 		tell -= delta
 		call = "RED BEAM: NET DROP! Break sideways!"
@@ -251,7 +251,7 @@ func _fuel(delta: float, dp: Vector3) -> void:
 	fuel -= delta * (0.7 + (1.7 if chasing else 0.0) + (1.2 if leaking else 0.0))
 	var rel = dp - heli.global_position
 	var flat = Vector2(rel.x, rel.z).length()
-	if flat < 6.0 and rel.y < -0.5 and rel.y > -22.0:
+	if flat < 6.0 and rel.y < -0.5 and rel.y > -22.0 and sees_drone(heli.global_position + Vector3(0, -2.5, 0)):
 		call = "DOWNWASH! Get out from under it!"
 		drone.apply_central_force(Vector3(0, -1.6, 0) * (1.0 - flat / 6.0))
 		drone.draw_power(WASH_COST * delta * (1.0 - flat / 6.0))

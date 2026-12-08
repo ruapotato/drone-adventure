@@ -278,7 +278,7 @@ func _waves(delta: float, dp: Vector3) -> void:
 		w.n.scale = Vector3(w.r, 1.5, w.r)
 		var c: Vector3 = w.n.global_position
 		var flat = Vector2(dp.x - c.x, dp.z - c.z).length()
-		if not w.hit and absf(flat - w.r) < 1.2 and absf(dp.y - c.y) < 2.6:
+		if not w.hit and absf(flat - w.r) < 1.2 and absf(dp.y - c.y) < 2.6 and sees_drone(c + Vector3(0, 1.5, 0)):
 			w.hit = true
 			hurt_drone(WAVE_COST, Vector3(0, 6.0, 0), "Sprinkle wave! Climb over the next one.")
 		if w.r > 34.0:
@@ -396,7 +396,7 @@ func _jets(delta: float, dp: Vector3) -> void:
 	var local = model.global_transform.affine_inverse() * dp
 	if absf(local.x) > 2.5 and absf(local.x) < JET_LEN + 2.5 and absf(local.z) < 1.7 and absf(local.y - 2.2) < 1.7:
 		call = "In the sprinkle jet! Go over or under!"
-		if jet_cd <= 0.0:
+		if jet_cd <= 0.0 and sees_drone(model.global_position + Vector3(0, 2.2, 0)):
 			jet_cd = 0.7
 			hurt_drone(JET_COST, Vector3.ZERO, "")
 	elif local.z < 1.0:

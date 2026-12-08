@@ -13,6 +13,7 @@ const Cell = preload("res://features/boss/energy_cell.gd")
 
 var mgr: Node = null
 var drone: RigidBody3D = null
+var _own_rids: Array[RID] = []
 var world: Node = null
 var id := ""
 var stage := ""               # the rival's three meetings: race / duel / final
@@ -136,10 +137,19 @@ func _tick_projectiles(delta: float) -> void:
 		var p = _projectiles[i]
 		var n: Node3D = p.n
 		p.v.y -= p.g * delta
+		var was: Vector3 = n.global_position
 		n.global_position += p.v * delta
 		p.t -= delta
 		var gone = false
-		if n.global_position.distance_to(dpos()) < p.r:
+		# Walls, roofs and ground stop it: cover is cover.
+		var wall = _solid_between(was, n.global_position)
+		if not wall.is_empty():
+			n.global_position = wall.position
+			burst(wall.position, Color(0.9, 0.9, 0.85), 6, 2.5)
+			if p.end is Callable:
+				p.end.call(wall.position)
+			gone = true
+		elif n.global_position.distance_to(dpos()) < p.r and sees_drone(n.global_position):
 			p.hit.call(n.global_position)
 			gone = true
 		elif p.t <= 0.0 or n.global_position.y < p.floor:
@@ -150,6 +160,39 @@ func _tick_projectiles(delta: float) -> void:
 			n.queue_free()
 			_projectiles.remove_at(i)
 		i -= 1
+
+
+## The first solid thing (world layer: terrain, buildings, props) between two
+## points, or {}. The drone itself and gun-only hitboxes do not count.
+func _solid_between(from: Vector3, to: Vector3) -> Dictionary:
+	if not is_inside_tree() or from.distance_squared_to(to) < 0.0001:
+		return {}
+	var q = PhysicsRayQueryParameters3D.create(from, to, 1)
+	q.collide_with_areas = false
+	var ex: Array[RID] = _own_rids.duplicate()
+	if drone != null and is_instance_valid(drone):
+		ex.append(drone.get_rid())
+	var space = get_world_3d().direct_space_state
+	for attempt in 4:
+		q.exclude = ex
+		var hit = space.intersect_ray(q)
+		if hit.is_empty():
+			return {}
+		# The boss's own body is not cover (a net must get out from under
+		# the helicopter that fired it).
+		var c = hit.collider
+		if c is Node and (c == self or is_ancestor_of(c)):
+			_own_rids.append(hit.rid)
+			ex.append(hit.rid)
+			continue
+		return hit
+	return {}
+
+
+## True if nothing solid stands between `from` and the drone: an attack that
+## reaches through a wall or a roof is no attack at all.
+func sees_drone(from: Vector3) -> bool:
+	return _solid_between(from, dpos()).is_empty()
 
 
 func ground_y(x: float, z: float, fallback: float) -> float:

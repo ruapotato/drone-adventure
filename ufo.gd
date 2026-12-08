@@ -2,7 +2,7 @@ extends Node3D
 ## The UFO mothership boss (sky, y > 750; also the 2 AM world event).
 ##
 ## Three phases, each with readable attacks sized for an underpowered whoop:
-##  1 SHIELDED  - the hull is armour (hits chip it). Shoot the 3 glowing pods on its rim.
+##  1 SHIELDED  - the hull is armour. Shoot the 3 glowing pods on its rim.
 ##                Attacks: sweeping beam, single mine.
 ##  2 HATCH     - pods gone. Its belly hatch opens (exposing the core) only
 ##                while it charges and runs its tractor beam.
@@ -33,23 +33,22 @@ const EnergyCell = preload("res://features/boss/energy_cell.gd")
 const BOSS_LIFE := 90.0
 const PHASE2_AT := 60.0
 const PHASE3_AT := 30.0
-## Damage multipliers on the bullet's 2 points: pod hits are worth 5 (2 per
-## pod), core hits 4 (8 per later phase, so one tractor can't end a phase).
-const POD_DAMAGE_SCALE := 2.5
-const CORE_DAMAGE_SCALE := 2.0
-## The hull is armour, but not nothing. Playtest (a sloppy pilot who mostly
-## hits "the saucer"): nine hits in ten clinked off without moving the bar,
-## which reads as "I cannot hurt it". A hull hit (or one on the shut hatch)
-## now chips a little off the bar (0.15 of a round); pods and the open core are
-## still worth well over ten times that.
-const HULL_DAMAGE_SCALE := 0.15
+## Damage multipliers on a round's 1.2 points: a pod takes 9 hits (27 for
+## phase 1), the core 25 per later phase, so one tractor can't end a phase.
+const POD_DAMAGE_SCALE := 1.0
+const CORE_DAMAGE_SCALE := 1.0
+## The hull (and the shut hatch) is armour: hits clink and do nothing. The
+## pods and the open core are the weak spots, sized so that a pilot with a
+## wobbly aim lands a fair share of rounds on them from where the saucer
+## lets you hover.
+const HULL_DAMAGE_SCALE := 0.0
 const POD_COUNT := 3
 const POD_HP := 10.0 # 3 x 10 = the whole of phase 1
 
 ## Where it hangs out: belly this far above you, this far away sideways,
 ## slowly circling so it stays in front of the camera at a shootable angle.
 const HOVER_HEIGHT := 6.0
-const ORBIT_RADIUS := 22.0
+const ORBIT_RADIUS := 19.0 # was 22: the near pod is now 11 to 19 m off
 const ORBIT_RATE := 0.12 # rad/s, ~2.6 m/s along the circle
 const MOVE_SPEED := 7.0 # slower than the whoop's ~10 m/s
 const INTRO_HEIGHT := 60.0
@@ -121,11 +120,13 @@ const LEASH_TIME := 6.0
 const COOLDOWN_AFTER_WIN := 1440.0   # ~3 in-game days (a day is 480 s); it used to be back 5 min after a win
 const COOLDOWN_AFTER_LEAVE := 480.0  # ~1 in-game day
 
-const CORE_RADIUS := 1.6
-const CORE_CLOSED_Y := 1.2
-const CORE_OPEN_Y := -1.3
-const POD_RADIUS := 1.3
-const POD_RING := 12.2
+## The open core hangs well clear of the belly, so it can be hit from out at
+## the orbit distance (a vent in phase 3) and not only from straight below.
+const CORE_RADIUS := 2.0 # was 1.6
+const CORE_CLOSED_Y := 1.7
+const CORE_OPEN_Y := -2.0 # was -1.3
+const POD_RADIUS := 2.0 # was 1.3 (7 to 11 degrees across from where it lets you hover; now 12 to 20)
+const POD_RING := 13.0 # the rim is at 11.5: the bigger pods sit as far proud of it as the small ones did
 const POD_Y := 3.4
 const BELLY_OFFSET := Vector3(0, -0.6, 0)
 
@@ -611,7 +612,7 @@ func on_part_hit(part, amount: float):
 		_:
 			_hull_hit(amount)
 
-## Armour: a clink, a small flash, and a chip off the bar.
+## Armour: a clink and a small white flash. Nothing comes off the bar.
 func _hull_hit(amount: float):
 	if HULL_DAMAGE_SCALE > 0.0 and state != "intro" and state != "phase_change":
 		life -= amount * HULL_DAMAGE_SCALE
@@ -713,9 +714,9 @@ func _check_phase():
 		life = min(life, PHASE2_AT)
 		for p in pods.duplicate():
 			_pop_pod(p, false)
-		_enter_phase(2, "Shield down! Its belly hatch opens when it fires the tractor beam - shoot the core!")
+		_enter_phase(2, "Shield down! The hull is still armour: its belly hatch opens when it fires the tractor beam - shoot the glowing core!")
 	elif phase == 2 and life <= PHASE3_AT:
-		_enter_phase(3, "It's overloading! The core vents after every attack.")
+		_enter_phase(3, "It's overloading! The core also vents after every attack - shoot it while the hatch is open.")
 
 func _enter_phase(p: int, text: String):
 	phase = p

@@ -26,9 +26,14 @@ const MiniUfo = preload("res://mini_ufo.tscn")
 
 const CORE_HP := 48.0           # 40 gun rounds
 const GUARD_HP := 6.0           # 5 rounds each
-const SHIELD_SHARE := 0.4       # of a hit on the jewel that gets through the shield
 const GUARD_COUNT := 3
 const GUARD_ORBIT := 11.0
+## The guards are the way through her armour, so they have to be hittable by
+## a pilot with a wobbly aim from the far side of the room: 3.4 m across
+## (were 2.1) and drifting round at 2.8 m/s (were 5.5), bobbing gently.
+const GUARD_RADIUS := 1.7
+const GUARD_SPIN := 0.25         # rad/s (was 0.5)
+const GUARD_BOB := 1.2           # metres up and down (was 2.0)
 const SHIELD_DOWN_TIME := 14.0
 const GUARD_REGROW_TIME := 2.5
 const WAKE_RANGE := 42.0
@@ -357,7 +362,7 @@ func _make_guard(i: int) -> Dictionary:
 	var n = Node3D.new()
 	add_child(n)
 	var m = MeshInstance3D.new()
-	m.mesh = Fx.sphere(0.95, 14, 7)
+	m.mesh = Fx.sphere(GUARD_RADIUS - 0.1, 14, 7)
 	var mat = Fx.organ_mat(Color(0.3, 1.0, 0.7), 2.4, 3.0)
 	m.material_override = mat
 	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -368,7 +373,7 @@ func _make_guard(i: int) -> Dictionary:
 	b.target = self
 	var cs = CollisionShape3D.new()
 	var sh = SphereShape3D.new()
-	sh.radius = 1.05
+	sh.radius = GUARD_RADIUS
 	cs.shape = sh
 	b.add_child(cs)
 	n.add_child(b)
@@ -384,16 +389,14 @@ func on_hit(amount: float, from) -> void:
 		_wake()
 	if from == core_body:
 		if shield_up:
-			# The shield soaks most of it, not all: three hits in four on her
-			# used to flash off it and do nothing at all.
+			# The shield is armour: it flashes, hums and takes nothing. The
+			# guard pods are the way in.
 			Fx.sfx(self, SHIELD_SFX, core.global_position, -8.0, 1.6, 60.0)
 			shield_mat.albedo_color.a = 0.5
-			amount *= SHIELD_SHARE
-			_hurt = maxf(_hurt, 0.35)
-		else:
-			_hurt = 1.0
-			Fx.sfx(self, FIRE_SFX, core.global_position, -2.0, 0.6, 80.0)
+			return
 		core_hp -= amount
+		_hurt = 1.0
+		Fx.sfx(self, FIRE_SFX, core.global_position, -2.0, 0.6, 80.0)
 		var old_phase = phase
 		phase = 1 if core_hp > CORE_HP * 0.66 else (2 if core_hp > CORE_HP * 0.33 else 3)
 		if phase != old_phase and hive:
@@ -441,7 +444,7 @@ func _wake() -> void:
 	state = "fight"
 	next_attack = 2.5
 	if hive:
-		hive.banner("THE HIVE QUEEN AWAKENS", "Shoot the green guard pods to drop her shield, then the jewel in her chest. When a red lane lights up, side-step: she lunges!")
+		hive.banner("THE HIVE QUEEN AWAKENS", "Her shield stops every round. Shoot the three green guard pods to drop it, then the jewel in her chest. When a red lane lights up, side-step: she lunges!")
 		hive.on_heart_state(state)
 
 
@@ -512,7 +515,7 @@ func set_active(on: bool) -> void:
 
 
 func _process(delta: float) -> void:
-	guard_angle += delta * 0.5
+	guard_angle += delta * GUARD_SPIN
 	var t = Time.get_ticks_msec() / 1000.0
 	core.position = Vector3(0, sin(t * 0.7) * 0.6, 0) + lunge_off
 	if _hurt > 0.0:
@@ -521,7 +524,7 @@ func _process(delta: float) -> void:
 	shield_mat.albedo_color.a = move_toward(shield_mat.albedo_color.a, 0.18, delta)
 	for g in guards:
 		var a = g.angle + guard_angle
-		g.node.position = Vector3(cos(a) * GUARD_ORBIT, sin(t * 1.3 + g.angle) * 2.0, sin(a) * GUARD_ORBIT)
+		g.node.position = Vector3(cos(a) * GUARD_ORBIT, sin(t * 1.0 + g.angle) * GUARD_BOB, sin(a) * GUARD_ORBIT)
 		g.node.scale = Vector3.ONE * max(g.grow, 0.05)
 		if g.hurt > 0.0:
 			g.hurt = max(0.0, g.hurt - delta * 4.0)

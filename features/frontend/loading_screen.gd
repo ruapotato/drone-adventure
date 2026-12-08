@@ -12,7 +12,7 @@ const TIPS := [
 	["Rivers are deadly", "A Tiny Whoop doesn't swim. Touch the river and the drone is gone, and the crystals you were carrying stay where you went down."],
 	["Video signal", "Your video link has a range. Static on screen means you're near the edge; lose the link for too long and the drone failsafes, cuts its motors and drops."],
 	["Relays", "Broken relay towers extend your range. Hover over a tower's pad and hold Interact to restore it. Some repairs cost crystals."],
-	["Underground", "Ground eats video signal. Drop relay beacons with Interact to light up a cave section. More beacons are sold at the shop."],
+	["Underground", "Ground eats video signal. To light up a cave section, pause and select Drop relay beacon. More beacons are sold at the shop."],
 	["Hoop trails", "Glowing hoop trails are scattered across the valley. Fly through the first hoop to start a run; every hoop has its own countdown, and seconds saved pay crystals."],
 	["Prop damage", "Hard crashes chip your props and the drone pulls toward the damaged corner. Land on the repair bench on the home pad and hold Interact to fix them."],
 	["Angle or acro", "Angle mode levels the drone when you let go of the right stick. When you're ready, switch to Acro in Settings > Flight and fly like a real FPV pilot."],

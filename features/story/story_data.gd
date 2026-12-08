@@ -129,7 +129,7 @@ const STEPS := [
 			["jinx", "(radio) Heard you grounded a helicopter. Cute. I've got a paint launcher that'd look GREAT on you. Later, rookie."]]},
 	# ------------------------------------------------------------------ Act 2: Underground
 	{"id": "go_under", "act": 2, "title": "Carry your signal underground", "campaign": "caves",
-		"detail": "Dive into a hive entrance (the Sinkhole east of the pad is closest) and drop 2 relay beacons with [interact] once you are below -99 m.",
+		"detail": "Dive into a hive entrance (the Sinkhole east of the pad is closest) and drop 2 relay beacons once you are below -99 m: pause and select Drop relay beacon.",
 		"past": "You followed the hum down a sinkhole and lit the dark with relay beacons.",
 		"cond": {"any": [{"campaign": 4}, {"nodes": 1}, {"rescued": 1}]},
 		# The two beacons the step asks for are spent in the shaft; the first

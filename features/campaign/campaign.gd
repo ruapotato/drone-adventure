@@ -18,8 +18,9 @@ extends Node3D
 ##     overhead (UP_PENALTY) and nothing else covers the climb.
 ##  2. Relays. Broken towers on the surface and in the sky are restored by
 ##     hovering in their repair zone holding [interact] (some also cost
-##     crystals). Relay beacons (bought at the shop) are dropped underground
-##     with [interact] to light up a cave section.
+##     crystals). Relay beacons (bought at the shop) are dropped from the
+##     pause menu ("Drop relay beacon"), anywhere: to light up a cave section
+##     or to reach the far ends of Sutherlin.
 ##  3. Objectives. A main chain with crystal rewards, a tracker (top right)
 ##     and a journal (J key / right stick click).
 ##
@@ -142,6 +143,18 @@ const TOWERS = [
 	{"id": "north_fields", "name": "North Fields Relay", "pos": Vector3(-8, 0, -266), "parent": "meadow_ridge", "range": 450.0, "cost": 60, "kind": "ground"},
 	{"id": "west_hollow", "name": "West Hollow Relay", "pos": Vector3(-226, 0, 98), "parent": "home", "range": 450.0, "cost": 80, "kind": "ground"},
 	{"id": "east_point", "name": "East Point Relay", "pos": Vector3(288, 0, 110), "parent": "meadow_ridge", "range": 500.0, "cost": 120, "kind": "ground"},
+	# Sutherlin (features/town): the town's radio tower, on the open ground at
+	# the north edge of town just west of where N State St comes in (town frame
+	# u -110, v 250). The local OSM extract has no communications tower in or
+	# beside town, so the site is chosen: open, level, clear of every lot, road
+	# and creek, and 236 m from the home pad - inside its full-signal range, so
+	# it can be reached and restored on the stock link with no other relay up
+	# ("fixed": the site search must not pull it anywhere). "tall": the lattice
+	# tower model, antenna 42 m up, which is what the longer range is for: it
+	# looks down over the roofs to Central Ave, Main Street and the sheriff's
+	# office 270-290 m south. The far east and west ends of town (1.3 km each
+	# way) want a better link or a few dropped relay beacons.
+	{"id": "sutherlin_tower", "name": "Sutherlin Radio Tower", "pos": Vector3(-79, 0, 270), "parent": "home", "range": 650.0, "cost": 50, "kind": "ground", "fixed": true, "tall": true},
 	{"id": "cloud_mast", "name": "Cloud Mast Relay", "pos": Vector3(54, 89, 60), "parent": "home", "range": 420.0, "cost": 160, "kind": "floating"},
 	{"id": "sky_city", "name": "Sky City Relay", "pos": Vector3(-160, 450, -100), "parent": "hub", "range": 650.0, "cost": 200, "kind": "sky"},
 	# --- Regions (features/regions): relay chains out to the far regions. ---
@@ -172,7 +185,7 @@ const OBJECTIVES = [
 	{"id": "antenna", "title": "Upgrade your video link", "reward": 100,
 		"desc": "Visit Umpqua Hobby & Drone by the home pad (or the Sky City uplink) and buy a Video Transmitter or Antenna upgrade. A stronger video link reaches further."},
 	{"id": "caves", "title": "Light up the caves", "reward": 200,
-		"desc": "Ground eats video signal. Dive down a hive entrance until you are below -99 m and drop 2 relay beacons with [interact]. A beacon carries your video about 60 m: more are sold at the shop."},
+		"desc": "Ground eats video signal. Dive down a hive entrance until you are below -99 m and drop 2 relay beacons: pause and select Drop relay beacon. A beacon carries your video about 60 m: more are sold at the shop."},
 	{"id": "sky_relay", "title": "Restore the Sky City relay", "reward": 300,
 		"desc": "The Sky City floats ~490 m above the valley: no video reaches it until the Cloud Mast relay (floating above the valley) is restored. Then a log-cabin portal takes you up. The Sky City relay stands on Peppermint Point, at the west end of the city - restore it to cover the open sky above the city."},
 	{"id": "mothership", "title": "Defeat the Mothership", "reward": 1000,
@@ -351,6 +364,7 @@ func _make_tower(t: Dictionary):
 	node.name = "relay_" + t.id
 	node.relay_name = t.name
 	node.floating = t.kind == "floating"
+	node.tall = bool(t.get("tall", false))
 	node.restored = r.active
 	add_child(node)
 	node.global_position = r.base
@@ -446,6 +460,12 @@ func _set_tower_at(r, at: Vector3, ground_range: float):
 	r.placed = true
 	r.base = at
 	_update_tower_point(r)
+	if r.node.tall:
+		# Keep trees and grass tufts out of the lattice (the roads' lazy queue).
+		var roads = get_tree().get_first_node_in_group("roads")
+		if roads != null and roads.has_method("add_clear"):
+			var c: Vector3 = at + RelayTower.TALL_OFFSET * 0.5
+			roads.add_clear([Vector4(c.x, c.y, c.z, 11.0)])
 	print("[campaign] placed ", r.name, " at ", at, " (%.0f m from parent)" % Vector2(at.x - _parent_relay(r).pos.x, at.z - _parent_relay(r).pos.z).length())
 
 
@@ -738,6 +758,7 @@ func place_towers():
 			if _resolve_site(r):
 				_sites_todo.erase(r)
 				break
+	_update_tower_top()
 	for id in towers:
 		var r = towers[id]
 		if r.tower_kind == "ground":
@@ -762,6 +783,40 @@ func place_towers():
 				at = base # floating pad fallback
 		if at != null:
 			_set_tower_at(r, at, 0.0)
+
+
+## One-off: a crystal on the deck at the very top of Sutherlin's radio tower
+## (drone.inventory[TOWER_TOP_KEY] once taken). Spawned when the drone is near.
+const TOWER_TOP_KEY = "sutherlin_tower_top"
+const TOWER_TOP_REWARD = 75
+var _top_spawned = false
+
+func _update_tower_top():
+	if _top_spawned or not towers.has(TOWN_RELAY):
+		return
+	var r = towers[TOWN_RELAY]
+	if not r.placed or not r.snapped or bool(drone.inventory.get(TOWER_TOP_KEY, false)):
+		return
+	var deck: Vector3 = r.node.deck_point()
+	if drone.global_position.distance_to(deck) > 90.0 or not world.has_method("add_crystal_to_world"):
+		return
+	_top_spawned = true
+	world.add_crystal_to_world(TOWER_TOP_REWARD, deck + Vector3(0.75, 0.4, 0.0))
+	var crystal = world.get_child(world.get_child_count() - 1)
+	if crystal is Area3D and "value" in crystal:
+		crystal.scale = Vector3.ONE * 0.45
+		var shatter = crystal.get_node_or_null("shatter_sound")
+		if shatter:
+			shatter.stop()
+		crystal.body_entered.connect(_on_top_crystal)
+
+
+func _on_top_crystal(body):
+	if body != drone or bool(drone.inventory.get(TOWER_TOP_KEY, false)):
+		return
+	drone.inventory[TOWER_TOP_KEY] = true
+	drone.save_game()
+	world.message("Top of the Sutherlin Radio Tower: best view in town.")
 
 
 func _pad_rid(r) -> RID:
@@ -866,13 +921,12 @@ func charge_crystals(n):
 	drone.inventory["bank"] = int(drone.inventory.get("bank", 0)) - (n - carried)
 
 
-## from_menu: dropped from the pause menu, which also works on the surface
-## (there [interact] belongs to NPCs/ducks, so the key only works underground).
-func try_drop_beacon(from_menu := false):
+## Dropped from the pause menu ("Drop relay beacon"), the same everywhere:
+## on the surface, in town and underground. (No key: [interact] belongs to
+## NPCs, ducks and relay repairs.) `_from_menu` is kept for the caller.
+func try_drop_beacon(_from_menu := true):
 	var p = drone.global_position
 	if repair_tower != null or fs_state != 0 or drone.dead or drone.is_paused():
-		return
-	if p.y >= SURFACE_Y and not from_menu:
 		return
 	var inv = drone.inventory
 	if int(inv["relay_beacon"]) <= 0:
@@ -1165,8 +1219,6 @@ func _unhandled_input(event):
 		toggle_journal()
 	elif event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_RIGHT_STICK:
 		toggle_journal()
-	elif event.is_action_pressed("interact") and not event.is_echo():
-		try_drop_beacon()
 
 
 func toggle_journal():
@@ -1260,12 +1312,74 @@ func _refresh_ui():
 			hud.set_prompt("Hold [interact] to restore %s - costs %d crystals (you have %d)" % [repair_tower.name, repair_tower.cost, crystals_have()], repair_hold / REPAIR_HOLD)
 		else:
 			hud.set_prompt("%s: repair costs %d crystals - you have %d. Come back with more!" % [repair_tower.name, repair_tower.cost, crystals_have()])
-	elif drone.global_position.y < SURFACE_Y and int(drone.inventory["relay_beacon"]) > 0 and fs_state == 0:
-		hud.set_prompt("Press [interact] to drop a relay beacon (%d)" % int(drone.inventory["relay_beacon"]))
 	else:
-		hud.set_prompt("")
+		hud.set_prompt(_weak_hint(0.1))
 	if hud.journal_open:
 		hud.set_journal_text(journal_bbcode())
+
+
+# --- Weak-signal hint: how to extend the video where no tower reaches ---------------
+const WEAK_HINT_SIGNAL = 0.4    # the picture is visibly snowy below this
+const WEAK_HINT_SHOW = 7.0      # seconds on screen
+const WEAK_HINT_AGAIN = 90.0    # ... and not again for this long
+const TOWN_RELAY = "sutherlin_tower"
+var _weak_t = 0.0               # seconds the current hint stays up
+var _weak_cool = 0.0
+var _weak_text = ""
+var _weak_once = {}             # zone -> the "you carry none" hint was shown this session
+var _town_node = null
+
+
+## True if the drone is inside Sutherlin's town limits (features/town).
+func in_town() -> bool:
+	if _town_node == null or not is_instance_valid(_town_node):
+		_town_node = get_tree().get_first_node_in_group("town")
+		if _town_node == null:
+			return false
+	if not _town_node.has_method("in_town"):
+		return false
+	var p = drone.global_position
+	return p.y > SURFACE_Y and _town_node.in_town(Vector2(p.x, p.z))
+
+
+## The prompt line when the video turns to snow underground or in Sutherlin:
+## how to drop a relay beacon (pause menu), where to buy one, or, in town
+## with its radio tower still dark, that the tower is what is missing.
+## Shown for a few seconds, then not again for a while; the "you carry none"
+## variant once a session per place. "" when there is nothing to say.
+func _weak_hint(dt: float) -> String:
+	_weak_cool = maxf(_weak_cool - dt, 0.0)
+	if _weak_t > 0.0:
+		_weak_t -= dt
+		# Gone once the picture is back or the pilot is down.
+		if signal_value > 0.75 or fs_state != 0:
+			_weak_t = 0.0
+		return _weak_text if _weak_t > 0.0 else ""
+	if _weak_cool > 0.0 or fs_state != 0 or drone.dead or signal_value >= WEAK_HINT_SIGNAL:
+		return ""
+	var under = drone.global_position.y < SURFACE_Y
+	var town = not under and in_town()
+	if not under and not town:
+		return ""
+	var n = int(drone.inventory["relay_beacon"])
+	var text = ""
+	if town and towers.has(TOWN_RELAY) and not towers[TOWN_RELAY].active:
+		if _weak_once.has("tower"):
+			return ""
+		_weak_once["tower"] = true
+		text = "Weak video: Sutherlin's radio tower is off the air. Restore it at the north edge of town (%d crystals)." % towers[TOWN_RELAY].cost
+	elif n > 0:
+		text = "Weak video: pause and select Drop relay beacon (you carry %d)." % n
+	else:
+		var zone = "under" if under else "town"
+		if _weak_once.has(zone):
+			return ""
+		_weak_once[zone] = true
+		text = "Weak video, and no relay beacons left: Gus sells them at Umpqua Hobby & Drone, by the home pad. To drop one, pause and select Drop relay beacon."
+	_weak_text = text
+	_weak_t = WEAK_HINT_SHOW
+	_weak_cool = WEAK_HINT_SHOW + WEAK_HINT_AGAIN
+	return text
 
 
 func _dist_text(target: Vector3) -> String:

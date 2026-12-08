@@ -110,7 +110,7 @@ const LIST := [
 	{"id": "CLOUD_MAST", "cat": "story", "title": "Head in the Clouds", "icon": "floating_mast",
 		"desc": "Restore the Cloud Mast relay.", "event": "cloud_mast"},
 	{"id": "ALL_RELAYS", "cat": "story", "title": "Every Light in the Valley", "icon": "relay_map",
-		"desc": "Restore all 14 relays.", "stat": "RELAYS", "goal": 14},
+		"desc": "Restore all 15 relays.", "stat": "RELAYS", "goal": 15},
 	{"id": "MOTHERSHIP_DOWN", "cat": "story", "title": "No Parking", "icon": "mothership_crash",
 		"desc": "Ground the harvester Mothership.", "event": "mothership_down"},
 	{"id": "QUEEN_DOWN", "cat": "story", "title": "Long Live Nobody", "icon": "crown_cracked", "hidden": true,

@@ -41,7 +41,7 @@ const INFO := {
 	"antenna_tier": ["Antenna Upgrade", "Better antennas PUNCH THROUGH: far less static behind hills and buildings (e.g. low in town) and much deeper underground, plus a little extra range."],
 	"emergency_battery": ["Emergency Battery", "A spare pack: swap it in from the pause menu for a full charge, anywhere."],
 	"spare_prop": ["Spare Prop", "Carry a spare: swap out your worst prop anywhere from the pause menu."],
-	"relay_beacon": ["Relay Beacon", "Drop it underground with Interact to carry your video link down."],
+	"relay_beacon": ["Relay Beacon", "Carries your video link about 60 m, underground or in town. Pause and select Drop relay beacon."],
 	"prop_repair": ["Prop Repair", "Fix chipped props so it flies straight again."],
 	"chihuahua_restitution": ["Chihuahua Restitution", "Pay off the angry chihuahuas."],
 }

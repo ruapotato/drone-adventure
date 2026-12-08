@@ -60,7 +60,7 @@ const KIND_NAMES := {
 }
 
 const RELAY_AREA := {"meadow_ridge": "meadow", "east_point": "meadow", "cloud_mast": "meadow",
-	"north_fields": "river", "west_hollow": "river", "sky_city": "candy"}   # others: wilds
+	"north_fields": "river", "west_hollow": "river", "sky_city": "candy", "sutherlin_tower": "town"}   # others: wilds
 const POI_AREA := {"covered_bridge": "river", "trestle": "river", "lumber_mill": "river",
 	"main_street": "town", "vineyard": "meadow", "lookout": "wilds"}
 const POI_TRIALS := ["covered_bridge", "lumber_mill", "vineyard", "lookout"]
@@ -102,7 +102,7 @@ const ACH_CAT_AREA := {"candy": "candy", "town": "town"}   # other categories: v
 const ACH_AREA := {"COVERED_BRIDGE": "river", "HOUSE_FLYTHROUGH": "town", "RESCUE_1": "hive_3", "RESCUE_ALL": "hive_3",
 	"HIVE_FINDS_ALL": "hive_2", "SIGNAL_LOCK_1": "hive_2", "SIGNAL_LOCKS_ALL": "hive_4", "QUEEN_DOWN": "hive_4",
 	"TURKEY_MOB": "meadow", "DUCHESS_LICK": "meadow", "TURKEY_FRIEND": "meadow", "BEAR_SWAT": "wilds", "WHITE_STAG": "wilds"}
-const RELAYS := ["meadow_ridge", "north_fields", "west_hollow", "east_point", "cloud_mast", "sky_city",
+const RELAYS := ["meadow_ridge", "north_fields", "west_hollow", "east_point", "sutherlin_tower", "cloud_mast", "sky_city",
 	"little_river", "canyon_mouth", "rimrock", "narrows", "calapooya", "elkhead", "coast_fork", "windy_summit"]
 const OBJECTIVES := 6     # campaign.gd OBJECTIVES
 const REGION_OBJECTIVES := ["canyon_relays", "canyon_run", "canyon_nest", "coast_relays", "coast_run", "coast_nest"]

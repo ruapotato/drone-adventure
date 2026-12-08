@@ -607,12 +607,42 @@ func goal() -> Dictionary:
 		return {}
 	var g = _cand(TIER_MAIN, "STORY  ·  " + _act_head(), st.title, _detail(st), null)
 	var t = _target(st.id)
+	var tw = _town_tower_first(t)
+	if tw != null:
+		t = tw
+		g.detail = tw[2]
 	if t is Array:
 		g.target = t[0]
 		g.label = t[1]
 	if st.has("campaign") and st.campaign == _campaign_objective():
 		g["merge"] = "campaign"
 	return g
+
+
+## A story marker inside Sutherlin while the town's radio tower (campaign
+## relay "sutherlin_tower") is still off the air: the valley's video does not
+## reach in there, so the card points at the tower first and says why.
+## [position, label, detail], or null when the marker can stay as it is.
+func _town_tower_first(t):
+	if not (t is Array) or not (t[0] is Vector3) or drone.global_position.y < HiveLayout.CRUST_TOP:
+		return null
+	if bosses != null and str(bosses.get("fight_id")) != "":
+		return null   # a fight is on: its arena carries its own repeater
+	var camp = world.get_node_or_null("campaign")
+	var towers = camp.get("towers") if camp else null
+	if not (towers is Dictionary) or not towers.has("sutherlin_tower"):
+		return null
+	var r = towers["sutherlin_tower"]
+	if r.active or not r.placed or not is_instance_valid(r.get("node")):
+		return null
+	var town = get_tree().get_first_node_in_group("town")
+	if town == null or not town.has_method("in_town") or not town.in_town(Vector2(t[0].x, t[0].z)):
+		return null
+	var have = int(_inv().get("crystals", 0)) + int(_inv().get("bank", 0))
+	var cost = int(r.cost)
+	var pay = "it costs %d crystals" % cost if have >= cost else "it costs %d crystals and you have %d" % [cost, have]
+	return [r.node.global_position + Vector3(0, 1.5, 0), "Radio tower",
+		"Your video does not reach into Sutherlin yet. First restore the Sutherlin Radio Tower at the north edge of town: hover over its pad and hold [interact] (%s). Then on to %s." % [pay, str(t[1])]]
 
 
 ## features/ui/goals.gd: put the story's goal in the candidate list. When the
@@ -670,7 +700,7 @@ func _detail(st: Dictionary) -> String:
 			if dp.y < HiveLayout.CRUST_TOP:
 				var n = int(_inv().get("relay_beacon", 0))
 				var tail = "You carry %d." % n if n > 0 else "You have none left: Gus sells them at the shop by the home pad."
-				return "%s  Down here your video only reaches about 60 m from a beacon: drop another with [interact] whenever the picture turns to snow. %s" % [st.detail, tail]
+				return "%s  Down here your video only reaches about 60 m from a beacon: whenever the picture turns to snow, pause and select Drop relay beacon. %s" % [st.detail, tail]
 		"deep_link":
 			return "%s  Link score now: %d." % [st.detail, link_score()]
 		"rescues":

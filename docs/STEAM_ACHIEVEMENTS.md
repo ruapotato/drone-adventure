@@ -147,7 +147,7 @@ CSV). Check the current Steamworks documentation before doing 60 by hand.
 | 21 | `ACT_3` | Act III: Sky | Finish the third act of the story. |  | event `act_3` | cloud_city |  |
 | 22 | `FIRST_RELAY` | Back on the Air | Restore a relay tower. |  | stat `RELAYS` >= 1 | relay_tower |  |
 | 23 | `CLOUD_MAST` | Head in the Clouds | Restore the Cloud Mast relay. |  | event `cloud_mast` | floating_mast |  |
-| 24 | `ALL_RELAYS` | Every Light in the Valley | Restore all 14 relays. |  | stat `RELAYS` >= 14 | relay_map |  |
+| 24 | `ALL_RELAYS` | Every Light in the Valley | Restore all 15 relays. |  | stat `RELAYS` >= 15 | relay_map |  |
 | 25 | `MOTHERSHIP_DOWN` | No Parking | Ground the harvester Mothership. |  | event `mothership_down` | mothership_crash |  |
 | 26 | `QUEEN_DOWN` | Long Live Nobody | Defeat the Hive Queen. | yes | event `queen_down` | crown_cracked |  |
 | 27 | `THE_END` | Pilot Day | See the ending. Everybody is home. | yes | event `the_end` | fireworks |  |

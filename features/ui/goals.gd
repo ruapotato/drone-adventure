@@ -501,7 +501,7 @@ func _main(c: Array, hs: Dictionary) -> void:
 				cand.label = "Shop"
 		"caves":
 			if y > -99.0:
-				cand.detail = "Dive down a hive entrance to below -99 m (you are at %d m), then drop 2 relay beacons with [interact]." % int(y)
+				cand.detail = "Dive down a hive entrance to below -99 m (you are at %d m), then drop 2 relay beacons: pause and select Drop relay beacon." % int(y)
 		"sky_relay":
 			if y > 300.0:
 				cand.target = _tower_pos(camp, "sky_city")

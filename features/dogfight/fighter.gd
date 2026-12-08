@@ -33,6 +33,7 @@ var hits := 0
 var last_hit_by = null
 var last_hit_t := -99.0
 var recent_damage := 0.0      # decays: "I am being shot at right now"
+var stat_damage := 0.0         # hit points lost over the whole match
 var carried_hits := 0         # hits taken while carrying the shuttle
 
 
@@ -69,6 +70,7 @@ func take_hit(amount: float, from, point: Vector3) -> bool:
 		_on_shield_hit(point)
 		return false
 	hp -= amount
+	stat_damage += amount
 	recent_damage += amount
 	_on_hurt(amount, from, point)
 	if hp <= 0.0:
@@ -167,6 +169,10 @@ func _on_relaunch(_at: Vector3, _yaw: float) -> void:
 
 func _fx_changed() -> void:
 	pass
+
+## Where this fighter's gun is pointing (others watch it to know when to duck).
+func aim_vector() -> Vector3:
+	return Vector3.ZERO
 
 func set_frozen(_on: bool) -> void:
 	pass

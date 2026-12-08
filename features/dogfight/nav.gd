@@ -17,6 +17,7 @@ var boxes: Array[AABB] = []
 var solids: Array[AABB] = []      # the boxes as built (not fattened)
 var astar := AStar3D.new()
 var _buckets := {}            # cell index -> PackedInt32Array of box indices
+var cover := PackedVector3Array()   # free cell centres with something solid beside them: places to hide
 
 
 func index(ix: int, iy: int, iz: int) -> int:
@@ -118,6 +119,19 @@ func build(obstacles: Array) -> void:
 			blocked[i] = 1
 			astar.remove_point(i)
 	free_cells = keep
+	cover = PackedVector3Array()
+	for i in free_cells:
+		var ix = i % NX
+		var iz = (i / NX) % NZ
+		var iy = i / (NX * NZ)
+		for s in [Vector3i(1, 0, 0), Vector3i(-1, 0, 0), Vector3i(0, 0, 1), Vector3i(0, 0, -1)]:
+			var jx = ix + s.x
+			var jz = iz + s.z
+			if jx < 0 or jx >= NX or jz < 0 or jz >= NZ:
+				continue
+			if blocked[index(jx, iy, jz)] == 1:
+				cover.append(astar.get_point_position(i))
+				break
 
 
 func _largest_island() -> Dictionary:

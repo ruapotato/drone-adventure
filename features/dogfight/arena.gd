@@ -462,6 +462,9 @@ func act(action: String, arg = null) -> void:
 			_start_countdown(3.0)
 		"board":
 			open_board()
+		"difficulty":
+			progress["difficulty"] = (clampi(int(progress.get("difficulty", 1)), 0, 2) + 1) % 3
+			open_board()
 		"again":
 			if level_i >= 0:
 				begin_level(level_i)
@@ -1043,6 +1046,7 @@ func _conclude() -> void:
 			res.reward += Data.STAR_BONUS
 		res.best = float(rec.get("best", 0.0)) <= 0.0 or clock < float(rec.get("best", 0.0))
 		rec["wins"] = int(rec.get("wins", 0)) + 1
+		rec["tier"] = maxi(int(rec.get("tier", -1)), clampi(int(progress.get("difficulty", 1)), 0, 2))
 		rec["stars"] = maxi(int(rec.get("stars", 0)), stars)
 		if res.best:
 			rec["best"] = snappedf(clock, 0.1)

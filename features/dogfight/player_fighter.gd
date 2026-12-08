@@ -47,6 +47,10 @@ func _fx_changed() -> void:
 	drone.quadratic_drag = float(base.quadratic_drag) * (Data.TURBO_DRAG if fx.has("turbo") else 1.0)
 
 
+func aim_vector() -> Vector3:
+	return -drone.camera.global_transform.basis.z
+
+
 func set_frozen(on: bool) -> void:
 	drone.freeze = on
 

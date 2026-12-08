@@ -49,6 +49,7 @@ var aim_mode := false             # the brain wants the aim button held
 var stick := [0.0, 0.0, 0.667, 0.0, 0.0]     # after lag and smoothing: pitch, roll (share of full tilt), thrust, yaw rate, gimbal
 var _lag: Array = []              # the pilot's commands on their way to the sticks
 var _lag_i := 0
+var _tau := 0.2
 var _kyaw := 1.5
 var _kp := 1.0
 var _kz := 1.5
@@ -67,6 +68,12 @@ var _pop_dir := Vector3.ZERO
 var _unstuck_at := -99.0
 var _unstuck_p := Vector3.ZERO
 var stat_resets := 0
+var stat_by := {"aim": 0, "joust": 0, "under": 0}   # rounds fired, by how the attack was flown
+var stat_first := [0.0, 0]      # seconds from gaining sight to the first round (sum, count)
+var stat_exposed := 0.0        # seconds in the target's sight without firing
+var stat_los := 0.0
+var stat_aim_held := 0.0
+var _los_at := -1.0
 var stat_bumps := 0
 var stat_tumbles := 0
 
@@ -91,7 +98,22 @@ var seen: Array = []              # [time, position, velocity] of the target
 var aim_err := Vector2.ZERO
 var aim_dir := Vector3.ZERO       # where the pilot is trying to put the crosshair
 var aim_dist := 0.0
-var pattern := "aim"              # how this attack is flown: aim, joust or under
+var pattern := "peek"             # how this attack is flown: peek (from cover, in aim mode), joust or under
+# Cover, peek, shoot (the peek pattern).
+var cps := "none"                 # none, to_cover, settle, peek, duck
+var cps_t := 0.0
+var cov_pos := Vector3.ZERO       # the hiding place (arena-local)
+var peek_pos := Vector3.ZERO      # the spot beside it with a line of fire
+var peeks_left := 0
+var cov_eval_t := 0.0
+var cov_used: Array = []          # the last few hiding places (not straight back to the same edge)
+var peek_fired := false
+var _cov_fail := 0
+var _tracked_t := 0.0
+var peek_hp := 0.0
+var last_seen := Vector3.ZERO     # where the target was last actually seen (arena-local)
+var last_seen_t := -99.0
+var sight_ok := false             # a clear line to the target, whether or not this pilot is looking that way
 var joust_out := 0.0
 var joust_dir := Vector3.ZERO
 var burst_left := 0
@@ -152,6 +174,19 @@ func setup(p_arena, pilot_id: String, p_rng: RandomNumberGenerator) -> void:
 	_kyaw = float(P.sharp) / tau
 	_kp = float(P.sharp) / (tau + 0.13)
 	_kz = float(P.sharp) * 1.4 / (tau + 0.1)
+	# The ladder's difficulty setting sharpens or dulls the pilot (never the airframe).
+	var dk = clampi(int(arena.progress.get("difficulty", 1)), 0, 2) if not is_seat_sheet(pilot_id) else 1
+	P.err = float(P.err) * [1.6, 1.0, 0.7][dk]
+	P.react = float(P.react) * [1.5, 1.0, 0.75][dk]
+	P.lag = float(P.lag) * [1.3, 1.0, 0.8][dk]
+	P.hide = float(P.hide) * [1.5, 1.0, 0.75][dk]
+	P.expose = float(P.expose) * [1.3, 1.0, 0.85][dk]
+	P.tell = float(P.tell) * [1.3, 1.0, 0.7][dk]
+	tau = float(P.lag) + float(P.smooth) + 0.06
+	_tau = float(P.lag) + float(P.smooth)
+	_kyaw = float(P.sharp) * 2.2 / tau
+	_kp = float(P.sharp) / (tau + 0.13)
+	_kz = float(P.sharp) * 1.4 / (tau + 0.1)
 	_lag.resize(maxi(1, int(round(float(P.lag) / TICK))))
 	for i in _lag.size():
 		_lag[i] = [0.0, 0.0, 1.0 / body.thrust_to_weight, 0.0, 0.0, false]
@@ -182,6 +217,14 @@ func setup(p_arena, pilot_id: String, p_rng: RandomNumberGenerator) -> void:
 func _exit_tree() -> void:
 	if body != null and is_instance_valid(body):
 		body.queue_free()
+
+
+static func is_seat_sheet(id: String) -> bool:
+	return id == "human" or id == "ace"
+
+
+func aim_vector() -> Vector3:
+	return gun_dir() if body != null else Vector3.ZERO
 
 
 ## Held still on the pad (the countdown).
@@ -339,6 +382,17 @@ func tick(delta: float) -> void:
 	_pilot(delta, want, yaw_to)
 	if manual == null and stun <= 0.0:
 		_fire(delta)
+	if manual == null:
+		if los:
+			stat_los += delta
+			if _los_at == -1.0:
+				_los_at = arena.clock
+			if burst_left <= 0:
+				stat_exposed += delta
+		else:
+			_los_at = -1.0
+		if body.aim_held:
+			stat_aim_held += delta
 	_show()
 
 
@@ -385,7 +439,7 @@ func _think() -> void:
 	_noise = _noise.lerp(_noise_to, 0.5)
 	# Stuck? (Wedged against a mat, dithering over a pillar, nose to a wall.)
 	if arena.clock - stuck_t > 1.0:
-		if here.distance_to(stuck_p2) < 1.2 and not holding and unstick_t <= 0.0 and not aim_mode and burst_left <= 0:
+		if here.distance_to(stuck_p2) < 1.2 and not holding and unstick_t <= 0.0 and not aim_mode and burst_left <= 0 and cps != "settle" and cps != "peek":
 			_unstick(here)
 		stuck_p2 = stuck_p
 		stuck_p = here
@@ -394,7 +448,7 @@ func _think() -> void:
 	if (flips >= 3.0 or nav.inside_solid(here)) and unstick_t <= 0.0:
 		_unstick(here)
 	_pick_target()
-	los = target != null and arena.sight(global_position, target.pos())
+	_look(here)
 	holding = false
 	var fmt: String = arena.format
 	if unstick_t > 0.0:
@@ -430,7 +484,13 @@ func _think() -> void:
 			goal = zc + Vector3(cos(zone_a) * 2.3, 0.0, sin(zone_a) * 2.3)
 	elif target != null:
 		mode = "hunt"
-		goal = target.pos() - origin
+		if pattern == "peek":
+			_cps_think(here)
+		else:
+			cps = "none"
+			goal = last_seen
+			if not los and here.distance_to(last_seen) < 2.5:
+				_search(here)
 	else:
 		mode = "wander"
 		mode_t -= 0.14
@@ -445,6 +505,197 @@ func _think() -> void:
 		height_off = rng.randf_range(-1.0, 1.5)
 		alt_pref = rng.randf_range(1.6, 6.5)
 	_plan(here)
+
+
+## Eyes: a clear line is not enough, the pilot has to be looking that way
+## (or be close enough to hear the motors, or have just been hit from there).
+func _look(here: Vector3) -> void:
+	sight_ok = false
+	los = false
+	if target == null:
+		return
+	var tp: Vector3 = target.pos()
+	sight_ok = arena.sight(global_position, tp)
+	if not sight_ok:
+		return
+	var to = tp - global_position
+	var d = to.length()
+	var fwd = Vector3(-sin(yaw), 0.0, -cos(yaw))
+	var seen_now = d < 3.5 or (target == last_hit_by and arena.clock - last_hit_t < 2.0)
+	if not seen_now and d > 0.01:
+		seen_now = fwd.dot(Vector3(to.x, 0.0, to.z).normalized()) > cos(deg_to_rad(float(P.fov)))
+	if seen_now:
+		los = true
+		last_seen = tp - origin
+		last_seen_t = arena.clock
+
+
+## Lost them: look round near where they were last seen.
+func _search(here: Vector3) -> void:
+	for k in 6:
+		var c = nav.random_free(rng)
+		if c.distance_to(here) < 9.0 and c.distance_to(here) > 3.0:
+			last_seen = c
+			return
+
+
+## True if the target's gun is on this whoop right now.
+func _tracked() -> bool:
+	if target == null or not sight_ok:
+		return false
+	var av: Vector3 = target.aim_vector()
+	if av == Vector3.ZERO:
+		return false
+	return av.dot((global_position - target.pos()).normalized()) > 0.992      # about 7 degrees
+
+
+## Cover, peek, shoot: hide where the target cannot see, slide out in aim
+## mode just far enough for a line of fire, put a burst in, slide back, and
+## move to another edge after a peek or two.
+func _cps_think(here: Vector3) -> void:
+	cov_eval_t -= 0.14
+	if cps == "none" or (cps == "to_cover" and cov_eval_t <= 0.0):
+		cov_eval_t = 0.8
+		# Keep heading for the place already chosen while it is still out of their sight.
+		var keep = cps == "to_cover" and not arena.sight(cov_pos + origin, last_seen + origin)
+		if not keep:
+			if not _pick_cover(here):
+				# Nowhere to hide from here: close in and look again (and after a
+				# while of that, fight in the open).
+				cps = "none"
+				goal = last_seen
+				_cov_fail += 1
+				if _cov_fail > 5 and los:
+					_cov_fail = 0
+					pattern = "under" if rng.randf() < 0.5 else "joust"
+				return
+			_cov_fail = 0
+			if cps == "none":
+				cps = "to_cover"
+				peeks_left = int(P.peeks)
+	match cps:
+		"to_cover":
+			goal = cov_pos
+			if here.distance_to(cov_pos) < 1.0 and vel.length() < 2.5:
+				cps = "settle"
+				cps_t = float(P.hide) * rng.randf_range(0.6, 1.3)
+		"settle":
+			holding = true
+			goal = cov_pos
+			cps_t -= 0.14
+			if _tracked():
+				_tracked_t += 0.14
+			else:
+				_tracked_t = maxf(0.0, _tracked_t - 0.07)
+			if (sight_ok and here.distance_to(cov_pos) < 1.2 and cov_eval_t <= 0.0) or _tracked_t > 1.2:
+				# The target has come round, or is sitting on this edge waiting: go somewhere else.
+				_tracked_t = 0.0
+				cov_used.append(cov_pos)
+				if cov_used.size() > 3:
+					cov_used.pop_front()
+				cps = "none"
+			elif cps_t <= 0.0 and not (_tracked() and rng.randf() < float(P.duck)):
+				cps = "peek"
+				cps_t = float(P.expose)
+				peek_fired = false
+				peek_hp = hp
+				_refresh_peek()
+		"peek":
+			holding = true
+			goal = peek_pos
+			if los:
+				cps_t -= 0.14
+			else:
+				cps_t -= 0.05
+			var hurt = peek_hp - hp >= float(P.nerve)
+			var done = peek_fired and burst_left <= 0
+			if done or hurt or cps_t <= 0.0 or (burst_left <= 0 and _tracked() and rng.randf() < float(P.duck) * 0.5):
+				cps = "duck"
+				evade_cd = 1.0
+		"duck":
+			goal = cov_pos
+			if here.distance_to(cov_pos) < 1.0 or not sight_ok:
+				peeks_left -= 1
+				if peeks_left <= 0 or hp < max_hp * 0.35:
+					cov_used.append(cov_pos)
+					if cov_used.size() > 3:
+						cov_used.pop_front()
+					cps = "none"
+					cov_eval_t = 0.0
+					if arena.clock - last_seen_t > 6.0:
+						goal = last_seen          # nothing seen for a while: go and look
+						_end_peek_pattern()
+				else:
+					cps = "settle"
+					cps_t = float(P.hide) * rng.randf_range(0.5, 1.2)
+
+
+func _end_peek_pattern() -> void:
+	pattern = "under"
+	cps = "none"
+
+
+## Scores hiding places near this whoop: out of the target's sight, with a
+## short slide to a line of fire, not too far to fly, at a sensible range,
+## not the edge just used, and (for those who know the trick) below the target.
+func _pick_cover(here: Vector3) -> bool:
+	var tl = last_seen
+	var best_s = -INF
+	var found = false
+	var n = nav.cover.size()
+	if n == 0:
+		return false
+	for k in 10:
+		var c: Vector3 = nav.cover[rng.randi() % n]
+		var d_me = c.distance_to(here)
+		if d_me > 16.0:
+			continue
+		var d_t = c.distance_to(tl)
+		if d_t < 3.5 or d_t > 20.0:
+			continue
+		if arena.sight(c + origin, tl + origin):
+			continue                       # they could see me there
+		var pk = _peek_from(c, tl)
+		if pk == Vector3.INF:
+			continue
+		var s = -d_me * 0.5 - absf(d_t - float(P.range)) * 0.35
+		for u in cov_used:
+			if (u as Vector3).distance_to(c) < 3.0:
+				s -= 6.0
+		s += clampf((tl.y - pk.y) * 0.6, -1.0, 2.0) * float(P.vert)
+		# Do not line up beside a team-mate: come at the target from another side.
+		for f in arena.fighters:
+			if f != self and f.alive and not enemy_of(f):
+				var a1 = (c - tl).normalized()
+				var a2 = ((f.pos() - origin) - tl).normalized()
+				s -= maxf(a1.dot(a2), 0.0) * 4.0
+		if s > best_s:
+			best_s = s
+			cov_pos = c
+			peek_pos = pk
+			found = true
+	return found
+
+
+## A spot a short slide from a hiding place that has a line to the target.
+func _peek_from(c: Vector3, tl: Vector3) -> Vector3:
+	var to = tl - c
+	var side = Vector3(to.x, 0.0, to.z).normalized().cross(Vector3.UP)
+	for off in [side * 1.1, -side * 1.1, Vector3(0, 1.2, 0), side * 1.9, -side * 1.9, Vector3(0, -1.0, 0), Vector3(0, 2.0, 0)]:
+		var q: Vector3 = c + off
+		if q.y < 0.9 or q.y > 9.3 or nav.inside_solid(q):
+			continue
+		if not arena.sight(c + origin, q + origin):
+			continue                       # something between the hiding place and the peek
+		if arena.sight(q + origin, tl + origin):
+			return q
+	return Vector3.INF
+
+
+func _refresh_peek() -> void:
+	var pk = _peek_from(cov_pos, last_seen)
+	if pk != Vector3.INF:
+		peek_pos = pk
 
 
 func _unstick(here: Vector3) -> void:
@@ -499,6 +750,11 @@ func _pick_target() -> void:
 	if best != target:
 		target = best
 		seen.clear()
+		cps = "none"
+		if best != null:
+			# (They know roughly where the other pilot launched from.)
+			last_seen = best.pos() - origin
+			last_seen_t = arena.clock
 
 
 func _should_evade() -> bool:
@@ -560,6 +816,8 @@ func _far_from_enemies(here: Vector3) -> Vector3:
 func _wants_pickup(here: Vector3) -> bool:
 	if arena.pickups == null:
 		return false
+	if (cps == "settle" or cps == "peek") and hp > max_hp * 0.4:
+		return false                   # busy
 	if mode == "pickup" and pick_spot != null and pick_spot.live and mode_t > 0.0:
 		mode_t -= 0.14
 		return true
@@ -577,6 +835,8 @@ func _wants_pickup(here: Vector3) -> bool:
 		if not s.live:
 			continue
 		var d = here.distance_to(s.pos)
+		if absf(here.y - s.pos.y) > 1.5 and Vector2(here.x - s.pos.x, here.z - s.pos.z).length() < 3.0:
+			continue                       # right above or below it: something is in the way
 		if s.kind == "repair":
 			if hp >= max_hp - 5.0:
 				continue
@@ -600,8 +860,8 @@ func _wants_pickup(here: Vector3) -> bool:
 ## The next point to fly to: straight at the goal if the way is clear, else
 ## along the grid path, skipping ahead to the furthest corner in view.
 func _plan(here: Vector3) -> void:
-	if mode == "hunt" and los:
-		has_wp = false          # attacking: _steer flies the pattern
+	if mode == "hunt" and los and pattern != "peek":
+		has_wp = false          # attacking in the open: _steer flies the pattern
 		return
 	path_t -= 0.14
 	if nav.clear(here, goal):
@@ -634,9 +894,18 @@ func _plan(here: Vector3) -> void:
 # =============================================================================
 
 func _pick_pattern() -> void:
-	var w: Array = P.attack           # weights: aim, joust, under
+	var w: Array = P.attack           # weights: peek from cover, charge, orbit from below
 	var r = rng.randf() * (float(w[0]) + float(w[1]) + float(w[2]))
-	pattern = "aim" if r < float(w[0]) else ("joust" if r < float(w[0]) + float(w[1]) else "under")
+	var was = pattern
+	pattern = "peek" if r < float(w[0]) else ("joust" if r < float(w[0]) + float(w[1]) else "under")
+	if pattern != "peek" and target != null and is_instance_valid(target) and float(w[0]) > 0.0:
+		# Out in the open only when it pays: the target hurt, or looking the other way.
+		var av: Vector3 = target.aim_vector()
+		var busy = av != Vector3.ZERO and av.dot((global_position - target.pos()).normalized()) < 0.5
+		if not (busy or target.hp < target.max_hp * 0.5 or hp > target.hp + 30.0):
+			pattern = "peek"
+	if pattern != was and pattern != "peek":
+		cps = "none"
 	joust_out = 0.0
 
 
@@ -647,6 +916,22 @@ func _steer() -> Vector3:
 	if arena.shuttle_holder == self and not is_seat:
 		speed *= Data.CARRY_SLOW
 	aim_mode = false
+	if mode == "hunt" and pattern == "peek" and cps != "none":
+		var gl = goal + origin
+		var dist = p.distance_to(gl)
+		if (cps == "settle" or cps == "peek") and dist < 2.6 and p.y - origin.y > 0.8:
+			if absf(gl.y - p.y) > 0.35:
+				# Aim mode holds height: a peek over the top is flown first, then aimed.
+				return ((gl - p) * 1.8).limit_length(3.0)
+			# Hovering behind (or just out from) cover in aim mode, gun already on the edge.
+			aim_mode = true
+			return ((gl - p) * 2.2).limit_length(2.6)
+		if cps == "duck" and dist < 2.5:
+			return ((gl - p) * 3.0).limit_length(speed)
+		if has_wp and wp == goal and dist < 7.0:
+			# The last stretch into cover: brake in time to stop there, not fly through.
+			return ((gl - p) * 1.3).limit_length(speed)
+		return _to_waypoint(p, speed)
 	if (mode == "hunt" or mode == "zone") and los and target != null:
 		var tp: Vector3 = target.pos()
 		var to = tp - p
@@ -684,13 +969,11 @@ func _steer() -> Vector3:
 				v.y = clampf((maxf(tp.y - below, origin.y + 0.9) - p.y) * 1.8, -3.0, 3.0)
 				return v
 			_:
-				# Close in, then settle into aim mode for the burst.
-				if d < rng_pref * 1.7 and (shooting or gap_t < 0.9) and p.y - origin.y > 1.0:
+				# Caught in the open with a peek planned: stop, aim, shoot (then _cps_think moves on).
+				if d < 22.0 and p.y - origin.y > 0.8:
 					aim_mode = true
-					return tangent * 2.2 + radial * clampf((d - rng_pref) * 0.8, -2.0, 2.0)
-				var v = tangent * speed * 0.6 + radial * clampf((d - rng_pref) * 1.3, -speed * 0.7, speed)
-				v.y = clampf(((tp.y + height_off) * 0.5 + (alt_pref + origin.y) * 0.5 - p.y) * 1.6, -3.0, 3.0)
-				return v
+					return tangent * 1.5
+				return _to_waypoint(p, speed)
 	return _to_waypoint(p, speed)
 
 
@@ -803,6 +1086,13 @@ func _aim(delta: float) -> float:
 		aim_dir = dir
 		if not (pattern == "joust" and joust_out > 0.0):
 			return atan2(-dir.x, -dir.z)
+	if target != null and mode == "hunt" and (cps == "settle" or cps == "peek"):
+		# In cover: already pointing at where the target was last seen.
+		var to_last = (last_seen + origin) - global_position
+		if to_last.length() > 0.5:
+			aim_dir = to_last.normalized()
+			aim_dist = to_last.length()
+			return atan2(-aim_dir.x, -aim_dir.z)
 	# Nothing to shoot: fly nose first, as anyone on an FPV camera does.
 	if Vector2(vel.x, vel.z).length() > 1.0:
 		return atan2(-vel.x, -vel.z)
@@ -846,11 +1136,13 @@ func _pilot(delta: float, want: Vector3, yaw_to: float) -> void:
 	var c_thr = clampf((G + maxf(e.y, -1.6) * _kz) / (twr * G) / lerpf(1.0, clampf(lean, 0.5, 1.0), float(P.comp)) + _noise.z * wob, 0.0, 1.0)
 	# ...a yaw rate, and in aim mode the gimbal.
 	var ymax = deg_to_rad(body.aim_yaw_rate_deg if aim_mode else float(P.turn))
-	var c_yaw = clampf(angle_difference(yaw, yaw_to) * _kyaw, -ymax, ymax)
+	# (A pilot knows what their own hands have already asked for: the correction is
+	# worked out from where the nose will be once that has happened.)
+	var c_yaw = clampf(angle_difference(yaw + stick[3] * _tau, yaw_to) * _kyaw, -ymax, ymax)
 	var c_gim = 0.0
 	if aim_mode and aim_dir != Vector3.ZERO:
 		var now_el = asin(clampf((body.gun_basis() * Vector3(0, 0, -1)).y, -1.0, 1.0))
-		c_gim = clampf((asin(clampf(aim_dir.y, -1.0, 1.0)) - now_el) * _kyaw / 2.5, -1.0, 1.0) * float(P.gimbal)
+		c_gim = clampf((asin(clampf(aim_dir.y, -1.0, 1.0)) - now_el - stick[4] * 2.5 * _tau) * _kyaw / 2.5, -1.0, 1.0) * float(P.gimbal)
 	# --- Through the pilot's reaction time and hands.
 	var slot: Array = _lag[_lag_i]
 	var d0: float = slot[0]
@@ -969,7 +1261,7 @@ func _fire(delta: float) -> void:
 		return
 	if absf(angle_difference(yaw, atan2(-aim_dir.x, -aim_dir.z))) > 0.5:
 		return
-	if pattern == "aim" and not aim_mode:
+	if not los:
 		return
 	if pattern == "joust" and joust_out > 0.0:
 		return
@@ -998,6 +1290,12 @@ func _shoot(dir: Vector3) -> void:
 	dir = (dir + gb.x * cos(a) * tan(r) + gb.y * sin(a) * tan(r)).normalized()
 	bloom = minf(bloom + body.gun_bloom_per_shot_deg, body.gun_bloom_max_deg)
 	since_shot = 0.0
+	peek_fired = true
+	stat_by["aim" if body.aim_held else pattern] = int(stat_by.get("aim" if body.aim_held else pattern, 0)) + 1
+	if _los_at >= 0.0:
+		stat_first[0] += arena.clock - _los_at
+		stat_first[1] += 1
+		_los_at = -2.0          # counted for this sighting
 	var opts = {"speed": body.shoot_speed + maxf(vel.dot(dir), 0.0)}
 	if fx.has("bouncy"):
 		opts["bounces"] = 3
@@ -1076,6 +1374,8 @@ func _on_relaunch(at: Vector3, p_yaw: float) -> void:
 	burst_left = 0
 	gap_t = 0.6 + rng.randf() * 0.8
 	_pick_pattern()
+	cps = "none"
+	cov_used.clear()
 	flips = 0.0
 	has_wp = false
 	hitbox.collision_layer = 0

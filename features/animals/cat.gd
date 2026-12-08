@@ -24,6 +24,7 @@ const Kit = preload("res://features/animals/animal_mesh.gd")
 const Audio = preload("res://features/animals/wild_audio.gd")
 const React = preload("res://features/animals/reactions.gd")
 const Grapple = preload("res://features/animals/grapple.gd")
+const TQ = preload("res://features/terrain/terrain_query.gd")
 
 const SIZE := 0.87
 const SWIPE_RANGE := 1.1
@@ -102,7 +103,8 @@ func claw_pos(_shape: int) -> Vector3:
 
 
 func claw_grabbed(_shape: int, _drone, lifted: bool) -> void:
-	_claw_home = global_position
+	if not claw.owns(0):
+		_claw_home = global_position     # (not when caught again in mid-fall)
 	claw.grab(0, lifted, global_position)
 	tell.visible = false
 	speed = 0.0
@@ -480,6 +482,12 @@ func _move(delta: float) -> void:
 	_probe_t -= delta
 	if _probe_t <= 0.0:
 		_probe_t = 0.1
+		# Not into the river (as bear.gd); one already at the water may walk away from it.
+		var ahead := global_position + dir * 1.0
+		if TQ.near_water(ahead.x, ahead.z, 1.0) \
+				and TQ.sample("d_river", ahead.x, ahead.z) < TQ.sample("d_river", global_position.x, global_position.z):
+			dir = dir.rotated(Vector3.UP, [-1.9, 1.9].pick_random())
+			return
 		var gy: float = manager.ground_y(global_position + dir * 0.3, 1.0, 2.5)
 		if is_nan(gy):
 			dir = -dir

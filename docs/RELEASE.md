@@ -98,7 +98,7 @@ editor binary. It proves the pack is complete; it does not prove the release tem
    `CREDITS.md`) into the ContentBuilder `content/` folder, **replacing its old contents**: the
    2024 depot holds the whole project folder, none of which is needed any more.
 2. Upload to a beta branch first (the existing app build script sets a beta branch live).
-3. Achievements: `docs/STEAM_ACHIEVEMENTS.md` lists the 60 achievements to create in Steamworks.
+3. Achievements: `docs/STEAM_ACHIEVEMENTS.md` lists the 95 achievements to create in Steamworks.
    The Steam bridge (`features/achievements/steam_bridge.gd`) is optional at run time; without a
    Steam API extension in the build, achievements are tracked locally only.
 4. Old saves: `user://savegame_N.json` from the 2024 release still load. Settings are migrated

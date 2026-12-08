@@ -79,7 +79,56 @@ var claw := Grapple.new()       # the grabber claw on one of the cows (grapple.g
 
 
 func keep_alive() -> bool:
-	return kick_state > 0 or claw.active()
+	return kick_state > 0 or claw.active() or _stray_near()
+
+
+## One of them was carried off and set down far from the rest: the manager
+## measures the distance to the herd's own spot, and would take the whole
+## herd away (the one at the pilot's feet with it) the moment the claw let
+## go. Keep them while the pilot is still near any one of them.
+const DRAW_BOX := AABB(Vector3(-30, -8, -30), Vector3(60, 20, 60))
+
+
+## The ground under one of the herd when it is placed (the herd's own spot
+## is at one height: on a slope the others stood in the air or in the turf
+## until their probes came round).
+func _own_ground(p: Vector3) -> Vector3:
+	if manager != null and is_inside_tree():
+		var gy: float = manager.surface_y(p + Vector3(0, 3.0, 0))
+		if not is_nan(gy) and absf(gy - p.y) < 8.0:
+			p.y = gy
+	return p
+
+
+func _stray_near() -> bool:
+	if manager == null or not manager.drone_ok():
+		return false
+	var dp: Vector3 = manager.drone.global_position
+	if anchor.distance_squared_to(dp) < 150.0 * 150.0:
+		return false
+	for i in n:
+		if pos[i].distance_squared_to(dp) < 90.0 * 90.0:
+			return true
+	return false
+
+
+## A carried (or carried-off) animal can be far outside the herd's fixed
+## drawing box, which is centred on the herd's own spot: looking away from
+## the herd then culled the whole MultiMesh, the animal in the claw with it.
+## Grow the box to reach the farthest one, and shrink it back afterwards.
+var _aabb_r := 0.0
+func _fit_aabb(mms: Array, base: AABB) -> void:
+	var far := 0.0
+	for i in n:
+		far = maxf(far, (pos[i] - anchor).length_squared())
+	far = sqrt(far) + 6.0
+	var r := far if far > base.size.x * 0.5 else 0.0
+	if absf(r - _aabb_r) < 4.0 and not (r == 0.0 and _aabb_r != 0.0):
+		return
+	_aabb_r = r
+	var box := base if r == 0.0 else AABB(Vector3(-r, -r, -r), Vector3(r, r, r) * 2.0)
+	for mm in mms:
+		(mm as MultiMesh).custom_aabb = box
 
 
 # --- The grabber claw (features/combat/claw.gd, grapple.gd) ---------------------
@@ -130,7 +179,7 @@ func _ready() -> void:
 	n = randi_range(3, 5)
 	for i in n:
 		var a := randf() * TAU
-		var p := anchor + Vector3(cos(a), 0, sin(a)) * randf_range(2.0, 9.0)
+		var p := _own_ground(anchor + Vector3(cos(a), 0, sin(a)) * randf_range(2.0, 9.0))
 		pos.append(p)
 		yaw.append(randf() * TAU)
 		spd.append(0.0)
@@ -138,7 +187,7 @@ func _ready() -> void:
 		head.append(1.0)
 		head_t.append(randf_range(2.0, 9.0))
 		head_want.append(1.0)
-		ty.append(anchor.y)
+		ty.append(p.y)
 		goal.append(p)
 		goal_t.append(randf_range(5.0, 20.0))
 		flick.append(0.0)
@@ -153,7 +202,7 @@ func _ready() -> void:
 	var hm := Kit.herd(_mesh(false), mat, n - 1)
 	add_child(hm)
 	herd_mm = hm.multimesh
-	duchess_mm.custom_aabb = AABB(Vector3(-30, -8, -30), Vector3(60, 20, 60))
+	duchess_mm.custom_aabb = DRAW_BOX
 	herd_mm.custom_aabb = duchess_mm.custom_aabb
 	moo = Kit.player(Audio.stream("moo"), 0.0, 90.0)
 	moo.unit_size = 7.0
@@ -243,7 +292,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var dp: Vector3 = manager.drone.global_position
 	var cdist := anchor.distance_to(dp)
-	if cdist > 40.0 and kick_state == 0 and not claw.active():
+	if cdist > 40.0 and kick_state == 0 and not claw.active() and not _stray_near():
 		var k := 4 if cdist > 110.0 else 2
 		_skip = (_skip + 1) % k
 		if _skip != 0:
@@ -335,7 +384,7 @@ func _physics_process(delta: float) -> void:
 			elif behind_t[i] < 0.0:
 				behind_t[i] = minf(behind_t[i] + delta, 0.0)
 	global_position = anchor
-	if cdist < 200.0 or claw.active():
+	if cdist < 200.0 or claw.active() or _stray_near():
 		_upload()
 
 
@@ -386,6 +435,7 @@ func _lick_update(delta: float, dp: Vector3, dspeed: float) -> void:
 
 
 func _upload() -> void:
+	_fit_aabb([duchess_mm, herd_mm], DRAW_BOX)
 	var origin := anchor
 	if manager != null:
 		React.clear_of_drone(_shapes, manager.drone)

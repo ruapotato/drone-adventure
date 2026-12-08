@@ -93,6 +93,7 @@ var _swat_cd := 0.0
 
 
 var claw := Grapple.new()       # the grabber claw (grapple.gd)
+var _claw_home := Vector3.ZERO  # where it stood when grabbed: put back there if a drop goes wrong
 
 
 func keep_alive() -> bool:
@@ -114,6 +115,8 @@ func claw_grabbed(_shape: int, _drone, lifted: bool) -> void:
 	if state == "fish":
 		fishing = false
 		_end_fishing()
+	if not claw.active():
+		_claw_home = global_position
 	claw.grab(0, lifted, global_position)
 	tell.visible = false
 	_roar()
@@ -137,7 +140,7 @@ func claw_released(_shape: int, velocity: Vector3) -> void:
 
 func _claw_update(delta: float) -> void:
 	var air := claw.lifted or claw.falling == 0
-	global_position = claw.step(self, 0, global_position, delta, 1.3, home)
+	global_position = claw.step(self, 0, global_position, delta, 1.3, _claw_home)
 	ty = global_position.y
 	_t += delta
 	if claw.moving:

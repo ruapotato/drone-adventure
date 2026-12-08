@@ -62,6 +62,7 @@ var _shapes: Array = []
 
 
 var claw := Grapple.new()       # the grabber claw: 0 = the mother, i + 1 = duckling i (grapple.gd)
+var _claw_home := Vector3.ZERO  # where the mother was when grabbed: put back there if a drop goes wrong
 
 
 func keep_alive() -> bool:
@@ -89,6 +90,8 @@ func claw_pos(index: int) -> Vector3:
 
 func claw_grabbed(index: int, _drone, lifted: bool) -> void:
 	if index <= 0:
+		if not claw.owns(0):
+			_claw_home = global_position
 		claw.grab(0, lifted, global_position)
 		quack.pitch_scale = 1.3
 		quack.play()
@@ -304,9 +307,11 @@ func _physics_process(delta: float) -> void:
 	if drake != null:
 		_drake_update(delta, dp)
 	_scatter_t -= delta
+	if claw.perch >= 0:
+		claw.perch = -1      # a duck set down on a roof, a road or a dock stays there: nothing to hop off
 	if claw.owns(0):
 		# The mother in the claw: the whole family's home goes where she goes.
-		global_position = claw.step(self, 0, global_position, delta, 1.0, global_position)
+		global_position = claw.step(self, 0, global_position, delta, 1.0, _claw_home)
 		_quack_t = minf(_quack_t, 0.7)
 	if mdist > 120.0 and followers.is_empty() and not claw.active():
 		_sleep_t -= delta

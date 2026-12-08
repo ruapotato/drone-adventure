@@ -13,6 +13,15 @@ extends Node
 ## It still costs power per dart and has a short reload, a dart turns at most
 ## TURN_DEG a second, and terrain in the way eats it.
 ##
+## WHAT A DART PICKS (rank()): hostile and intended things first (boss parts,
+## story-gate targets, UFOs, the hive, quest probes, training targets, an
+## animal that is attacking you), then the sheriff's own machines, then
+## neutral things (wildlife, traffic, balloons). A lower class is only chosen
+## when nothing of a higher class is in reach, so darts fired in an empty
+## field still chase a turkey, but spare darts at a story fight do not wander
+## off to a cow and earn a wanted star. Within a class the nearest wins. A
+## dart in flight only ever retargets within its class or upward.
+##
 ## Lockable: what bullet.gd calls a target and world.hurt() can damage (UFOs,
 ## mini UFOs, crows, boss parts and weak points, balloons, anything with a
 ## `life`). Never people, animals or airsoft props.
@@ -47,6 +56,10 @@ const SEEK_RADIUS := 45.0      # a dart with nothing to chase looks this far aro
 ## Gun-only hitboxes (features/wanted/airsoft_body.gd `kind`) a dart will go
 ## for. People and windows are left alone: darts hunt, they do not vandalise.
 const AIRSOFT_KINDS := ["animal", "vehicle", "helicopter", "interceptor", "jammer_dish", "training_target"]
+## Target classes, best first (see rank()).
+const RANK_HOSTILE := 2        # bosses, gates, UFOs, the hive, anything attacking
+const RANK_LAW := 1            # the sheriff's helicopter, interceptor, jammer
+const RANK_NEUTRAL := 0        # wildlife, traffic, balloons
 const HIT_RADIUS := 0.6
 const DIG_RADIUS := 1.6
 const MUZZLE := Vector3(0.0, -0.05, -0.1)
@@ -66,6 +79,7 @@ var d_pos: Array[Vector3] = []
 var d_dir: Array[Vector3] = []
 var d_life := PackedFloat32Array()
 var d_target: Array = []
+var d_rank := PackedInt32Array()   # class of the dart's first target (-1: none yet)
 var d_node: Array[Node3D] = []
 var d_trail: Array[CPUParticles3D] = []
 var live := 0
@@ -157,6 +171,7 @@ func setup(g, d) -> void:
 		d_dir.append(Vector3.FORWARD)
 		d_life.append(0.0)
 		d_target.append(null)
+		d_rank.append(-1)
 
 	var layer = CanvasLayer.new()
 	layer.layer = 19
@@ -206,6 +221,33 @@ static func lockable(body) -> bool:
 	if "crystal" in n or n == "dog":
 		return false
 	return not Bullet._is_dead(body)
+
+
+## The class of a lockable body: RANK_HOSTILE / RANK_LAW / RANK_NEUTRAL.
+static func rank(body) -> int:
+	if body.has_method("airsoft_hit"):
+		match str(body.get("kind")):
+			"training_target":
+				return RANK_HOSTILE
+			"helicopter", "interceptor", "jammer_dish":
+				return RANK_LAW
+			"animal":
+				# An animal that is having a go at you (the angry bear, a
+				# mobbing flock) is fair game; one minding its business is not.
+				var o = body.get("owner_ref")
+				if o != null and is_instance_valid(o):
+					if o.get("angry") == true:
+						return RANK_HOSTILE
+					var mob = o.get("mob_t")
+					if (mob is float or mob is int) and mob > 0.0:
+						return RANK_HOSTILE
+		return RANK_NEUTRAL
+	# No gun-only hitbox: what world.hurt() damages. All of it is something
+	# the game wants shot (UFOs, boss and gate parts, the hive, quest probes),
+	# except the fairground balloons, which the sheriff minds.
+	if String(body.name) == "top_balloon":
+		return RANK_NEUTRAL
+	return RANK_HOSTILE
 
 
 func locked_count() -> int:
@@ -275,7 +317,13 @@ func _update_locks(delta: float, seeking: bool) -> void:
 
 
 func _scan(from: Vector3, fwd: Vector3, cone: float) -> void:
-	if locks.size() >= MAX_LOCKS:
+	# The best class held so far. A full set of hostile locks needs no scan;
+	# a full set of cows still has to give way if something hostile shows up.
+	var top := -1
+	for l in locks:
+		if lockable(l.body):
+			top = maxi(top, rank(l.body))
+	if locks.size() >= MAX_LOCKS and top >= RANK_HOSTILE:
 		return
 	var space = drone.get_world_3d().direct_space_state
 	var q = PhysicsShapeQueryParameters3D.new()
@@ -315,13 +363,20 @@ func _scan(from: Vector3, fwd: Vector3, cone: float) -> void:
 		if not hit.is_empty() and hit.collider != b and not b.is_ancestor_of(hit.collider) \
 				and hit.position.distance_to(b.global_position) > 2.5:
 			continue
-		# Things that can really be destroyed come before wildlife and cars.
-		found.append([dot + (0.0 if b.has_method("airsoft_hit") else 1.0), b])
+		var rk = rank(b)
+		top = maxi(top, rk)
+		found.append([dot, b, rk])
+	# Only the best class in view is locked: hostile things before the
+	# sheriff's machines before wildlife and cars. Locks of a lower class
+	# are dropped the moment something better is in view.
+	for i in range(locks.size() - 1, -1, -1):
+		if lockable(locks[i].body) and rank(locks[i].body) < top:
+			locks.remove_at(i)
 	found.sort_custom(func(a, c): return a[0] > c[0])
 	for f in found:
 		if locks.size() >= MAX_LOCKS:
 			break
-		if not _has_lock(f[1]):
+		if f[2] == top and not _has_lock(f[1]):
 			locks.append({"body": f[1], "t": 0.0, "lost": 0.0})
 
 
@@ -377,6 +432,7 @@ func _launch(target, k: int, of: int) -> bool:
 	d_dir[slot] = dir
 	d_life[slot] = LIFE
 	d_target[slot] = target
+	d_rank[slot] = rank(target) if target != null and lockable(target) else -1
 	var n = d_node[slot]
 	n.global_position = d_pos[slot]
 	n.visible = false
@@ -409,10 +465,22 @@ func _fly(delta: float) -> void:
 					var axis = dir.cross(want)
 					if axis.length() > 0.0001:
 						dir = dir.rotated(axis.normalized(), minf(ang, max_turn)).normalized()
+				# Chasing something neutral: trade up if a hostile thing
+				# has come into reach (never the other way).
+				if seek_now and d_rank[i] < RANK_HOSTILE:
+					var better = _nearest(space, d_pos[i], dir, d_rank[i] + 1)
+					if better != null:
+						d_target[i] = better
+						d_rank[i] = rank(better)
 			else:
 				d_target[i] = null      # it died: look for the next thing
 		elif seek_now:
-			d_target[i] = _nearest(space, d_pos[i], dir)
+			# Within the class it was launched at, or upward: a dart whose
+			# gnat was popped by another dart does not turn on a cow.
+			var nt = _nearest(space, d_pos[i], dir, d_rank[i])
+			if nt != null:
+				d_target[i] = nt
+				d_rank[i] = maxi(d_rank[i], rank(nt))
 		d_dir[i] = dir
 		var from = d_pos[i]
 		var to = from + dir * SPEED * delta
@@ -433,7 +501,9 @@ func _fly(delta: float) -> void:
 
 
 ## The nearest smashable thing ahead of a dart that has nothing to chase.
-func _nearest(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3):
+## The best class in reach wins; within it, the nearest. Nothing below
+## `min_rank` is considered.
+func _nearest(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3, min_rank := -1):
 	_sphere_seek.radius = SEEK_RADIUS
 	var q = PhysicsShapeQueryParameters3D.new()
 	q.shape = _sphere_seek
@@ -443,6 +513,7 @@ func _nearest(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3):
 	q.transform = Transform3D(Basis.IDENTITY, from + dir * SEEK_RADIUS * 0.6)
 	var best = null
 	var best_score := 1e9
+	var best_rank := min_rank - 1
 	var hits = []
 	q.collision_mask = AirsoftLayer.LAYER
 	hits.append_array(space.intersect_shape(q, 96))
@@ -456,9 +527,12 @@ func _nearest(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3):
 		var d = to.length()
 		if d < 0.5 or to.normalized().dot(dir) < 0.1:
 			continue
-		var score = d + (40.0 if b.has_method("airsoft_hit") else 0.0)
-		if score < best_score:
-			best_score = score
+		var rk = rank(b)
+		if rk < min_rank or rk < best_rank:
+			continue
+		if rk > best_rank or d < best_score:
+			best_rank = rk
+			best_score = d
 			best = b
 	return best
 

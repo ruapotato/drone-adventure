@@ -63,7 +63,9 @@ func setup(g, d) -> void:
 func _beam_mesh(c: Color, energy: float, radius: float) -> MeshInstance3D:
 	var cyl = CylinderMesh.new()
 	cyl.top_radius = radius
-	cyl.bottom_radius = radius
+	# Tapered to a point at the drone's end: seen end-on from the FPV camera a
+	# full-width beam was a blob over the crosshair, hiding what it burned.
+	cyl.bottom_radius = radius * 0.12
 	cyl.height = 1.0
 	cyl.radial_segments = 6
 	cyl.rings = 1

@@ -164,7 +164,7 @@ func _find_world() -> Node:
 
 func _exit_tree() -> void:
 	if _job_id >= 0:
-		WorkerThreadPool.wait_for_task_completion(_job_id)
+		preload("res://features/indoor/offthread.gd").wait_task(_job_id)   # (not wait_for_task_completion alone: see offthread.gd)
 		_job_id = -1
 	for s in states:
 		if s.root != null and not s.in_tree and is_instance_valid(s.root):

@@ -47,7 +47,7 @@ const FEEL := 0.15
 const ANTIGRAV_FEEL := 0.01
 const HANG := 0.26             # drone to the top of what it carries
 const LEASH := 5.0             # line length to a leashed animal
-const LEASH_SNAP := 13.0       # the line slips off beyond this
+const LEASH_SNAP := 18.0       # the line slips off beyond this (more than RANGE: at 13 a catch made at full reach slipped straight off)
 const LEASH_STIFF := 0.5       # N per metre of stretch
 const UPGRADE := "antigrav_grapple"
 ## Hooking the world (anything solid the claw cannot carry): the line reels
@@ -135,6 +135,9 @@ void fragment() {
 	float band = 0.5 + 0.5 * sin(UV.y * 40.0 - TIME * 3.0);
 	ALBEDO = tint.rgb;
 	ALPHA = 0.035 + pow(rim, 3.0) * 0.55 + pow(rim, 1.5) * band * 0.06;
+	// The drone hangs just above the top of the bubble, so the pilot sees its
+	// near side at a grazing angle (all rim): clear within arm's reach of the lens.
+	ALPHA *= smoothstep(0.4, 1.6, length(VERTEX));
 }
 """
 	var bm = ShaderMaterial.new()
@@ -229,6 +232,8 @@ func status() -> String:
 
 
 func _play(stream: AudioStream, pitch: float) -> void:
+	if not snd.is_inside_tree():
+		return
 	snd.stream = stream
 	snd.pitch_scale = pitch
 	snd.play()
@@ -752,8 +757,21 @@ func _carry_hud(item: String) -> void:
 
 
 func _exit_tree() -> void:
-	if not held.is_empty() and is_instance_valid(drone):
-		release()
+	if held.is_empty() or not is_instance_valid(drone):
+		return
+	# Quitting to the menu takes the whole world down: what is held has left
+	# the tree (or is about to), and letting go of it there made the animal
+	# roar and the claw play its sounds into a scene that is gone (a page of
+	# engine errors on the way out).
+	var n = held.get("node")
+	var w = drone.get("world")
+	if (w is Node and (w as Node).is_queued_for_deletion()) or not is_instance_valid(n) \
+			or not (n as Node).is_inside_tree() or not drone.is_inside_tree():
+		held = {}
+		carried_mass = 0.0
+		state = "idle"
+		return
+	release()
 
 
 # --- Drawing (every rendered frame, from the interpolated drone) --------------------

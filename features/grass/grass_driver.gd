@@ -14,6 +14,7 @@ extends Node
 const GRASS_MATERIAL := preload("res://features/grass/grass_material.tres")
 const GRASS_FAR_MATERIAL := preload("res://features/grass/grass_far_material.tres")
 const RoadMask = preload("res://features/grass/road_mask.gd")
+const TerrainQuery = preload("res://features/terrain/terrain_query.gd")
 ## Colour parameters shared by the near grass, the far grass and the terrain
 ## top (Terrain.gdshader). Edit them on grass_material.tres; they are copied.
 const SHARED_PARAMS := ["dry_color", "dry_amount", "dry_patch_cover", "grass_far_color"]
@@ -29,6 +30,8 @@ const TERRAIN_TEX_MEAN := 0.6
 @export var sync_ground_color := true
 var _target: Node3D
 var road_mask = RoadMask.new()
+var _boxes_t := 0.0
+var _boxes_n := -1
 var _roads_t := 0.0
 
 
@@ -87,6 +90,20 @@ func _update_road_mask(delta: float) -> void:
 		if roads == null or not roads.has_method("is_ready") or not roads.is_ready() or roads.get("index") == null:
 			return
 		road_mask.index = roads.index
+	# Building floors, once the town has laid itself out (and again when the
+	# set grows): the next bake picks them up.
+	_boxes_t -= delta
+	if _boxes_t <= 0.0:
+		_boxes_t = 5.0
+		var fps = TerrainQuery.building_footprints(get_tree().get_first_node_in_group("roads").get_parent())
+		if fps.size() != _boxes_n:
+			_boxes_n = fps.size()
+			var bx = []
+			for fp in fps:
+				if fp.has("xz") and fp.has("half") and is_finite(float(fp.get("top", 0.0))):
+					bx.append([fp.xz, fp.half, float(fp.get("yaw", 0.0))])
+			road_mask.boxes = bx
+			road_mask.centre = Vector2(INF, INF)       # re-bake
 	var cam = get_viewport().get_camera_3d()
 	var p: Vector3 = cam.global_position if cam else _target.global_position
 	if road_mask.update(p):

@@ -172,9 +172,53 @@ func _process(delta: float) -> void:
 	var t0 = Time.get_ticks_usec()
 	var drone = roads.drone
 	var dp = drone.global_position if is_instance_valid(drone) else Vector3(0, -1e6, 0)
+	if not _ends_checked and roads.has_method("is_ready") and roads.is_ready():
+		_ends_checked = true
+		_trim_ends()
 	for v in vehicles:
 		_drive(v, delta, dp, drone)
 	stat_usec = Time.get_ticks_usec() - t0
+
+
+var _ends_checked := false
+const END_ZONE := 90.0             # a parked vehicle this near a route's end shortens the route
+const END_GAP := 9.5               # ... to stop this far (plus the vehicle's half length) short of it
+
+## A route that ends where something is parked on its lane (the mill road
+## ends in the yard, right through the parked log truck: the traffic truck
+## drove through it, and it swept a rider off the logs) turns round short of
+## it. Once, when every road chunk and its parked vehicles exist.
+func _trim_ends() -> void:
+	var parked = get_tree().get_nodes_in_group("parked_vehicles")
+	for v in vehicles:
+		var r = v.route
+		var s_arr: PackedFloat32Array = r.s
+		var n = s_arr.size()
+		var total: float = s_arr[n - 1]
+		var lo := 0.0
+		var hi := total
+		for pv in parked:
+			if not (pv is Node3D) or not is_instance_valid(pv):
+				continue
+			var pp: Vector3 = (pv as Node3D).global_position
+			for lane in [r.pts, r.back]:
+				var near_start = Vector2(lane[0].x - pp.x, lane[0].z - pp.z).length() < END_ZONE + 10.0
+				var near_end = Vector2(lane[n - 1].x - pp.x, lane[n - 1].z - pp.z).length() < END_ZONE + 10.0
+				if not near_start and not near_end:
+					continue
+				# (Lanes are resampled to about a metre: only the two end zones are walked.)
+				var k1 = mini(s_arr.bsearch(END_ZONE) + 1, n)
+				var k2 = maxi(s_arr.bsearch(total - END_ZONE) - 1, k1)
+				for i in range(0, k1) + range(k2, n):
+					if Vector2(lane[i].x - pp.x, lane[i].z - pp.z).length() < float(v.half.z) + 1.4:
+						if s_arr[i] > total * 0.5:
+							hi = minf(hi, s_arr[i] - float(v.half.x) - END_GAP)
+						else:
+							lo = maxf(lo, s_arr[i] + float(v.half.x) + END_GAP)
+		if hi - lo > 60.0:
+			v["s_lo"] = lo
+			v["s_hi"] = hi
+			v.s = clampf(v.s, lo + 0.5, hi - 0.5)
 
 
 ## A point on a lane polyline at distance s (clamped to its ends).
@@ -198,6 +242,23 @@ func _top_at(v: Dictionary, lp: Vector3, margin: float) -> float:
 		var c: Vector3 = bx[1]
 		if absf(lp.x - c.x) <= hs.x + margin and absf(lp.z - c.z) <= hs.z + margin:
 			top = maxf(top, c.y + hs.y)
+	return top
+
+
+## The deck the drone is on or just above at local point lp: the highest top
+## surface under it, ignoring anything taller that merely stands next to it
+## (the cab beside the bed, the logs beside the trailer deck: with _top_at a
+## drone set down within `margin` of the cab was "below the roof", so it was
+## not carried and the truck knocked it off). -1: not over the vehicle.
+func _deck_under(v: Dictionary, lp: Vector3, margin: float) -> float:
+	var top := -1.0
+	for bx in v.boxes:
+		var hs: Vector3 = bx[0] * 0.5
+		var c: Vector3 = bx[1]
+		if absf(lp.x - c.x) <= hs.x + margin and absf(lp.z - c.z) <= hs.z + margin:
+			var t: float = c.y + hs.y
+			if t <= lp.y + 0.15:
+				top = maxf(top, t)
 	return top
 
 
@@ -260,8 +321,8 @@ func _physics_process(delta: float) -> void:
 				drone.last_velocity = step.basis * drone.last_velocity
 			dpos = drone.global_position
 		var lp: Vector3 = xf.affine_inverse() * dpos
-		var top = _top_at(v, lp, RIDE_MARGIN)
-		var on_deck = top > 0.0 and lp.y >= top - 0.15 and lp.y <= top + RIDE_ABOVE
+		var top = _deck_under(v, lp, RIDE_MARGIN)
+		var on_deck = top > 0.0 and lp.y <= top + RIDE_ABOVE
 		# The vehicle is driven per rendered frame, so its step per tick is
 		# uneven: the speed handed over on landing / take-off is the route's.
 		var vel: Vector3 = v.get("vel", Vector3.ZERO)
@@ -314,8 +375,10 @@ func _drive(v: Dictionary, delta: float, dp: Vector3, drone) -> void:
 		v.hold -= delta     # stopped (hit by a round): the driver is out complaining
 		speed = 0.0
 	v.s += speed * delta * v.dir
-	if v.s >= total or v.s <= 0.0:
-		v.s = clampf(v.s, 0.0, total)
+	var s_lo: float = v.get("s_lo", 0.0)
+	var s_hi: float = v.get("s_hi", total)
+	if v.s >= s_hi or v.s <= s_lo:
+		v.s = clampf(v.s, s_lo, s_hi)
 		v.dir = -v.dir
 		v.wait = TURNAROUND
 		_show(v, false)
@@ -367,8 +430,7 @@ func _check_bump(v: Dictionary, drone, speed: float) -> void:
 	# On top of it (or coming down onto it) is a landing, not a bump.
 	if v.riding:
 		return
-	var top = _top_at(v, lp, RIDE_MARGIN)
-	if top > 0.0 and lp.y >= top - 0.15:
+	if _deck_under(v, lp, RIDE_MARGIN) > 0.0:
 		return
 	v.cool = KNOCK_COOLDOWN
 	knocks += 1

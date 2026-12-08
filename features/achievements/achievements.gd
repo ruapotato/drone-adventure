@@ -25,12 +25,23 @@ extends Node
 ##     crystal.gd                   event("crystal_tongue")
 ##     features/animals/turkey_flock.gd   event("turkey_mob")
 ##     features/animals/bear.gd     event("bear_swat")
+##     features/bosses/bosses.gd    on_boss_won(id, fight, first), on_boss_failed(id)
+##     features/bosses/confection   event("gumbert_bubble")
+##     features/combat/paintball.gd on_paint(body)
+##     features/combat/shock_pulse.gd, homing_darts.gd   event("shock_pulse" /
+##                                  "shock_triple" / "dart_hit")
+##     features/roads/road_traffic.gd     on_vehicle_ride(kind)
+##     features/wilds/wilds.gd      event("balloon_ride" / "balloons_popped"),
+##                                  and "wilds_*" on a find (asks for a poll)
+##     features/town/town.gd        on_town_find(kind, id, summary) (the same)
 ##   WATCHED every physics tick (the drone only): distance, top speed, acro
 ##     time, the landing, drowning, the aim button, flying through a house or
-##     the covered bridge.
+##     the covered bridge, and what the grabber claw is doing (gun.claw:
+##     grabs, a long carry, a long lead, hanging from the hook).
 ##   POLLED every POLL seconds: the save flags other features already keep
 ##     (story, relays, hive, candy city, wildlife, parts, training, hoops,
-##     deliveries) and a few group nodes (wanted, townlife, mini_ufos, the
+##     deliveries, the showdowns, the three sets of finds, the radio tower's
+##     top deck, the meteor shower) and a few group nodes (wanted, townlife, mini_ufos, the
 ##     Mothership's deck).
 
 const Data = preload("res://features/achievements/achievements_data.gd")
@@ -55,6 +66,10 @@ const TELEPORT_STEP := 3.0        # more than this in one tick is a respawn / fa
 const BRIDGE_HALF_WIDTH := 2.5    # covered_bridge.gd WI
 const BRIDGE_HEIGHT := 6.7        # covered_bridge.gd RY
 const HOUSE_MIN_GAP := 3.0        # entry and exit points at least this far apart = two openings
+const CLAW_CARRY_M := 300.0       # "Airmail": one carry, never let go
+const CLAW_LEAD_M := 150.0        # "Walkies": an animal on the line
+const CLAW_HANG_S := 10.0         # "Hanging Around": on the hook, recharging
+const BOSS_IDS := ["rival_race", "chopper", "rival_duel", "confection", "bigfoot", "rival_final"]
 
 var world: Node = null
 var drone: Node = null
@@ -91,6 +106,16 @@ var _td_t := 0.0
 var _passages: Array = []         # near ones: {"kind", "inv": Transform3D, "box": AABB, "half": float}
 var _pass = null
 var _scan_t := 0.0
+
+# the claw (features/combat/claw.gd, watched)
+var _claw = null
+var _claw_grabs := -1
+var _carry_m := 0.0
+var _carry_what = null
+var _lead_m := 0.0
+var _hang_t := 0.0
+var _hang_gap := 0.0
+var _painted := {}                # instance ids painted this session
 
 # polled
 var _ufo_counted := {}
@@ -196,6 +221,8 @@ func set_stat(stat: String, value) -> void:
 
 
 func event(event_name: String) -> void:
+	if event_name.begins_with("wilds_"):
+		_poll_t = 0.0             # a back-country find: count it now, not in a second
 	for id in Data.for_event(event_name):
 		if not _have(id):
 			unlock(id)
@@ -278,6 +305,119 @@ func on_mischief(category: String) -> void:
 		add_stat("WINDOWS_BROKEN", 1)
 
 
+## features/bosses/bosses.gd: a showdown was won. `fight` is the boss_base.gd
+## node (still alive here); `first` is true for the first win on this save.
+func on_boss_won(id: String, fight = null, first := false) -> void:
+	if not started:
+		return
+	event("boss_" + id)
+	# First try: no loss since the last win. A win wipes the slate, so a
+	# rematch at her ring is a fresh first try (no new game needed).
+	if id == "rival_race":
+		if get_stat("JINX_RACE_LOSSES") <= 0.0:
+			event("jinx_first_try")
+		set_stat("JINX_RACE_LOSSES", 0)
+	if fight == null or not is_instance_valid(fight):
+		return
+	# A fight, not a race: nothing of the boss's ever landed (boss_base.hurts).
+	if str(fight.get("stage")) != "race" and fight.get("hurts") is int and int(fight.hurts) == 0:
+		event("boss_flawless")
+	if id == "bigfoot" and fight.get("pelted") is int and int(fight.pelted) == 0:
+		event("harold_gentle")
+
+
+## features/bosses/bosses.gd: a showdown was lost (shot down, left, out-raced).
+func on_boss_failed(id: String) -> void:
+	if id == "rival_race":
+		add_stat("JINX_RACE_LOSSES", 1)
+
+
+## features/combat/paintball.gd: a paintball landed on `body` (null: nothing).
+func on_paint(body) -> void:
+	if not started or body == null or not is_instance_valid(body) or not (body is Node):
+		return
+	if String(body.name).begins_with("VoxelLodTerrain"):
+		return                    # the ground is not a "thing"
+	# A piece of a boss in a fight (boss_hit.gd; the story gates use it too,
+	# but only a boss_base.gd has phases).
+	var boss = body.get("boss")
+	if boss != null and is_instance_valid(boss) and boss.get("phases") != null and boss.get("over") == false:
+		event("paint_boss")
+	# Different things: a herd, a car or a person is one thing however many
+	# balls it takes (the hitbox's owner), once per session.
+	var what = body.get("owner_ref")
+	if what == null or not is_instance_valid(what):
+		what = boss if boss != null and is_instance_valid(boss) else body
+	var key = what.get_instance_id()
+	if _painted.has(key):
+		return
+	if _painted.size() > 400:
+		_painted.clear()
+	_painted[key] = true
+	add_stat("PAINTED", 1)
+
+
+## features/roads/road_traffic.gd: settled on the roof of a moving vehicle.
+func on_vehicle_ride(_kind = "") -> void:
+	event("vehicle_ride")
+
+
+## features/town/town.gd: a stash, an oddity or a set (the poll counts them).
+func on_town_find(_kind = "", _id = "", _summary = null) -> void:
+	_poll_t = 0.0
+
+
+## The grabber claw, watched (no hook in claw.gd): `step` is how far the
+## drone moved this tick.
+func _watch_claw(delta: float, step: float, teleported: bool) -> void:
+	if _claw == null or not is_instance_valid(_claw):
+		var gun = drone.get("gun")
+		_claw = gun.get("claw") if gun != null and is_instance_valid(gun) else null
+		_claw_grabs = -1
+		if _claw == null:
+			return
+	var grabs = int(_claw.grabs)
+	if _claw_grabs >= 0 and grabs > _claw_grabs:
+		event("claw_grab")
+	_claw_grabs = grabs
+	var state = str(_claw.state)
+	var held: Dictionary = _claw.held
+	if state == "hold" and not teleported:
+		var what = held.get("node")
+		if what != _carry_what:
+			_carry_what = what
+			_carry_m = 0.0
+		_carry_m += step
+		if _carry_m >= CLAW_CARRY_M:
+			event("claw_carry_far")
+		# Really in the air under the drone, in the anti-grav bubble.
+		if str(held.get("kind", "")) == "animal" and bool(held.get("bubble", false)) \
+				and str(held.get("name", "")) in ["Cow", "Duchess"]:
+			event("claw_cow")
+	elif state != "hold":
+		_carry_what = null
+		_carry_m = 0.0
+	if state == "leash" and not teleported:
+		_lead_m += step
+		if _lead_m >= CLAW_LEAD_M:
+			event("claw_lead")
+	elif state != "leash":
+		_lead_m = 0.0
+	# (At the end of the line the claw flips between "hanging" and a tick of
+	# reeling in as the drone sways: only letting go ends the hang.)
+	if bool(_claw.hook_hanging):
+		_hang_t += delta
+		_hang_gap = 0.0
+		if _hang_t >= CLAW_HANG_S:
+			event("claw_hang")
+	else:
+		_hang_gap += delta
+		if state != "hook" or _hang_gap > 0.5:
+			_hang_t = 0.0
+		elif _hang_t > 0.0:
+			_hang_t += delta
+
+
 # --- Per tick: the drone -------------------------------------------------------------
 
 func _physics_process(delta: float) -> void:
@@ -347,6 +487,7 @@ func _physics_process(delta: float) -> void:
 	_was_grounded = grounded
 	_prev_speed = speed
 	_track_passage(dp, delta, teleported)
+	_watch_claw(delta, step, teleported)
 	_fast_t -= delta
 	if _fast_t <= 0.0:
 		_fast_t = FAST_POLL
@@ -488,6 +629,30 @@ func _poll() -> void:
 	set_stat("RELAYS", _count(relays))
 	if relays is Array and "cloud_mast" in relays:
 		event("cloud_mast")
+	if relays is Array and "sutherlin_tower" in relays:
+		event("radio_tower")
+	if bool(inv.get("sutherlin_tower_top", false)):      # campaign.gd TOWER_TOP_KEY
+		event("tower_top")
+	# --- Showdowns (features/bosses: one record per boss, Jinx's three in one).
+	var rival = inv.get("boss_rival")
+	for id in BOSS_IDS:
+		var rec = inv.get("boss_" + id)
+		if id.begins_with("rival_"):
+			rec = rival.get(id.trim_prefix("rival_")) if rival is Dictionary else null
+		if rec is Dictionary and bool(rec.get("beaten", false)):
+			event("boss_" + id)
+	# --- Finds: the back country, Sutherlin's oddities; the meteor shower.
+	var wilds = inv.get("wilds")
+	if wilds is Dictionary:
+		set_stat("WILDS_FINDS", _count(wilds.get("found")))
+	var tfinds = inv.get("town_finds")
+	if tfinds is Dictionary:
+		set_stat("TOWN_ODDITIES", _count(tfinds.get("one")))
+	var replay = inv.get("replay")
+	var revents = replay.get("events") if replay is Dictionary else null
+	var met = revents.get("meteors") if revents is Dictionary else null
+	if met is Dictionary and int(met.get("done", 0)) > 0:
+		event("meteors")
 	if bool(inv.get("campaign_boss_defeated", false)):
 		event("mothership_down")
 	if bool(inv.get("hive_heart_defeated", false)):
@@ -526,6 +691,7 @@ func _poll() -> void:
 		var eggs = candy.get("eggs")
 		if eggs is Dictionary and eggs.has("jawbreaker"):
 			event("jawbreaker")
+		set_stat("CANDY_FINDS", _count(eggs))
 		set_stat("GLONK_JOBS", _count(candy.get("jobs")))
 	# --- Parts.
 	var owned = inv.get("parts_owned")

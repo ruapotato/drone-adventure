@@ -122,7 +122,7 @@ func to_mesh(mat: Material) -> ArrayMesh:
 	arrays[Mesh.ARRAY_VERTEX] = v
 	arrays[Mesh.ARRAY_NORMAL] = n
 	arrays[Mesh.ARRAY_COLOR] = c
-	var mesh = ArrayMesh.new()
+	var mesh = preload("res://features/indoor/offthread.gd").array_mesh()   # (worker: see offthread.gd)
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.surface_set_material(0, mat)
 	return mesh

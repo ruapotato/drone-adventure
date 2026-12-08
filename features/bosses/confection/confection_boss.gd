@@ -107,6 +107,9 @@ var _glass_flash := 0.0
 
 
 func begin() -> void:
+	# He perches on the plaza portal: its signs would read through him.
+	for l in get_tree().get_nodes_in_group("plaza_labels"):
+		l.visible = false
 	phases = 3
 	leash = 190.0
 	bar_label = "GUMBERT"
@@ -163,6 +166,7 @@ func _build() -> void:
 	squash.add_child(lid)
 	cyl(lid, 1.2, 2.2, 0.9, Vector3(0, 0.45, 0), red, Vector3.ZERO, 20)
 	ball(lid, 0.5, Vector3(0, 1.1, 0), chrome)
+	cyl(lid, 0.14, 0.14, 3.0, Vector3(0, -1.5, 0), chrome, Vector3.ZERO, 8)   # the centre rod: a raised lid is not left floating
 	# Face: two eyes and a coin-slot mouth on the base, and the chute.
 	for sx in [-1.0, 1.0]:
 		ball(squash, 0.5, Vector3(sx * 0.9, 2.3, -2.6), mat(Color(1, 1, 1)))
@@ -170,7 +174,11 @@ func _build() -> void:
 	box(squash, Vector3(1.4, 0.22, 0.2), Vector3(0, 1.4, -2.95), mat(Color(0.08, 0.08, 0.08)))
 	chute_mat = mat(Color(0.85, 0.85, 0.9), 0.0, 0.9)
 	box(squash, Vector3(1.2, 0.8, 0.9), Vector3(0, 0.55, -3.1), chute_mat)
-	sign3d(squash, "GUMBERT\n1¢  (free today!)", Vector3(0, 3.9, -2.95), 0.02, Color(1.0, 0.95, 0.6)).rotation_degrees.y = 180.0
+	# (A label as wide as the glass: at 0.02 it was twice the machine's width,
+	# hung over the plates and read mirrored from behind.)
+	var plaque = sign3d(squash, "GUMBERT\n1¢  (free today!)", Vector3(0, 4.0, -2.5), 0.008, Color(1.0, 0.95, 0.6))
+	plaque.rotation_degrees.y = 180.0
+	plaque.double_sided = false
 	# Peppermint plates, on a ring that turns round the base. The hit box is
 	# the disc you see (2.8 m across), and the stripes glow.
 	plate_ring = Node3D.new()
@@ -442,6 +450,7 @@ func on_part_released(part, _drone, _velocity: Vector3) -> void:
 		bubbles.erase(part)
 		part.queue_free()
 		_hurt_globe(BUBBLE_DAMAGE)
+		get_tree().call_group("achievements", "event", "gumbert_bubble")
 
 
 func _hurt_globe(amount: float) -> void:
@@ -598,3 +607,9 @@ func _pop() -> void:
 func _process(delta: float) -> void:
 	if over and _little != null and is_instance_valid(_little):
 		_little.rotate_y(delta * 2.0)
+
+
+func _exit_tree() -> void:
+	for l in get_tree().get_nodes_in_group("plaza_labels"):
+		if is_instance_valid(l):
+			l.visible = true

@@ -9,6 +9,16 @@ LONG_SHOT,"Long Shot","Hit a target from more than 40 metres away.",0,"Shooting"
 UFO_KILL_1,"Close Encounter","Shoot down a UFO.",0,"Shooting",stat,UFO_KILLS,1,ufo_smoke
 UFO_KILL_25,"Saucer Sweeper","Shoot down 25 UFOs.",0,"Shooting",stat,UFO_KILLS,25,ufo_pile
 UFO_STREAK,"Three of a Kind","Shoot down three UFOs within 20 seconds.",0,"Shooting",event:ufo_streak,,,ufo_three
+CLAW_FIRST,"Finders Grabbers","Grab something with the grabber claw.",0,"Tools",event:claw_grab,,,claw_open
+CLAW_CARRY,"Airmail","Carry something 300 metres on the claw without letting go.",0,"Tools",event:claw_carry_far,,,claw_parcel
+CLAW_HANG,"Hanging Around","Hang from the hook for 10 seconds and let the cell recharge.",0,"Tools",event:claw_hang,,,hook_battery
+CLAW_LEAD,"Walkies","Lead an animal 150 metres on the line.",0,"Tools",event:claw_lead,,,leash
+CLAW_COW,"Classic Abduction","Lift a cow with the Anti-Grav Grapple. The UFOs make it look easy.",1,"Tools",event:claw_cow,,,cow_bubble
+PAINT_25,"Abstract Expressionist","Paint 25 different things.",0,"Tools",stat,PAINTED,25,paint_splats
+PAINT_BOSS,"Hold Still, It's Art","Land a paintball on a boss in the middle of a showdown.",0,"Tools",event:paint_boss,,,paint_boss
+SHOCK_FIRST,"Static Cling","Fire the Shock Pulse.",0,"Tools",event:shock_pulse,,,shock_ring
+SHOCK_TRIPLE,"Group Discount","Stun three things with one Shock Pulse.",0,"Tools",event:shock_triple,,,shock_three
+DARTS_FIRST,"Fire and Forget","Hit something with a Homing Dart. You did not even aim.",0,"Tools",event:dart_hit,,,dart_trail
 DISTANCE_1KM,"The First Kilometre","Fly one kilometre. On a 9 cm drone, that is a road trip.",0,"Flying",stat,DISTANCE_M,1000,odometer
 DISTANCE_MARATHON,"Whoop Marathon","Fly 42.195 kilometres.",0,"Flying",stat,DISTANCE_M,42195,medal_ribbon
 TOP_SPEED,"Tiny Rocket","Reach 54 km/h. Gravity is allowed to help.",0,"Flying",stat,TOP_SPEED_KMH,54,speedometer
@@ -22,11 +32,21 @@ ACT_2,"Act II: Underground","Finish the second act of the story.",0,"Story",even
 ACT_3,"Act III: Sky","Finish the third act of the story.",0,"Story",event:act_3,,,cloud_city
 FIRST_RELAY,"Back on the Air","Restore a relay tower.",0,"Story",stat,RELAYS,1,relay_tower
 CLOUD_MAST,"Head in the Clouds","Restore the Cloud Mast relay.",0,"Story",event:cloud_mast,,,floating_mast
-ALL_RELAYS,"Every Light in the Valley","Restore all 14 relays.",0,"Story",stat,RELAYS,14,relay_map
+ALL_RELAYS,"Every Light in the Valley","Restore all 15 relays.",0,"Story",stat,RELAYS,15,relay_map
 MOTHERSHIP_DOWN,"No Parking","Ground the harvester Mothership.",0,"Story",event:mothership_down,,,mothership_crash
 QUEEN_DOWN,"Long Live Nobody","Defeat the Hive Queen.",1,"Story",event:queen_down,,,crown_cracked
 THE_END,"Pilot Day","See the ending. Everybody is home.",1,"Story",event:the_end,,,fireworks
 POSTGAME_ALL,"Encore","Complete all 5 post-game challenges.",0,"Story",stat,POST_DONE,5,statue
+BOSS_RIVAL_RACE,"Try to Keep Up","Beat Jinx in the Relay Dash.",0,"Showdowns",event:boss_rival_race,,,pennant_pink
+BOSS_CHOPPER,"Slow Tuesday","Run Sky Hog One, the sheriff's helicopter, out of fuel.",0,"Showdowns",event:boss_chopper,,,helicopter_parked
+BOSS_RIVAL_DUEL,"Mast Appeal","Win the duel with Jinx for the Cloud Mast.",0,"Showdowns",event:boss_rival_duel,,,whoops_crossed
+BOSS_GUMBERT,"Out of Order","Pop Gumbert, the self-refilling gumball machine. He says sorry.",0,"Showdowns",event:boss_confection,,,gumball_machine
+BOSS_HAROLD,"Thorn in His Side","Make friends with Harold of the West Hollow woods.",0,"Showdowns",event:boss_bigfoot,,,bigfoot_wave
+BOSS_RIVAL_FINAL,"Last Lap","Beat Jinx to the Sinkhole, lap and fight.",0,"Showdowns",event:boss_rival_final,,,checkered_flag
+JINX_FIRST_TRY,"Beginner's Luck","Win Jinx's Relay Dash on the first try. Missed it? Any rematch at her ring is a fresh first try.",0,"Showdowns",event:jinx_first_try,,,pennant_one
+BOSS_FLAWLESS,"Not a Scratch","Win a showdown fight without taking a single hit.",0,"Showdowns",event:boss_flawless,,,whoop_sparkle
+HAROLD_GENTLE,"He Bruises Like a Peach","Befriend Harold without hitting him with a single round.",1,"Showdowns",event:harold_gentle,,,bigfoot_heart
+GUMBERT_BUBBLE,"Return to Sender","Carry one of Gumbert's gum bubbles back into his glass with the claw.",1,"Showdowns",event:gumbert_bubble,,,gum_bubble
 RESCUE_1,"Search and Rescue","Free a captive from the hive.",0,"The Hive",stat,RESCUED,1,open_cage
 RESCUE_ALL,"Nobody Left Behind","Free all 8 captives. Yes, the cows count.",0,"The Hive",stat,RESCUED,8,family
 HIVE_FINDS_ALL,"Curator of the Hive","Discover all 20 finds in the hive.",0,"The Hive",stat,HIVE_FINDS,20,museum
@@ -40,17 +60,32 @@ JAWBREAKER,"Fifty Licks","Crack open the Great Jawbreaker.",1,"Candy City",event
 CANDY_SMASH,"Sugar Rush","Break 100 candy props.",0,"Candy City",stat,CANDY_BROKEN,100,lollipop_broken
 GLONK_JOBS_ALL,"Honorary Glonk, First Class","Finish all 5 Glonk research jobs.",0,"Candy City",stat,GLONK_JOBS,5,glonk_diploma
 CLOAK,"Sugar-Coated","Buy the Sugar-Coat Cloak.",0,"Candy City",event:cloak,,,cloak
+CANDY_FIND_1,"Free Sample","Discover a find in the Candy City.",0,"Candy City",stat,CANDY_FINDS,1,candy_one
+CANDY_FIND_90,"Sweet Tooth","Discover 90 finds in the Candy City.",0,"Candy City",stat,CANDY_FINDS,90,candy_jar
+CANDY_FIND_ALL,"Kid in a Candy City","Discover all 184 finds in the Candy City.",0,"Candy City",stat,CANDY_FINDS,184,candy_crown
 WANTED_1,"Public Nuisance","Earn a sheriff's star.",0,"Town",stat,WANTED_STARS,1,star_one
 WANTED_5,"Most Wanted Whoop","Reach five stars. They sent the helicopter. For you.",0,"Town",stat,WANTED_STARS,5,star_five
 ESCAPE_SHERIFF,"Nothing to See Here","Lose the sheriff and let the heat die down.",0,"Town",event:escape_sheriff,,,sheriff_hat
 MET_SALUTE_KID,"At Ease, Cadet","Get saluted by the kid who salutes drones.",0,"Town",event:met_salute_kid,,,salute
 MET_SLEEPWALKER,"Night Shift","Find the only soul out in Sutherlin after bedtime.",1,"Town",event:met_sleepwalker,,,nightcap
 MET_HAT_MAN,"Hold On to Your Hat","Watch the hat man lose his hat. Again.",1,"Town",event:met_hat_man,,,flying_hat
+TOWN_ODDITY_1,"Well, That's Odd","Find a Sutherlin oddity.",0,"Town",stat,TOWN_ODDITIES,1,magnifier
+TOWN_ODDITY_100,"Nosy Neighbour","Find 100 Sutherlin oddities.",0,"Town",stat,TOWN_ODDITIES,100,binoculars
+TOWN_ODDITY_ALL,"Keeping Sutherlin Weird","Find all 217 Sutherlin oddities.",0,"Town",stat,TOWN_ODDITIES,217,town_key
+RADIO_TOWER,"Sutherlin Calling","Restore the Sutherlin Radio Tower.",0,"Town",event:radio_tower,,,radio_tower
+TOWER_TOP,"Best View in Town","Reach the top deck of the Sutherlin Radio Tower.",0,"Town",event:tower_top,,,tower_deck
+VEHICLE_RIDE,"Hitchhiker","Land on a moving vehicle and ride along.",0,"Town",event:vehicle_ride,,,pickup_roof
 TURKEY_MOB,"Gobbled Up","Get mobbed by a flock of turkeys. You did start it.",1,"Animals",event:turkey_mob,,,turkey_angry
 BEAR_SWAT,"WHAP","Get swatted by a black bear.",1,"Animals",event:bear_swat,,,bear_paw
 WHITE_STAG,"The White Stag","Meet the white stag of the Umpqua.",1,"Animals",event:white_stag,,,stag_white
 DUCHESS_LICK,"Slightly Sticky","Get licked by Duchess the heifer.",1,"Animals",event:duchess_lick,,,cow_tongue
 TURKEY_FRIEND,"Birds of a Feather","Get adopted by a turkey hen.",1,"Animals",event:turkey_friend,,,turkey_heart
+WILDS_FIND_1,"Off the Map","Find a back-country oddity.",0,"Back Country",stat,WILDS_FINDS,1,trail_sign
+WILDS_FIND_100,"Trail Mix","Find 100 back-country oddities.",0,"Back Country",stat,WILDS_FINDS,100,backpack
+WILDS_FIND_ALL,"Ranger Dale Would Like a Word","Find all 212 back-country oddities.",0,"Back Country",stat,WILDS_FINDS,212,ranger_hat
+BALLOON_RIDE,"Flight Plan: Complete","Take a ride on the balloon chair.",0,"Back Country",event:balloon_ride,,,balloon_chair
+BALLOONS_POPPED,"Party Pooper","Pop every balloon on the balloon chair. It is going nowhere.",1,"Back Country",event:balloons_popped,,,balloon_pop
+METEORS,"Still Warm","Collect five fallen meteors in a crystal meteor shower.",0,"Back Country",event:meteors,,,meteor
 HOOP_TRAIL_1,"Hoop Dreams","Finish a hoop trail.",0,"Hoops & Missions",stat,HOOP_TRAILS,1,hoop
 DELIVERIES_10,"Special Delivery","Make 10 deliveries.",0,"Hoops & Missions",stat,DELIVERIES,10,parcel
 TIER4_PART,"Top Shelf","Buy your first tier-4 part.",0,"Parts",event:tier4_part,,,motor_gold

@@ -634,8 +634,8 @@ func _plaza() -> void:
 		prev = q
 	k.box(Vector3(0, (pp.y + 1.2) * 0.5, pp.z), Vector3(3.0, pp.y + 1.2, 0.04), Color(0.55, 0.2, 0.9, 0.45), false, "glass")
 	k.add("dome", Transform3D(Basis().scaled(Vector3(2.9, 2.9, 0.03)), Vector3(0, pp.y + 1.2, pp.z)), Color(0.55, 0.2, 0.9, 0.3), false, "glass")
-	_label(isl, "CABIN PORTAL\nthe way back down", pp + Vector3(0, 3.6, 0.3), 0.0, 0.01, Color(1, 0.9, 1), 80.0)
-	_label(isl, "CABIN PORTAL\nthe way back down", pp + Vector3(0, 3.6, -0.3), PI, 0.01, Color(1, 0.9, 1), 80.0)
+	_label(isl, "CABIN PORTAL\nthe way back down", pp + Vector3(0, 3.6, 0.3), 0.0, 0.01, Color(1, 0.9, 1), 80.0).add_to_group("plaza_labels")      # hidden while Gumbert perches here
+	_label(isl, "CABIN PORTAL\nthe way back down", pp + Vector3(0, 3.6, -0.3), PI, 0.01, Color(1, 0.9, 1), 80.0).add_to_group("plaza_labels")      # hidden while Gumbert perches here
 	# The uplink: a lollipop dish on a tall cane.
 	k.cane(Vector3(10, 0, -6), Vector3(10, 11, -6), 0.25, 0.8)
 	k.col_cyl(Vector3(10, 0, -6), 0.25, 11.0)
@@ -643,7 +643,7 @@ func _plaza() -> void:
 	k.col_sph3(Vector3(10, 11.6, -6), Vector3(2.6, 2.6, 0.5))
 	k.torus(Vector3(10, 11.6, -5.72), 0.8, FROST, false, "candy", Basis(Vector3.RIGHT, PI * 0.5))
 	k.sph(Vector3(10, 11.6, -5.5), 0.2, Color(1, 0.3, 0.3), false, "glow")
-	_label(isl, "SPRINKLE SQUARE\nResearch Station Sucrose", Vector3(0, 9.6, -1.2), 0.0, 0.012, Color(1, 1, 0.8), 120.0)
+	_label(isl, "SPRINKLE SQUARE\nResearch Station Sucrose", Vector3(0, 9.6, -1.2), 0.0, 0.012, Color(1, 1, 0.8), 120.0).add_to_group("plaza_labels")      # hidden while Gumbert perches here
 	# Cake houses round the square.
 	var slots = 7
 	for i in slots:

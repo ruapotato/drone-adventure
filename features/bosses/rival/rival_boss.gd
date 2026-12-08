@@ -170,14 +170,23 @@ func _clear_trees(delta: float) -> void:
 	if _clear_t <= 0.0 and _clear_q.is_empty():
 		_clear_t = 12.0
 		var n = gates.size()
+		# A sphere every 8 m along the course (three per leg left gaps on
+		# the long legs, and tall firs just outside leaned their tips into
+		# the gates), and a wider one round each gate.
 		for i in n:
-			for f in [0.0, 0.34, 0.67]:
-				var p: Vector3 = gates[i].lerp(gates[(i + 1) % n], f)
-				_clear_q.append(Vector3(p.x, ground_y(p.x, p.z, p.y - CLEAR), p.z))
-	for k in 2:
+			var a: Vector3 = gates[i]
+			var b: Vector3 = gates[(i + 1) % n]
+			var steps = maxi(int(ceil(a.distance_to(b) / 8.0)), 1)
+			for j in steps:
+				var p: Vector3 = a.lerp(b, float(j) / steps)
+				_clear_q.append(Vector4(p.x, ground_y(p.x, p.z, p.y - CLEAR), p.z, 18.0 if j == 0 else 12.0))
+	for k in 3:
 		if _clear_q.is_empty():
 			break
-		_inst.remove_instances_in_sphere(_clear_q.pop_front(), 9.0)
+		var c: Vector4 = _clear_q.pop_front()
+		# Tall enough to catch a fir rooted on a slope above or below.
+		for dy in [0.0, 10.0, -10.0]:
+			_inst.remove_instances_in_sphere(Vector3(c.x, c.y + dy, c.z), c.w)
 var _inst = null
 
 

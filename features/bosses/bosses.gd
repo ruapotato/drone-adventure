@@ -652,7 +652,7 @@ func boss_won(b: Node) -> void:
 		grant(str(info.gift))
 	else:
 		banner("%s: BEATEN AGAIN" % str(info.name).to_upper(), "%s%s" % [fmt_time(t), "   A NEW BEST!" if new_best else "   (best %s)" % fmt_time(float(r.best))])
-	get_tree().call_group("achievements", "event", "boss_" + id)
+	get_tree().call_group("achievements", "on_boss_won", id, b, first)
 	save()
 	_end_fight(float(b.get("outro")) if b.get("outro") != null else 6.0)
 
@@ -660,6 +660,7 @@ func boss_won(b: Node) -> void:
 func boss_failed(_b: Node, reason: String) -> void:
 	var id = fight_id
 	last_result = "failed:%s:%s" % [id, reason]
+	get_tree().call_group("achievements", "on_boss_failed", id)
 	print("[bosses] fight lost: ", id, " (", reason, ")")
 	var name = str(BOSSES[id].name)
 	if reason == "left":
@@ -836,10 +837,18 @@ func _pennant_tick() -> void:
 			Base.box(seg, Vector3(0.0012, 0.026 - i * 0.0045, 0.028), Vector3(0, 0, 0.014), pink)
 			_ribbon.append(seg)
 			parent = seg
+
+
+## Every frame (the slow tick is 4 Hz: the ripple stepped), and drooping DOWN
+## at a hover: with the sign the other way it stood up like an antenna.
+func _process(_delta: float) -> void:
+	if _ribbon.is_empty() or drone == null or not is_instance_valid(drone):
+		return
 	var speed = clampf(drone.linear_velocity.length() / 8.0, 0.0, 1.0)
 	var t = Time.get_ticks_msec() * 0.001
 	for i in _ribbon.size():
 		var seg: Node3D = _ribbon[i]
 		seg.rotation.y = sin(t * (5.0 + 7.0 * speed) - i * 0.9) * (0.18 + 0.3 * speed)
-		# Hangs limp at a hover, streams out flat at speed.
-		seg.rotation.x = -(1.0 - speed) * (0.5 if i == 0 else 0.22)
+		# Hangs limp at a hover, streams out flat at speed; landed, it lies
+		# out behind (a full droop went through the pad).
+		seg.rotation.x = (1.0 - speed) * (0.5 if i == 0 else 0.22) * (0.3 if drone.get("landed") else 1.0)

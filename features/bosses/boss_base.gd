@@ -33,6 +33,7 @@ var clock := ""               # race clock
 
 var time := 0.0
 var over := false
+var hurts := 0                # times hurt_drone() landed (features/achievements: a flawless win)
 var _projectiles: Array = []
 
 
@@ -95,6 +96,7 @@ func dpos() -> Vector3:
 func hurt_drone(power: float, shove := Vector3.ZERO, text := "") -> void:
 	if drone.dead:
 		return
+	hurts += 1
 	drone.draw_power(power)
 	if shove != Vector3.ZERO:
 		drone.linear_velocity = shove

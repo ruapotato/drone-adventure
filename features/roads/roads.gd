@@ -109,12 +109,14 @@ func _ready() -> void:
 	CoveredBridge.external_roads = true
 	material = ShaderMaterial.new()
 	material.shader = RoadShader
+	# (Headless: its renderer id is made here, not by the worker's first use.)
+	preload("res://features/indoor/offthread.gd").warm(material)
 
 
 func _exit_tree() -> void:
 	CoveredBridge.external_roads = false
 	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		preload("res://features/indoor/offthread.gd").wait_task(_task)   # (not wait_for_task_completion alone: see offthread.gd)
 		_task = -1
 	for k in chunks:
 		var c = chunks[k]

@@ -90,6 +90,7 @@ var bosses: Node = null       # features/bosses/bosses.gd
 func _ready() -> void:
 	add_to_group("story")
 	add_to_group("journal_section")
+	add_to_group("relay_locks")       # features/campaign asks relay_lock_reason()
 	bosses = Node3D.new()
 	bosses.set_script(Bosses)
 	bosses.name = "bosses"
@@ -317,6 +318,23 @@ func step_passed(id: String) -> bool:
 		return false
 	var i = _step_index(id)
 	return i >= 0 and int(S().step) > i
+
+
+## features/campaign (group "relay_locks"): may this relay be repaired yet?
+## "" = yes; otherwise the text for the pad's prompt. Jinx holds the Cloud
+## Mast until she has lost the duel for it (her lines say so): until then the
+## pad refuses. Open again the moment the duel is won, and for any save whose
+## story is already past the duel (or over).
+func relay_lock_reason(id: String) -> String:
+	if id != "cloud_mast" or not started or disabled or drone == null:
+		return ""
+	var duel = _step_index("rival_duel")
+	var at = int(S().step)
+	if duel < 0 or at > duel or int(S().get("ending", 0)) > 0 or heart_down() or bosses.is_beaten("rival_duel"):
+		return ""
+	if at < duel:
+		return "Somebody has zip-tied a pink tag to the pad: \"RESERVED: JINX\". No repairs today. She will be along."
+	return "A pink whoop has zip-tied a tag to the pad: \"RESERVED: JINX\". You will have to duel her for it."
 
 
 func _step_index(id: String) -> int:

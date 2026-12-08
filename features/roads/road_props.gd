@@ -597,7 +597,7 @@ static func build_chunk(key: Vector2i, items: Dictionary, P) -> Dictionary:
 
 
 static func _multimesh(name: String, mesh: Mesh, xfs: Array, range_end: float) -> MultiMeshInstance3D:
-	var mm = MultiMesh.new()
+	var mm = preload("res://features/indoor/offthread.gd").multimesh()   # (worker: see offthread.gd)
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = mesh
 	mm.instance_count = xfs.size()
@@ -679,7 +679,7 @@ static func _sign(b, root: Node3D, sg: Dictionary) -> int:
 	var n = 0
 	var faces = [false] if sg.get("one_sided", false) else [false, true]
 	for flip in faces:
-		var lab = Label3D.new()
+		var lab = preload("res://features/indoor/offthread.gd").label()   # (worker: see offthread.gd)
 		lab.text = sign_text(lines, flip)
 		lab.font_size = 48
 		lab.pixel_size = 0.0045 if kind == "guide" else 0.0062
@@ -722,7 +722,7 @@ static func _mailbox(b, root: Node3D, mb: Dictionary) -> void:
 	_bx(b, t, Vector3(0.26, 0.06, 0.52), Vector3(0, 1.3, 0.05), MAILBOX, false)
 	_bx(b, t, Vector3(0.02, 0.2, 0.05), Vector3(0.14, 1.32, -0.1), Color("#c0392b"), false)
 	if str(mb.name) != "":
-		var lab = Label3D.new()
+		var lab = preload("res://features/indoor/offthread.gd").label()
 		lab.text = mb.name
 		lab.font_size = 32
 		lab.pixel_size = 0.003

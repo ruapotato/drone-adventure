@@ -591,7 +591,7 @@ static func to_mesh(surf: Dictionary, mat: Material) -> ArrayMesh:
 	arrays[Mesh.ARRAY_COLOR] = surf.c
 	arrays[Mesh.ARRAY_TEX_UV] = surf.uv
 	arrays[Mesh.ARRAY_INDEX] = surf.i
-	var mesh = ArrayMesh.new()
+	var mesh = preload("res://features/indoor/offthread.gd").array_mesh()   # (called from the roads worker: see offthread.gd)
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	mesh.surface_set_material(0, mat)
 	return mesh

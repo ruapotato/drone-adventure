@@ -149,7 +149,56 @@ func keep_alive() -> bool:
 	for i in n:
 		if st[i] == 2:
 			return true
+	return _stray_near()
+
+
+## One of them was carried off and set down far from the rest: the manager
+## measures the distance to the herd's own spot, and would take the whole
+## herd away (the one at the pilot's feet with it) the moment the claw let
+## go. Keep them while the pilot is still near any one of them.
+const DRAW_BOX := AABB(Vector3(-50, -12, -50), Vector3(100, 30, 100))
+
+
+## The ground under one of the herd when it is placed (the herd's own spot
+## is at one height: on a slope the others stood in the air or in the turf
+## until their probes came round).
+func _own_ground(p: Vector3) -> Vector3:
+	if manager != null and is_inside_tree():
+		var gy: float = manager.surface_y(p + Vector3(0, 3.0, 0))
+		if not is_nan(gy) and absf(gy - p.y) < 8.0:
+			p.y = gy
+	return p
+
+
+func _stray_near() -> bool:
+	if manager == null or not manager.drone_ok():
+		return false
+	var dp: Vector3 = manager.drone.global_position
+	if anchor.distance_squared_to(dp) < 150.0 * 150.0:
+		return false
+	for i in n:
+		if pos[i].distance_squared_to(dp) < 90.0 * 90.0:
+			return true
 	return false
+
+
+## A carried (or carried-off) animal can be far outside the herd's fixed
+## drawing box, which is centred on the herd's own spot: looking away from
+## the herd then culled the whole MultiMesh, the animal in the claw with it.
+## Grow the box to reach the farthest one, and shrink it back afterwards.
+var _aabb_r := 0.0
+func _fit_aabb(mms: Array, base: AABB) -> void:
+	var far := 0.0
+	for i in n:
+		far = maxf(far, (pos[i] - anchor).length_squared())
+	far = sqrt(far) + 6.0
+	var r := far if far > base.size.x * 0.5 else 0.0
+	if absf(r - _aabb_r) < 4.0 and not (r == 0.0 and _aabb_r != 0.0):
+		return
+	_aabb_r = r
+	var box := base if r == 0.0 else AABB(Vector3(-r, -r, -r), Vector3(r, r, r) * 2.0)
+	for mm in mms:
+		(mm as MultiMesh).custom_aabb = box
 
 
 func place(p: Vector3) -> void:
@@ -165,7 +214,7 @@ func _ready() -> void:
 	toms = 1 if n < 9 else 2
 	for i in n:
 		var a := randf() * TAU
-		var p := anchor + Vector3(cos(a), 0, sin(a)) * randf_range(0.5, 5.0)
+		var p := _own_ground(anchor + Vector3(cos(a), 0, sin(a)) * randf_range(0.5, 5.0))
 		pos.append(p)
 		vel.append(Vector3.ZERO)
 		yaw.append(randf() * TAU)
@@ -174,7 +223,7 @@ func _ready() -> void:
 		phase.append(randf())
 		head.append(0.0)
 		wing.append(0.0)
-		ty.append(anchor.y)
+		ty.append(p.y)
 		goal.append(p)
 		veer.append(0)
 		puff.append(0.0)
@@ -189,7 +238,7 @@ func _ready() -> void:
 	var tm := Kit.herd(_mesh(true), mat, toms, false)
 	add_child(tm)
 	tom_mm = tm.multimesh
-	hen_mm.custom_aabb = AABB(Vector3(-50, -12, -50), Vector3(100, 30, 100))
+	hen_mm.custom_aabb = DRAW_BOX
 	tom_mm.custom_aabb = hen_mm.custom_aabb
 	gobble = Kit.player(Audio.stream("gobble"), 0.0, 90.0)
 	add_child(gobble)
@@ -415,7 +464,9 @@ func _physics_process(delta: float) -> void:
 		var c := sum / n
 		anchor = anchor.lerp(Vector3(c.x, anchor.y, c.z), minf(delta * 0.2, 1.0))
 	global_position = anchor
-	if cdist < 180.0:
+	# (Also while one of them is in the claw or was set down far away: past
+	# 180 m from the flock a carried bird used to stop being drawn where it was.)
+	if cdist < 180.0 or claw.active() or _stray_near():
 		_upload()
 
 
@@ -631,6 +682,7 @@ func _fly(i: int, from: Vector3) -> void:
 
 
 func _upload() -> void:
+	_fit_aabb([hen_mm, tom_mm], DRAW_BOX)
 	var origin := anchor
 	if manager != null:
 		React.clear_of_drone(_shapes, manager.drone)

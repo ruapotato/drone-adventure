@@ -86,18 +86,27 @@ static func m(c: Color, emission := 0.0, rough := 0.9, metal := 0.0) -> Standard
 	var key = "%s|%.2f|%.2f|%.2f" % [c.to_html(), emission, rough, metal]
 	_mat_mutex.lock()
 	var mat = _mats.get(key)
-	if mat == null:
-		mat = StandardMaterial3D.new()
-		mat.albedo_color = c
-		mat.roughness = rough
-		mat.metallic = metal
-		if c.a < 0.99:
-			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		if emission > 0.0:
-			mat.emission_enabled = true
-			mat.emission = Color(c.r, c.g, c.b)
-			mat.emission_energy_multiplier = emission
+	_mat_mutex.unlock()
+	if mat != null:
+		return mat
+	mat = StandardMaterial3D.new()
+	mat.albedo_color = c
+	mat.roughness = rough
+	mat.metallic = metal
+	if c.a < 0.99:
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	if emission > 0.0:
+		mat.emission_enabled = true
+		mat.emission = Color(c.r, c.g, c.b)
+		mat.emission_energy_multiplier = emission
+	# Headless, the main thread makes its renderer id (offthread.gd): not
+	# under the lock, the main thread may be asking for a material itself.
+	MeshKit.Offthread.warm(mat)
+	_mat_mutex.lock()
+	if _mats.has(key):
+		mat = _mats[key]   # another thread was first
+	else:
 		_mats[key] = mat
 	_mat_mutex.unlock()
 	return mat
@@ -185,7 +194,7 @@ func torus(inner: float, outer: float, pos: Vector3, c: Color, rot := Vector3.ZE
 
 ## An irregular boulder (a squashed, jittered ball) sat into the ground at pos.
 func rock(r: float, pos: Vector3, c := ROCK, squash := 0.7, collide := true) -> void:
-	var sm = SphereMesh.new()
+	var sm: SphereMesh = MeshKit.Offthread.make(&"SphereMesh")   # (may be a worker: see offthread.gd)
 	sm.radius = r
 	sm.height = r * 2.0
 	sm.radial_segments = 7

@@ -140,7 +140,7 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		Kit.MeshKit.Offthread.wait_task(_task)   # (not wait_for_task_completion alone: see offthread.gd)
 		_task = -1
 
 
@@ -218,7 +218,11 @@ func _unit(id: String, def: Dictionary, is_site: bool) -> Dictionary:
 	var u = {"id": id, "def": def, "site": is_site, "xz": Vector2(at[0], at[1]), "pos": Vector3(at[0], 0, at[1]),
 		"yaw": deg_to_rad(float(def.get("yaw", float(hash(id) % 360)))), "members": [], "state": 0, "node": null,
 		"kit": null, "resolved": false, "dist": INF, "pts": [Vector2(at[0], at[1])], "beacon": null,
-		"clear_r": 7.0, "tell_t": 0.0, "to_pos": null}
+		"clear_r": 7.0, "tell_t": 0.0, "to_pos": null,
+		# (Here from the start: the build worker only ever assigns keys that
+		# exist. A new key would restructure the Dictionary under the main
+		# thread, which reads and writes this unit every tick.)
+		"kit2": null}
 	if def.has("to"):
 		u.pts.append(Vector2(def.to[0], def.to[1]))
 	return u
@@ -378,6 +382,9 @@ func _run_builds() -> void:
 			if u.kit != null:
 				u.kit.root.free()
 			u.kit = null
+			if u.get("kit2") != null:
+				u.kit2.root.free()
+				u.kit2 = null
 			u.state = 0
 		else:
 			# Two frames: the mesh and labels now, the collision and the rest next frame.
@@ -429,7 +436,7 @@ func _build(u: Dictionary) -> void:
 		_props.call("b_" + str(u.def.to_k), k2, u.def)
 		k2.finish()
 		k2.root.name = "dest"
-		u["kit2"] = k2
+		u.kit2 = k2   # (an existing key: see _unit)
 	k.finish(false)
 	for mv in k.movers:
 		mv["mesh"] = mv.kit.mesh_instance()
@@ -445,14 +452,14 @@ func _attach(u: Dictionary) -> void:
 	_built.append(u)
 	u.clear_r = k.clear_r
 	stat_builds += 1
-	if u.has("kit2"):
+	if u.get("kit2") != null:
 		var k2 = u.kit2
 		k2.make_labels()
 		root.add_child(k2.root)
 		k2.root.global_transform = Transform3D(k2.basis, k2.origin)
 		# The destination's focus is where the carried thing goes.
 		u["dest_world"] = k2.world(k2.P("").pt)
-		u.erase("kit2")
+		u.kit2 = null
 	for f in k.fx:
 		_make_fx(root, f)
 	var mnodes := {}
@@ -751,6 +758,7 @@ func _pop_balloon(kind: String, _idx: int, _value, u: Dictionary, b: MeshInstanc
 	sound("pop", b.global_position, randf_range(0.9, 1.2))
 	if u.id == "balloon_chair" and int(_popped[u.id]) >= 6:
 		toast("Pop! That was the last balloon. The chair is going nowhere until somebody ties on new ones.")
+		get_tree().call_group("achievements", "event", "balloons_popped")
 	elif int(_popped[u.id]) == 1:
 		toast("Pop! One balloon fewer. Somebody will tie on a new one in a minute.")
 	get_tree().create_timer(BALLOON_BACK, false).timeout.connect(func():
@@ -1001,7 +1009,8 @@ func _follow(m: Dictionary, u: Dictionary, dp: Vector3, delta: float) -> void:
 			break
 		acc += seg
 		pos = pts[i + 1]
-	n.position = pos + Vector3(0, 0.25 * sin(Time.get_ticks_msec() * 0.006), 0)
+	# ("bob": a wisp floats up and down a quarter metre; the turtle walks.)
+	n.position = pos + Vector3(0, float(m.def.get("bob", 0.25)) * sin(Time.get_ticks_msec() * 0.006), 0)
 	if done:
 		_found(m)
 
@@ -1096,6 +1105,7 @@ func _start_ride() -> void:
 	_ride_cool = RIDE_TIME + 4.0
 	sound("ping", drone.global_position)
 	toast("The balloons take the hint. Going up!")
+	get_tree().call_group("achievements", "event", "balloon_ride")
 
 
 func _balloon_ride(delta: float) -> void:

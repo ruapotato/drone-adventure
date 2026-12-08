@@ -119,21 +119,23 @@ func _draw_hud() -> void:
 	var info = Weapons.INFO.get(id, ["?", Color.WHITE, "", false])
 	var col: Color = info[1]
 	var top = h - 24.0 - CHIP_H
-	# --- the always-on indicator
-	root.draw_rect(Rect2(X, top, CHIP_W, CHIP_H), BG)
+	# --- the always-on indicator (wider when a long name and a long status
+	# would run into each other: "Homing Darts" + "Fire: darts hunt")
+	var st = _status(id)
+	var chip_w = maxf(CHIP_W, 68.0 + _text_w(str(info[0]), 26) + 18.0 + (_text_w(st, 18) + 12.0 if st != "" else 0.0))
+	root.draw_rect(Rect2(X, top, chip_w, CHIP_H), BG)
 	root.draw_rect(Rect2(X, top, 8.0, CHIP_H), col)
 	root.draw_rect(Rect2(X + 20.0, top + 14.0, 36.0, 36.0), col)
 	root.draw_rect(Rect2(X + 20.0, top + 14.0, 36.0, 36.0), Color(1, 1, 1, 0.7), false, 2.0)
 	_text(Vector2(X + 68.0, top + 30.0), str(info[0]), 26, Color(1, 1, 1))
-	var st = _status(id)
 	var px = _draw_switch_prompt(Vector2(X + 68.0, top + 54.0), 16, Color(0.8, 0.86, 0.92))
 	_text(Vector2(px + 6.0, top + 54.0), "change", 16, Color(0.62, 0.67, 0.72))
 	if st != "":
 		var sw = _text_w(st, 18)
-		_text(Vector2(X + CHIP_W - sw - 12.0, top + 30.0), st, 18, Color(1.0, 0.9, 0.5))
+		_text(Vector2(X + chip_w - sw - 12.0, top + 30.0), st, 18, Color(1.0, 0.9, 0.5))
 	if id == "shock_pulse":
 		var f: float = gun.shock.ready_fraction()
-		root.draw_rect(Rect2(X + 8.0, top + CHIP_H - 5.0, (CHIP_W - 8.0) * f, 5.0), col if f >= 1.0 else Color(col.r, col.g, col.b, 0.55))
+		root.draw_rect(Rect2(X + 8.0, top + CHIP_H - 5.0, (chip_w - 8.0) * f, 5.0), col if f >= 1.0 else Color(col.r, col.g, col.b, 0.55))
 	# --- the list, for a few seconds after a switch
 	var a = _strip_a
 	if a <= 0.0:

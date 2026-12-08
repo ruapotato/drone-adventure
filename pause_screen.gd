@@ -169,9 +169,16 @@ func _build() -> void:
 
 
 func _add_button(node_name: String, text: String, cb: Callable) -> Button:
-	var b = UiTheme.button(text, 26)
+	var b = UiTheme.button(text, 24)
 	b.name = node_name
-	b.custom_minimum_size.y = 50
+	b.custom_minimum_size.y = 40
+	# Compact rows: with every entry showing (cloak, spare prop, training) the
+	# 60 px rows pushed "Quit game" and the hint bar off the bottom of 1080.
+	for st in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+		var sb = UiTheme.get_theme().get_stylebox(st, "Button").duplicate()
+		sb.content_margin_top = 5
+		sb.content_margin_bottom = 5
+		b.add_theme_stylebox_override(st, sb)
 	b.pressed.connect(func():
 		_sfx("select")
 		cb.call())

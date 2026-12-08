@@ -142,7 +142,7 @@ const FINDS := [
 	{"id": "chime_tree", "r": "valley", "at": [600.0, 62.5], "k": "chime_tree", "how": "shoot", "touch": true, "bell": true, "name": "Cutlery Chimes", "text": "Four forks, ringing. It is the dinner bell of a much stranger house.", "pay": 14},
 	{"id": "putt", "r": "valley", "at": [837.5, 62.5], "k": "putt", "how": "push", "name": "Hole In One-ish", "text": "The ball drops. Par was 'yes'. You made par.", "pay": 16},
 	{"id": "slide", "r": "valley", "at": [-600.0, -100.0], "k": "slide", "face": "down", "how": "through", "name": "Tube Slide", "text": "Wheee. You may not tell the other drones.", "pay": 14},
-	{"id": "turtle", "r": "valley", "at": [-350.0, 87.5], "k": "turtle", "bc": "flag", "bcc": Color("e8b92e"), "bco": [3, 0, 3], "how": "follow", "rr": 6.0, "speed": 1.4, "name": "Slow And Steady", "text": "You escort the turtle all the way to the pond. It took a while. It did not thank you. It is a turtle.", "pay": 16},
+	{"id": "turtle", "r": "valley", "at": [-350.0, 87.5], "k": "turtle", "bob": 0.015, "bc": "flag", "bcc": Color("e8b92e"), "bco": [3, 0, 3], "how": "follow", "rr": 6.0, "speed": 1.4, "name": "Slow And Steady", "text": "You escort the turtle all the way to the pond. It took a while. It did not thank you. It is a turtle.", "pay": 16},
 	{"id": "telescope", "r": "valley", "at": [50.0, -575.0], "k": "telescope", "how": "hover", "rr": 1.5, "name": "Sky Watcher", "text": "You line up with the eyepiece. Someone has been watching the candy city. For 212 days.", "pay": 12},
 
 	# =============================== Canyon country ===============================

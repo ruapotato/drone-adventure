@@ -83,6 +83,11 @@ const Rewards = preload("res://features/animals/rewards.gd")
 ## (ducks may swim, birds fly over it).
 const WATER_MARGIN := 6.0   # > the +-3 m group scatter
 const WATER_OK := ["flock", "ducks"]
+## ... nor on a road (the traffic drives straight through them): single
+## animals and small groups this far from the travelled way, herds further.
+const ROAD_MARGIN := 4.5
+const HERD_ROAD_MARGIN := 10.0
+const HERD_BUILDING_MARGIN := 10.0
 const WILD_TICK := 0.25
 const DEEP_Y := -49.3       # river bed below this = a full river, not a creek
 
@@ -184,7 +189,14 @@ func drone_velocity() -> Vector3:
 	return Vector3.ZERO
 
 
+## Roads and the town plan themselves in the first seconds of a session;
+## spawns that depend on them wait this long at most (seconds), then go ahead.
+const WAIT_FOR_MAP := 120.0
+var _age := 0.0
+
+
 func _physics_process(delta: float) -> void:
+	_age += delta
 	_msg_cooldown -= delta
 	for k in cooldowns:
 		cooldowns[k] = maxf(cooldowns[k] - delta, 0.0)
@@ -255,6 +267,10 @@ func _try_spawn() -> void:
 			return # terrain not streamed in here yet; retry next tick
 		if not (kind in WATER_OK) and _wet(hit["position"]):
 			return # in or beside the river; another spot next tick
+		if kind != "flock" and _on_road(hit["position"], ROAD_MARGIN):
+			return # on the road, in front of the traffic
+		if kind != "flock" and _near_building(hit["position"], 1.5):
+			return # inside a building's footprint (its walls may not be solid this far out yet)
 		_spawn(kind, hit["position"])
 		return
 
@@ -297,7 +313,7 @@ func _spawn(kind: String, pos: Vector3) -> void:
 				g.white = kind == "deer" and i == 0 and randf() < WHITE_STAG_CHANCE
 				add_child(g)
 				var off := Vector3(randf_range(-3, 3), 0, randf_range(-3, 3))
-				g.place(pos + off)
+				g.place(_member_ground(pos, off))
 				live[kind].append(g)
 		"cat":
 			var c := Cat.new()
@@ -311,6 +327,29 @@ func _spawn(kind: String, pos: Vector3) -> void:
 			add_child(fam)
 			fam.global_position = pos
 			live[kind].append(fam)
+
+
+## Where one of a group stands: its own bit of ground (the group is
+## scattered a few metres round the spawn point, and on a slope that point's
+## height puts the others under the turf or in the air), or the spawn point
+## itself where the scatter lands on something that is not open dry ground.
+func _member_ground(pos: Vector3, off: Vector3) -> Vector3:
+	var at := pos + off
+	var hit := ray(at + Vector3(0, 5.0, 0), at - Vector3(0, 6.0, 0))
+	if hit.is_empty() or hit["normal"].y < 0.6 or _wet(hit["position"]) or _on_road(hit["position"], 1.5):
+		return pos
+	return hit["position"]
+
+
+## On (or within `margin` of) a road's travelled way. While the road
+## network is still being planned nobody knows where the roads are: "yes".
+func _on_road(p: Vector3, margin: float) -> bool:
+	if world == null:
+		return false
+	var roads = world.get_node_or_null("roads")
+	if roads != null and roads.has_method("is_ready") and not roads.is_ready():
+		return _age < WAIT_FOR_MAP
+	return TerrainQuery.near_road(world, p.x, p.z, margin)
 
 
 func finished(kind: String, cooldown: float) -> void:
@@ -471,10 +510,34 @@ func _fishing_spot():
 var _footprints = null
 
 
+const FP_CELL := 48.0
+var _fp_grid := {}            # Vector2i cell -> footprints reaching into it (pad up to 30 m)
+
+
+## Within `pad` (at most 30 m) of a building. Until the town's layout is
+## known the answer is "yes": no herd is placed on a spot that turns out to
+## be somebody's living room. (The list used to be cached on the first
+## call, which could be before Sutherlin's houses were in it.)
 func _near_building(p: Vector3, pad: float) -> bool:
 	if _footprints == null:
-		_footprints = TerrainQuery.building_footprints(world) if world != null else []
-	return not (_footprints as Array).is_empty() and TerrainQuery.point_in_building(p, _footprints, pad)
+		if world == null:
+			return false
+		var town = world.get_node_or_null("town")
+		if town != null and town.has_method("is_layout_ready") and not town.is_layout_ready() and _age < WAIT_FOR_MAP:
+			return true
+		_footprints = TerrainQuery.building_footprints(world)
+		for f in _footprints:
+			var reach: float = (f.half as Vector2).length() + 30.0
+			var c0 := Vector2i(floori((f.xz.x - reach) / FP_CELL), floori((f.xz.y - reach) / FP_CELL))
+			var c1 := Vector2i(floori((f.xz.x + reach) / FP_CELL), floori((f.xz.y + reach) / FP_CELL))
+			for cx in range(c0.x, c1.x + 1):
+				for cz in range(c0.y, c1.y + 1):
+					var key := Vector2i(cx, cz)
+					if not _fp_grid.has(key):
+						_fp_grid[key] = []
+					_fp_grid[key].append(f)
+	var near: Array = _fp_grid.get(Vector2i(floori(p.x / FP_CELL), floori(p.z / FP_CELL)), [])
+	return not near.is_empty() and TerrainQuery.point_in_building(p, near, minf(pad, 30.0))
 
 
 ## A perch for the roof cat: one ray per call. Something solid and fairly
@@ -519,6 +582,8 @@ func _ground_candidate(near: Vector2, r: Dictionary, f_min: float, f_max: float,
 		return null
 	if TerrainQuery.near_water(p.x, p.y, water_margin):
 		return null
+	if _on_road(Vector3(p.x, 0.0, p.y), HERD_ROAD_MARGIN):
+		return null
 	var h := TerrainQuery.surface_height(p.x, p.y)
 	if is_nan(h) or h < TerrainQuery.DRY_MIN_Y:
 		return null
@@ -526,6 +591,8 @@ func _ground_candidate(near: Vector2, r: Dictionary, f_min: float, f_max: float,
 	var hz := TerrainQuery.surface_height(p.x, p.y + 5.0)
 	if absf(hx - h) > 2.2 or absf(hz - h) > 2.2:
 		return null   # too steep
+	if _near_building(Vector3(p.x, h, p.y), HERD_BUILDING_MARGIN):
+		return null   # a flock of turkeys used to turn up inside a house in town
 	return {"pos": Vector3(p.x, h, p.y)}
 
 

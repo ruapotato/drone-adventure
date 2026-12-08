@@ -14,6 +14,7 @@ extends RefCounted
 
 const SpinnerScript = preload("res://features/indoor/spinner.gd")
 const SurfaceShader = preload("res://features/indoor/indoor_surface.gdshader")
+const Offthread = preload("res://features/indoor/offthread.gd")
 
 # Material kinds, keep in sync with indoor_surface.gdshader.
 const K_PLAIN = 0
@@ -53,6 +54,7 @@ var spinners := []
 var lights := []
 
 static var _materials := {}
+static var _materials_mutex := Mutex.new()   # material() is called from several workers
 
 
 func _init(target_node: Node3D, collision_body: CollisionObject3D, seed_value := 1):
@@ -282,7 +284,7 @@ func light(pos: Vector3, color: Color, light_range: float, energy := 1.0):
 
 
 func label(text: String, pos: Vector3, yaw_deg := 0.0, pixel := 0.01, color := Color(1, 1, 1)):
-	var l = Label3D.new()
+	var l = Offthread.label()   # (off the main thread: see offthread.gd)
 	l.text = text
 	l.position = pos
 	l.rotation_degrees.y = yaw_deg
@@ -313,7 +315,7 @@ func finish():
 			arrays[Mesh.ARRAY_TEX_UV] = surf.uv
 			arrays[Mesh.ARRAY_TEX_UV2] = surf.uv2
 			arrays[Mesh.ARRAY_TANGENT] = surf.t
-		var mesh = ArrayMesh.new()
+		var mesh = Offthread.array_mesh()   # (finish() runs on workers: see offthread.gd)
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 		mesh.surface_set_material(0, material(key))
 		var mi = MeshInstance3D.new()
@@ -330,10 +332,15 @@ func finish():
 		child.finish()
 
 
+## The shared material of a surface name. Called from every worker that
+## builds with this helper, so the cache is locked (two threads filling a
+## Dictionary at once corrupt it).
 static func material(key: String) -> Material:
-	if _materials.has(key):
-		return _materials[key]
-	var m: Material
+	_materials_mutex.lock()
+	var m: Material = _materials.get(key)
+	_materials_mutex.unlock()
+	if m != null:
+		return m
 	if key == "glow":
 		var sm = StandardMaterial3D.new()
 		sm.vertex_color_use_as_albedo = true
@@ -343,7 +350,15 @@ static func material(key: String) -> Material:
 		var shm = ShaderMaterial.new()
 		shm.shader = SurfaceShader
 		m = shm
-	_materials[key] = m
+	# Its renderer id is made on the main thread (headless: offthread.gd);
+	# not under the lock, the main thread may be asking for a material too.
+	Offthread.warm(m)
+	_materials_mutex.lock()
+	if _materials.has(key):
+		m = _materials[key]   # another thread was first
+	else:
+		_materials[key] = m
+	_materials_mutex.unlock()
 	return m
 
 

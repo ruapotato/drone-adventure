@@ -594,5 +594,15 @@ static func furnish(x, plan: Dictionary, sh: Dictionary, finds: Dictionary) -> D
 			if best != null:
 				info.stash = {"pos": (best as Vector3) + Vector3(0, 0.1, 0), "spot": "backroom", "picture": -1}
 			else:
-				info.stash = {"pos": Vector3(-W * 0.5 + 0.3, 0.14, -D + 0.3), "spot": "corner", "picture": -1}
+				# On the floor against a wall, where nothing stands (the back
+				# corner itself is under the bar or a shelf in some rooms: a
+				# stash nobody could touch).
+				var spot = room.put(["n", "w", "e", "s"], 0.5, 0.5, 0.3, {"corner": true})
+				if spot.is_empty():
+					spot = room.put_floor(0.5, 0.5, 0.3, {"gap": 0.05, "wall": 0.1, "tries": 40})
+				if spot.is_empty():
+					info.stash = {"pos": Vector3(-W * 0.5 + 0.3, 0.14, -D + 0.3), "spot": "corner", "picture": -1}
+				else:
+					var fc: Vector2 = (spot.rect as Rect2).get_center()
+					info.stash = {"pos": Vector3(fc.x, 0.14, fc.y), "spot": "corner", "picture": -1}
 	return info

@@ -258,6 +258,7 @@ var repair_tower = null
 var repair_hold = 0.0           # seconds of progress on repair_tower (also kept per tower)
 var repair_cost = 0
 var repair_affordable = true
+var repair_lock := ""           # why repair_tower may not be repaired yet (relay_lock_reason), or ""
 var _sites_todo = []            # tower relay dicts whose site is not resolved yet
 var repair_note = ""
 var repair_note_time = 0.0
@@ -864,11 +865,13 @@ func update_repair(delta):
 			repair_zone_changed.emit("", 0, true)
 	if repair_tower == null:
 		repair_hold = 0.0
+		repair_lock = ""
 		return
 	var r = repair_tower
 	repair_cost = r.cost
 	repair_affordable = r.cost <= 0 or has_crystals(r.cost)
-	var holding = Input.is_action_pressed("interact") and fs_state == 0 and not drone.dead
+	repair_lock = relay_lock_reason(r.id)
+	var holding = Input.is_action_pressed("interact") and fs_state == 0 and not drone.dead and repair_lock == ""
 	if holding and not repair_affordable:
 		if repair_note_time <= 0.0:
 			repair_note = "Sorry - %s needs %d crystals to repair and you have %d. Collect more and come back!" % [r.name, r.cost, crystals_have()]
@@ -888,6 +891,20 @@ func update_repair(delta):
 		restore_relay(r)
 		repair_tower = null
 		repair_zone_changed.emit("", 0, true)
+
+
+## Anything in group "relay_locks" may refuse a repair for now: its
+## relay_lock_reason(relay_id) returns the text to show on the pad instead of
+## the repair prompt ("" = go ahead). Only asked while the pilot is on the pad
+## of a relay that is still down, so a relay that is already up is never
+## affected.
+func relay_lock_reason(id: String) -> String:
+	for n in get_tree().get_nodes_in_group("relay_locks"):
+		if n.has_method("relay_lock_reason"):
+			var why = str(n.relay_lock_reason(id))
+			if why != "":
+				return why
+	return ""
 
 
 func restore_relay(r):
@@ -1306,7 +1323,9 @@ func _refresh_ui():
 	if repair_note_time > 0.0:
 		hud.set_prompt(repair_note)
 	elif repair_tower != null:
-		if repair_tower.cost <= 0:
+		if repair_lock != "":
+			hud.set_prompt(repair_lock)
+		elif repair_tower.cost <= 0:
 			hud.set_prompt("Hold [interact] to restore %s" % repair_tower.name, repair_hold / REPAIR_HOLD)
 		elif repair_affordable:
 			hud.set_prompt("Hold [interact] to restore %s - costs %d crystals (you have %d)" % [repair_tower.name, repair_tower.cost, crystals_have()], repair_hold / REPAIR_HOLD)

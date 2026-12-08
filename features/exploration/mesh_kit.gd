@@ -3,6 +3,11 @@ extends RefCounted
 ## pieces, so a whole landmark is a single MeshInstance3D / few draw calls.
 ## Optionally adds a matching collision shape to a StaticBody3D per piece.
 
+## Used on worker threads too (features/wilds): the meshes come from
+## offthread.gd (plain X.new() except in headless runs).
+
+const Offthread = preload("res://features/indoor/offthread.gd")
+
 var _tools := {}   # Material -> SurfaceTool
 var _order := []   # Materials in first-use order
 var body: StaticBody3D = null
@@ -53,7 +58,7 @@ func add(mesh: Mesh, xform: Transform3D, material: Material) -> void:
 
 
 func commit() -> ArrayMesh:
-	var am = ArrayMesh.new()
+	var am = Offthread.array_mesh()
 	for m in _order:
 		var st: SurfaceTool = _tools[m]
 		st.commit(am)
@@ -83,7 +88,7 @@ func _collide(shape: Shape3D, xform: Transform3D) -> void:
 # --- Primitive helpers (all positions in the landmark's local space) --------
 
 func box(size: Vector3, xform: Transform3D, material: Material, collide := true) -> void:
-	var m = BoxMesh.new()
+	var m: BoxMesh = Offthread.make(&"BoxMesh")
 	m.size = size
 	add(m, xform, material)
 	if collide:
@@ -93,7 +98,7 @@ func box(size: Vector3, xform: Transform3D, material: Material, collide := true)
 
 
 func cyl(top_r: float, bottom_r: float, height: float, xform: Transform3D, material: Material, segments := 8, collide := true) -> void:
-	var m = CylinderMesh.new()
+	var m: CylinderMesh = Offthread.make(&"CylinderMesh")
 	m.top_radius = top_r
 	m.bottom_radius = bottom_r
 	m.height = height
@@ -118,7 +123,7 @@ func cyl(top_r: float, bottom_r: float, height: float, xform: Transform3D, mater
 
 
 func sphere(radius: float, xform: Transform3D, material: Material, segments := 7, collide := true, hemisphere := false) -> void:
-	var m = SphereMesh.new()
+	var m: SphereMesh = Offthread.make(&"SphereMesh")
 	m.radius = radius
 	m.height = radius * (1.0 if hemisphere else 2.0)
 	m.is_hemisphere = hemisphere
@@ -132,7 +137,7 @@ func sphere(radius: float, xform: Transform3D, material: Material, segments := 7
 
 
 func torus(inner_r: float, outer_r: float, xform: Transform3D, material: Material, segments := 16) -> void:
-	var m = TorusMesh.new()
+	var m: TorusMesh = Offthread.make(&"TorusMesh")
 	m.inner_radius = inner_r
 	m.outer_radius = outer_r
 	m.rings = segments

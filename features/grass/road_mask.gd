@@ -20,6 +20,10 @@ const MARGIN := 0.3               # grass kept this far off the road edge
 const SCALE := 32.0               # byte units per metre (range +-4 m)
 
 var index = null                  # RoadIndex (read-only, thread-safe)
+## Building floors: [centre xz, half size, yaw] each. Grass is dropped inside
+## them too, or it pokes up through the floor of every enterable building.
+## Set (replaced whole, never mutated) by grass_driver.gd on the main thread.
+var boxes: Array = []
 var texture: ImageTexture = null
 var origin := Vector2.ZERO        # world xz of texel (0, 0)'s corner
 var centre := Vector2(INF, INF)
@@ -115,5 +119,31 @@ func _bake() -> void:
 					var byte = clampi(int(128.0 + v * SCALE), 0, 255)
 					if byte > data[row + tx]:
 						data[row + tx] = byte
+	# Building floors: inside the rectangle counts as "on the road".
+	var bx: Array = boxes
+	for b in bx:
+		var c: Vector2 = b[0]
+		var half: Vector2 = b[1]
+		var rad = half.length() + px
+		if not win.intersects(Rect2(c - Vector2(rad, rad), Vector2(rad, rad) * 2.0)):
+			continue
+		var cs = cos(float(b[2]))
+		var sn = sin(float(b[2]))
+		var bx0 = clampi(int(floor((c.x - rad - o.x) * inv)), 0, SIZE - 1)
+		var bx1 = clampi(int(ceil((c.x + rad - o.x) * inv)), 0, SIZE - 1)
+		var bz0 = clampi(int(floor((c.y - rad - o.y) * inv)), 0, SIZE - 1)
+		var bz1 = clampi(int(ceil((c.y + rad - o.y) * inv)), 0, SIZE - 1)
+		for tz in range(bz0, bz1 + 1):
+			var row = tz * SIZE
+			var dz = o.y + (tz + 0.5) * px - c.y
+			for tx in range(bx0, bx1 + 1):
+				var dx = o.x + (tx + 0.5) * px - c.x
+				# Into the building's frame (the inverse of a yaw about +Y).
+				var lx = dx * cs - dz * sn
+				var lz = dx * sn + dz * cs
+				var v = minf(half.x - absf(lx), half.y - absf(lz))
+				var byte = clampi(int(128.0 + v * SCALE), 0, 255)
+				if byte > data[row + tx]:
+					data[row + tx] = byte
 	_job_data = data
 	last_bake_usec = Time.get_ticks_usec() - t0

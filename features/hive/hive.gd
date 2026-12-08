@@ -128,6 +128,7 @@ var _populate := []        # chamber / tunnel dicts waiting for their furniture
 
 func _ready() -> void:
 	add_to_group("hive")
+	add_to_group("respawn_point")
 
 
 func _find_world() -> Node:
@@ -144,6 +145,8 @@ func _process(delta: float) -> void:
 	if drone == null or not is_instance_valid(drone):
 		return
 	var dp = drone.global_position
+	if not drone.get("dead"):
+		_last_alive = dp
 	if spores:
 		spores.global_position = dp
 		var under = dp.y < Layout.HIVE_TOP
@@ -875,6 +878,36 @@ func _apply_perk() -> void:
 		drone.power_gain_at_rest = drone.power_gain_at_rest * 1.25
 
 
+## Crashed or shot down inside the hive, the pilot comes back at the nearest
+## relay beacon they dropped down there (drone.gd asks group "respawn_point"):
+## the same place a lost video link already recovers them (campaign failsafe),
+## not the home pad hundreds of metres of tunnel above. Only when a beacon is
+## within RESPAWN_BEACON_RANGE of where they went down; the crystals still
+## spill where they fell. The Queen's own throne-door recovery comes first.
+const RESPAWN_BEACON_RANGE := 300.0
+var _last_alive := Vector3.ZERO
+func respawn_point():
+	if not _setup_done:
+		return null
+	if heart != null and is_instance_valid(heart) and heart.has_method("respawn_point"):
+		var hp = heart.respawn_point()
+		if hp is Vector3:
+			return hp
+	if _last_alive.y > Layout.HIVE_TOP:
+		return null
+	var best = null
+	var bd = RESPAWN_BEACON_RANGE
+	for b in underground_beacons():
+		var dist = (b as Vector3).distance_to(_last_alive)
+		if dist < bd:
+			bd = dist
+			best = b
+	if best == null:
+		return null
+	banner("WHOOP DOWN", "Recovered at your nearest relay beacon. Your crystals are where you fell.")
+	return (best as Vector3) + Vector3(0, 0.7, 0)
+
+
 ## A node or the Heart calls for help: one mini UFO, within the caps.
 func spawn_defender(pos: Vector3) -> void:
 	if get_tree().get_nodes_in_group("mini_ufos").size() >= DEFENDER_MAX_MINIS:
@@ -882,7 +915,9 @@ func spawn_defender(pos: Vector3) -> void:
 	var m = MiniUfo.instantiate()
 	m.name = "mini_ufo_hive_%d" % _defender_index
 	_defender_index += 1
-	m.set_deferred("global_position", pos)
+	# Placed before it enters the tree: with a deferred position the defender
+	# spent its first frame (and its _ready) at the world origin.
+	m.position = (world as Node3D).to_local(pos) if world is Node3D else pos
 	world.add_child(m)
 
 

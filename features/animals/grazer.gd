@@ -21,6 +21,7 @@ const Kit = preload("res://features/animals/animal_mesh.gd")
 const Audio = preload("res://features/animals/wild_audio.gd")
 const React = preload("res://features/animals/reactions.gd")
 const Grapple = preload("res://features/animals/grapple.gd")
+const TQ = preload("res://features/terrain/terrain_query.gd")
 
 const BASE_SCALE := {"rabbit": 1.0, "deer": 0.78}
 const STAMP_TIME := 0.9
@@ -77,6 +78,7 @@ func place(p: Vector3) -> void:
 
 
 var claw := Grapple.new()       # the grabber claw (grapple.gd)
+var _claw_home := Vector3.ZERO  # where it stood when grabbed: put back there if a drop goes wrong
 
 
 func keep_alive() -> bool:
@@ -99,6 +101,8 @@ func claw_pos(_shape: int) -> Vector3:
 
 
 func claw_grabbed(_shape: int, _drone, lifted: bool) -> void:
+	if not claw.active():
+		_claw_home = global_position     # on the ground (not caught again in mid-fall or off a roof)
 	claw.grab(0, lifted, global_position)
 	speed = 0.0
 	if manager == null:
@@ -127,7 +131,9 @@ func claw_released(_shape: int, velocity: Vector3) -> void:
 
 func _claw_update(delta: float) -> void:
 	var air := claw.lifted or claw.falling == 0
-	global_position = claw.step(self, 0, global_position, delta, float(cfg["walk"]) * 1.6, home)
+	# "Home" for a drop that ends in the river, on a roof or out of the world
+	# is the ground it was taken from (the release point is up in the air).
+	global_position = claw.step(self, 0, global_position, delta, float(cfg["walk"]) * 1.6, _claw_home)
 	target_y = global_position.y
 	if not claw.owns(0) and claw.perch < 0:
 		home = global_position      # landed: this is home now
@@ -423,7 +429,14 @@ func _admire(delta: float, dist: float, dspeed: float) -> void:
 		_admire_t = maxf(_admire_t - delta, 0.0)
 
 
+var _shore_t := 0.0
+var _shore_dir := Vector3.ZERO
+
+
 func _move(delta: float) -> void:
+	if _shore_t > 0.0:
+		_shore_t -= delta
+		dir = _shore_dir
 	var eye: float = cfg["eye"]
 	_block_t -= delta
 	if _block_t <= 0.0:
@@ -436,6 +449,29 @@ func _move(delta: float) -> void:
 	if _probe_t <= 0.0:
 		_probe_t = 0.1
 		var probe := global_position + dir * maxf(speed * 0.15, 0.2)
+		# Not into the river (as bear.gd): a deer fleeing along the bank ran
+		# in and stood on the river bed, under water. One already at the
+		# water may always walk away from it.
+		var ahead := global_position + dir * maxf(speed * 0.4, 1.2)
+		var here_d := TQ.sample("d_river", global_position.x, global_position.z)
+		if TQ.near_water(ahead.x, ahead.z, 2.0) and TQ.sample("d_river", ahead.x, ahead.z) < here_d:
+			# Run along the bank and a little away from it for a moment (the
+			# flee steering would turn it straight back at the water).
+			var px := global_position.x
+			var pz := global_position.z
+			var g := Vector3(TQ.sample("d_river", px + 2.0, pz) - TQ.sample("d_river", px - 2.0, pz), 0,
+				TQ.sample("d_river", px, pz + 2.0) - TQ.sample("d_river", px, pz - 2.0))
+			if g.length() > 0.001:
+				g = g.normalized()
+				var along := Vector3(-g.z, 0, g.x)
+				if along.dot(dir) < 0.0:
+					along = -along
+				_shore_dir = (along + g * 0.7).normalized()
+			else:
+				_shore_dir = -dir
+			_shore_t = 0.8
+			dir = _shore_dir
+			return
 		var gy: float = manager.ground_y(probe, 1.5, 3.0)
 		if is_nan(gy):
 			# Cliff, water hole or terrain not loaded: turn back.

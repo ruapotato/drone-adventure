@@ -269,7 +269,7 @@ func _splat(hit: Dictionary, color: Color, vel: Vector3) -> void:
 		Bullet.AirsoftBody.add_blob(body, point, color)
 	if is_inside_tree():
 		get_tree().call_group("wanted", "on_paint_impact", body, point, drone, color)
-		get_tree().call_group("achievements", "event", "paint_splat")
+		get_tree().call_group("achievements", "on_paint", body)
 
 
 func _place_splat(point: Vector3, normal: Vector3, color: Color) -> void:

@@ -337,7 +337,7 @@ func b_turtle(k, _f) -> void:
 	k.clear_r = 6.0
 	var pts = []
 	for i in 7:
-		pts.append(k.on(sin(i * 0.9) * 1.2, -i * 3.0, 0.2))
+		pts.append(k.on(sin(i * 0.9) * 1.2, -i * 3.0, 0.03))   # on the grass (at 0.2 with the bob it hovered)
 	k.path("", pts)
 	var t = k.mover("", "node", pts[0])
 	t.dome(0.3, Vector3.ZERO, Kit.GREEN.darkened(0.2), V(1, 0.6, 1.2))

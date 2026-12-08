@@ -210,7 +210,7 @@ const STEPS := [
 			["blip", "(radio) Contained! Your fee: the Anti-Grav Grapple. Your claw now lifts cows, cars and consequences."],
 			["blip", "(radio) Speaking of which: he is four kilos of regret. Please carry him home to Intern Moop at Cocoa Falls."]]},
 	{"id": "grapple_gate", "act": 3, "title": "Carry Gumbert home to Moop",
-		"detail": "Little Gumbert is too heavy for a plain claw, but yours has the Anti-Grav Grapple now. Change tool to the Grabber Claw ([weapon_next]), press [fire] at him in Sprinkle Square, carry him to Intern Moop at Cocoa Falls and press [fire] again over the ring.",
+		"detail": "Little Gumbert is too heavy for a plain claw, but yours has the Anti-Grav Grapple now. Change tool to the Grabber Claw with [weapon_next], press [fire] at him in Sprinkle Square, carry him to Intern Moop at Cocoa Falls and press [fire] again over the ring.",
 		"past": "You air-lifted four kilos of apologetic gumball machine back to its intern.",
 		"cond": {"gate": "grapple_gate"},
 		"beat": [["moop", "(radio) Gumbert! You're home! I'm putting a lock on your coin slot. A small one. A decorative one."],

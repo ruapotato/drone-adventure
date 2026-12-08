@@ -58,6 +58,7 @@ var st := 0.0
 var cone_t := 4.0
 var cone_tell := 0.0
 var annoyed := 0.0
+var pelted := 0                 # rounds that hit Harold himself (features/achievements)
 var lunge_dir := Vector3.ZERO
 var lunge_hit := false
 var swat_cd := 0.0
@@ -93,7 +94,10 @@ func begin() -> void:
 		n.global_position = p
 		ball(n, 1.3, Vector3(0, 0.9, 0), mat(Color(0.2, 0.5, 0.22)), Vector3(1.2, 0.8, 1.2), 10)
 		for k in 9:
-			ball(n, 0.16, Vector3(cos(k * 0.7) * 1.2, 0.9 + sin(k * 1.9) * 0.5, sin(k * 0.7) * 1.2), mat(Color(1.0, 0.45, 0.25), 1.2), Vector3.ONE, 6)
+			# On the bush's surface (it is 1.56 m wide, 1.04 m tall: at 1.2 m they were inside it).
+			var by = sin(k * 1.9) * 0.5
+			var br = 1.56 * sqrt(1.0 - pow(by / 1.04, 2.0)) + 0.04
+			ball(n, 0.16, Vector3(cos(k * 0.7) * br, 0.9 + by, sin(k * 0.7) * br), mat(Color(1.0, 0.45, 0.25), 1.2), Vector3.ONE, 6)
 		var l = sign3d(n, "SALMONBERRIES", Vector3(0, 3.2, 0), 0.012, Color(1.0, 0.6, 0.35), true)
 		l.no_depth_test = true
 		cyl(n, 0.12, 0.12, 30.0, Vector3(0, 17.0, 0), mat(Color(1.0, 0.6, 0.35), 2.0, 0.0, 0.35), Vector3.ZERO, 6)
@@ -361,6 +365,7 @@ func on_part_hit(part, amount: float) -> void:
 		if part.hp <= 0.0:
 			_thorn_out("shot")
 		return
+	pelted += 1
 	annoyed = 5.0
 	if _shot_cd <= 0.0:
 		_shot_cd = 6.0

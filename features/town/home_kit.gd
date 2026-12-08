@@ -594,5 +594,10 @@ static func _stash_spot(type: String, rooms: Array, feature, bed_xf, sh: Diction
 		return {"pos": Vector3(w * 0.5 - 0.7, 0.14, -d * 0.5 + 1.05), "spot": "stairs", "picture": -1}
 	if bed_xf != null:
 		return {"pos": (bed_xf as Transform3D) * Vector3(0, 0.14, 1.1), "spot": "bed", "picture": -1}
+	# On the floor against a wall of the main room, where nothing stands.
+	var spot = feature.put(["n", "w", "e", "s"], 0.5, 0.5, 0.3, {"corner": true})
+	if not spot.is_empty():
+		var fc: Vector2 = (spot.rect as Rect2).get_center()
+		return {"pos": Vector3(fc.x, feature.y + 0.14, fc.y), "spot": "corner", "picture": -1}
 	var c = (feature.center() as Vector3)
 	return {"pos": Vector3(c.x, 0.14, feature.r.position.y + 0.3), "spot": "corner", "picture": -1}

@@ -35,7 +35,7 @@ const SIZES := {
 	"recliner": [0.9, 1.25, 1.0, 0.6], "coffee": [1.0, 0.55, 0.42, 0.42], "tv": [1.3, 0.45, 1.2, 0.5],
 	"console_tv": [0.95, 0.55, 0.9, 0.9], "big_tv": [2.1, 0.3, 1.75, 0.55], "bookcase": [1.0, 0.32, 1.9, 1.9],
 	"shelf": [1.1, 0.4, 1.8, 1.8], "dresser": [1.1, 0.5, 0.85, 0.85], "nightstand": [0.45, 0.4, 0.55, 0.55],
-	"bed": [1.6, 2.05, 0.7, -1], "single_bed": [1.0, 2.0, 0.65, -1], "bunk": [1.05, 2.05, 1.75, 1.75],
+	"bed": [1.6, 2.05, 0.7, -1], "single_bed": [1.0, 2.0, 0.65, -1], "bunk": [1.05, 2.05, 1.75, -1],
 	"crib": [0.75, 1.3, 0.95, 0.95], "desk": [1.3, 0.65, 0.78, 0.78], "wardrobe": [1.1, 0.6, 1.95, 1.95],
 	"piano": [1.5, 0.65, 1.25, 1.25], "stove": [0.8, 0.75, 2.4, 0.95], "floor_lamp": [0.36, 0.36, 1.6, 0],
 	"plant": [0.5, 0.5, 1.25, 0], "fridge": [0.75, 0.72, 1.85, 1.85], "dining": [1.5, 1.0, 0.76, 0.76],
@@ -607,6 +607,9 @@ static func prop(name: String, px, r: RandomNumberGenerator, pal: Dictionary, o 
 				px.cube(-W + 0.12, W - 0.12, by + 0.24, by + 0.32, 0.1, 0.45, pal.white)
 			for k in 4:
 				px.cube(W - 0.04, W, 0.4 + k * 0.28, 0.44 + k * 0.28, d - 0.5, d - 0.07, pal.wood_d)
+			# Solid from the lower bunk up: the 30 cm under it is open, as it
+			# is drawn (a tin "under the bed" there was sealed inside the box).
+			solid(px, w, h - 0.3, d, 0.3)
 		"crib":
 			px.cube(-W, W, 0.35, 0.45, 0.0, d, pal.white)
 			px.cube(-W + 0.04, W - 0.04, 0.45, 0.52, 0.04, d - 0.04, pal.bed)

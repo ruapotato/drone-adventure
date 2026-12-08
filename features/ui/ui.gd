@@ -581,6 +581,7 @@ func _build() -> void:
 	prompt_panel.add_child(pv)
 	prompt_label = _label(24, Color(0.9, 1.0, 0.92), 6)
 	prompt_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prompt_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART   # a long dialogue line wraps (it ran off the right edge)
 	pv.add_child(prompt_label)
 	prompt_bar = _bar(GREEN, 8)
 	pv.add_child(prompt_bar)
@@ -1116,6 +1117,8 @@ func _update_bottom(dialog: bool) -> void:
 	var prompt_text = preload("res://features/frontend/prompts.gd").fmt(best[0])   # [interact] -> the key / button in use
 	if prompt_label.text != prompt_text:
 		prompt_label.text = prompt_text
+		var text_w = prompt_label.get_theme_font("font").get_string_size(prompt_text, HORIZONTAL_ALIGNMENT_LEFT, -1, 24).x + 16.0
+		prompt_label.custom_minimum_size.x = minf(text_w, 1060.0)
 		prompt_panel.size = Vector2.ZERO
 	prompt_bar.visible = best[1] >= 0.0
 	if best[1] >= 0.0:

@@ -91,6 +91,7 @@ const Yard = preload("res://features/town/yard.gd")
 const Paint = preload("res://features/town/town_paint.gd")
 const TownGround = preload("res://features/town/town_ground.gd")
 const Builder = preload("res://features/indoor/builder.gd")
+const Offthread = preload("res://features/indoor/offthread.gd")
 const Ground = preload("res://features/indoor/ground.gd")
 const SecretScript = preload("res://features/indoor/secret.gd")
 const TrialScript = preload("res://features/town/town_trial.gd")
@@ -223,6 +224,9 @@ func _ready() -> void:
 	var pool = ShaderMaterial.new()
 	pool.shader = PoolShader
 	materials = {"night": night, "lamp": lamp, "paint": paint, "pool": pool}
+	# (Headless: their renderer ids are made here, not by the worker's first use.)
+	for m in materials.values():
+		Offthread.warm(m)
 	# Shared unit meshes are made here (main thread) before any worker uses them.
 	for k in ["picket", "chain", "privacy", "post_white", "post_steel", "post_wood", "mailbox", "streetlight",
 			"streetlight_lens", "hydrant", "tree_shade", "tree_fir", "tree_small"]:
@@ -244,7 +248,7 @@ func _exit_tree() -> void:
 	_stash_sphere = null
 	_work_q.clear()
 	if _task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_task)
+		Offthread.wait_task(_task)   # (not wait_for_task_completion alone: see offthread.gd)
 		_task = -1
 		# A build that finished while we waited was never attached: free it
 		# below with the rest (off-tree nodes and bodies would outlive the tree).
@@ -252,7 +256,7 @@ func _exit_tree() -> void:
 			_attach.append_array(_job.result.blocks)
 			_job.result = null
 	if _interior_task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_interior_task)
+		Offthread.wait_task(_interior_task)
 		_interior_task = -1
 		if _interior_job != null and _interior_job.node != null:
 			_interior_job.node.free()
@@ -716,8 +720,22 @@ func _house(res: Dictionary, blk: Dictionary, grp: Dictionary, h: Dictionary, lo
 	var spec = House.build(x, h, h.found, gl)
 	# Wings of the real (OSM) footprint: lot frame -> house frame.
 	var wings_h = []
+	var front_door = (spec.shell as Dictionary).get("door") if spec.has("shell") else null
 	for wg in h.get("wings", []):
 		var r = [float(wg[0]) - h.u, float(wg[1]) - h.u, h.v - float(wg[3]), h.v - float(wg[2])]
+		# A wing built across the front wall stood right over the front door
+		# and its porch (30 houses: no way in but through a window): keep
+		# the part of it beside the door, or leave it out if that is a sliver.
+		if front_door is Array and r[3] > h.d * 0.5 + 0.2 and r[2] < h.d * 0.5 + 0.6:
+			var lo = float(front_door[0]) - 1.3
+			var hi = float(front_door[0]) + 1.3
+			if r[1] > lo and r[0] < hi:
+				if maxf(lo - r[0], r[1] - hi) < 2.0:
+					continue
+				if lo - r[0] >= r[1] - hi:
+					r[1] = lo
+				else:
+					r[0] = hi
 		House.wing(x, h, r[0], r[1], r[2], r[3], h.found)
 		wings_h.append(r)
 	# Every house can be entered: its interior is built when the drone comes
@@ -1258,14 +1276,14 @@ func _finish_block(res: Dictionary, blk: Dictionary) -> void:
 				var tt: Transform3D = t
 				var head = tt * Vector3(0, 0.08, 2.0)
 				pools.append(Transform3D(Basis().scaled(Vector3(11.0, 1.0, 11.0)), head))
-			var quad = PlaneMesh.new()
+			var quad: PlaneMesh = Offthread.make(&"PlaneMesh")   # (worker: see offthread.gd)
 			quad.size = Vector2(1, 1)
 			var pm = _multimesh("light_pools", quad, pools, 330.0, false)
 			pm.material_override = materials.pool
 			node.add_child(pm)
 	# Labels (mailbox names, street names, stop signs).
 	for lb in blk.labels + props.labels:
-		var l = Label3D.new()
+		var l = Offthread.label()
 		l.text = lb.text
 		l.font_size = 40
 		l.pixel_size = float(lb.get("pixel", 0.0028))
@@ -1355,7 +1373,7 @@ func _finish_block(res: Dictionary, blk: Dictionary) -> void:
 
 
 static func _multimesh(name: String, mesh: Mesh, xfs: Array, range_end: float, shadow: bool) -> MultiMeshInstance3D:
-	var mm = MultiMesh.new()
+	var mm = Offthread.multimesh()   # (worker: see offthread.gd)
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = mesh
 	mm.instance_count = xfs.size()

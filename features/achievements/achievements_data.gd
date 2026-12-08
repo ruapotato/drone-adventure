@@ -19,12 +19,15 @@ extends RefCounted
 ## cat id -> [name, badge letters, colour]
 const CATEGORIES := {
 	"shoot": ["Shooting", "SH", Color("#ff7a59")],
+	"tools": ["Tools", "TL", Color("#6fe0d0")],
 	"fly": ["Flying", "FL", Color("#5ec8ff")],
 	"story": ["Story", "ST", Color("#ffd24d")],
+	"boss": ["Showdowns", "VS", Color("#ff5c8a")],
 	"hive": ["The Hive", "HV", Color("#b47cff")],
 	"candy": ["Candy City", "CC", Color("#ff8ad1")],
 	"town": ["Town", "TN", Color("#7fe3a0")],
 	"animals": ["Animals", "AN", Color("#c9a26b")],
+	"wilds": ["Back Country", "BC", Color("#8fbf5a")],
 	"jobs": ["Hoops & Missions", "HM", Color("#ffb347")],
 	"parts": ["Parts", "PT", Color("#9fd0e8")],
 	"training": ["Training", "TR", Color("#e0e0e0")],
@@ -55,6 +58,11 @@ const STATS := {
 	"WANTED_STARS": {"name": "Most wanted stars", "max": true},
 	"HOOP_TRAILS": {"name": "Hoop trails finished"},
 	"DELIVERIES": {"name": "Deliveries made"},
+	"PAINTED": {"name": "Different things painted", "steam": true},
+	"WILDS_FINDS": {"name": "Back-country oddities found"},
+	"TOWN_ODDITIES": {"name": "Sutherlin oddities found"},
+	"CANDY_FINDS": {"name": "Candy City finds"},
+	"JINX_RACE_LOSSES": {"name": "Relay Dash attempts lost since the last win"},
 }
 
 const LIST := [
@@ -79,6 +87,28 @@ const LIST := [
 		"desc": "Shoot down 25 UFOs.", "stat": "UFO_KILLS", "goal": 25},
 	{"id": "UFO_STREAK", "cat": "shoot", "title": "Three of a Kind", "icon": "ufo_three",
 		"desc": "Shoot down three UFOs within 20 seconds.", "event": "ufo_streak"},
+
+	# --- Tools (the claw, the paint launcher, the shock pulse, the darts) ---------------
+	{"id": "CLAW_FIRST", "cat": "tools", "title": "Finders Grabbers", "icon": "claw_open",
+		"desc": "Grab something with the grabber claw.", "event": "claw_grab"},
+	{"id": "CLAW_CARRY", "cat": "tools", "title": "Airmail", "icon": "claw_parcel",
+		"desc": "Carry something 300 metres on the claw without letting go.", "event": "claw_carry_far"},
+	{"id": "CLAW_HANG", "cat": "tools", "title": "Hanging Around", "icon": "hook_battery",
+		"desc": "Hang from the hook for 10 seconds and let the cell recharge.", "event": "claw_hang"},
+	{"id": "CLAW_LEAD", "cat": "tools", "title": "Walkies", "icon": "leash",
+		"desc": "Lead an animal 150 metres on the line.", "event": "claw_lead"},
+	{"id": "CLAW_COW", "cat": "tools", "title": "Classic Abduction", "icon": "cow_bubble", "hidden": true,
+		"desc": "Lift a cow with the Anti-Grav Grapple. The UFOs make it look easy.", "event": "claw_cow"},
+	{"id": "PAINT_25", "cat": "tools", "title": "Abstract Expressionist", "icon": "paint_splats",
+		"desc": "Paint 25 different things.", "stat": "PAINTED", "goal": 25},
+	{"id": "PAINT_BOSS", "cat": "tools", "title": "Hold Still, It's Art", "icon": "paint_boss",
+		"desc": "Land a paintball on a boss in the middle of a showdown.", "event": "paint_boss"},
+	{"id": "SHOCK_FIRST", "cat": "tools", "title": "Static Cling", "icon": "shock_ring",
+		"desc": "Fire the Shock Pulse.", "event": "shock_pulse"},
+	{"id": "SHOCK_TRIPLE", "cat": "tools", "title": "Group Discount", "icon": "shock_three",
+		"desc": "Stun three things with one Shock Pulse.", "event": "shock_triple"},
+	{"id": "DARTS_FIRST", "cat": "tools", "title": "Fire and Forget", "icon": "dart_trail",
+		"desc": "Hit something with a Homing Dart. You did not even aim.", "event": "dart_hit"},
 
 	# --- Flying ----------------------------------------------------------------------
 	{"id": "DISTANCE_1KM", "cat": "fly", "title": "The First Kilometre", "icon": "odometer",
@@ -120,6 +150,28 @@ const LIST := [
 	{"id": "POSTGAME_ALL", "cat": "story", "title": "Encore", "icon": "statue",
 		"desc": "Complete all 5 post-game challenges.", "stat": "POST_DONE", "goal": 5},
 
+	# --- Showdowns (features/bosses) --------------------------------------------------
+	{"id": "BOSS_RIVAL_RACE", "cat": "boss", "title": "Try to Keep Up", "icon": "pennant_pink",
+		"desc": "Beat Jinx in the Relay Dash.", "event": "boss_rival_race"},
+	{"id": "BOSS_CHOPPER", "cat": "boss", "title": "Slow Tuesday", "icon": "helicopter_parked",
+		"desc": "Run Sky Hog One, the sheriff's helicopter, out of fuel.", "event": "boss_chopper"},
+	{"id": "BOSS_RIVAL_DUEL", "cat": "boss", "title": "Mast Appeal", "icon": "whoops_crossed",
+		"desc": "Win the duel with Jinx for the Cloud Mast.", "event": "boss_rival_duel"},
+	{"id": "BOSS_GUMBERT", "cat": "boss", "title": "Out of Order", "icon": "gumball_machine",
+		"desc": "Pop Gumbert, the self-refilling gumball machine. He says sorry.", "event": "boss_confection"},
+	{"id": "BOSS_HAROLD", "cat": "boss", "title": "Thorn in His Side", "icon": "bigfoot_wave",
+		"desc": "Make friends with Harold of the West Hollow woods.", "event": "boss_bigfoot"},
+	{"id": "BOSS_RIVAL_FINAL", "cat": "boss", "title": "Last Lap", "icon": "checkered_flag",
+		"desc": "Beat Jinx to the Sinkhole, lap and fight.", "event": "boss_rival_final"},
+	{"id": "JINX_FIRST_TRY", "cat": "boss", "title": "Beginner's Luck", "icon": "pennant_one",
+		"desc": "Win Jinx's Relay Dash on the first try. Missed it? Any rematch at her ring is a fresh first try.", "event": "jinx_first_try"},
+	{"id": "BOSS_FLAWLESS", "cat": "boss", "title": "Not a Scratch", "icon": "whoop_sparkle",
+		"desc": "Win a showdown fight without taking a single hit.", "event": "boss_flawless"},
+	{"id": "HAROLD_GENTLE", "cat": "boss", "title": "He Bruises Like a Peach", "icon": "bigfoot_heart", "hidden": true,
+		"desc": "Befriend Harold without hitting him with a single round.", "event": "harold_gentle"},
+	{"id": "GUMBERT_BUBBLE", "cat": "boss", "title": "Return to Sender", "icon": "gum_bubble", "hidden": true,
+		"desc": "Carry one of Gumbert's gum bubbles back into his glass with the claw.", "event": "gumbert_bubble"},
+
 	# --- The hive ----------------------------------------------------------------------
 	{"id": "RESCUE_1", "cat": "hive", "title": "Search and Rescue", "icon": "open_cage",
 		"desc": "Free a captive from the hive.", "stat": "RESCUED", "goal": 1},
@@ -149,6 +201,12 @@ const LIST := [
 		"desc": "Finish all 5 Glonk research jobs.", "stat": "GLONK_JOBS", "goal": 5},
 	{"id": "CLOAK", "cat": "candy", "title": "Sugar-Coated", "icon": "cloak",
 		"desc": "Buy the Sugar-Coat Cloak.", "event": "cloak"},
+	{"id": "CANDY_FIND_1", "cat": "candy", "title": "Free Sample", "icon": "candy_one",
+		"desc": "Discover a find in the Candy City.", "stat": "CANDY_FINDS", "goal": 1},
+	{"id": "CANDY_FIND_90", "cat": "candy", "title": "Sweet Tooth", "icon": "candy_jar",
+		"desc": "Discover 90 finds in the Candy City.", "stat": "CANDY_FINDS", "goal": 90},
+	{"id": "CANDY_FIND_ALL", "cat": "candy", "title": "Kid in a Candy City", "icon": "candy_crown",
+		"desc": "Discover all 184 finds in the Candy City.", "stat": "CANDY_FINDS", "goal": 184},
 
 	# --- Town --------------------------------------------------------------------------
 	{"id": "WANTED_1", "cat": "town", "title": "Public Nuisance", "icon": "star_one",
@@ -164,6 +222,19 @@ const LIST := [
 	{"id": "MET_HAT_MAN", "cat": "town", "title": "Hold On to Your Hat", "icon": "flying_hat", "hidden": true,
 		"desc": "Watch the hat man lose his hat. Again.", "event": "met_hat_man"},
 
+	{"id": "TOWN_ODDITY_1", "cat": "town", "title": "Well, That's Odd", "icon": "magnifier",
+		"desc": "Find a Sutherlin oddity.", "stat": "TOWN_ODDITIES", "goal": 1},
+	{"id": "TOWN_ODDITY_100", "cat": "town", "title": "Nosy Neighbour", "icon": "binoculars",
+		"desc": "Find 100 Sutherlin oddities.", "stat": "TOWN_ODDITIES", "goal": 100},
+	{"id": "TOWN_ODDITY_ALL", "cat": "town", "title": "Keeping Sutherlin Weird", "icon": "town_key",
+		"desc": "Find all 217 Sutherlin oddities.", "stat": "TOWN_ODDITIES", "goal": 217},
+	{"id": "RADIO_TOWER", "cat": "town", "title": "Sutherlin Calling", "icon": "radio_tower",
+		"desc": "Restore the Sutherlin Radio Tower.", "event": "radio_tower"},
+	{"id": "TOWER_TOP", "cat": "town", "title": "Best View in Town", "icon": "tower_deck",
+		"desc": "Reach the top deck of the Sutherlin Radio Tower.", "event": "tower_top"},
+	{"id": "VEHICLE_RIDE", "cat": "town", "title": "Hitchhiker", "icon": "pickup_roof",
+		"desc": "Land on a moving vehicle and ride along.", "event": "vehicle_ride"},
+
 	# --- Animals -----------------------------------------------------------------------
 	{"id": "TURKEY_MOB", "cat": "animals", "title": "Gobbled Up", "icon": "turkey_angry", "hidden": true,
 		"desc": "Get mobbed by a flock of turkeys. You did start it.", "event": "turkey_mob"},
@@ -175,6 +246,20 @@ const LIST := [
 		"desc": "Get licked by Duchess the heifer.", "event": "duchess_lick"},
 	{"id": "TURKEY_FRIEND", "cat": "animals", "title": "Birds of a Feather", "icon": "turkey_heart", "hidden": true,
 		"desc": "Get adopted by a turkey hen.", "event": "turkey_friend"},
+
+	# --- The back country (features/wilds) and the valley's events -------------------------
+	{"id": "WILDS_FIND_1", "cat": "wilds", "title": "Off the Map", "icon": "trail_sign",
+		"desc": "Find a back-country oddity.", "stat": "WILDS_FINDS", "goal": 1},
+	{"id": "WILDS_FIND_100", "cat": "wilds", "title": "Trail Mix", "icon": "backpack",
+		"desc": "Find 100 back-country oddities.", "stat": "WILDS_FINDS", "goal": 100},
+	{"id": "WILDS_FIND_ALL", "cat": "wilds", "title": "Ranger Dale Would Like a Word", "icon": "ranger_hat",
+		"desc": "Find all 212 back-country oddities.", "stat": "WILDS_FINDS", "goal": 212},
+	{"id": "BALLOON_RIDE", "cat": "wilds", "title": "Flight Plan: Complete", "icon": "balloon_chair",
+		"desc": "Take a ride on the balloon chair.", "event": "balloon_ride"},
+	{"id": "BALLOONS_POPPED", "cat": "wilds", "title": "Party Pooper", "icon": "balloon_pop", "hidden": true,
+		"desc": "Pop every balloon on the balloon chair. It is going nowhere.", "event": "balloons_popped"},
+	{"id": "METEORS", "cat": "wilds", "title": "Still Warm", "icon": "meteor",
+		"desc": "Collect five fallen meteors in a crystal meteor shower.", "event": "meteors"},
 
 	# --- Hoops and missions --------------------------------------------------------------
 	{"id": "HOOP_TRAIL_1", "cat": "jobs", "title": "Hoop Dreams", "icon": "hoop",

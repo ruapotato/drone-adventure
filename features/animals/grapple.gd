@@ -81,6 +81,12 @@ func release(velocity: Vector3) -> void:
 static func _ray(owner: Node3D, from: Vector3, to: Vector3) -> Dictionary:
 	var q = PhysicsRayQueryParameters3D.create(from, to, 1)
 	q.collide_with_areas = false
+	# Never the drone itself: an animal let go under a landed drone starts
+	# its fall above it, and "landed on the drone" read as a roof.
+	var m = owner.get("manager")
+	var dr = m.get("drone") if m != null else null
+	if dr is CollisionObject3D and is_instance_valid(dr):
+		q.exclude = [(dr as CollisionObject3D).get_rid()]
 	return owner.get_world_3d().direct_space_state.intersect_ray(q)
 
 

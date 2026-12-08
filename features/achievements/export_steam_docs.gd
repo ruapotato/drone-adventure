@@ -109,7 +109,7 @@ Achievements**.
 script. No VDF is generated: as far as we know the partner site's VDF upload
 is for localised names only and uses tokens that Steamworks assigns when each
 achievement is created, so the definitions are typed in (or scripted from the
-CSV). Check the current Steamworks documentation before doing 60 by hand.
+CSV). Check the current Steamworks documentation before typing them all in by hand.
 
 ## How the sync behaves
 

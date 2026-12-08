@@ -4,7 +4,7 @@
 `features/achievements/achievements_data.gd`. Edit the table there and run the
 script again; do not edit the tables below by hand.*
 
-Drone Adventure has 60 achievements. They work with or without Steam:
+Drone Adventure has 95 achievements. They work with or without Steam:
 
 - `features/achievements/achievements.gd` (group `achievements`) tracks stats
   and unlocks. Per save: `drone.inventory["achievements"]`. Per account:
@@ -82,8 +82,8 @@ from the Steam client (the editor, a build run from a folder):
 App Admin -> Technical Tools -> Edit Steamworks Settings -> **Stats &
 Achievements**.
 
-1. **Stats**: add the 9 stats from section 5 (type INT, default 0).
-2. **Achievements**: add the 60 achievements from section 4. The **API Name**
+1. **Stats**: add the 10 stats from section 5 (type INT, default 0).
+2. **Achievements**: add the 95 achievements from section 4. The **API Name**
    must be typed exactly as in the table (it is the `id` in the data file and
    must never change after release). Tick **Hidden?** for the ones marked
    hidden. Each needs two 256 x 256 icons (achieved, and a grey unachieved
@@ -102,7 +102,7 @@ Achievements**.
 script. No VDF is generated: as far as we know the partner site's VDF upload
 is for localised names only and uses tokens that Steamworks assigns when each
 achievement is created, so the definitions are typed in (or scripted from the
-CSV). Check the current Steamworks documentation before doing 60 by hand.
+CSV). Check the current Steamworks documentation before typing them all in by hand.
 
 ## How the sync behaves
 
@@ -117,7 +117,7 @@ CSV). Check the current Steamworks documentation before doing 60 by hand.
 - The in-game unlocked set is per account (`user://achievements.cfg`), like
   Steam's; a second save slot does not re-toast them.
 
-## 4. Achievements (60)
+## 4. Achievements (95)
 
 | # | API Name | Display Name | Description | Hidden | Unlocks when | Icon idea | Progress stat (optional) |
 |---|---|---|---|---|---|---|---|
@@ -132,70 +132,108 @@ CSV). Check the current Steamworks documentation before doing 60 by hand.
 | 8 | `UFO_KILL_1` | Close Encounter | Shoot down a UFO. |  | stat `UFO_KILLS` >= 1 | ufo_smoke | `UFO_KILLS` 0 - 1 |
 | 9 | `UFO_KILL_25` | Saucer Sweeper | Shoot down 25 UFOs. |  | stat `UFO_KILLS` >= 25 | ufo_pile | `UFO_KILLS` 0 - 25 |
 | 10 | `UFO_STREAK` | Three of a Kind | Shoot down three UFOs within 20 seconds. |  | event `ufo_streak` | ufo_three |  |
+| | **Tools** | | | | | | |
+| 11 | `CLAW_FIRST` | Finders Grabbers | Grab something with the grabber claw. |  | event `claw_grab` | claw_open |  |
+| 12 | `CLAW_CARRY` | Airmail | Carry something 300 metres on the claw without letting go. |  | event `claw_carry_far` | claw_parcel |  |
+| 13 | `CLAW_HANG` | Hanging Around | Hang from the hook for 10 seconds and let the cell recharge. |  | event `claw_hang` | hook_battery |  |
+| 14 | `CLAW_LEAD` | Walkies | Lead an animal 150 metres on the line. |  | event `claw_lead` | leash |  |
+| 15 | `CLAW_COW` | Classic Abduction | Lift a cow with the Anti-Grav Grapple. The UFOs make it look easy. | yes | event `claw_cow` | cow_bubble |  |
+| 16 | `PAINT_25` | Abstract Expressionist | Paint 25 different things. |  | stat `PAINTED` >= 25 | paint_splats | `PAINTED` 0 - 25 |
+| 17 | `PAINT_BOSS` | Hold Still, It's Art | Land a paintball on a boss in the middle of a showdown. |  | event `paint_boss` | paint_boss |  |
+| 18 | `SHOCK_FIRST` | Static Cling | Fire the Shock Pulse. |  | event `shock_pulse` | shock_ring |  |
+| 19 | `SHOCK_TRIPLE` | Group Discount | Stun three things with one Shock Pulse. |  | event `shock_triple` | shock_three |  |
+| 20 | `DARTS_FIRST` | Fire and Forget | Hit something with a Homing Dart. You did not even aim. |  | event `dart_hit` | dart_trail |  |
 | | **Flying** | | | | | | |
-| 11 | `DISTANCE_1KM` | The First Kilometre | Fly one kilometre. On a 9 cm drone, that is a road trip. |  | stat `DISTANCE_M` >= 1000 | odometer | `DISTANCE_M` 0 - 1000 |
-| 12 | `DISTANCE_MARATHON` | Whoop Marathon | Fly 42.195 kilometres. |  | stat `DISTANCE_M` >= 42195 | medal_ribbon | `DISTANCE_M` 0 - 42195 |
-| 13 | `TOP_SPEED` | Tiny Rocket | Reach 54 km/h. Gravity is allowed to help. |  | stat `TOP_SPEED_KMH` >= 54 | speedometer | `TOP_SPEED_KMH` 0 - 54 |
-| 14 | `PERFECT_LANDING` | Butter | Touch down upright, slower than 1 m/s, after a proper flight. |  | event `perfect_landing` | landing_pad |  |
-| 15 | `LAND_MOTHERSHIP` | Permission to Come Aboard | Land on the Mothership. | yes | event `land_mothership` | mothership_deck |  |
-| 16 | `HOUSE_FLYTHROUGH` | Just Passing Through | Fly into a house through one opening and out through another. |  | event `house_flythrough` | house_arrow |  |
-| 17 | `COVERED_BRIDGE` | Thread the Needle | Fly the Rochester Covered Bridge from portal to portal. |  | event `covered_bridge` | covered_bridge |  |
-| 18 | `ACRO_TIME` | No Training Wheels | Spend 10 minutes in the air in acro mode. |  | stat `ACRO_SECONDS` >= 600 | flip | `ACRO_SECONDS` 0 - 600 |
+| 21 | `DISTANCE_1KM` | The First Kilometre | Fly one kilometre. On a 9 cm drone, that is a road trip. |  | stat `DISTANCE_M` >= 1000 | odometer | `DISTANCE_M` 0 - 1000 |
+| 22 | `DISTANCE_MARATHON` | Whoop Marathon | Fly 42.195 kilometres. |  | stat `DISTANCE_M` >= 42195 | medal_ribbon | `DISTANCE_M` 0 - 42195 |
+| 23 | `TOP_SPEED` | Tiny Rocket | Reach 54 km/h. Gravity is allowed to help. |  | stat `TOP_SPEED_KMH` >= 54 | speedometer | `TOP_SPEED_KMH` 0 - 54 |
+| 24 | `PERFECT_LANDING` | Butter | Touch down upright, slower than 1 m/s, after a proper flight. |  | event `perfect_landing` | landing_pad |  |
+| 25 | `LAND_MOTHERSHIP` | Permission to Come Aboard | Land on the Mothership. | yes | event `land_mothership` | mothership_deck |  |
+| 26 | `HOUSE_FLYTHROUGH` | Just Passing Through | Fly into a house through one opening and out through another. |  | event `house_flythrough` | house_arrow |  |
+| 27 | `COVERED_BRIDGE` | Thread the Needle | Fly the Rochester Covered Bridge from portal to portal. |  | event `covered_bridge` | covered_bridge |  |
+| 28 | `ACRO_TIME` | No Training Wheels | Spend 10 minutes in the air in acro mode. |  | stat `ACRO_SECONDS` >= 600 | flip | `ACRO_SECONDS` 0 - 600 |
 | | **Story** | | | | | | |
-| 19 | `ACT_1` | Act I: Signal | Finish the first act of the story. |  | event `act_1` | antenna |  |
-| 20 | `ACT_2` | Act II: Underground | Finish the second act of the story. |  | event `act_2` | cave |  |
-| 21 | `ACT_3` | Act III: Sky | Finish the third act of the story. |  | event `act_3` | cloud_city |  |
-| 22 | `FIRST_RELAY` | Back on the Air | Restore a relay tower. |  | stat `RELAYS` >= 1 | relay_tower |  |
-| 23 | `CLOUD_MAST` | Head in the Clouds | Restore the Cloud Mast relay. |  | event `cloud_mast` | floating_mast |  |
-| 24 | `ALL_RELAYS` | Every Light in the Valley | Restore all 15 relays. |  | stat `RELAYS` >= 15 | relay_map |  |
-| 25 | `MOTHERSHIP_DOWN` | No Parking | Ground the harvester Mothership. |  | event `mothership_down` | mothership_crash |  |
-| 26 | `QUEEN_DOWN` | Long Live Nobody | Defeat the Hive Queen. | yes | event `queen_down` | crown_cracked |  |
-| 27 | `THE_END` | Pilot Day | See the ending. Everybody is home. | yes | event `the_end` | fireworks |  |
-| 28 | `POSTGAME_ALL` | Encore | Complete all 5 post-game challenges. |  | stat `POST_DONE` >= 5 | statue |  |
+| 29 | `ACT_1` | Act I: Signal | Finish the first act of the story. |  | event `act_1` | antenna |  |
+| 30 | `ACT_2` | Act II: Underground | Finish the second act of the story. |  | event `act_2` | cave |  |
+| 31 | `ACT_3` | Act III: Sky | Finish the third act of the story. |  | event `act_3` | cloud_city |  |
+| 32 | `FIRST_RELAY` | Back on the Air | Restore a relay tower. |  | stat `RELAYS` >= 1 | relay_tower |  |
+| 33 | `CLOUD_MAST` | Head in the Clouds | Restore the Cloud Mast relay. |  | event `cloud_mast` | floating_mast |  |
+| 34 | `ALL_RELAYS` | Every Light in the Valley | Restore all 15 relays. |  | stat `RELAYS` >= 15 | relay_map |  |
+| 35 | `MOTHERSHIP_DOWN` | No Parking | Ground the harvester Mothership. |  | event `mothership_down` | mothership_crash |  |
+| 36 | `QUEEN_DOWN` | Long Live Nobody | Defeat the Hive Queen. | yes | event `queen_down` | crown_cracked |  |
+| 37 | `THE_END` | Pilot Day | See the ending. Everybody is home. | yes | event `the_end` | fireworks |  |
+| 38 | `POSTGAME_ALL` | Encore | Complete all 5 post-game challenges. |  | stat `POST_DONE` >= 5 | statue |  |
+| | **Showdowns** | | | | | | |
+| 39 | `BOSS_RIVAL_RACE` | Try to Keep Up | Beat Jinx in the Relay Dash. |  | event `boss_rival_race` | pennant_pink |  |
+| 40 | `BOSS_CHOPPER` | Slow Tuesday | Run Sky Hog One, the sheriff's helicopter, out of fuel. |  | event `boss_chopper` | helicopter_parked |  |
+| 41 | `BOSS_RIVAL_DUEL` | Mast Appeal | Win the duel with Jinx for the Cloud Mast. |  | event `boss_rival_duel` | whoops_crossed |  |
+| 42 | `BOSS_GUMBERT` | Out of Order | Pop Gumbert, the self-refilling gumball machine. He says sorry. |  | event `boss_confection` | gumball_machine |  |
+| 43 | `BOSS_HAROLD` | Thorn in His Side | Make friends with Harold of the West Hollow woods. |  | event `boss_bigfoot` | bigfoot_wave |  |
+| 44 | `BOSS_RIVAL_FINAL` | Last Lap | Beat Jinx to the Sinkhole, lap and fight. |  | event `boss_rival_final` | checkered_flag |  |
+| 45 | `JINX_FIRST_TRY` | Beginner's Luck | Win Jinx's Relay Dash on the first try. Missed it? Any rematch at her ring is a fresh first try. |  | event `jinx_first_try` | pennant_one |  |
+| 46 | `BOSS_FLAWLESS` | Not a Scratch | Win a showdown fight without taking a single hit. |  | event `boss_flawless` | whoop_sparkle |  |
+| 47 | `HAROLD_GENTLE` | He Bruises Like a Peach | Befriend Harold without hitting him with a single round. | yes | event `harold_gentle` | bigfoot_heart |  |
+| 48 | `GUMBERT_BUBBLE` | Return to Sender | Carry one of Gumbert's gum bubbles back into his glass with the claw. | yes | event `gumbert_bubble` | gum_bubble |  |
 | | **The Hive** | | | | | | |
-| 29 | `RESCUE_1` | Search and Rescue | Free a captive from the hive. |  | stat `RESCUED` >= 1 | open_cage |  |
-| 30 | `RESCUE_ALL` | Nobody Left Behind | Free all 8 captives. Yes, the cows count. |  | stat `RESCUED` >= 8 | family |  |
-| 31 | `HIVE_FINDS_ALL` | Curator of the Hive | Discover all 20 finds in the hive. |  | stat `HIVE_FINDS` >= 20 | museum |  |
-| 32 | `SIGNAL_LOCK_1` | Knock Knock | Pass a signal lock into Hive City. |  | stat `SIGNAL_LOCKS` >= 1 | membrane |  |
-| 33 | `SIGNAL_LOCKS_ALL` | Five Bars Underground | Pass all three signal locks, down to the Queen's Throne. |  | stat `SIGNAL_LOCKS` >= 3 | signal_bars |  |
+| 49 | `RESCUE_1` | Search and Rescue | Free a captive from the hive. |  | stat `RESCUED` >= 1 | open_cage |  |
+| 50 | `RESCUE_ALL` | Nobody Left Behind | Free all 8 captives. Yes, the cows count. |  | stat `RESCUED` >= 8 | family |  |
+| 51 | `HIVE_FINDS_ALL` | Curator of the Hive | Discover all 20 finds in the hive. |  | stat `HIVE_FINDS` >= 20 | museum |  |
+| 52 | `SIGNAL_LOCK_1` | Knock Knock | Pass a signal lock into Hive City. |  | stat `SIGNAL_LOCKS` >= 1 | membrane |  |
+| 53 | `SIGNAL_LOCKS_ALL` | Five Bars Underground | Pass all three signal locks, down to the Queen's Throne. |  | stat `SIGNAL_LOCKS` >= 3 | signal_bars |  |
 | | **Candy City** | | | | | | |
-| 34 | `RIVAL_GUS` | Wake Up, Gus | Beat Gummi Gus on the Plaza Lap. |  | event `rival_gus` | gummy_green |  |
-| 35 | `RIVAL_PROBE7` | 31.4 Percent | Beat Lolli Probe 7. It had calculated your odds. |  | event `rival_probe7` | lolli_pink |  |
-| 36 | `RIVAL_SOUR` | Sweet Victory | Beat Sour Patch. |  | event `rival_sour` | gummy_yellow |  |
-| 37 | `RIVAL_FIZZ` | Tenure Denied | Beat Professor Fizz, the fastest thing on Gumdrop Speedway. |  | event `rival_fizz` | lolli_blue |  |
-| 38 | `JAWBREAKER` | Fifty Licks | Crack open the Great Jawbreaker. | yes | event `jawbreaker` | jawbreaker |  |
-| 39 | `CANDY_SMASH` | Sugar Rush | Break 100 candy props. |  | stat `CANDY_BROKEN` >= 100 | lollipop_broken | `CANDY_BROKEN` 0 - 100 |
-| 40 | `GLONK_JOBS_ALL` | Honorary Glonk, First Class | Finish all 5 Glonk research jobs. |  | stat `GLONK_JOBS` >= 5 | glonk_diploma |  |
-| 41 | `CLOAK` | Sugar-Coated | Buy the Sugar-Coat Cloak. |  | event `cloak` | cloak |  |
+| 54 | `RIVAL_GUS` | Wake Up, Gus | Beat Gummi Gus on the Plaza Lap. |  | event `rival_gus` | gummy_green |  |
+| 55 | `RIVAL_PROBE7` | 31.4 Percent | Beat Lolli Probe 7. It had calculated your odds. |  | event `rival_probe7` | lolli_pink |  |
+| 56 | `RIVAL_SOUR` | Sweet Victory | Beat Sour Patch. |  | event `rival_sour` | gummy_yellow |  |
+| 57 | `RIVAL_FIZZ` | Tenure Denied | Beat Professor Fizz, the fastest thing on Gumdrop Speedway. |  | event `rival_fizz` | lolli_blue |  |
+| 58 | `JAWBREAKER` | Fifty Licks | Crack open the Great Jawbreaker. | yes | event `jawbreaker` | jawbreaker |  |
+| 59 | `CANDY_SMASH` | Sugar Rush | Break 100 candy props. |  | stat `CANDY_BROKEN` >= 100 | lollipop_broken | `CANDY_BROKEN` 0 - 100 |
+| 60 | `GLONK_JOBS_ALL` | Honorary Glonk, First Class | Finish all 5 Glonk research jobs. |  | stat `GLONK_JOBS` >= 5 | glonk_diploma |  |
+| 61 | `CLOAK` | Sugar-Coated | Buy the Sugar-Coat Cloak. |  | event `cloak` | cloak |  |
+| 62 | `CANDY_FIND_1` | Free Sample | Discover a find in the Candy City. |  | stat `CANDY_FINDS` >= 1 | candy_one |  |
+| 63 | `CANDY_FIND_90` | Sweet Tooth | Discover 90 finds in the Candy City. |  | stat `CANDY_FINDS` >= 90 | candy_jar |  |
+| 64 | `CANDY_FIND_ALL` | Kid in a Candy City | Discover all 184 finds in the Candy City. |  | stat `CANDY_FINDS` >= 184 | candy_crown |  |
 | | **Town** | | | | | | |
-| 42 | `WANTED_1` | Public Nuisance | Earn a sheriff's star. |  | stat `WANTED_STARS` >= 1 | star_one |  |
-| 43 | `WANTED_5` | Most Wanted Whoop | Reach five stars. They sent the helicopter. For you. |  | stat `WANTED_STARS` >= 5 | star_five |  |
-| 44 | `ESCAPE_SHERIFF` | Nothing to See Here | Lose the sheriff and let the heat die down. |  | event `escape_sheriff` | sheriff_hat |  |
-| 45 | `MET_SALUTE_KID` | At Ease, Cadet | Get saluted by the kid who salutes drones. |  | event `met_salute_kid` | salute |  |
-| 46 | `MET_SLEEPWALKER` | Night Shift | Find the only soul out in Sutherlin after bedtime. | yes | event `met_sleepwalker` | nightcap |  |
-| 47 | `MET_HAT_MAN` | Hold On to Your Hat | Watch the hat man lose his hat. Again. | yes | event `met_hat_man` | flying_hat |  |
+| 65 | `WANTED_1` | Public Nuisance | Earn a sheriff's star. |  | stat `WANTED_STARS` >= 1 | star_one |  |
+| 66 | `WANTED_5` | Most Wanted Whoop | Reach five stars. They sent the helicopter. For you. |  | stat `WANTED_STARS` >= 5 | star_five |  |
+| 67 | `ESCAPE_SHERIFF` | Nothing to See Here | Lose the sheriff and let the heat die down. |  | event `escape_sheriff` | sheriff_hat |  |
+| 68 | `MET_SALUTE_KID` | At Ease, Cadet | Get saluted by the kid who salutes drones. |  | event `met_salute_kid` | salute |  |
+| 69 | `MET_SLEEPWALKER` | Night Shift | Find the only soul out in Sutherlin after bedtime. | yes | event `met_sleepwalker` | nightcap |  |
+| 70 | `MET_HAT_MAN` | Hold On to Your Hat | Watch the hat man lose his hat. Again. | yes | event `met_hat_man` | flying_hat |  |
+| 71 | `TOWN_ODDITY_1` | Well, That's Odd | Find a Sutherlin oddity. |  | stat `TOWN_ODDITIES` >= 1 | magnifier |  |
+| 72 | `TOWN_ODDITY_100` | Nosy Neighbour | Find 100 Sutherlin oddities. |  | stat `TOWN_ODDITIES` >= 100 | binoculars |  |
+| 73 | `TOWN_ODDITY_ALL` | Keeping Sutherlin Weird | Find all 217 Sutherlin oddities. |  | stat `TOWN_ODDITIES` >= 217 | town_key |  |
+| 74 | `RADIO_TOWER` | Sutherlin Calling | Restore the Sutherlin Radio Tower. |  | event `radio_tower` | radio_tower |  |
+| 75 | `TOWER_TOP` | Best View in Town | Reach the top deck of the Sutherlin Radio Tower. |  | event `tower_top` | tower_deck |  |
+| 76 | `VEHICLE_RIDE` | Hitchhiker | Land on a moving vehicle and ride along. |  | event `vehicle_ride` | pickup_roof |  |
 | | **Animals** | | | | | | |
-| 48 | `TURKEY_MOB` | Gobbled Up | Get mobbed by a flock of turkeys. You did start it. | yes | event `turkey_mob` | turkey_angry |  |
-| 49 | `BEAR_SWAT` | WHAP | Get swatted by a black bear. | yes | event `bear_swat` | bear_paw |  |
-| 50 | `WHITE_STAG` | The White Stag | Meet the white stag of the Umpqua. | yes | event `white_stag` | stag_white |  |
-| 51 | `DUCHESS_LICK` | Slightly Sticky | Get licked by Duchess the heifer. | yes | event `duchess_lick` | cow_tongue |  |
-| 52 | `TURKEY_FRIEND` | Birds of a Feather | Get adopted by a turkey hen. | yes | event `turkey_friend` | turkey_heart |  |
+| 77 | `TURKEY_MOB` | Gobbled Up | Get mobbed by a flock of turkeys. You did start it. | yes | event `turkey_mob` | turkey_angry |  |
+| 78 | `BEAR_SWAT` | WHAP | Get swatted by a black bear. | yes | event `bear_swat` | bear_paw |  |
+| 79 | `WHITE_STAG` | The White Stag | Meet the white stag of the Umpqua. | yes | event `white_stag` | stag_white |  |
+| 80 | `DUCHESS_LICK` | Slightly Sticky | Get licked by Duchess the heifer. | yes | event `duchess_lick` | cow_tongue |  |
+| 81 | `TURKEY_FRIEND` | Birds of a Feather | Get adopted by a turkey hen. | yes | event `turkey_friend` | turkey_heart |  |
+| | **Back Country** | | | | | | |
+| 82 | `WILDS_FIND_1` | Off the Map | Find a back-country oddity. |  | stat `WILDS_FINDS` >= 1 | trail_sign |  |
+| 83 | `WILDS_FIND_100` | Trail Mix | Find 100 back-country oddities. |  | stat `WILDS_FINDS` >= 100 | backpack |  |
+| 84 | `WILDS_FIND_ALL` | Ranger Dale Would Like a Word | Find all 212 back-country oddities. |  | stat `WILDS_FINDS` >= 212 | ranger_hat |  |
+| 85 | `BALLOON_RIDE` | Flight Plan: Complete | Take a ride on the balloon chair. |  | event `balloon_ride` | balloon_chair |  |
+| 86 | `BALLOONS_POPPED` | Party Pooper | Pop every balloon on the balloon chair. It is going nowhere. | yes | event `balloons_popped` | balloon_pop |  |
+| 87 | `METEORS` | Still Warm | Collect five fallen meteors in a crystal meteor shower. |  | event `meteors` | meteor |  |
 | | **Hoops & Missions** | | | | | | |
-| 53 | `HOOP_TRAIL_1` | Hoop Dreams | Finish a hoop trail. |  | stat `HOOP_TRAILS` >= 1 | hoop |  |
-| 54 | `DELIVERIES_10` | Special Delivery | Make 10 deliveries. |  | stat `DELIVERIES` >= 10 | parcel |  |
+| 88 | `HOOP_TRAIL_1` | Hoop Dreams | Finish a hoop trail. |  | stat `HOOP_TRAILS` >= 1 | hoop |  |
+| 89 | `DELIVERIES_10` | Special Delivery | Make 10 deliveries. |  | stat `DELIVERIES` >= 10 | parcel |  |
 | | **Parts** | | | | | | |
-| 55 | `TIER4_PART` | Top Shelf | Buy your first tier-4 part. |  | event `tier4_part` | motor_gold |  |
-| 56 | `TIER4_BUILD` | Endgame Build | Fly with tier-4 props, motors, battery, frame and shield at once. |  | event `tier4_build` | drone_gold |  |
+| 90 | `TIER4_PART` | Top Shelf | Buy your first tier-4 part. |  | event `tier4_part` | motor_gold |  |
+| 91 | `TIER4_BUILD` | Endgame Build | Fly with tier-4 props, motors, battery, frame and shield at once. |  | event `tier4_build` | drone_gold |  |
 | | **Training** | | | | | | |
-| 57 | `TRAINING_DONE` | Wings | Complete flight training, or test out of it. |  | event `training_done` | wings |  |
+| 92 | `TRAINING_DONE` | Wings | Complete flight training, or test out of it. |  | event `training_done` | wings |  |
 | | **Silly** | | | | | | |
-| 58 | `CRYSTAL_TONGUE` | Rude Rock | Miss a crystal so often that it sticks its tongue out at you. | yes | event `crystal_tongue` | crystal_tongue |  |
-| 59 | `DROWN_10` | Not Waterproof | Drown in the river 10 times. |  | stat `DROWNINGS` >= 10 | snorkel | `DROWNINGS` 0 - 10 |
-| 60 | `WINDOWS_25` | The Glazier's Best Customer | Break 25 windows. |  | stat `WINDOWS_BROKEN` >= 25 | broken_window | `WINDOWS_BROKEN` 0 - 25 |
+| 93 | `CRYSTAL_TONGUE` | Rude Rock | Miss a crystal so often that it sticks its tongue out at you. | yes | event `crystal_tongue` | crystal_tongue |  |
+| 94 | `DROWN_10` | Not Waterproof | Drown in the river 10 times. |  | stat `DROWNINGS` >= 10 | snorkel | `DROWNINGS` 0 - 10 |
+| 95 | `WINDOWS_25` | The Glazier's Best Customer | Break 25 windows. |  | stat `WINDOWS_BROKEN` >= 25 | broken_window | `WINDOWS_BROKEN` 0 - 25 |
 
-**Hidden (12):** `LAND_MOTHERSHIP`, `QUEEN_DOWN`, `THE_END`, `JAWBREAKER`, `MET_SLEEPWALKER`, `MET_HAT_MAN`, `TURKEY_MOB`, `BEAR_SWAT`, `WHITE_STAG`, `DUCHESS_LICK`, `TURKEY_FRIEND`, `CRYSTAL_TONGUE`
+**Hidden (16):** `CLAW_COW`, `LAND_MOTHERSHIP`, `QUEEN_DOWN`, `THE_END`, `HAROLD_GENTLE`, `GUMBERT_BUBBLE`, `JAWBREAKER`, `MET_SLEEPWALKER`, `MET_HAT_MAN`, `TURKEY_MOB`, `BEAR_SWAT`, `WHITE_STAG`, `DUCHESS_LICK`, `TURKEY_FRIEND`, `BALLOONS_POPPED`, `CRYSTAL_TONGUE`
 
-## 5. Stats to define (9)
+## 5. Stats to define (10)
 
 All INT, default 0. Leave "increment only" off (the game sets absolute values).
 
@@ -210,5 +248,6 @@ All INT, default 0. Leave "increment only" off (the game sets absolute values).
 | `DROWNINGS` | INT | Times drowned in the river | running total |
 | `WINDOWS_BROKEN` | INT | Windows broken | running total |
 | `CANDY_BROKEN` | INT | Candy props broken | running total |
+| `PAINTED` | INT | Different things painted | running total |
 
-Not Steam stats (the game derives them from the save; do not define them): `RELAYS`, `POST_DONE`, `RESCUED`, `HIVE_FINDS`, `SIGNAL_LOCKS`, `GLONK_JOBS`, `WANTED_STARS`, `HOOP_TRAILS`, `DELIVERIES`.
+Not Steam stats (the game derives them from the save; do not define them): `RELAYS`, `POST_DONE`, `RESCUED`, `HIVE_FINDS`, `SIGNAL_LOCKS`, `GLONK_JOBS`, `WANTED_STARS`, `HOOP_TRAILS`, `DELIVERIES`, `WILDS_FINDS`, `TOWN_ODDITIES`, `CANDY_FINDS`, `JINX_RACE_LOSSES`.

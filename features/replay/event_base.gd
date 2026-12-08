@@ -107,8 +107,33 @@ func find_spot(min_d: float, max_d: float, water_margin := 8.0):
 		var p = Vector3(x, ground(x, z), z)
 		if TQ.point_in_building(p + Vector3(0, 0.5, 0), fps, 3.0):
 			continue
+		if not has_video(p + Vector3(0, 3.0, 0)):
+			continue
 		return p
 	return null
+
+
+## Can the pilot's video link reach `p` with the relays and radio gear they
+## have now? An event is never put where flying to it would lose the picture
+## (features/campaign: the best link over every active relay).
+func has_video(p: Vector3, min_quality := 0.3) -> bool:
+	var camp = world.get_node_or_null("campaign") if world != null else null
+	if camp == null or not camp.has_method("link_quality") or not (camp.get("relays") is Array) or camp.relays.is_empty():
+		return true
+	var mult = camp.tier_mult()
+	var dscale = camp.depth_scale()
+	# Hills in the way cost range; assume the worse case for the spot.
+	var occl = camp.occluded_range() if camp.has_method("occluded_range") else 0.7
+	for r in camp.relays:
+		if not r.active:
+			continue
+		var d = p - r.pos
+		var k = r.up_k if d.y > 0.0 else r.down_k
+		var dist = sqrt(d.x * d.x + d.z * d.z + d.y * d.y * k * k)
+		var rng_m = camp.relay_range(r, p, mult, dscale) * occl
+		if 1.0 - smoothstep(rng_m * camp.FULL_SIGNAL_FRACTION, rng_m, dist) >= min_quality:
+			return true
+	return false
 
 
 static func mat(color: Color, glow := 0.0, unshaded := false) -> StandardMaterial3D:

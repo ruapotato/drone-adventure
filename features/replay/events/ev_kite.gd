@@ -47,7 +47,9 @@ func setup() -> bool:
 	var a = rng.randf() * TAU
 	kite = Node3D.new()
 	add_child(kite)
-	kite.global_position = c + Vector3(cos(a) * 2.5, 8.6, sin(a) * 2.5)
+	# On the surface of the lower cone (radius about 1.2 m at this height),
+	# not hanging in the air beside the tree.
+	kite.global_position = c + Vector3(cos(a) * 1.3, 8.6, sin(a) * 1.3)
 	part(kite, box(Vector3(0.75, 0.75, 0.02)), Vector3.ZERO, mat(Color(1.0, 0.25, 0.2), 0.4), Vector3(0, 0, 45))
 	part(kite, cyl(0.008, 0.008, 1.4), Vector3(0, -1.1, 0), mat(Color(1.0, 0.9, 0.3), 0.4))
 	kite.rotation.y = a

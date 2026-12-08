@@ -301,7 +301,10 @@ func _on_use_battery() -> void:
 	drone.save_game()
 	if world and world.has_method("message"):
 		world.message("Swapped in an emergency battery: full charge.")
+	_toast("Emergency battery swapped in: full charge.")   # the world message is hidden behind this menu
 	_refresh_field_items()
+	if battery_button.disabled:
+		_focus(resume_button)   # do not leave the highlight on a greyed-out row
 
 ## Flight training (features/training): skip it while it runs, replay it after.
 var training_button: Button

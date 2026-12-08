@@ -90,7 +90,10 @@ func tick(delta: float) -> void:
 	for r in _spin:
 		r.rotation.z += delta * 1.5
 	_cool -= delta
-	progress = "Rift to %s   ·   seals in %s" % [names[1], fmt_time(time_left)]
+	if used > 0:
+		progress = "Ridden! Your reward comes when the rift seals. Both ends stay open until then."
+	else:
+		progress = "Rift to %s   ·   seals in %s" % [names[1], fmt_time(time_left)]
 	if _cool > 0.0:
 		return
 	for i in 2:
@@ -102,7 +105,7 @@ func tick(delta: float) -> void:
 			_cool = 2.5
 			used += 1
 			marker = ends[i]
-			replay.toast("Through the rift: %s." % names[1 - i], 3.0)
+			replay.toast("Through the rift: %s.%s" % [names[1 - i], " That counts: the reward comes when the rift seals." if used == 1 else ""], 4.0)
 			break
 
 

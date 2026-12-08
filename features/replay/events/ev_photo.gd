@@ -31,6 +31,8 @@ func setup() -> bool:
 	if c == null:
 		return false
 	centre = c + Vector3(0, 24.0, 0)
+	if not has_video(centre):
+		return false
 	bird = Node3D.new()
 	add_child(bird)
 	var brown = mat(Color(0.35, 0.26, 0.18))

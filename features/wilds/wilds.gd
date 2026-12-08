@@ -668,13 +668,16 @@ func _make_beacon(u: Dictionary) -> void:
 			var k = Kit.new()
 			k.setup(base, 0.0, hash(u.id))
 			var mat = null
+			var balloons = []
 			match kind:
 				"balloons":
 					var cols = [Kit.RED, Kit.YEL, Kit.BLUE, Kit.PINK, Kit.GREEN, Kit.ORANGE]
+					# Each balloon is its own little node, so a gun round can pop it
+					# (_pop_balloon); the strings stay in the merged mesh.
 					for i in 6:
 						var p = Vector3(sin(i * 2.4) * 1.2, 14.0 + i * 2.6, cos(i * 2.4) * 1.2)
-						k.mk.sphere(0.85, Kit.xf(p, Vector3.ZERO, Vector3(1, 1.2, 1)), Kit.m(cols[i], 0.25), 8, false)
 						k.beam(Vector3(0, 0.3, 0), p - Vector3(0, 1.0, 0), 0.03, Kit.WHITE, false)
+						balloons.append([p, cols[i]])
 				"flag":
 					k.post(0.09, 14.0, Vector3.ZERO, Kit.WHITE, false)
 					k.box(Vector3(3.2, 1.8, 0.05), Vector3(1.7, 13.0, 0), u.def.get("bcc", Kit.RED), Vector3.ZERO, false, 0.15)
@@ -702,13 +705,77 @@ func _make_beacon(u: Dictionary) -> void:
 					mi.extra_cull_margin = 20.0
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			n = mi
+			for i in balloons.size():
+				_add_balloon(mi, u, balloons[i][0], balloons[i][1], i)
 	n.name = "beacon_" + u.id
 	add_child(n)
 	n.global_position = base
 	u.beacon = n
 
 
+## One balloon of a balloon column: a mesh and an airsoft target. Shot, it
+## pops; a new one is tied on BALLOON_BACK seconds later. While every balloon
+## over the lawn chair is popped the chair gives no ride (_start_ride).
+const BALLOON_BACK := 45.0
+var _balloon_mesh: SphereMesh = null
+var _popped := {}            # unit id -> balloons popped right now
+
+func _add_balloon(parent: Node3D, u: Dictionary, p: Vector3, col: Color, idx: int) -> void:
+	if _balloon_mesh == null:
+		_balloon_mesh = SphereMesh.new()
+		_balloon_mesh.radius = 0.85
+		_balloon_mesh.height = 1.7
+		_balloon_mesh.radial_segments = 8
+		_balloon_mesh.rings = 4
+	var b = MeshInstance3D.new()
+	b.name = "balloon_%d" % idx
+	b.mesh = _balloon_mesh
+	b.material_override = Kit.m(col, 0.25)
+	b.scale = Vector3(1, 1.2, 1)
+	b.position = p
+	b.visibility_range_end = BEACON_R
+	b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(b)
+	# Beside the mesh, not under it: a physics body must not inherit its squash.
+	var body = Target.make(parent, "shot", p, 0.95, Callable(), idx)
+	body.cb = _pop_balloon.bind(u, b, body)
+	_popped[u.id] = 0
+
+
+func _pop_balloon(kind: String, _idx: int, _value, u: Dictionary, b: MeshInstance3D, body: StaticBody3D) -> void:
+	if kind != "shot" or not is_instance_valid(b) or not b.visible:
+		return
+	b.visible = false
+	body.collision_layer = 0
+	_popped[u.id] = int(_popped.get(u.id, 0)) + 1
+	sound("pop", b.global_position, randf_range(0.9, 1.2))
+	if u.id == "balloon_chair" and int(_popped[u.id]) >= 6:
+		toast("Pop! That was the last balloon. The chair is going nowhere until somebody ties on new ones.")
+	elif int(_popped[u.id]) == 1:
+		toast("Pop! One balloon fewer. Somebody will tie on a new one in a minute.")
+	get_tree().create_timer(BALLOON_BACK, false).timeout.connect(func():
+		if is_instance_valid(b) and not b.visible:
+			b.visible = true
+			body.collision_layer = Target.AIRSOFT_LAYER
+			_popped[u.id] = maxi(int(_popped.get(u.id, 0)) - 1, 0))
+
+
 # --- Near work ----------------------------------------------------------------------------
+
+## What an unfound find wants, by its "how" (plain fly-up finds need no tip;
+## the hard ones have their own hint in the journal).
+const TIP_AFTER := 2.5
+const HOW_TIPS := {
+	"land": "Something to find here: land on it.",
+	"hover": "Something to find here: hover right beside it and hold still.",
+	"through": "Something to find here: fly through it.",
+	"shoot": "Something to find here: shoot it (every one, if there are several).",
+	"touch": "Something to find here: bump into it or shoot it (every one, if there are several).",
+	"push": "Something to find here: give it a push. Fly into it.",
+	"follow": "Something to find here: stay close and follow where it goes.",
+	"seq": "Something to find here: fly up to each one, in the right order.",
+	"carry": "Something to find here: pick it up with the grabber claw and take it where it belongs.",
+}
 
 func _near_tick(u: Dictionary, dp: Vector3) -> void:
 	if not u.get("refined", true):
@@ -731,6 +798,24 @@ func _near_tick(u: Dictionary, dp: Vector3) -> void:
 				u.tell_t = 45.0
 				sound("tell", m.wpt)
 				break
+	# The tip: hang about an unfound find that wants something done and it
+	# says what, once (flying up to it is not enough for these).
+	for m in u.members:
+		if m.found or not m.has("wpt") or m.get("tipped", false) or m.def.get("hard", false):
+			continue
+		var how = str(m.def.get("how", "near"))
+		if not HOW_TIPS.has(how):
+			continue
+		if how == "shoot" and m.def.get("touch", false):
+			how = "touch"
+		if dp.distance_to(m.wpt) < maxf(float(m.def.get("rr", 2.0)) + 4.0, 7.0) and cond_block(m.def) == "":
+			m["tip_t"] = float(m.get("tip_t", 0.0)) + TICK
+			if float(m.tip_t) >= TIP_AFTER:
+				m["tipped"] = true
+				toast(str(HOW_TIPS[how]))
+				break
+		else:
+			m["tip_t"] = 0.0
 
 
 func _ground_under(n: RigidBody3D) -> bool:
@@ -1003,6 +1088,10 @@ var _ride_cool := 0.0
 const RIDE_TIME := 6.0
 
 func _start_ride() -> void:
+	if int(_popped.get("balloon_chair", 0)) >= 6:
+		_ride_cool = 4.0
+		toast("No balloons, no lift. Somebody shot them all. Give it a minute.")
+		return
 	_ride_t = RIDE_TIME
 	_ride_cool = RIDE_TIME + 4.0
 	sound("ping", drone.global_position)
@@ -1146,7 +1235,7 @@ func sound(kind: String, at: Vector3, pitch := 1.0) -> void:
 static func _make_stream(kind: String) -> AudioStreamWAV:
 	var rate = 22050
 	var notes = {"found": [[659.0, 0.09], [988.0, 0.09], [1318.0, 0.09], [1976.0, 0.3]], "ping": [[1175.0, 0.12]],
-		"tell": [[2093.0, 0.1], [2637.0, 0.25]], "bell": [[523.0, 0.7]], "buzz": [[196.0, 0.25]]}.get(kind, [[880.0, 0.1]])
+		"tell": [[2093.0, 0.1], [2637.0, 0.25]], "bell": [[523.0, 0.7]], "buzz": [[196.0, 0.25]], "pop": [[150.0, 0.05], [95.0, 0.06]]}.get(kind, [[880.0, 0.1]])
 	var bytes = PackedByteArray()
 	var total = 0
 	for nt in notes:

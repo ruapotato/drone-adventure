@@ -6,7 +6,7 @@ extends "res://features/replay/event_base.gd"
 const GATES := 5
 const GAP := 22.0
 const RING_R := 1.7
-const CAR_SPEED := 6.4
+const CAR_SPEED := 4.8          # a whoop cruising at 5 to 6 m/s through the rings wins, just
 
 var points: Array = []       # ring centres; [0] is the start
 var meshes: Array = []
@@ -43,7 +43,8 @@ func setup() -> bool:
 			var h = heading + rng.randf_range(-0.6, 0.6)
 			var q = Vector3(p.x + cos(h) * GAP, 0, p.z + sin(h) * GAP)
 			q.y = ground(q.x, q.z)
-			if (TQ.available() and TQ.near_water(q.x, q.z, 5.0)) or TQ.segment_hits_building(p + Vector3(0, 1.8, 0), q + Vector3(0, 1.8, 0), fps, RING_R + 1.0) or absf(q.y - p.y) > 6.0:
+			if (TQ.available() and TQ.near_water(q.x, q.z, 5.0)) or TQ.segment_hits_building(p + Vector3(0, 1.8, 0), q + Vector3(0, 1.8, 0), fps, RING_R + 1.0) or absf(q.y - p.y) > 6.0 \
+					or not has_video(q + Vector3(0, 1.9, 0)):
 				continue
 			heading = h
 			p = q

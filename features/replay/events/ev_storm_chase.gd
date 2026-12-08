@@ -32,6 +32,8 @@ func setup() -> bool:
 		var a = a0 + i * 1.1
 		var p = Vector3(c.x + cos(a) * 22.0, 0, c.z + sin(a) * 22.0)
 		p.y = maxf(ground(p.x, p.z), c.y) + 10.0 + i * 6.0
+		if not has_video(p):
+			return false
 		points.append(p)
 	for i in RINGS:
 		var face: Vector3 = points[i] - (points[i - 1] if i > 0 else c)

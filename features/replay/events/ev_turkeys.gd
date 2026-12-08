@@ -16,10 +16,10 @@ var penned := 0
 func _init() -> void:
 	title = "Loose turkeys"
 	announce = "Valley event: wild turkeys are holding up traffic on Central Ave. Nobody dares honk."
-	detail = "Herd all %d turkeys off the road into the green circle. They walk away from a low drone." % COUNT
+	detail = "Herd all %d turkeys off the road into the green circle. They walk away from a low drone: get behind one and push it in. A parked turkey stays parked." % COUNT
 	label = "Turkeys"
 	win_text = "Central Ave is open. The turkeys have filed a complaint."
-	duration = 200.0
+	duration = 240.0
 	base_pay = 65
 	engage_radius = 22.0
 
@@ -49,6 +49,9 @@ func setup() -> bool:
 		if TQ.point_in_building(p + Vector3(0, 0.5, 0), fps, PEN_R) or absf(p.y - road.y) > 3.0:
 			continue
 		if TQ.road_distance(world, p.x, p.z, 64.0) < 6.0:
+			continue
+		# The birds walk straight there: no house in between, and inside video range.
+		if TQ.segment_hits_building(road + Vector3(0, 0.5, 0), p + Vector3(0, 0.5, 0), fps, 1.0) or not has_video(p + Vector3(0, 2.0, 0)):
 			continue
 		pen = p
 		found = true

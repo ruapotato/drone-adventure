@@ -18,7 +18,8 @@ side is `features/dogfight/net_pilot.gd` plus the weights in
 | `train.py` | PPO (our own compact implementation) with a curriculum and a league of frozen past versions. |
 | `evaluate.py` | In the simulator: a checkpoint against every scripted style and league member. |
 | `export_weights.py` | Checkpoint -> the JSON file `net_pilot.gd` loads. |
-| `godot/duel.gd`, `run_duel.sh` | Headless duels in the real arena: The Net against club pilots' sheets; results, soak flags, tracks, parity dumps. |
+| `godot/duel.gd`, `run_duel.sh` | Headless duels in the real arena: The Net against club pilots' sheets or another network; results, soak flags, tracks, parity dumps. |
+| `godot/ladder.gd`, `run_ladder.sh`, `ladder_table.py` | The whole ladder headless with a test pilot in the seat: difficulty curve and soak of every format. |
 | `parity.py` | Rebuilds The Net's observations from raw game state with `env.py` and compares them (and the network's outputs) with what `net_pilot.gd` computed in the game. |
 | `plots.py`, `summarise.py` | Learning curves, top-down tracks of real matches, and the results table from `duel.gd`'s OUT files. |
 
@@ -93,6 +94,54 @@ wins over 60 % against the newest one (at least 40 iterations apart) or after
 There is no separate "learn to hover" stage: the game's angle mode levels the
 craft and the `up` output is centred on the hover throttle, so a fresh network
 already hovers.
+
+## The second run (the league, memory, pickups)
+
+`train.py` is now a small league in one process (one trainer per `--out` directory):
+
+* **Main pilot** against itself, its frozen past versions, frozen exploiters, permanent members from
+  earlier runs (`--extra_pool`: the floor camper and the first experiment's wall rusher) and the six
+  scripted sim pilots.
+* **Exploiters** (`--exploiters 2`): each plays only the current main pilot. Every `--expl_period`
+  iterations one is frozen into the league (if it was winning at least 30 %) and restarted from the main
+  pilot's weights.
+* **Starts**: any two pads either way round, half of the pad launches facing a random way, half held on
+  the pad for up to 1.2 s, half of all rounds starting airborne somewhere in the gym, a quarter of those
+  out of sight with a stale last sighting. In the game `arena.shuffle_pads()` gives everyone a random pad
+  each round whenever a net pilot is in the match.
+* **Observation: 116 numbers** (see `OBS_LAYOUT` in `env.py`). On top of the first 66: the opponent's
+  velocity when last seen, where the last hit came from and how long ago, whether the opponent is in aim
+  mode / just fired, time since the launch, a search memory (seconds since each of 12 sectors of the gym was
+  in plain view), two random numbers held for the round (so one network can open differently from round
+  to round), the nearest live pickup and what it is, own and opponent's pickups in effect. No recurrent
+  state: the "memory" is these hand-kept features, which keeps the GDScript forward pass a plain MLP.
+* **Network**: 116 -> 160 -> 160 -> 6 (45,446 parameters). A checkpoint with fewer inputs resumes with the
+  new inputs' weights at zero (it flies exactly as before until it learns to use them); older league
+  members read their own prefix of the observation.
+* **Pickups in the simulator**: the game's six nearest spots (four in two thirds of the rounds that have
+  them), 15 s respawn, repair / rapid / triple / shield / turbo / mini modelled (triple as triple damage
+  inside 6 m), seekers / bouncy / EMP present as "other" with no effect. Some rounds start with a whoop
+  already holding one or already hurt. `--pickup_bonus` pays for taking one.
+* **Contacts**: an 8.5 cm ball (was 7), whoops bump each other, `--bump_cost` 0.05 per m/s.
+* `--versus ckpt` runs the exploitability check: a fresh pilot goes through stages 1 and 2, then plays
+  only that frozen checkpoint.
+
+```bash
+# the second run, as launched (resumed a few times as features were added; see the report)
+$PY train.py --out $S/v2 --hours 6 --extra_pool $S/final.pt,$S/run1/ckpt_000500.pt
+# exploitability of a finished pilot
+$PY train.py --out $S/expl --versus $S/v2/latest.pt --hours 0.5
+# the ladder with net brains, a test pilot in the seat, every setting
+SCRATCH=$S SEAT=human DIFF=1 N=3 OUT=$S/L_human_1.json ./run_ladder.sh L_human_1 && $PY ladder_table.py $S/L human
+# head to head against other weights, random pads, pickups on
+SCRATCH=$S NET=$S/new.json OLDNET=res://features/dogfight/nets/the_net.json FOES=oldnet PICKUPS=1 N=30 ./run_duel.sh h2h
+```
+
+In the game (`features/dogfight/net_pilot.gd`): every club pilot flies the net brain by default
+(`arena.net_brains()`; "Brains: Classic" on the board restores the scripted pilots; the hoop and shuttle
+matches always use the scripted brain). `KNOBS`, `H_BASE` and `H_SPAN` in `net_pilot.gd` set how much each
+pilot is held back at each board setting; `set_handicap(h)` spreads one number over reaction delay, aim
+noise, trigger lag. Changing the decision rate is not a usable handicap: it breaks the pilot outright.
 
 ## What the first experiment found (December 2026)
 

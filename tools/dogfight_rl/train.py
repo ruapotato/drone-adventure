@@ -90,6 +90,8 @@ def make_actor(state, dev="cuda"):
     w = state["l1.weight"]
     a = Actor(hid=w.shape[0], n_in=w.shape[1]).to(dev)
     a.load_state_dict(state)
+    with torch.no_grad():
+        a.logstd.clamp_(math.log(0.05), 0.0)
     return a
 
 
@@ -127,6 +129,7 @@ class Learner:
             n_old = a["l1.weight"].shape[1] - ACT_DIM
             a["l1.weight"] = widen(a["l1.weight"], n_old, OBS_DIM)
             cr["net.0.weight"] = widen(cr["net.0.weight"], n_old, OBS_DELAYED + PRIV_DIM + ACT_DIM)
+        a["logstd"] = a["logstd"].clamp(math.log(0.05), -0.5)
         self.actor.load_state_dict(a)
         self.critic.load_state_dict(cr)
         if not grown:
@@ -334,7 +337,9 @@ class Trainer:
                 for j in range(args.slots):
                     m = ((fly < 0) & (kind_n == K_SNAP + j)).nonzero().squeeze(-1)
                     if m.numel() and self.slots[j] is not None:
-                        act[m] = self.slots[j].sample(obs[m])[0]
+                        # League members fly nearly as they would in the game (which takes the most likely action),
+                        # not with their training noise: a noisy copy is a much weaker opponent than the real thing.
+                        act[m] = self.slots[j].sample(obs[m], temperature=args.pool_temp)[0]
                 hits_before = env.ep_hits.clone()
                 pk_before = env.ep_pickups.clone()
                 rew, done, info = env.step(act)
@@ -448,6 +453,10 @@ class Trainer:
                     loss.backward()
                     nn.utils.clip_grad_norm_(params, 1.0)
                     Lr.opt.step()
+                    with torch.no_grad():
+                        # Keep the noise scale inside what sample() uses: otherwise the entropy bonus
+                        # can push it past the clamp for ever (it did, in the second run, for the throttle).
+                        Lr.actor.logstd.clamp_(math.log(0.05), 0.0)
                     with torch.no_grad():
                         kl = (logp_old[ii] - lp).mean().item()
                     info["kl"] += kl
@@ -614,6 +623,7 @@ def main():
     ap.add_argument("--pickup_bonus", type=float, default=0.1, help="for taking a pickup (also denies it to the other pilot)")
     ap.add_argument("--start_fx", type=float, default=0.3, help="chance a whoop starts a round already holding a pickup")
     ap.add_argument("--start_hurt", type=float, default=0.3, help="chance a whoop starts a round already hurt")
+    ap.add_argument("--pool_temp", type=float, default=0.3, help="sampling temperature of frozen league members")
     ap.add_argument("--extra_pool", default="", help="checkpoints of other runs to keep in the league for good")
     # The league's exploiters.
     ap.add_argument("--exploiters", type=int, default=2)

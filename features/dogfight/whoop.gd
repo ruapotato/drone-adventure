@@ -151,6 +151,9 @@ var _resting := false
 var _down_t := 0.0
 var _blink := 0.0
 var stat_unstuck := 0
+var paint_mesh: MeshInstance3D = null     # the last attacker's paint (show_paint)
+var paint_t := 0.0
+static var _blot: ArrayMesh = null
 
 ## Tests only: fly the tactics as they were before the long-range fixes (for before / after numbers).
 static var legacy := false
@@ -359,6 +362,7 @@ static func whoop_mesh(col: Color, flair := "") -> ArrayMesh:
 
 static func clear_cache() -> void:
 	_meshes.clear()
+	_blot = null
 	_yaw_table = PackedFloat32Array()
 	Airframe.clear_cache()
 
@@ -456,6 +460,10 @@ func tick(delta: float) -> void:
 
 
 func _show() -> void:
+	if paint_t > 0.0:
+		paint_t -= get_physics_process_delta_time()
+		if paint_t <= 0.0 and paint_mesh != null:
+			paint_mesh.visible = false
 	bubble.visible = shield > 0
 	tell_mesh.visible = tell_t > 0.0
 	var s = (0.5 if fx.has("mini") else 1.0) * MODEL_SCALE
@@ -1136,7 +1144,7 @@ func _steer() -> Vector3:
 				aim_mode = true
 				_jink_t -= TICK
 				if _jink_t <= 0.0:
-					_jink_t = (d / body.shoot_speed + 0.25) if unfair else rng.randf_range(0.6, 1.4)
+					_jink_t = (d / ball_speed() + 0.25) if unfair else rng.randf_range(0.6, 1.4)
 					orbit_dir = -orbit_dir
 				return tangent * (2.6 if unfair else 2.0)
 			"under":
@@ -1155,7 +1163,7 @@ func _steer() -> Vector3:
 					if _jink_t <= 0.0:
 						# (How well a pilot times this comes with the difficulty setting.)
 						var timed = unfair or rng.randf() < float(P.get("predict", 0.0)) * 0.8
-						_jink_t = (d / body.shoot_speed + 0.25) if timed else rng.randf_range(0.7, 1.6)
+						_jink_t = (d / ball_speed() + 0.25) if timed else rng.randf_range(0.7, 1.6)
 						if timed or rng.randf() < 0.6:
 							orbit_dir = -orbit_dir
 					var drift = Vector3.ZERO
@@ -1263,7 +1271,11 @@ func _aim(delta: float) -> float:
 		var muzzle = global_position
 		aim_dist = muzzle.distance_to(tp)
 		var closing = maxf(vel.dot((tp - muzzle).normalized()), 0.0)      # a round carries the shooter's forward speed
-		var at: Vector3 = tp + tv * (aim_dist / (body.shoot_speed + closing) + float(P.react)) * float(P.lead)
+		var flight = aim_dist / (ball_speed() + closing)
+		var at: Vector3 = tp + tv * (flight + float(P.react)) * float(P.lead)
+		var drop = float(arena.rules.pellet_gravity)
+		if drop > 0.0:
+			at.y += 0.5 * drop * flight * flight      # a ball that drops is aimed that much above the mark
 		# The aim wanders round the true point (it does not jump shot to shot).
 		var sigma = deg_to_rad(float(P.err))
 		if arena.dark > 0.5 and not bool(P.get("night", false)):
@@ -1384,6 +1396,39 @@ func _yaw_stick(rate: float) -> float:
 	return 1.0
 
 
+## How fast a round leaves this gun: the venue's (paintballs), else the airframe's own.
+func ball_speed() -> float:
+	var s = float(arena.rules.pellet_speed)
+	return s if s > 0.0 else float(body.shoot_speed)
+
+
+## Paint from the last ball that hit: a blot in the shooter's colour on the canopy for a few seconds.
+func show_paint(col: Color) -> void:
+	if model == null:
+		return
+	if paint_mesh == null:
+		if _blot == null:
+			var k = Kit.new()
+			k.sphere("glow_dim", Vector3(0.03, 0.115, 0.03), 0.09, Color.WHITE, 8, 4, Vector3(1.2, 0.35, 1.0))
+			k.sphere("glow_dim", Vector3(-0.12, 0.05, 0.12), 0.06, Color.WHITE, 6, 3, Vector3(1.0, 0.4, 1.0))
+			k.sphere("glow_dim", Vector3(0.14, 0.045, -0.1), 0.05, Color.WHITE, 6, 3, Vector3(1.0, 0.4, 1.0))
+			k.cyl("glow_dim", Vector3(0.1, 0.1, 0.06), Vector3(0.13, 0.0, 0.08), 0.02, Color.WHITE, 5, true, 0.012)
+			_blot = k.build()
+		paint_mesh = MeshInstance3D.new()
+		paint_mesh.mesh = _blot
+		paint_mesh.layers = Kit.LAYER
+		paint_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var m = StandardMaterial3D.new()
+		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		m.disable_fog = true
+		paint_mesh.material_override = m
+		model.add_child(paint_mesh)
+	(paint_mesh.material_override as StandardMaterial3D).albedo_color = col
+	paint_mesh.rotation.y = fmod(paint_mesh.rotation.y + 2.1, TAU)
+	paint_mesh.visible = true
+	paint_t = 9.0
+
+
 ## Where the gun actually points.
 func gun_dir() -> Vector3:
 	return body.gun_basis() * Vector3(0, 0, -1)
@@ -1498,7 +1543,7 @@ func _shoot(dir: Vector3) -> void:
 		stat_first[0] += arena.clock - _los_at
 		stat_first[1] += 1
 		_los_at = -2.0          # counted for this sighting
-	var opts = {"speed": body.shoot_speed + maxf(vel.dot(dir), 0.0)}
+	var opts = {"speed": ball_speed() + maxf(vel.dot(dir), 0.0)}
 	if fx.has("bouncy"):
 		opts["bounces"] = 3
 	if seekers > 0:
@@ -1541,6 +1586,9 @@ func _on_knocked_out() -> void:
 	tell_mesh.visible = false
 	hitbox.collision_layer = 0
 	model.visible = true
+	paint_t = 0.0
+	if paint_mesh != null:
+		paint_mesh.visible = false
 
 
 func _tick_down(delta: float) -> void:

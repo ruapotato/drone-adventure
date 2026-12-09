@@ -209,18 +209,30 @@ const PICKUP_RESPAWN := 15.0
 ##   shield_hits, repair_hp, respawn (seconds), pickups (what the spots hold)
 ##   all_spots       every pickup spot is in play in every format, holding any of `pickups`
 ##                   (false: a duel uses the first four spots, the rest six, and each level's own list)
+##   pellet_speed    how fast a standard round leaves the gun, m/s, plus the shooter's forward speed
+##                   (0: the airframe's own shoot_speed, as the gym always had)
+##   pellet_gravity  m/s^2 downward on the round in flight (each tick: v.y -= g * dt, then it moves along v * dt)
+##   pellet_life     seconds a round flies
+##   paint           rounds are paintballs: they leave a glowing splat where they land and mark a whoop they hit
 ##   nets            weights files that were trained for this venue (the board's "Net version")
 const VENUES := {
 	"gym": {"name": "The Gym", "pellet_damage": 15.0, "duel_target": 2, "duel_time": 0.0, "time_scale": 1.0,
 		"heat_max": 0.0, "heat_cool": 0.0, "heat_delay": 0.0, "heat_resume": 0.0,
 		"rapid_cools": false, "shield_hits": 4, "repair_hp": 35.0, "respawn": 15.0, "all_spots": false,
+		"pellet_speed": 0.0, "pellet_gravity": 0.0, "pellet_life": 1.6, "paint": false,
 		"pickups": ["rapid", "triple", "shield", "turbo", "repair", "seeker", "bouncy", "emp", "mini"]},
 	"mansion": {"name": "Creaky Manor", "pellet_damage": 6.0, "duel_target": 3, "duel_time": 300.0, "time_scale": 2.0,
 		"heat_max": 14.0, "heat_cool": 5.0, "heat_delay": 0.35, "heat_resume": 4.0,
 		"rapid_cools": true, "shield_hits": 10, "repair_hp": 50.0, "respawn": 20.0, "all_spots": true,
+		"pellet_speed": 0.0, "pellet_gravity": 0.0, "pellet_life": 1.6, "paint": false,
+		"pickups": ["rapid", "triple", "shield", "turbo", "repair", "emp", "mini"]},
+	"neon": {"name": "The Glow Pit", "pellet_damage": 10.0, "duel_target": 3, "duel_time": 240.0, "time_scale": 1.5,
+		"heat_max": 0.0, "heat_cool": 0.0, "heat_delay": 0.0, "heat_resume": 0.0,
+		"rapid_cools": false, "shield_hits": 6, "repair_hp": 40.0, "respawn": 20.0, "all_spots": true,
+		"pellet_speed": 45.0, "pellet_gravity": 6.0, "pellet_life": 2.2, "paint": true,
 		"pickups": ["rapid", "triple", "shield", "turbo", "repair", "emp", "mini"]},
 }
-const VENUE_ORDER := ["gym", "mansion"]
+const VENUE_ORDER := ["gym", "mansion", "neon"]
 ## The formats that are only ever played in the gym (its hoop, its shuttle).
 const GYM_FORMATS := ["king", "tag"]
 

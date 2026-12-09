@@ -220,6 +220,10 @@ func _on_relaunch(_at: Vector3, _yaw: float) -> void:
 func _fx_changed() -> void:
 	pass
 
+## A paintball has marked this whoop (venues whose rules say `paint`).
+func show_paint(_col: Color) -> void:
+	pass
+
 ## The gun has just locked out, or come back.
 func _heat_changed() -> void:
 	pass

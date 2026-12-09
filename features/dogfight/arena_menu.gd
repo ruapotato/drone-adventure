@@ -157,7 +157,8 @@ func show_board() -> void:
 	var sub = "Sutherlin Whoop Club ladder. Airsoft only, arena hit points only: nothing in here costs you a prop or a crystal."
 	var vr: Dictionary = Data.rules(arena.venue_for(""))
 	if arena.venue_for("") != "gym":
-		sub = "Tonight at %s: a duel is first to %d, a round takes off %d hit points, and the gun overheats after %d. The hoop and the shuttle stay in the gym." % [str(vr.name), int(vr.duel_target), int(vr.pellet_damage), int(vr.heat_max)]
+		var twist = "the gun overheats after %d" % int(vr.heat_max) if float(vr.heat_max) > 0.0 else ("the gun fires paintballs that fly slow and drop" if float(vr.pellet_gravity) > 0.0 else "the gun is the usual one")
+		sub = "Tonight at %s: a duel is first to %d, a round takes off %d hit points, and %s. The hoop and the shuttle stay in the gym." % [str(vr.name), int(vr.duel_target), int(vr.pellet_damage), twist]
 	if done:
 		sub = "Club champion! The ladder is yours. Fly any match again for stars, or try an exhibition."
 	var sl = UiTheme.label(sub, UiTheme.FONT_SMALL, UiTheme.DIM)
@@ -205,7 +206,7 @@ func show_board() -> void:
 	diff.focus_entered.connect(func(): foot.text = "How sharp the club pilots are: Club (the gentle one, for an easy evening), Pro (the default: a real fight from the first match), Ace, or Unfair (the hardest: no handicaps on their aim, reactions or hands). Same whoops, same gun; only their hands and eyes change. The board shows the hardest setting each match was won on.")
 	var free = _button("Free flight", "free", null, 54.0)
 	free.focus_entered.connect(func(): foot.text = "The place to yourself: learn the cover, the ways through and where the pickups are.")
-	var leave = _button("Leave the gym" if arena.venue == "gym" else "Leave the manor", "leave", null, 54.0)
+	var leave = _button("Leave the gym" if arena.venue == "gym" else ("Leave the manor" if arena.venue == "mansion" else "Leave the pit"), "leave", null, 54.0)
 	leave.focus_entered.connect(func(): foot.text = "Back outside, exactly as you came in.")
 	var log_b = _button("Match log: %s" % ("off" if bool(arena.progress.get("telemetry_off", false)) else "on"), "telemetry", null, 54.0)
 	log_b.focus_entered.connect(func(): foot.text = "Each match you fly is logged to a file on this computer (what hit what, where and when) so the club pilots can be tuned against real play. Nothing leaves the machine. Switch it off here.")
@@ -219,7 +220,7 @@ func show_board() -> void:
 	row2.add_theme_constant_override("separation", 12)
 	col.add_child(row2)
 	var ven = _button("Venue: %s" % str(vr.name), "venue", null, 54.0)
-	ven.focus_entered.connect(func(): foot.text = "Where the club flies. The Gym: the original hall and rules (15 a hit, duels to two). Creaky Manor: a big old house on four floors with secret ways through, tougher whoops (6 a hit, duels to three), a gun that overheats, and pickups in every room.")
+	ven.focus_entered.connect(func(): foot.text = "Where the club flies. The Gym: the original hall and rules (15 a hit, duels to two). Creaky Manor: a big old house on four floors with secret ways through, tougher whoops (6 a hit, duels to three), a gun that overheats, and pickups in every room. The Glow Pit: a laser-tag maze under blacklight, with paintballs (10 a hit, slow, and they drop) that leave everything glowing.")
 	for b in [ven, brains, ver, duel]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.alignment = HORIZONTAL_ALIGNMENT_CENTER

@@ -13,6 +13,7 @@ extends Node3D
 const Data = preload("res://features/dogfight/arena_data.gd")
 const Geo = preload("res://features/dogfight/arena_geo.gd")
 const GeoMansion = preload("res://features/dogfight/arena_geo_mansion.gd")
+const GeoNeon = preload("res://features/dogfight/arena_geo_neon.gd")
 const Nav = preload("res://features/dogfight/nav.gd")
 const Kit = preload("res://features/dogfight/mesh_kit.gd")
 const Whoop = preload("res://features/dogfight/whoop.gd")
@@ -26,6 +27,7 @@ const NET_FILES := {
 		["Low and slow", "res://features/dogfight/nets/the_net_low.json"],
 	],
 	"mansion": [],
+	"neon": [],
 }
 const PlayerFighter = preload("res://features/dogfight/player_fighter.gd")
 const Pellets = preload("res://features/dogfight/pellets.gd")
@@ -189,7 +191,7 @@ func _build_venue(id: String) -> void:
 	venue_root.name = "venue_" + id
 	add_child(venue_root)
 	move_child(venue_root, 0)
-	geo = GeoMansion.new() if id == "mansion" else Geo.new()
+	geo = GeoMansion.new() if id == "mansion" else (GeoNeon.new() if id == "neon" else Geo.new())
 	geo.build(venue_root)
 	half = Vector3(geo.hx, 0, geo.hz)
 	zone_centre = geo.zone_centre
@@ -200,6 +202,7 @@ func _build_venue(id: String) -> void:
 		nav.build(geo.obstacles, geo.hx, geo.hz, geo.nav_ys, [], geo.nav_ys)
 	dark = 0.0
 	Kit.set_pools(geo.pool_tex, global_position + geo.pool_org, geo.pool_size)
+	Kit.set_blacklight(geo.blacklight)
 	Kit.set_lamp(1.0)
 
 
@@ -432,6 +435,8 @@ func on_hit(victim, from, point: Vector3) -> void:
 			# (A real round's marker comes from the gun itself.)
 			var cam: Camera3D = drone.camera
 			drone.gun.hit_marker.show_hit(false, cam.unproject_position(point) if not cam.is_position_behind(point) else null)
+	if bool(rules.paint) and from != null and from != victim:
+		victim.show_paint(from.color)
 	if format == "tag" and victim == shuttle_holder:
 		victim.carried_hits += 1
 		if victim.carried_hits >= 2:
@@ -520,6 +525,11 @@ func _on_world_child(n: Node) -> void:
 	var dir = v.normalized()
 	var from: Vector3 = n.position + dir * 0.35
 	var opts = {}
+	# A venue with its own ballistics (paintballs): every round the real gun fires becomes an arena
+	# pellet flying exactly as the pilots' do.
+	var own = float(rules.pellet_speed) > 0.0
+	if own:
+		opts["speed"] = float(rules.pellet_speed) + maxf(drone.linear_velocity.dot(dir), 0.0)
 	if seat.fx.has("bouncy"):
 		opts["bounces"] = 3
 	if seat.fx.has("triple"):
@@ -527,7 +537,7 @@ func _on_world_child(n: Node) -> void:
 		for s in [-1.0, 1.0]:
 			pellets.fire(seat, from, (dir + side * 0.11 * s).normalized(), opts)
 			seat.shots += 1
-	if seat.seekers > 0 or seat.fx.has("bouncy"):
+	if seat.seekers > 0 or seat.fx.has("bouncy") or own:
 		# This round is a special one: fly it as an arena pellet instead.
 		if seat.seekers > 0:
 			seat.seekers -= 1
@@ -724,7 +734,8 @@ func _venue_level(l: Dictionary) -> Dictionary:
 	if str(l.format) == "duel" and float(rules.duel_time) > 0.0:
 		out["target"] = int(rules.duel_target)
 		out["time"] = float(rules.duel_time)
-		out["rule"] = "Duel in %s. First to %d knockouts. The gun runs hot: let it cool, or go and find something better." % [str(rules.name), int(rules.duel_target)]
+		var tip = "The gun runs hot: let it cool, or go and find something better." if float(rules.heat_max) > 0.0 else ("Paintballs are slow and they drop: lead your shots and aim a little high." if float(rules.pellet_gravity) > 0.0 else "")
+		out["rule"] = "Duel in %s. First to %d knockouts. %s" % [str(rules.name), int(rules.duel_target), tip]
 		scale = float(rules.duel_time) / was if was > 0.0 else scale
 	elif scale != 1.0 and str(l.format) != "survival" and was > 0.0:
 		out["time"] = was * scale

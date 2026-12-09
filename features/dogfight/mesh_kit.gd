@@ -16,6 +16,7 @@ static var _mats := {}
 static var _pool_tex: Texture3D = null     # a venue's baked light pools (set_pools)
 static var _pool_org := Vector3.ZERO
 static var _pool_inv := Vector3.ONE
+static var _blacklight := 0.0              # a venue under UV tubes (set_blacklight)
 
 
 ## Shared materials. matte: lit, colour from the vertices. glow: unshaded and
@@ -45,12 +46,15 @@ const K_BOOKS := 18.0       # shelves full of book spines (param: the floor's he
 const K_STONE := 19.0       # rough stone blocks (cellars, chimneys)
 const K_RUG := 20.0         # a patterned carpet
 const K_BOARDS := 21.0      # old, wide, dark floorboards
+const K_NEON := 23.0        # matte black with splatters and drips of UV paint that glow (param: how much paint, 0..1)
+const K_NEONFLOOR := 24.0   # black rubber floor with a faintly glowing 2 m grid and the odd splat
 const K_COFFER := 22.0      # a coffered ceiling: dark beams on a 2 m grid, stained plaster panels between
 
 const SHADER := """
 shader_type spatial;
 render_mode CULLMODE;
 uniform float lamp = 1.0;
+uniform float blacklight = 0.0;
 uniform float pool_on = 0.0;
 uniform vec3 pool_org = vec3(0.0);
 uniform vec3 pool_inv = vec3(1.0);
@@ -77,6 +81,28 @@ float vnoise(vec2 p) {
 	vec2 f = fract(p);
 	f = f * f * (3.0 - 2.0 * f);
 	return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+// A blob of fluorescent paint (rgb, and how much of it) somewhere in each 1.3 m cell, with a drip on walls.
+vec4 splat(vec2 uv, float amount, float wall) {
+	vec2 g = uv / 1.3;
+	vec2 id = floor(g);
+	vec2 f = fract(g);
+	float h1 = hash(id);
+	if (h1 > amount) {
+		return vec4(0.0);
+	}
+	vec2 c = vec2(hash(id + 3.1), hash(id + 7.7)) * 0.5 + 0.25;
+	float r = 0.07 + 0.17 * hash(id + 1.3);
+	vec2 dd = f - c;
+	r *= 0.72 + 0.4 * vnoise(vec2(atan(dd.y, dd.x) * 2.6, h1 * 40.0));
+	float m = 1.0 - smoothstep(r * 0.86, r, length(dd));
+	float len = 0.45 * hash(id + 9.0);
+	float drip = (1.0 - smoothstep(0.008, 0.016, abs(dd.x - 0.04))) * step(dd.y, 0.0) * step(-len, dd.y) * wall;
+	m = max(m, drip);
+	float dots = 1.0 - smoothstep(0.012, 0.02, length(fract(g * 5.0 + h1) - 0.5) + 0.42 * step(0.12, vnoise(g * 5.0 + 3.0)) + step(r * 2.4, length(dd)));
+	m = max(m, dots);
+	vec3 pc = 0.5 + 0.5 * cos(6.2831 * (hash(id + 5.5) + vec3(0.0, 0.33, 0.67)));
+	return vec4(pc * pc * 1.5, m);
 }
 float edge(float x, float w) {
 	float e = min(fract(x), 1.0 - fract(x));
@@ -269,6 +295,21 @@ void fragment() {
 		col *= 1.0 - 0.5 * max(edge(pz, 0.035), edge(px, 0.003)) * fine;
 		rough = 0.6;
 		spec = 0.35;
+	} else if (k == 23) {
+		vec4 sp = splat(uv, prm, step(an.y, 0.6));
+		col *= 0.75 + 0.3 * vnoise(uv * 3.0);
+		glow += sp.rgb * sp.a * mix(0.3, 1.0, lamp);
+		col *= 1.0 - sp.a;
+		rough = 0.95;
+		spec = 0.1;
+	} else if (k == 24) {
+		vec2 t = uv / 2.0;
+		float line = max(edge(t.x, 0.012), edge(t.y, 0.012));
+		vec4 sp = splat(uv + 17.0, 0.22, 0.0);
+		col *= 0.8 + 0.25 * vnoise(uv * 4.0);
+		glow += (COLOR.rgb * 6.0 + vec3(0.1, 0.03, 0.2)) * line * 0.5 * mix(0.3, 1.0, lamp) + sp.rgb * sp.a * 0.8 * mix(0.3, 1.0, lamp);
+		rough = 0.7;
+		spec = 0.25;
 	} else if (k == 22) {
 		vec2 t = uv / 2.0;
 		vec2 f = abs(fract(t + 0.5) - 0.5);
@@ -286,6 +327,11 @@ void fragment() {
 		}
 	} else {
 		col *= 0.96 + 0.06 * vnoise(uv * 5.0);
+	}
+	if (blacklight > 0.0) {
+		// Under UV tubes anything brightly coloured fluoresces (the whoops, paint), and greys and blacks do not.
+		float sat = max(col.r, max(col.g, col.b)) - min(col.r, min(col.g, col.b));
+		glow += col * sat * blacklight * mix(0.3, 1.0, lamp);
 	}
 	if (pool_on > 0.5) {
 		// A venue's candle and moonlight pools, baked into a small 3D texture (looked up a step off the surface, so light does not come through walls).
@@ -328,6 +374,14 @@ static func material(key: String) -> Material:
 		smf.shader = shf
 		_mats[key] = smf
 		return smf
+	if key == "tape":
+		# Glow-in-the-dark tape and UV paint: as glow_dim, but it is the tubes that light it, so it sinks (not out) when they go off.
+		var sht = Shader.new()
+		sht.code = "shader_type spatial;\nrender_mode unshaded, fog_disabled;\nuniform float lamp = 1.0;\nvoid fragment() {\n\tALBEDO = pow(COLOR.rgb, vec3(2.2)) * mix(0.22, 1.0, lamp);\n}\n"
+		var smt = ShaderMaterial.new()
+		smt.shader = sht
+		_mats[key] = smt
+		return smt
 	if key == "shaft":
 		# Moonlight in dusty air: faint, additive, fading along its length (alpha from the vertices).
 		var shs = Shader.new()
@@ -351,6 +405,8 @@ static func material(key: String) -> Material:
 	surf.code = SHADER.replace("CULLMODE", "cull_back" if key == "matte" else "cull_disabled").replace("NETCODE", net)
 	var mat = ShaderMaterial.new()
 	mat.shader = surf
+	if _blacklight > 0.0:
+		mat.set_shader_parameter("blacklight", _blacklight)
 	if _pool_tex != null:
 		mat.set_shader_parameter("pool_tex", _pool_tex)
 		mat.set_shader_parameter("pool_org", _pool_org)
@@ -358,6 +414,14 @@ static func material(key: String) -> Material:
 		mat.set_shader_parameter("pool_on", 1.0)
 	_mats[key] = mat
 	return mat
+
+
+## How strongly coloured things fluoresce (0: not at all, as in the gym and the manor).
+static func set_blacklight(v: float) -> void:
+	_blacklight = v
+	for key in ["matte", "matte2", "net"]:
+		if _mats.has(key):
+			_mats[key].set_shader_parameter("blacklight", v)
 
 
 ## A venue's baked light pools for everything drawn with the matte materials
@@ -377,7 +441,7 @@ static func set_pools(tex: Texture3D, origin := Vector3.ZERO, size := Vector3.ON
 
 ## The floor's mirrored lamps follow the real ones (lights-out matches).
 static func set_lamp(v: float) -> void:
-	for key in ["matte", "matte2", "net", "flame"]:
+	for key in ["matte", "matte2", "net", "flame", "tape"]:
 		if _mats.has(key):
 			_mats[key].set_shader_parameter("lamp", v)
 
@@ -527,6 +591,7 @@ func build() -> ArrayMesh:
 static func clear_cache() -> void:
 	_mats.clear()
 	_pool_tex = null
+	_blacklight = 0.0
 
 
 ## The mesh as a node on the arena's render layer, no shadows.

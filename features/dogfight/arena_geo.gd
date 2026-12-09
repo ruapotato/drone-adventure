@@ -47,6 +47,7 @@ var mesh_name := "gym"
 var ambient_energy := 0.68
 var ambient_dark := 0.06
 var ambient_color := Color(0.74, 0.76, 0.82)
+var blacklight := 0.0             # > 0: the hall is under UV tubes and coloured things fluoresce (mesh_kit.gd set_blacklight)
 var pool_tex: Texture3D = null
 var pool_org := Vector3.ZERO      # arena-local corner of the box the texture covers
 var pool_size := Vector3.ONE

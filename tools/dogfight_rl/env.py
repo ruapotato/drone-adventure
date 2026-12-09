@@ -16,7 +16,7 @@ import torch
 import flight as F
 
 # ---- Observation layout (index ranges into the vector) --------------------------------
-OBS_DELAYED = 66          # everything the pilot sees, `obs_delay` policy steps late
+OBS_DELAYED = 110          # everything the pilot sees, `obs_delay` policy steps late
 ACT_DIM = 6               # forward, right, turn, up (or gimbal in aim mode), aim button, fire
 OBS_DIM = OBS_DELAYED + ACT_DIM     # the last action is appended fresh (a pilot knows their own hands)
 N_RAYS = 26
@@ -47,7 +47,23 @@ OBS_LAYOUT = """
  60     time left / 40 (capped at 1)
  61..63 own position / (20, 12, 12)
  64..65 sin, cos of own heading
- 66..71 the last action (forward, right, turn, up, aim, fire), not delayed
+ 66..68 opponent velocity when last seen, heading frame / 10 (kept while it is out of sight)
+ 69..71 direction the last hit came from, heading frame (0 if not hit this round)
+ 72     seconds since that hit / 10 (capped at 1; 1 if never)
+ 73     opponent holding aim mode (0 when not in sight)
+ 74     opponent fired in the last 0.3 s (0 when not in sight)
+ 75     seconds since the round started / 20 (capped at 1)
+ 76..87 search memory: for 12 sectors of the gym (x -15 -5 5 15 by z -8 0 8, at 3 m), seconds since
+        the pilot last had a clear line to the sector's centre / 20 (capped at 1; 1 at the start)
+ 88..89 two random numbers in -1..1 drawn at the launch and held for the round (lets one network
+        play differently from round to round)
+ 90..92 direction to the nearest live pickup, heading frame (0 if none)
+ 93     distance to it / 20 (1 if none)
+ 94..100 what it is: repair, rapid, triple, shield, turbo, mini, other (one of them 1)
+ 101..105 own pickups in effect: rapid, triple, turbo, mini (share of their time left), shield (hits left / 4)
+ 106..109 the opponent's, while in sight (0/1): shield, rapid or triple, turbo, mini
+ 110..115 the last action (forward, right, turn, up, aim, fire), not delayed
+(Earlier networks read a prefix of this plus the last action: 72 inputs = 0..65, 96 inputs = 0..89.)
 """
 
 
@@ -90,6 +106,7 @@ class Geometry:
         self.hub = t(g["hazard_hub"])
         self.arm_h = t(g["hazard_boxes"][0]["size"]) * 0.5
         self.arm_rate = float(g["hazard_rate"])
+        self.spots = t(g["pickup_spots"][:6])
         self.pads = t([p["p"] for p in g["pads"]])
         self.pad_yaw = t([p["yaw"] for p in g["pads"]])
         self.free = t(g["free"])
@@ -152,11 +169,15 @@ class Config:
         self.act_every = 3            # policy at 20 Hz
         self.obs_delay = 2            # policy steps: 100 ms
         self.round_time = (25.0, 50.0)   # seconds on the clock at the start of an episode
-        self.body_radius = 0.07
+        self.body_radius = 0.085      # the frame is 12 x 7 cm; a ball this size is a little fatter than it everywhere
+        self.hold_max = 1.2           # a whoop may be held on its start for up to this long (half of them are not held)
         self.hit_radius = 0.67        # WHOOP_RADIUS + PELLET_HIT_PAD
-        self.pellets = 12
+        self.pellets = 24             # rapid fire doubles what can be in the air
+        self.start_fx = 0.15          # with pickups on: chance a whoop starts the round already holding one
+        self.start_hurt = 0.15        # ... and chance it starts already hurt (a repair kit is then worth the trip)
+        self.pickups = 0.7            # share of rounds with pickups (half of those the duel's four spots, half six)
         self.jerk_cost = 0.004        # per unit of squared stick change per step
-        self.bump_cost = 0.02         # per m/s of impact
+        self.bump_cost = 0.05         # per m/s of impact
         self.shape = 1.0              # early shaping, annealed to 0 by the trainer
         self.obs_noise = 0.01
         self.phys_noise = 0.05        # +- fraction on thrust and drag, per whoop per episode
@@ -217,6 +238,31 @@ class DogfightEnv:
         self.ep_ground = z(N)
         self.ep_len = z(B)
         self.rays = z(N, N_RAYS)
+        self.last_seen_v = z(N, 3)
+        self.hit_dir = z(N, 3)
+        self.hit_t = torch.full((N,), 99.0, device=dev)
+        self.round_t = z(B)
+        self.sector_t = torch.full((N, 12), 99.0, device=dev)
+        self.zlat = z(N, 2)
+        self.hold = z(N)
+        self.ep_knocks = z(N)
+        # Pickups (features/dogfight/pickups.gd). Kinds: 0 repair, 1 rapid, 2 triple, 3 shield, 4 turbo, 5 mini,
+        # 6 other (seekers, bouncy balls, EMP: in the game, not modelled here; taking one does nothing).
+        self.pk_on = torch.zeros(B, 6, dtype=torch.bool, device=dev)
+        self.pk_live = torch.zeros(B, 6, dtype=torch.bool, device=dev)
+        self.pk_kind = torch.zeros(B, 6, dtype=torch.long, device=dev)
+        self.pk_t = z(B, 6)
+        self.fx = z(N, 4)             # seconds left: rapid, triple, turbo, mini
+        self.shield = z(N)            # hits the bubble still soaks
+        self.shield_t = z(N)
+        self.base_thrust = torch.ones(N, device=dev)
+        self.base_drag = torch.ones(N, 1, device=dev)
+        self.pmult = torch.ones(N, cfg.pellets, device=dev)
+        self.pdist = z(N, cfg.pellets)
+        ft = c.rules["fx_time"]
+        self.fx_time = torch.tensor([ft["rapid"], ft["triple"], ft["turbo"], ft["mini"]], device=dev)
+        self.ep_pickups = z(N)
+        self.sectors = torch.tensor([[x, 3.0, zz] for x in (-15.0, -5.0, 5.0, 15.0) for zz in (-8.0, 0.0, 8.0)], device=dev)
         self.reset(torch.ones(B, dtype=torch.bool, device=dev))
 
     # ---------------------------------------------------------------------------------
@@ -288,6 +334,9 @@ class DogfightEnv:
         to1 = p1 - p0
         face = torch.atan2(-to1[:, 0], -to1[:, 2]) + (torch.rand(k, device=dev) - 0.5) * 2.0
         y0 = torch.where(near, face, y0)
+        # Pads: half the time not the tidy "facing the middle" heading.
+        y0 = torch.where(~rnd & (torch.rand(k, device=dev) < 0.5), torch.rand(k, device=dev) * 2 * math.pi - math.pi, y0)
+        y1 = torch.where(~rnd & (torch.rand(k, device=dev) < 0.5), torch.rand(k, device=dev) * 2 * math.pi - math.pi, y1)
         P = torch.stack([p0, p1], 1).reshape(-1, 3)
         Y = torch.stack([y0, y1], 1).reshape(-1)
         rr = torch.stack([rnd, rnd], 1).reshape(-1)
@@ -303,8 +352,35 @@ class DogfightEnv:
         s["mt"][both] = mt
         s["cam"][both] = 0.0
         s["wash_t"][both] = 0.0
-        s["thrust_scale"][both] = 1.0 + (torch.rand(2 * k, device=dev) * 2 - 1) * cfg.phys_noise
-        s["drag_scale"][both] = 1.0 + (torch.rand(2 * k, 1, device=dev) * 2 - 1) * cfg.phys_noise
+        self.base_thrust[both] = 1.0 + (torch.rand(2 * k, device=dev) * 2 - 1) * cfg.phys_noise
+        self.base_drag[both] = 1.0 + (torch.rand(2 * k, 1, device=dev) * 2 - 1) * cfg.phys_noise
+        s["thrust_scale"][both] = self.base_thrust[both]
+        s["drag_scale"][both] = self.base_drag[both]
+        self.fx[both] = 0.0
+        self.shield[both] = 0.0
+        self.shield_t[both] = 0.0
+        self.ep_pickups[both] = 0.0
+        u2 = torch.rand(k, device=dev)
+        on = torch.zeros(k, 6, dtype=torch.bool, device=dev)
+        on[:, :4] = (u2 < cfg.pickups).unsqueeze(-1)
+        on[:, 4:] = (u2 < cfg.pickups * 0.5).unsqueeze(-1)
+        self.pk_on[idx] = on
+        self.pk_live[idx] = on
+        self.pk_kind[idx] = torch.multinomial(torch.tensor([3.0, 2.0, 2.0, 3.0, 1.5, 1.0, 1.5], device=dev), k * 6, replacement=True).view(k, 6)
+        self.pk_t[idx] = 0.0
+        # Mid-fight situations: someone already holds a pickup, someone is already hurt.
+        if cfg.start_fx > 0:
+            lucky = (torch.rand(2 * k, device=dev) < cfg.start_fx) & on[:, 0].repeat_interleave(2)
+            what = torch.randint(0, 5, (2 * k,), device=dev)
+            fx0 = torch.zeros(2 * k, 4, device=dev)
+            for col in range(4):
+                fx0[:, col] = torch.where(lucky & (what == col), self.fx_time[col] * (0.4 + 0.6 * torch.rand(2 * k, device=dev)), fx0[:, col])
+            self.fx[both] = fx0
+            shl = lucky & (what == 4)
+            self.shield[both] = torch.where(shl, torch.randint(1, 5, (2 * k,), device=dev).float(), torch.zeros(2 * k, device=dev))
+            self.shield_t[both] = torch.where(shl, torch.full((2 * k,), 20.0, device=dev), torch.zeros(2 * k, device=dev))
+            hurt = torch.rand(2 * k, device=dev) < cfg.start_hurt
+            self.hp[both] = torch.where(hurt, self.hp[both] * (0.3 + 0.5 * torch.rand(2 * k, device=dev)), self.hp[both])
         hp = cfg.hp_range[0] + torch.rand(2 * k, device=dev) * (cfg.hp_range[1] - cfg.hp_range[0])
         hp = torch.where(torch.rand(2 * k, device=dev) < 0.4, torch.full_like(hp, 100.0), hp)
         self.max_hp[both] = hp
@@ -334,6 +410,14 @@ class DogfightEnv:
         self.ep_shots[both] = 0.0
         self.ep_hits[both] = 0.0
         self.ep_bumps[both] = 0.0
+        self.ep_knocks[both] = 0.0
+        self.last_seen_v[both] = 0.0
+        self.hit_dir[both] = 0.0
+        self.hit_t[both] = 99.0
+        self.round_t[idx] = 0.0
+        self.sector_t[both] = 99.0
+        self.zlat[both] = torch.rand(2 * k, 2, device=dev) * 2 - 1
+        self.hold[both] = torch.where((torch.rand(2 * k, device=dev) < 0.5) & ~rr, torch.rand(2 * k, device=dev) * cfg.hold_max, torch.zeros(2 * k, device=dev))
         self.ep_ground[both] = 0.0
         self.ep_len[idx] = 0.0
         self._fresh = both
@@ -359,6 +443,9 @@ class DogfightEnv:
         cfg, c, s = self.cfg, self.c, self.s
         N, dev = self.N, self.dev
         self.axes, self.aim, self.fire = self.action_to_sticks(act)
+        held = self.hold > 0.0
+        self.fire = self.fire & ~held
+        keep = {k_: s[k_].clone() for k_ in ("p", "v", "R", "w", "mt")} if held.any() else None
         jerk = ((act[:, :4].clamp(-1, 1) - self.last_act[:, :4]) ** 2).sum(-1) + 0.25 * ((act[:, 4:] > 0).float() - self.last_act[:, 4:]).abs().sum(-1)
         self.last_act = torch.cat([act[:, :4].clamp(-1, 1), (act[:, 4:] > 0).float()], -1)
         dmg = torch.zeros(N, device=dev)       # damage TAKEN this step
@@ -370,7 +457,10 @@ class DogfightEnv:
             force = F.flight_step(c, s, self.axes, self.aim, self.ground)
             p_prev = s["p"].clone()
             F.integrate(c, s, force)
+            v_before = s["v"].clone()
             bump = bump + self._collide(p_prev)
+            self._bump_whoops()
+            self.ep_knocks += ((s["v"] - v_before).norm(dim=-1) > 2.2).float()       # what the game's harness counts as a knock
             grounded = grounded | self.ground
             self.cool = (self.cool - c.dt).clamp(min=0.0)
             self.since_shot = self.since_shot + c.dt
@@ -379,10 +469,20 @@ class DogfightEnv:
             self.arm = torch.remainder(self.arm + self.geo.arm_rate * c.dt, 2 * math.pi)
         self.s["R"] = F.orthonormalize(s["R"])
         dt_step = cfg.act_every * c.dt
+        if keep is not None:
+            for k_, val in keep.items():
+                s[k_] = torch.where(held.view(-1, *([1] * (val.dim() - 1))), val, s[k_])
+        self.hold = (self.hold - dt_step).clamp(min=0.0)
+        self._pickups(dt_step, held)
+        self.round_t = self.round_t + dt_step
         self.time_left = self.time_left - dt_step
         self.ep_len += 1
         self.hp = self.hp - dmg
         self.recent = self.recent + dmg
+        got = dmg > 0.0
+        hd = s["p"][self.opp] - s["p"]
+        self.hit_dir = torch.where(got.unsqueeze(-1), hd / hd.norm(dim=-1, keepdim=True).clamp(min=1e-6), self.hit_dir)
+        self.hit_t = torch.where(got, torch.zeros_like(self.hit_t), self.hit_t + dt_step)
         dealt = dmg[self.opp]
         self.ep_dealt += dealt
         self.ep_bumps += (bump > 0).float()
@@ -429,10 +529,12 @@ class DogfightEnv:
         sl = slot[g]
         self.pp[g, sl] = o[g]
         self.pv[g, sl] = (d * speed.unsqueeze(-1))[g]
+        self.pmult[g, sl] = torch.where(self.fx[g, 1] > 0, 3.0, 1.0)
+        self.pdist[g, sl] = 0.0
         self.plife[g, sl] = life
         self.pwall[g, sl] = wall[g]
         self.pi[g] = (sl + 1) % cfg.pellets
-        self.cool[g] = 1.0 / c.gun_rate_of_fire
+        self.cool[g] = 1.0 / c.gun_rate_of_fire / torch.where(self.fx[g, 0] > 0, 2.0, 1.0)
         self.bloom[g] = (self.bloom[g] + c.gun_bloom_per_shot_deg).clamp(max=c.gun_bloom_max_deg)
         self.since_shot[g] = 0.0
         self.ep_shots[g] += 1
@@ -454,15 +556,71 @@ class DogfightEnv:
         rel = tc - self.pp
         along = ((rel * seg).sum(-1) / (seg_len * seg_len).clamp(min=1e-6)).clamp(0.0, 1.0)
         closest = self.pp + seg * along.unsqueeze(-1)
-        hit = live & (((closest - tc) ** 2).sum(-1) <= cfg.hit_radius ** 2) & (along * seg_len <= self.pwall)
-        n_hit = hit.float().sum(-1)
-        dmg_to_opp = n_hit * c.rules["pellet_damage"]
-        dmg = dmg_to_opp[self.opp]
+        # (Mini mode halves the whoop, not the pellet's pad.)
+        rad = torch.where(self.fx[self.opp, 3] > 0, cfg.hit_radius - 0.5 * c.rules["whoop_radius"], cfg.hit_radius).unsqueeze(-1)
+        hit = live & (((closest - tc) ** 2).sum(-1) <= rad ** 2) & (along * seg_len <= self.pwall)
+        # Triple shot: the two side pellets fan out 6 degrees, so they only count up close.
+        n_hit = (hit.float() * torch.where((self.pmult > 1.5) & (self.pdist < 6.0), 3.0, 1.0)).sum(-1)
         self.ep_hits += n_hit
+        sh = self.shield[self.opp]
+        soaked = torch.minimum(sh, n_hit)
+        self.shield[self.opp] = sh - soaked
+        dmg_to_opp = (n_hit - soaked) * c.rules["pellet_damage"]
+        dmg = dmg_to_opp[self.opp]
+        self.pdist = self.pdist + seg_len
         self.pp = self.pp + seg
         self.pwall = self.pwall - seg_len
         self.plife = torch.where(hit | (self.pwall <= 0.0), torch.zeros_like(self.plife), self.plife - dt)
         return dmg
+
+    def _pickups(self, dt_step, held):
+        """Fly through a live pickup to take it; the spot refills with something else 15 s later."""
+        c, s = self.c, self.s
+        B, dev = self.B, self.dev
+        r = c.rules
+        self.fx = (self.fx - dt_step).clamp(min=0.0)
+        self.shield_t = (self.shield_t - dt_step).clamp(min=0.0)
+        self.shield = torch.where(self.shield_t > 0, self.shield, torch.zeros_like(self.shield))
+        d = (s["p"].view(B, 2, 1, 3) - self.geo.spots.view(1, 1, 6, 3)).norm(dim=-1)          # (B, 2, 6)
+        can = (d < r["pickup_grab"]) & self.pk_live.unsqueeze(1) & ~held.view(B, 2, 1)
+        can[:, 1] = can[:, 1] & ~can[:, 0]                 # both at once: whoop 0 has it
+        if can.any():
+            kind = self.pk_kind.unsqueeze(1).expand(-1, 2, -1)
+            got = lambda kk: (can & (kind == kk)).any(-1).reshape(-1)
+            g0 = got(0)
+            self.hp = torch.where(g0, torch.minimum(self.max_hp, self.hp + r["repair_hp"]), self.hp)
+            for col, kk in ((0, 1), (1, 2), (2, 4), (3, 5)):
+                self.fx[:, col] = torch.where(got(kk), self.fx_time[col], self.fx[:, col])
+            g3 = got(3)
+            self.shield = torch.where(g3, torch.full_like(self.shield, float(r["shield_hits"])), self.shield)
+            self.shield_t = torch.where(g3, torch.full_like(self.shield_t, r["fx_time"]["shield"]), self.shield_t)
+            self.ep_pickups += can.any(-1).reshape(-1).float()
+            taken = can.any(1)
+            self.pk_live = self.pk_live & ~taken
+            self.pk_t = torch.where(taken, torch.full_like(self.pk_t, r["pickup_respawn"]), self.pk_t)
+        self.pk_t = (self.pk_t - dt_step).clamp(min=0.0)
+        back = self.pk_on & ~self.pk_live & (self.pk_t <= 0.0)
+        if back.any():
+            self.pk_live = self.pk_live | back
+            self.pk_kind = torch.where(back, torch.randint(0, 7, (B, 6), device=dev), self.pk_kind)
+        turbo = self.fx[:, 2] > 0
+        s["thrust_scale"] = self.base_thrust * torch.where(turbo, r["turbo_thrust"], 1.0)
+        s["drag_scale"] = self.base_drag * torch.where(turbo, r["turbo_drag"], 1.0).unsqueeze(-1)
+
+    def _bump_whoops(self):
+        """Two whoops that touch push apart and trade the speed along the line between them."""
+        s = self.s
+        d = s["p"] - s["p"][self.opp]
+        dist = d.norm(dim=-1)
+        hit = dist < 2.0 * self.cfg.body_radius
+        if not hit.any():
+            return
+        n = d / dist.unsqueeze(-1).clamp(min=1e-6)
+        s["p"] = torch.where(hit.unsqueeze(-1), s["p"] + n * (self.cfg.body_radius - 0.5 * dist).unsqueeze(-1), s["p"])
+        vn = (s["v"] * n).sum(-1)
+        vo = (s["v"][self.opp] * n).sum(-1)
+        closing = hit & (vn - vo < 0.0)
+        s["v"] = torch.where(closing.unsqueeze(-1), s["v"] + n * ((vo - vn) * 0.65).unsqueeze(-1), s["v"])
 
     def _collide(self, p_prev):
         """Sphere against the gym's boxes: push out, bounce, scrub, and knock the attitude.
@@ -554,6 +712,13 @@ class DogfightEnv:
         self.rays = t.view(self.N, N_RAYS)
         seen = self.los
         self.last_seen = torch.where(seen.unsqueeze(-1), p[self.opp], self.last_seen)
+        self.last_seen_v = torch.where(seen.unsqueeze(-1), s["v"][self.opp], self.last_seen_v)
+        # Search memory: which sectors' centres are in plain view from here.
+        o2 = p.unsqueeze(1).expand(-1, 12, -1).reshape(-1, 3)
+        dv = self.sectors.unsqueeze(0).expand(self.N, -1, -1).reshape(-1, 3) - o2
+        dn = dv.norm(dim=-1).clamp(min=1e-6)
+        clear = (g.raycast(o2, dv / dn.unsqueeze(-1), dn, self.arm.repeat_interleave(24)) >= dn - 1e-4).view(self.N, 12)
+        self.sector_t = torch.where(clear, torch.zeros_like(self.sector_t), self.sector_t + self.cfg.act_every * self.c.dt)
         self.unseen_t = torch.where(seen, torch.zeros_like(self.unseen_t), self.unseen_t + self.cfg.act_every * self.c.dt)
 
     def build_obs(self):
@@ -601,14 +766,41 @@ class DogfightEnv:
             (self.time_left.repeat_interleave(2) / 40.0).clamp(0.0, 1.0).unsqueeze(-1),
             p / torch.tensor([20.0, 12.0, 12.0], device=self.dev),
             torch.sin(yaw).unsqueeze(-1), torch.cos(yaw).unsqueeze(-1),
+            hv(self.last_seen_v) / 10.0,
+            hv(self.hit_dir),
+            (self.hit_t / 10.0).clamp(max=1.0).unsqueeze(-1),
+            self.aim[opp].float().unsqueeze(-1) * vis,
+            (self.since_shot[opp] < 0.3).float().unsqueeze(-1) * vis,
+            (self.round_t.repeat_interleave(2) / 20.0).clamp(max=1.0).unsqueeze(-1),
+            (self.sector_t / 20.0).clamp(max=1.0),
+            self.zlat,
+            self._pickup_obs(hv, vis),
         ], -1)
         relt = p[opp] - p
         priv = torch.cat([hv(relt) / 20.0, hv(v[opp]) / 10.0, hv(ogun), (self.cool[opp] * c.gun_rate_of_fire).unsqueeze(-1),
                           self.aim[opp].float().unsqueeze(-1), self.los.float().unsqueeze(-1)], -1)
         return o, priv
 
+    def _pickup_obs(self, hv, vis):
+        B, N = self.B, self.N
+        p = self.s["p"]
+        rel = self.geo.spots.view(1, 1, 6, 3) - p.view(B, 2, 1, 3)
+        d = rel.norm(dim=-1)
+        d = torch.where(self.pk_live.unsqueeze(1), d, torch.full_like(d, 1e6))
+        dmin, j = d.min(-1)                                                    # (B, 2)
+        has = (dmin < 1e5).reshape(-1)
+        relj = torch.gather(rel, 2, j.view(B, 2, 1, 1).expand(-1, -1, 1, 3)).reshape(N, 3)
+        dist = dmin.reshape(-1).clamp(min=1e-6)
+        dirw = relj / dist.unsqueeze(-1)
+        kind = torch.gather(self.pk_kind, 1, j).reshape(-1)
+        onehot = torch.nn.functional.one_hot(kind, 7).float() * has.unsqueeze(-1)
+        opp = self.opp
+        mine = torch.cat([self.fx / self.fx_time, (self.shield / float(self.c.rules["shield_hits"])).unsqueeze(-1)], -1)
+        theirs = torch.stack([(self.shield[opp] > 0).float(), ((self.fx[opp, 0] > 0) | (self.fx[opp, 1] > 0)).float(), (self.fx[opp, 2] > 0).float(), (self.fx[opp, 3] > 0).float()], -1) * vis
+        return torch.cat([hv(dirw) * has.unsqueeze(-1), torch.where(has, dist / 20.0, torch.ones_like(dist)).unsqueeze(-1), onehot, mine, theirs], -1)
+
     def observe(self):
-        """Senses, then returns (actor obs (N,72), critic extras (N,12)) with the pilot's delay applied."""
+        """Senses, then returns (actor obs (N,116), critic input (N,122)) with the pilot's delay applied."""
         self.sense()
         o, priv = self.build_obs()
         if self.cfg.obs_noise > 0:
@@ -624,7 +816,7 @@ class DogfightEnv:
     def _noise_mask(self):
         if not hasattr(self, "_nm"):
             m = torch.ones(OBS_DELAYED, device=self.dev)
-            for i in (10, 11, 14, 15, 16, 17, 18, 33, 60):      # flags, counters and hit points are read exactly
+            for i in (10, 11, 14, 15, 16, 17, 18, 33, 60, 72, 73, 74, 75) + tuple(range(76, 90)) + tuple(range(94, 110)):      # flags, counters and hit points are read exactly
                 m[i] = 0.0
             self._nm = m
         return self._nm

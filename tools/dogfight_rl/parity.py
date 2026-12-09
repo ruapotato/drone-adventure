@@ -14,7 +14,7 @@ from env import DogfightEnv, Config, OBS_DELAYED
 
 rows = json.load(open(sys.argv[1]))["rows"]
 net = json.load(open(sys.argv[2]))
-rows = [r for r in rows if r["raw"]["has_target"]]
+rows = [r for r in rows if r["raw"]["has_target"] and len(r["inp"]) == net["obs_dim"]]
 B = len(rows)
 dev = "cpu"
 c = Consts()
@@ -45,8 +45,30 @@ env.arm[:] = t("arm")
 env.sense()
 los_g = torch.tensor([bool(r["raw"]["los"]) for r in rows])
 los_s = env.los[0::2]
+sector_sim = env.sector_t[0::2] == 0.0
 env.last_seen[0::2] = t("last_seen")
 env.unseen_t[0::2] = t("unseen_t")
+# The memory features are state the pilot carries; take the game's (dumped just after its two clocks advanced one decision).
+env.last_seen_v[0::2] = t("last_seen_v")
+env.hit_dir[0::2] = t("hit_dir")
+env.hit_t[0::2] = t("hit_t") - 0.05
+env.round_t[:] = t("round_t") - 0.05
+env.sector_t[0::2] = t("sector_t")
+env.zlat[0::2] = t("zlat")
+env.aim[1::2] = torch.tensor([bool(r["raw"]["t_aim"]) for r in rows])
+env.since_shot[1::2] = torch.tensor([0.0 if r["raw"]["t_fired"] else 9.0 for r in rows])
+env.pk_live[:] = False
+for i, r in enumerate(rows):
+    for j, sp in enumerate(r["raw"]["pk"][:6]):
+        assert max(abs(sp[k] - float(env.geo.spots[j, k])) for k in range(3)) < 1e-3, "pickup spots moved: re-export data/arena.json"
+        env.pk_kind[i, j] = int(sp[3])
+        env.pk_live[i, j] = bool(sp[4])
+env.fx[0::2] = t("fx")
+env.fx[1::2] = t("tfx")
+env.shield[0::2] = t("shield")
+env.shield[1::2] = t("tshield")
+sector_game = t("sector_t") == 0.0
+print("search memory: sectors in view, game and simulator disagree on %d of %d" % ((sector_sim != sector_game).sum().item(), sector_game.numel()))
 # Compare with the game's own line-of-sight answer in force (the disagreements are counted separately).
 env.los[0::2] = los_g
 o, _ = env.build_obs()
@@ -56,7 +78,7 @@ err = (mine - theirs).abs()
 print("decisions compared:", B)
 print("line of sight: game and simulator disagree on %d of %d" % ((los_g != los_s).sum().item(), B))
 names = [(0, 3, "velocity"), (3, 6, "up in body"), (6, 9, "angular velocity"), (9, 18, "height, hp, motor, gun state"), (18, 34, "opponent block"),
-         (34, 60, "26 range rays"), (60, 66, "clock, position, heading")]
+         (34, 60, "26 range rays"), (60, 66, "clock, position, heading"), (66, 76, "last-seen velocity, hit memory, flags"), (76, 90, "search memory, dice"), (90, 110, "pickups")]
 for a, b, nm in names:
     e = err[:, a:b]
     print("  %-30s max abs err %.2e   mean %.2e" % (nm, e.max().item(), e.mean().item()))
@@ -67,6 +89,7 @@ print("observation: max abs err %.3e (excluding rays %.3e)" % (err.max().item(),
 W = [torch.tensor(L["w"]).view(L["n_out"], L["n_in"]) for L in net["layers"]]
 Bv = [torch.tensor(L["b"]) for L in net["layers"]]
 x = torch.tensor([r["inp"] for r in rows])
+x = x[:, :W[0].shape[1]]
 h = torch.tanh(x @ W[0].T + Bv[0])
 h = torch.tanh(h @ W[1].T + Bv[1])
 y = h @ W[2].T + Bv[2]

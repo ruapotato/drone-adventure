@@ -80,7 +80,7 @@ class Bots:
         # --- Aim point: lead a little, wander a little (worse with less skill).
         rel = tgt - p
         dist = rel.norm(dim=-1).clamp(min=1e-3)
-        sigma = torch.deg2rad(1.0 + 5.0 * (1.0 - sk))
+        sigma = torch.deg2rad(1.0 + 5.0 * (1.0 - sk)) * torch.where(st >= 4, 0.35, 1.0)       # the cover players are the marksmen
         self.aim_err += -self.aim_err * 2.5 * dt + torch.randn(N, 2, device=dev) * (sigma * math.sqrt(5.0 * dt)).unsqueeze(-1)
         at = tgt + tv * (dist / c.shoot_speed).unsqueeze(-1) * sk.unsqueeze(-1)
         ad = at - p

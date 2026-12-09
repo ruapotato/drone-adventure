@@ -8,7 +8,7 @@ import torch
 from consts import Consts
 from env import DogfightEnv, Config
 from bots import Bots, N_STYLES
-from train import Actor
+from train import Actor, make_actor
 
 NAMES = ["passive", "turret", "strafer", "chaser", "peeker", "camper"]
 
@@ -78,8 +78,7 @@ def main():
     a = ap.parse_args()
     dev = "cuda"
     d = torch.load(a.ckpt, map_location=dev, weights_only=False)
-    me = Actor().to(dev)
-    me.load_state_dict(d["actor"])
+    me = make_actor(d["L"][0]["actor"] if "L" in d else d["actor"], dev)
     c = Consts()
     env = DogfightEnv(c, Config(num_envs=a.envs, shape=0.0, near_spawn=0.0, random_spawn=0.3), dev)
     bots = Bots(env)
@@ -89,11 +88,10 @@ def main():
         r = play(env, bots, me, None, s, a.episodes, a.deterministic)
         res[NAMES[s]] = r
         print(fmt % (NAMES[s], r["win"], r["loss"], r["clock"], r["dealt"], r["taken"], r["accuracy"], r["bumps"], r["seconds"], r["aim"], r["los"], r["speed"], r["alt"], r["below"], r["range"], r["floor"], r["still"]), flush=True)
-    foe = Actor().to(dev)
     for e in d["pool"][::a.every]:
-        foe.load_state_dict(e["state"])
+        foe = make_actor(e["state"], dev)
         r = play(env, bots, me, foe, 0, a.episodes, a.deterministic)
-        nm = "snap%d@it%d" % (e["id"], e["iter"])
+        nm = "%s%d@it%d" % (e.get("tag", "snap")[:9], e["id"], e["iter"])
         res[nm] = r
         print(fmt % (nm, r["win"], r["loss"], r["clock"], r["dealt"], r["taken"], r["accuracy"], r["bumps"], r["seconds"], r["aim"], r["los"], r["speed"], r["alt"], r["below"], r["range"], r["floor"], r["still"]), flush=True)
     if a.out:

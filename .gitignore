@@ -16,3 +16,4 @@ docs/*.translation
 docs/*.csv.import
 features/wilds/tools/*.translation
 features/wilds/tools/*.csv.import
+__pycache__/

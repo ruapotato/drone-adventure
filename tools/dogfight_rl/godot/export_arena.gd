@@ -67,6 +67,17 @@ func _run():
 		if cs is CollisionShape3D:
 			out.geo.hazard_boxes.append({"c": _v(cs.position), "size": _v(cs.shape.size)})
 	out.geo["hazard_rate"] = 0.62
+	var spots = []
+	for sp in g.pickup_spots:
+		spots.append(_v(sp))
+	out.geo["pickup_spots"] = spots
+	out.rules["pickup_grab"] = 1.05
+	out.rules["pickup_respawn"] = Data.PICKUP_RESPAWN
+	out.rules["repair_hp"] = Data.REPAIR_HP
+	out.rules["shield_hits"] = Data.SHIELD_HITS
+	out.rules["turbo_thrust"] = Data.TURBO_THRUST
+	out.rules["turbo_drag"] = Data.TURBO_DRAG
+	out.rules["fx_time"] = {"rapid": Data.POWERUPS.rapid.time, "triple": Data.POWERUPS.triple.time, "shield": Data.POWERUPS.shield.time, "turbo": Data.POWERUPS.turbo.time, "mini": Data.POWERUPS.mini.time}
 	var pads = []
 	for pd in g.pads:
 		pads.append({"p": _v(pd[0]), "yaw": pd[1]})

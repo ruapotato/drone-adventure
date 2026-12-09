@@ -7,11 +7,13 @@ extends "res://features/dogfight/whoop.gd"
 ## every other pilot. Nothing about the craft, gun or hit points is different.
 ##
 ## Each decision (20 times a second; the sticks are held in between) the pilot
-## builds 72 numbers a human could know from the FPV feed and the HUD (own
+## builds 116 numbers a human could know from the FPV feed and the HUD (own
 ## motion and attitude, 26 range rays to the gym, the opponent's position,
 ## motion and gun direction while it is in sight, otherwise where it was last
-## seen and how long ago), sees them 100 ms late, and runs them through a
-## 72-128-128-6 tanh network. The layout must match tools/dogfight_rl/env.py
+## seen and how long ago, where it was last hit from, which parts of the gym
+## it has looked at lately), sees them 100 ms late, and runs them through a
+## small tanh network (116-160-160-6; earlier ones, 72-128-128-6 and 96-160-160-6,
+## still loads). The layout must match tools/dogfight_rl/env.py
 ## (OBS_LAYOUT) exactly: tools/dogfight_rl/parity.py checks that it does.
 ##
 ## Everything else (the airframe, mesh, hit box, knockouts, relaunches, the
@@ -29,8 +31,9 @@ extends "res://features/dogfight/whoop.gd"
 const NET_PATH := "res://features/dogfight/nets/the_net.json"
 const BASE_SHEET := "noodle"      # whoop.gd wants a pilot sheet for the craft's look; the brain ignores it
 const SAY := ["Policy loaded. Good luck, have fun.", "Reward received.", "Unexpected. Updating."]
-const N_OBS := 72
-const N_DELAYED := 66
+const N_OBS := 116                # this layout; earlier networks read a prefix of it plus the last action (72 or 96 inputs)
+const N_DELAYED := 110
+const PICKUP_KINDS := {"repair": 0, "rapid": 1, "triple": 2, "shield": 3, "turbo": 4, "mini": 5}      # anything else: 6
 const N_RAYS := 26
 const RAY_RANGE := 10.0
 
@@ -44,13 +47,34 @@ static var stat_usec := 0         # time spent deciding (observation + network),
 static var stat_decisions := 0
 static var stat_usec_max := 0
 
+## Handicaps, for difficulty tiers (no retraining; 0 / defaults = the pilot as trained):
+var extra_delay := 0              # decisions (50 ms each) of reaction time on top of the trained 100 ms
+var aim_noise_deg := 0.0          # a wandering error on where it thinks the opponent is, degrees
+var temperature := -1.0           # < 0: as the weights file says; 0: always the most likely action; 1: sampled as in training
+var slow_decisions := 0           # extra physics ticks between decisions (the trained rate is 20 Hz); makes it clumsier
+var stick_scale := 1.0            # how far it pushes the tilt sticks (1 = all the way when it wants to)
+var trigger_lag := 0.0            # seconds the enemy must have been in view before it will shoot
+var random_heading := true        # half its launches start facing a random way, as in training
+
+static var default_path := NET_PATH      # tests point this at other weights
+
 var net := {}
-var net_path := NET_PATH
+var net_path := ""
 var act := PackedFloat32Array([0, 0, 0, 0, 0, 0])      # forward, right, turn, up / gimbal, aim (0/1), fire (0/1)
 var obs := PackedFloat32Array()   # the latest (undelayed) observation, for the parity test
 var out := PackedFloat32Array()   # the network's raw outputs for the last decision
 var cool := 0.0                   # seconds until the gun can fire again
 var unseen_t := 0.0
+var last_seen_v := Vector3.ZERO
+var hit_dir := Vector3.ZERO       # where the last hit came from (world), and how long ago
+var hit_t := 99.0
+var round_t := 0.0
+var sector_t := PackedFloat32Array()      # search memory: seconds since each of 12 sectors was in plain view
+var zlat := Vector2.ZERO          # two random numbers per launch: the network's own dice
+var _t_shots := 0
+var _t_shot_at := -99.0
+var _aim_err := Vector3.ZERO
+var _seen_for := 0.0
 var _hist: Array = []             # the last observations (the pilot sees an old one)
 var _tick_n := 0
 var _fresh := true
@@ -72,7 +96,7 @@ static func load_net(path: String) -> Dictionary:
 		return {}
 	var d = JSON.parse_string(f.get_as_text())
 	f.close()
-	if not (d is Dictionary) or int(d.get("obs_dim", 0)) != N_OBS:
+	if not (d is Dictionary) or not (int(d.get("obs_dim", 0)) in [72, 96, N_OBS]):
 		push_error("net_pilot: not a network for this observation layout: " + path)
 		return {}
 	var layers = []
@@ -108,7 +132,7 @@ static func load_net(path: String) -> Dictionary:
 				w[ob * nib + ib] = Projection(cols[0], cols[1], cols[2], cols[3])
 		layers.append({"w": w, "b": b, "nib": nib, "nob": nob})
 	var out_net = {"l": layers, "act_every": int(d.get("act_every", 3)), "obs_delay": int(d.get("obs_delay", 2)),
-		"sample": bool(d.get("sample", false)), "logstd": d.get("logstd", [-1.0, -1.0, -1.0, -1.0]), "name": str(d.get("name", "THE NET"))}
+		"sample": bool(d.get("sample", false)), "temperature": float(d.get("temperature", 1.0)), "n_in": int(d.obs_dim), "logstd": d.get("logstd", [-1.0, -1.0, -1.0, -1.0]), "name": str(d.get("name", "THE NET"))}
 	_nets[path] = out_net
 	return out_net
 
@@ -133,21 +157,71 @@ static func ray_dirs() -> PackedVector3Array:
 	return _ray_dirs
 
 
-func setup(p_arena, _pilot_id: String, p_rng: RandomNumberGenerator) -> void:
-	super.setup(p_arena, BASE_SHEET, p_rng)
-	net = load_net(net_path)
-	display = str(net.get("name", "THE NET"))
-	pilot_name = "The Net"
-	tagline = "Nobody taught it. It flew ten thousand lifetimes against itself."
-	color = Color(0.95, 0.95, 1.0)
-	P["say"] = SAY
-	max_hp = _full_hp
-	hp = max_hp
+## How each club pilot flies the net brain. `h` is the pilot's place on the
+## ladder (1 = the first match, 0 = the champion), `temp` how freely it samples
+## its actions (the personality: low = clinical, high = erratic), `stick` how far
+## it pushes the tilt sticks. The handicap actually applied is
+##   H_BASE[setting] + h * H_SPAN[setting]
+## for the board's Club / Pro / Ace / Unfair setting: the setting is the main
+## dial (Unfair = the network as trained for everyone; Club = a real easy mode)
+## and the ladder still climbs inside each setting. Measured against the test
+## pilots (tools/dogfight_rl): a handicap of 0.25 beats the "expert" sheet every
+## time, 0.75 loses to it more often than not, 1.0 always; the "human" sheet
+## starts winning between 1 and 3.
+const KNOBS := {
+	"wobbles": {"h": 1.0, "temp": 1.1, "stick": 0.75},
+	"slowroll": {"h": 0.85, "temp": 0.5, "stick": 0.7},
+	"tater": {"h": 0.7, "temp": 1.2, "stick": 1.0},
+	"tot": {"h": 0.7, "temp": 1.3, "stick": 1.0},
+	"whistle": {"h": 0.5, "temp": 0.6, "stick": 0.9},
+	"noodle": {"h": 0.4, "temp": 0.8, "stick": 0.9},
+	"skeeter": {"h": 0.35, "temp": 1.0, "stick": 1.0},
+	"pixel": {"h": 0.3, "temp": 0.6, "stick": 1.0},
+	"fridge": {"h": 0.35, "temp": 0.5, "stick": 0.8},
+	"knitpick": {"h": 0.15, "temp": 0.3, "stick": 0.9},
+	"blackout": {"h": 0.0, "temp": 0.5, "stick": 1.0},
+	"junior": {"h": 1.0, "temp": 1.3, "stick": 0.9},
+}
+const H_BASE := [1.6, 0.8, 0.2, 0.0]
+const H_SPAN := [1.4, 1.0, 0.6, 0.0]
+
+
+## pilot_id "net": The Net itself, unhandicapped. Any club pilot's id: that
+## pilot (name, colour, lines, hit points, look) flying with the net brain,
+## held back by its KNOBS row.
+func setup(p_arena, pilot_id: String, p_rng: RandomNumberGenerator) -> void:
+	var own = pilot_id != "net" and Data.PILOTS.has(pilot_id)
+	super.setup(p_arena, pilot_id if own else BASE_SHEET, p_rng)
+	net = load_net(net_path if net_path != "" else default_path)
+	if own:
+		var k: Dictionary = KNOBS.get(pilot_id, {"h": 0.5, "temp": 0.7, "stick": 1.0})
+		var dk = clampi(int(arena.progress.get("difficulty", 1)), 0, 3)
+		set_handicap(float(H_BASE[dk]) + minf(float(k.h), 1.0) * float(H_SPAN[dk]), float(k.temp), float(k.stick))
+	else:
+		display = str(net.get("name", "THE NET"))
+		pilot_name = "The Net"
+		tagline = "Nobody taught it. It flew ten thousand lifetimes against itself."
+		color = Color(0.95, 0.95, 1.0)
+		P["say"] = SAY
+		max_hp = _full_hp
+		hp = max_hp
+		model.get_child(0).mesh = whoop_mesh(color, "blackout")
 	_hover = Flight.hover_throttle(body)
 	_rng.seed = p_rng.randi()
-	model.get_child(0).mesh = whoop_mesh(color, "blackout")
 	obs.resize(N_OBS)
 	out.resize(8)
+	sector_t.resize(12)
+	sector_t.fill(99.0)
+
+
+## One number for "how held back" (0 = as trained), spread over the knobs.
+func set_handicap(h: float, temp := -1.0, stick := 1.0) -> void:
+	extra_delay = mini(int(round(3.0 * h)), 8)    # +50 ms of reaction per step
+	aim_noise_deg = minf(5.0 * h, 15.0)
+	slow_decisions = 0                            # (slower decisions break its timing outright: not a graceful knob)
+	trigger_lag = 0.25 * h
+	temperature = temp
+	stick_scale = stick
 
 
 # =============================================================================
@@ -175,9 +249,9 @@ func tick(delta: float) -> void:
 	if net.is_empty():
 		_show()
 		return
-	if _tick_n % int(net.act_every) == 0:
+	if _tick_n % (int(net.act_every) + slow_decisions) == 0:
 		var t0 = Time.get_ticks_usec()
-		_decide(delta * float(net.act_every))
+		_decide(delta * float(int(net.act_every) + slow_decisions))
 		var dt = Time.get_ticks_usec() - t0
 		stat_usec += dt
 		stat_decisions += 1
@@ -186,7 +260,8 @@ func tick(delta: float) -> void:
 	_wedged(delta)
 	_sticks()
 	# The trigger: the gun's own rate of fire, shooting wherever the airframe points it.
-	if act[5] > 0.5 and cool <= 0.0 and stun <= 0.0 and arena.fighting():
+	_seen_for = _seen_for + delta if los else 0.0
+	if act[5] > 0.5 and cool <= 0.0 and stun <= 0.0 and arena.fighting() and (trigger_lag <= 0.0 or _seen_for >= trigger_lag or not los):
 		cool = 1.0 / maxf(body.gun_rate_of_fire, 0.1)
 		_shoot(gun_dir())
 	cool = maxf(cool - delta, 0.0)
@@ -239,28 +314,35 @@ func _sticks() -> void:
 	body.aim_held = held
 	if held:
 		# Aim mode: left stick strafes, right stick X turns, right stick Y tilts the gun.
-		body.axis_throttle = Flight.stick_for(body, -act[0])
-		body.axis_yaw = Flight.stick_for(body, act[1])
+		body.axis_throttle = Flight.stick_for(body, -act[0] * stick_scale)
+		body.axis_yaw = Flight.stick_for(body, act[1] * stick_scale)
 		body.axis_pitch = Flight.stick_for(body, act[3])
 		body.axis_roll = -Flight.stick_for(body, act[2])
 	else:
 		var thr = _hover + act[3] * (1.0 - _hover) if act[3] > 0.0 else _hover * (1.0 + act[3])
 		body.axis_throttle = -Flight.stick_for(body, thr)
 		body.axis_yaw = -Flight.stick_for(body, act[2])
-		body.axis_pitch = Flight.stick_for(body, -act[0])
-		body.axis_roll = Flight.stick_for(body, act[1])
+		body.axis_pitch = Flight.stick_for(body, -act[0] * stick_scale)
+		body.axis_roll = Flight.stick_for(body, act[1] * stick_scale)
 
 
 func _pick() -> void:
-	# The nearest enemy still flying (in a duel: the other pilot).
+	# It was trained one against one: with several enemies it fights the nearest, leaning to the one
+	# it is already on, the one in plain view, and whoever shot it in the last three seconds.
 	var best = null
-	var best_d = INF
+	var best_s = INF
 	for f in arena.fighters:
 		if f == self or not is_instance_valid(f) or not f.alive or not enemy_of(f):
 			continue
-		var d = f.pos().distance_squared_to(global_position)
-		if d < best_d:
-			best_d = d
+		var sc = f.pos().distance_to(global_position)
+		if f == target:
+			sc -= 4.0
+		if f == last_hit_by and arena.clock - last_hit_t < 3.0:
+			sc -= 5.0
+		if arena.sight(global_position, f.pos()):
+			sc -= 6.0
+		if sc < best_s:
+			best_s = sc
 			best = f
 	if best != target:
 		target = best
@@ -270,7 +352,9 @@ func _pick() -> void:
 func _decide(step: float) -> void:
 	_pick()
 	_observe(step)
-	var n_hist = int(net.obs_delay) + 1
+	var n_hist = int(net.obs_delay) + extra_delay + 1
+	var n_in = int(net.n_in)
+	var n_del = n_in - 6
 	var cur = obs.slice(0, N_DELAYED)
 	if _fresh or _hist.size() != n_hist:
 		_hist.clear()
@@ -283,12 +367,12 @@ func _decide(step: float) -> void:
 	var seen: PackedFloat32Array = _hist[n_hist - 1]
 	# Into blocks of four: the delayed view, then the last action (which the pilot knows exactly).
 	var x: Array[Vector4] = []
-	x.resize(N_OBS / 4)
+	x.resize(n_in / 4)
 	var k := 0
-	for i in N_OBS / 4:
+	for i in n_in / 4:
 		var v = Vector4.ZERO
 		for r in 4:
-			v[r] = seen[k] if k < N_DELAYED else act[k - N_DELAYED]
+			v[r] = seen[k] if k < n_del else act[k - n_del]
 			k += 1
 		x[i] = v
 	var row = null
@@ -319,11 +403,13 @@ func _decide(step: float) -> void:
 	for i in 4:
 		out[i] = x[0][i]
 		out[4 + i] = x[1][i]
-	if bool(net.sample):
+	var temp = temperature if temperature >= 0.0 else (float(net.temperature) if bool(net.sample) else 0.0)
+	if temp > 0.0:
+		# Sampled as in training (scaled by the temperature): never quite the same flight twice.
 		for i in 4:
-			act[i] = clampf(out[i] + _rng.randfn() * exp(clampf(float(net.logstd[i]), -3.0, 0.4)), -1.0, 1.0)
-		act[4] = 1.0 if _rng.randf() < 1.0 / (1.0 + exp(-out[4])) else 0.0
-		act[5] = 1.0 if _rng.randf() < 1.0 / (1.0 + exp(-out[5])) else 0.0
+			act[i] = clampf(out[i] + _rng.randfn() * temp * exp(clampf(float(net.logstd[i]), -3.0, 0.4)), -1.0, 1.0)
+		act[4] = 1.0 if _rng.randf() < 1.0 / (1.0 + exp(-out[4] / temp)) else 0.0
+		act[5] = 1.0 if _rng.randf() < 1.0 / (1.0 + exp(-out[5] / temp)) else 0.0
 	else:
 		for i in 4:
 			act[i] = clampf(out[i], -1.0, 1.0)
@@ -365,11 +451,15 @@ func _observe(step: float) -> void:
 		sight_ok = los
 		if los or _fresh:
 			last_seen = tp - origin
+			last_seen_v = t.vel if los else Vector3.ZERO
 		unseen_t = 0.0 if (los or _fresh) else unseen_t + step
 		var vis = 1.0 if los else 0.0
 		var rel: Vector3 = (last_seen + origin) - global_position
 		var dist = maxf(rel.length(), 0.000001)
 		var dirw = rel / dist
+		if aim_noise_deg > 0.0:
+			_aim_err += -_aim_err * 2.5 * step + Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn()) * deg_to_rad(aim_noise_deg) * sqrt(5.0 * step)
+			dirw = (dirw + _aim_err).normalized()
 		var gb: Basis = body.gun_basis()
 		var og: Vector3 = t.aim_vector()
 		var tv: Vector3 = t.vel
@@ -390,6 +480,12 @@ func _observe(step: float) -> void:
 		obs[31] = og.dot(hb.z) * vis
 		obs[32] = -og.dot(dirw) * vis
 		obs[33] = minf(unseen_t / 10.0, 1.0)
+		if int(t.shots) != _t_shots:
+			_t_shots = int(t.shots)
+			_t_shot_at = arena.clock
+		var t_aim = t.body.aim_held if t.get("body") != null else Input.is_action_pressed("aim")
+		obs[73] = vis if t_aim else 0.0
+		obs[74] = vis if arena.clock - _t_shot_at < 0.3 else 0.0
 	else:
 		# Nobody to fight (between relaunches in the bigger formats): "last seen straight ahead, long ago".
 		los = false
@@ -403,6 +499,8 @@ func _observe(step: float) -> void:
 			obs[i] = 0.0
 		obs[28] = -1.0
 		obs[33] = 1.0
+		obs[73] = 0.0
+		obs[74] = 0.0
 	var dirs = ray_dirs()
 	var from: Vector3 = global_position
 	for i in N_RAYS:
@@ -415,12 +513,86 @@ func _observe(step: float) -> void:
 	obs[63] = here.z / 12.0
 	obs[64] = sin(yaw)
 	obs[65] = cos(yaw)
+	obs[66] = last_seen_v.dot(hb.x) / 10.0
+	obs[67] = last_seen_v.y / 10.0
+	obs[68] = last_seen_v.dot(hb.z) / 10.0
+	obs[69] = hit_dir.dot(hb.x)
+	obs[70] = hit_dir.y
+	obs[71] = hit_dir.dot(hb.z)
+	obs[72] = minf(hit_t / 10.0, 1.0)
+	obs[75] = minf(round_t / 20.0, 1.0)
+	hit_t += step
+	round_t += step
+	# Search memory: which of the gym's 12 sectors are in plain view from here.
+	var k := 0
+	for sx in [-15.0, -5.0, 5.0, 15.0]:
+		for sz in [-8.0, 0.0, 8.0]:
+			if arena.sight(from, origin + Vector3(sx, 3.0, sz)):
+				sector_t[k] = 0.0
+			else:
+				sector_t[k] += step
+			obs[76 + k] = minf(sector_t[k] / 20.0, 1.0)
+			k += 1
+	obs[88] = zlat.x
+	obs[89] = zlat.y
+	# Pickups: the nearest live one, what this whoop holds, what the opponent shows.
+	for i in range(90, 110):
+		obs[i] = 0.0
+	obs[93] = 1.0
+	if arena.pickups != null and is_instance_valid(arena.pickups):
+		var best = null
+		var best_d = INF
+		for sp in arena.pickups.spots:
+			if sp.live:
+				var d2 = (origin + sp.pos).distance_squared_to(from)
+				if d2 < best_d:
+					best_d = d2
+					best = sp
+		if best != null:
+			var pr: Vector3 = origin + best.pos - from
+			var pd = maxf(pr.length(), 0.000001)
+			pr /= pd
+			obs[90] = pr.dot(hb.x)
+			obs[91] = pr.y
+			obs[92] = pr.dot(hb.z)
+			obs[93] = pd / 20.0
+			obs[94 + int(PICKUP_KINDS.get(str(best.kind), 6))] = 1.0
+	obs[101] = float(fx.get("rapid", 0.0)) / 9.0
+	obs[102] = float(fx.get("triple", 0.0)) / 9.0
+	obs[103] = float(fx.get("turbo", 0.0)) / 8.0
+	obs[104] = float(fx.get("mini", 0.0)) / 10.0
+	obs[105] = shield / 4.0
+	if t != null and is_instance_valid(t) and los:
+		obs[106] = 1.0 if t.shield > 0 else 0.0
+		obs[107] = 1.0 if (t.fx.has("rapid") or t.fx.has("triple")) else 0.0
+		obs[108] = 1.0 if t.fx.has("turbo") else 0.0
+		obs[109] = 1.0 if t.fx.has("mini") else 0.0
 	for i in 6:
 		obs[N_DELAYED + i] = act[i]
 
 
+## Remembers where a hit came from (a pilot sees the hit marker's direction).
+func _on_hurt(amount: float, from, point: Vector3) -> void:
+	super._on_hurt(amount, from, point)
+	if from != null and is_instance_valid(from):
+		var d: Vector3 = from.pos() - global_position
+		if d.length() > 0.01:
+			hit_dir = d.normalized()
+			hit_t = 0.0
+
+
 func _on_relaunch(at: Vector3, p_yaw: float) -> void:
+	if random_heading and _rng.randf() < 0.5:
+		p_yaw = _rng.randf_range(-PI, PI)
 	super._on_relaunch(at, p_yaw)
+	last_seen_v = Vector3.ZERO
+	hit_dir = Vector3.ZERO
+	hit_t = 99.0
+	round_t = 0.0
+	sector_t.fill(99.0)
+	zlat = Vector2(_rng.randf_range(-1.0, 1.0), _rng.randf_range(-1.0, 1.0))
+	_aim_err = Vector3.ZERO
+	_t_shot_at = -99.0
 	for i in 6:
 		act[i] = 0.0
 	cool = 0.0
@@ -437,10 +609,20 @@ func _raw_state() -> Dictionary:
 	var b: Basis = body.global_transform.basis
 	var d = {"p": v3.call(global_position - origin), "v": v3.call(vel), "w": v3.call(body.angular_velocity), "bx": v3.call(b.x), "by": v3.call(b.y), "bz": v3.call(b.z),
 		"mt": body.motor_thrust, "cam": body.cam_pitch_add, "aim": body.aim_held, "cool": cool, "bloom": bloom, "recent": recent_damage, "hp": hp, "max_hp": max_hp,
-		"last_seen": v3.call(last_seen), "unseen_t": unseen_t, "time_left": arena.time_left, "arm": arena.hazard_a, "los": los, "has_target": false}
+		"last_seen": v3.call(last_seen), "last_seen_v": v3.call(last_seen_v), "hit_dir": v3.call(hit_dir), "hit_t": hit_t, "round_t": round_t,
+		"sector_t": Array(sector_t), "pk": _raw_pickups(), "fx": [float(fx.get("rapid", 0.0)), float(fx.get("triple", 0.0)), float(fx.get("turbo", 0.0)), float(fx.get("mini", 0.0))], "shield": shield, "zlat": [zlat.x, zlat.y], "t_aim": obs[73] > 0.5, "t_fired": obs[74] > 0.5, "unseen_t": unseen_t, "time_left": arena.time_left, "arm": arena.hazard_a, "los": los, "has_target": false}
 	var t = target
 	if t != null and is_instance_valid(t) and t.get("body") != null:
 		var tb: Basis = t.body.global_transform.basis
 		d.merge({"has_target": true, "tp": v3.call(t.pos() - origin), "tv": v3.call(t.vel), "tbx": v3.call(tb.x), "tby": v3.call(tb.y), "tbz": v3.call(tb.z),
-			"tcam": t.body.cam_pitch_add, "thp": t.hp, "tmax_hp": t.max_hp}, true)
+			"tcam": t.body.cam_pitch_add, "thp": t.hp, "tmax_hp": t.max_hp, "tshield": t.shield,
+			"tfx": [float(t.fx.get("rapid", 0.0)), float(t.fx.get("triple", 0.0)), float(t.fx.get("turbo", 0.0)), float(t.fx.get("mini", 0.0))]}, true)
 	return d
+
+
+func _raw_pickups() -> Array:
+	var out_p = []
+	if arena.pickups != null and is_instance_valid(arena.pickups):
+		for sp in arena.pickups.spots:
+			out_p.append([sp.pos.x, sp.pos.y, sp.pos.z, int(PICKUP_KINDS.get(str(sp.kind), 6)), 1 if sp.live else 0])
+	return out_p

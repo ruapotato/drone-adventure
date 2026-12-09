@@ -206,6 +206,17 @@ func show_board() -> void:
 	leave.focus_entered.connect(func(): foot.text = "Back outside, exactly as you came in.")
 	var log_b = _button("Match log: %s" % ("off" if bool(arena.progress.get("telemetry_off", false)) else "on"), "telemetry", null, 54.0)
 	log_b.focus_entered.connect(func(): foot.text = "Each match you fly is logged to a file on this computer (what hit what, where and when) so the club pilots can be tuned against real play. Nothing leaves the machine. Switch it off here.")
+	var brains = _button("Brains: %s" % ("Classic" if bool(arena.progress.get("classic", false)) else "Net"), "brains", null, 54.0)
+	brains.focus_entered.connect(func(): foot.text = "Who flies the club whoops. Net (the default): every pilot flies with the learned brain, each held back a little in their own way. Classic: the old hand-written pilots. (The hoop and the shuttle matches are always flown the classic way.)")
+	var duel = _button("Duel The Net", "net_duel", null, 54.0)
+	duel.focus_entered.connect(func(): foot.text = "One on one with The Net itself, no handicap at all. First to two knockouts, random launch pads every round.")
+	var row2 = HBoxContainer.new()
+	row2.add_theme_constant_override("separation", 12)
+	col.add_child(row2)
+	for b in [brains, duel]:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		row2.add_child(b)
 	for b in [diff, log_b, ex, free, leave]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.alignment = HORIZONTAL_ALIGNMENT_CENTER

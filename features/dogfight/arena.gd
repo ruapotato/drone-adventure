@@ -62,6 +62,7 @@ var level := {}
 var level_i := -1
 var format := ""
 var auto := false             # no cards, no pauses (tests)
+var net_random_pads := true   # see shuffle_pads()
 var bot_seat := ""            # a pilot sheet flies the player's seat (tests)
 var mute := false
 var time_left := 0.0
@@ -470,6 +471,13 @@ func act(action: String, arg = null) -> void:
 		"difficulty":
 			progress["difficulty"] = (clampi(int(progress.get("difficulty", 1)), 0, 3) + 1) % 4
 			open_board()
+		"brains":
+			progress["classic"] = not bool(progress.get("classic", false))
+			open_board()
+		"net_duel":
+			begin_custom({"id": "net_duel", "title": "Duel: The Net", "format": "duel", "who": ["net"], "target": 2, "time": 180.0,
+				"rule": "One on one with The Net, no handicap. First to two knockouts; random pads every round.",
+				"pickups": ["repair", "rapid", "triple", "shield"], "reward": 0, "stars": []}, -1)
 		"telemetry":
 			progress["telemetry_off"] = not bool(progress.get("telemetry_off", false))
 			open_board()
@@ -583,6 +591,7 @@ func begin_custom(l: Dictionary, index: int) -> void:
 	pickups.setup(self, spots.slice(0, n), l.get("pickups", Data.ALL_PICKUPS), rng)
 	if format == "tag":
 		_make_shuttle()
+	shuffle_pads()
 	for f in fighters:
 		_send_home(f)
 	telemetry.start(self)
@@ -594,7 +603,7 @@ func begin_custom(l: Dictionary, index: int) -> void:
 
 
 func _add_whoop(id: String, pad: int, team: int):
-	var w = NetPilot.new() if id == "net" else Whoop.new()
+	var w = NetPilot.new() if (id == "net" or net_brains()) else Whoop.new()
 	add_child(w)
 	w.setup(self, id, rng)
 	w.fid = fighters.size()
@@ -602,6 +611,35 @@ func _add_whoop(id: String, pad: int, team: int):
 	w.team = team
 	fighters.append(w)
 	return w
+
+
+## Who flies the club whoops: the learned pilot (net_pilot.gd, the default) or
+## the hand-written one (whoop.gd: "Classic" on the board). The net only knows
+## how to fight, so the two formats with an objective to hold or carry (the
+## hoop, the shuttle) keep the classic brain, which plays them properly.
+func net_brains() -> bool:
+	return not bool(progress.get("classic", false)) and not (format in ["king", "tag"])
+
+
+## Matches with The Net in them launch everyone from a random pad each round
+## (it trained that way, and nobody gets to learn its opening by heart).
+func shuffle_pads() -> void:
+	if not net_random_pads:
+		return
+	var any = false
+	for f in fighters:
+		if f is NetPilot:
+			any = true
+	if not any or fighters.size() > geo.pads.size():
+		return
+	var order = range(geo.pads.size())
+	for i in range(order.size() - 1, 0, -1):
+		var j = rng.randi() % (i + 1)
+		var t = order[i]
+		order[i] = order[j]
+		order[j] = t
+	for i in fighters.size():
+		fighters[i].pad = order[i]
 
 
 func _send_home(f) -> void:
@@ -750,6 +788,7 @@ func _tick(delta: float) -> void:
 			pellets.tick(delta)
 			if state_t <= 0.0:
 				round_n += 1
+				shuffle_pads()
 				for f in fighters:
 					_send_home(f)
 				_start_countdown(2.2)

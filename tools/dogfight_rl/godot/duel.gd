@@ -8,6 +8,8 @@ extends SceneTree
 ## Env: FOES (pilot sheet ids), N (matches each), DIFF (0 Club .. 3 Unfair), TS (time scale, 8),
 ## NET (weights file; default the one in the repo), PICKUPS=1 (the duel's four pickup spots; default none),
 ## TRAJ=k (log the first k matches per foe as tracks), PARITY=/abs/file.json (dump observations for parity.py),
+## FIXEDPADS=1 (default: random pads every round), KNOBS=temperature=1,extra_delay=2 (net_pilot.gd's handicap fields),
+## FOES=oldnet with OLDNET=/abs/weights.json (another network flies the other side),
 ## TARGET (knockouts to win, 2), TIME (match clock, 150), SEED0, NETSEAT=1 (The Net flies the seat instead).
 const Arena = preload("res://features/dogfight/arena.gd")
 const Data = preload("res://features/dogfight/arena_data.gd")
@@ -74,8 +76,10 @@ func _next():
 	arena.progress = {"difficulty": int(env("DIFF", "1"))}
 	arena.rng.seed = cur[1] * 7919 + foe_id.hash() % 1000 + 5
 	var net_seat = env("NETSEAT", "") != ""
-	arena.bot_seat = "human" if net_seat else foe_id
-	var level = {"id": "net_duel", "title": "Net duel", "format": "duel", "who": [foe_id if net_seat else "noodle"], "target": int(env("TARGET", "2")),
+	var old_net = foe_id == "oldnet"          # the other side is another network (OLDNET = its weights file)
+	arena.net_random_pads = env("FIXEDPADS", "") == ""
+	arena.bot_seat = "human" if (net_seat or old_net) else foe_id
+	var level = {"id": "net_duel", "title": "Net duel", "format": "duel", "who": [foe_id if (net_seat and not old_net) else "noodle"], "target": int(env("TARGET", "2")),
 		"time": float(env("TIME", "150")), "rule": "", "pickups": ["repair", "rapid", "triple", "shield"], "reward": 0, "stars": []}
 	arena.begin_custom(level, -1)
 	if env("PICKUPS", "") == "":
@@ -97,14 +101,37 @@ func _next():
 		arena.seat = net
 	arena.fighters[slot] = net
 	old.queue_free()
-	arena._send_home(net)
+	for kv in env("KNOBS", "").split(",", false):          # e.g. KNOBS=temperature=1,extra_delay=2
+		var b = kv.split("=")
+		net.set(b[0], float(b[1]) if not (net.get(b[0]) is int) else int(b[1]))
+	if env("HANDICAP", "") != "":
+		net.set_handicap(float(env("HANDICAP", "0")), float(env("TEMP", "0.7")), 1.0)
+	if old_net:
+		var o2 = arena.fighters[1 - slot]
+		var other = NetPilot.new()
+		other.net_path = env("OLDNET", "res://features/dogfight/nets/the_net.json")
+		arena.add_child(other)
+		other.setup(arena, "net", arena.rng)
+		other.fid = o2.fid
+		other.pad = o2.pad
+		other.team = o2.team
+		other.display = "OLD NET"
+		if slot == 1:
+			other.is_seat = true
+			arena.seat = other
+		arena.fighters[1 - slot] = other
+		o2.queue_free()
+	arena.shuffle_pads()
+	for f in arena.fighters:
+		arena._send_home(f)
 	foe = arena.fighters[1 - slot]
 	if env("PARITY", "") != "" and parity.size() < 400:
 		net.trace = []
 	_mark = net.pos()
 	_mark_t = 0.0
 	_far = 0.0
-	_stats = {"aim_t": 0.0, "fire_t": 0.0, "los_t": 0.0, "alt": 0.0, "speed": 0.0, "t": 0.0, "range": 0.0, "below": 0.0, "bumps": 0, "foe_aim_t": 0.0, "floor": 0.0, "still": 0.0, "idle_los": 0.0, "shots_los": 0}
+	_stats = {"aim_t": 0.0, "fire_t": 0.0, "los_t": 0.0, "alt": 0.0, "speed": 0.0, "t": 0.0, "range": 0.0, "below": 0.0, "bumps": 0, "foe_aim_t": 0.0, "floor": 0.0, "still": 0.0, "idle_los": 0.0, "shots_los": 0, "net_pk": 0, "foe_pk": 0}
+	_live = []
 	_shots_seen = 0
 	if cur[1] - int(env("SEED0", "1")) < int(env("TRAJ", "0")):
 		traj.append({"foe": foe_id, "seed": cur[1], "rows": []})
@@ -112,6 +139,7 @@ func _next():
 
 var _lastv := Vector3.ZERO
 var _shots_seen := 0
+var _live: Array = []
 var stuck_notes: Array = []
 
 func _phys():
@@ -127,6 +155,20 @@ func _phys():
 	if absf(p.x) > 20.01 or absf(p.z) > 12.01 or p.y < -0.01 or p.y > 12.01:
 		flags.out += 1
 	var dt = 1.0 / 60.0
+	if arena.pickups != null and is_instance_valid(arena.pickups):
+		# Who took what: a spot that just went dark, and whoever is on it.
+		var spots: Array = arena.pickups.spots
+		if _live.size() != spots.size():
+			_live.resize(spots.size())
+			_live.fill(true)
+		for i in spots.size():
+			if _live[i] and not spots[i].live:
+				var at: Vector3 = arena.global_position + spots[i].pos
+				if net.pos().distance_to(at) < foe.pos().distance_to(at):
+					_stats.net_pk += 1
+				else:
+					_stats.foe_pk += 1
+			_live[i] = spots[i].live
 	if net.alive and foe.alive:
 		var s = _stats
 		s.t += dt
@@ -177,7 +219,7 @@ func _done(res: Dictionary):
 	var row = {"foe": cur[0], "seed": cur[1], "net_won": net_won, "net_rounds": net_rounds, "foe_rounds": foe_rounds, "time": res.time, "reason": res.reason,
 		"net_shots": net.shots, "net_hits": net.hits, "foe_shots": foe.shots, "foe_hits": foe.hits, "net_damage_taken": net.stat_damage, "foe_damage_taken": foe.stat_damage,
 		"foe_max_hp": foe.max_hp, "aim_frac": s.aim_t / T, "foe_aim_frac": s.foe_aim_t / T, "fire_frac": s.fire_t / T, "los_frac": s.los_t / T, "alt": s.alt / T, "speed": s.speed / T,
-		"range": s.range / T, "below_frac": s.below / T, "floor_frac": s.floor / T, "still_frac": s.still / T, "los_s": s.los_t, "idle_los_s": s.idle_los, "shots_los": s.shots_los, "fight_s": s.t, "bumps": s.bumps, "net_unstuck": net.stat_unstuck, "net_marshalled": net.stat_resets, "foe_marshalled": foe.stat_resets, "foe_bumps": foe.stat_bumps, "foe_tumbles": foe.stat_tumbles}
+		"range": s.range / T, "below_frac": s.below / T, "floor_frac": s.floor / T, "still_frac": s.still / T, "los_s": s.los_t, "idle_los_s": s.idle_los, "shots_los": s.shots_los, "fight_s": s.t, "bumps": s.bumps, "net_pickups": s.net_pk, "foe_pickups": s.foe_pk, "net_unstuck": net.stat_unstuck, "net_marshalled": net.stat_resets, "foe_marshalled": foe.stat_resets, "foe_bumps": foe.stat_bumps, "foe_tumbles": foe.stat_tumbles}
 	results.append(row)
 	print("MATCH %-9s seed %d  net %d : %d foe  %s  %.0fs  (%s)  net acc %d/%d  foe acc %d/%d  dmg dealt %.0f taken %.0f  aim %.2f los %.2f floor %.2f still %.2f alt %.1f spd %.1f bumps %d" % [cur[0], cur[1], net_rounds, foe_rounds,
 		"NET WINS" if net_won else "net loses", res.time, res.reason, net.hits, net.shots, foe.hits, foe.shots, foe.stat_damage, net.stat_damage, row.aim_frac, row.los_frac, row.floor_frac, row.still_frac, row.alt, row.speed, s.bumps])

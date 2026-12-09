@@ -16,6 +16,12 @@ const Nav = preload("res://features/dogfight/nav.gd")
 const Kit = preload("res://features/dogfight/mesh_kit.gd")
 const Whoop = preload("res://features/dogfight/whoop.gd")
 const NetPilot = preload("res://features/dogfight/net_pilot.gd")
+## Which trained weights the net pilots fly with (board: "Net version").
+const NET_FILES := [
+	["Original", "res://features/dogfight/nets/the_net.json"],
+	["Mk II", "res://features/dogfight/nets/the_net_v2.json"],
+	["Low and slow", "res://features/dogfight/nets/the_net_low.json"],
+]
 const PlayerFighter = preload("res://features/dogfight/player_fighter.gd")
 const Pellets = preload("res://features/dogfight/pellets.gd")
 const Pickups = preload("res://features/dogfight/pickups.gd")
@@ -474,6 +480,9 @@ func act(action: String, arg = null) -> void:
 		"brains":
 			progress["classic"] = not bool(progress.get("classic", false))
 			open_board()
+		"net_ver":
+			progress["net_ver"] = (clampi(int(progress.get("net_ver", 0)), 0, NET_FILES.size() - 1) + 1) % NET_FILES.size()
+			open_board()
 		"net_duel":
 			begin_custom({"id": "net_duel", "title": "Duel: The Net", "format": "duel", "who": ["net"], "target": 2, "time": 180.0,
 				"rule": "One on one with The Net, no handicap. First to two knockouts; random pads every round.",
@@ -603,6 +612,7 @@ func begin_custom(l: Dictionary, index: int) -> void:
 
 
 func _add_whoop(id: String, pad: int, team: int):
+	NetPilot.default_path = NET_FILES[clampi(int(progress.get("net_ver", 0)), 0, NET_FILES.size() - 1)][1]
 	var w = NetPilot.new() if (id == "net" or net_brains()) else Whoop.new()
 	add_child(w)
 	w.setup(self, id, rng)

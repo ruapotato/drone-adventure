@@ -143,6 +143,24 @@ matches always use the scripted brain). `KNOBS`, `H_BASE` and `H_SPAN` in `net_p
 pilot is held back at each board setting; `set_handicap(h)` spreads one number over reaction delay, aim
 noise, trigger lag. Changing the decision rate is not a usable handicap: it breaks the pilot outright.
 
+### What the second run found
+
+* A bug let the throttle's noise scale grow past its clamp (the entropy bonus pushed it for ever), so
+  the first league run trained with maximum throttle noise and met frozen copies of itself that were far
+  weaker in the simulator than in the game. Fixed (`logstd` is clamped after every step; league members
+  fly at `--pool_temp` 0.3). Its best checkpoint still beat the first experiment's net 39 of 40.
+* The exploitability check is the best trainer found so far. A fresh pilot trained for 0.6 h against that
+  frozen checkpoint beat it 16 of 16 in the game; a league run seeded from that exploiter (1.2 h) beat the
+  exploiter 29 of 30 and is the shipped `the_net_v2.json`. A second fresh exploiter, 0.6 h against the
+  shipped one, beats it 18 of 20 by flying low and slow with aim mode 40 % of the time
+  (`the_net_low.json`). So: nothing here is unexploitable, each generation is beaten by a specialist
+  trained against it, and "fresh specialist, then league from it" repeated is the obvious next recipe.
+* In-league exploiters restarted from the main pilot's weights never found much (5 to 15 % wins); fresh
+  ones do. `--versus` runs are how to make league members worth having.
+* Pickups: no checkpoint goes for them (0 to 0.3 a match); rounds are over in about ten seconds.
+* Sampling the actions in the game (temperature 0.5 to 1) makes it weaker, not harder to read; the
+  round-to-round variety comes from the random pads and the two "dice" inputs.
+
 ## What the first experiment found (December 2026)
 
 * **Run A, the plain recipe** (damage, knockout, +-0.5 on the clock; nothing else): after 15 minutes it beat

@@ -210,10 +210,12 @@ func show_board() -> void:
 	brains.focus_entered.connect(func(): foot.text = "Who flies the club whoops. Net (the default): every pilot flies with the learned brain, each held back a little in their own way. Classic: the old hand-written pilots. (The hoop and the shuttle matches are always flown the classic way.)")
 	var duel = _button("Duel The Net", "net_duel", null, 54.0)
 	duel.focus_entered.connect(func(): foot.text = "One on one with The Net itself, no handicap at all. First to two knockouts, random launch pads every round.")
+	var ver = _button("Net version: %s" % str(arena.NET_FILES[clampi(int(arena.progress.get("net_ver", 0)), 0, arena.NET_FILES.size() - 1)][0]), "net_ver", null, 54.0)
+	ver.focus_entered.connect(func(): foot.text = "Which trained brain the net pilots use. Original: the first one. Mk II: a later one that hunts faster and shoots straighter. Low and slow: an odd specialist that creeps along the floor and aims carefully.")
 	var row2 = HBoxContainer.new()
 	row2.add_theme_constant_override("separation", 12)
 	col.add_child(row2)
-	for b in [brains, duel]:
+	for b in [brains, ver, duel]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		row2.add_child(b)

@@ -34,6 +34,15 @@ const CARD := Color("#c59a62")
 const CARD_2 := Color("#b88850")
 const FOAM := [Color("#e0483a"), Color("#3478d6"), Color("#f2c62e"), Color("#3fb56a")]
 
+## What the rest of the arena reads (another venue's builder extends this
+## script, fills the same fields its own way and overrides build()).
+var hx := HX                  # half the floor, metres
+var hz := HZ
+var h := H                    # floor to ceiling
+var fly_top := 9.2            # club pilots keep below this (the gym: under the rafters and lamps)
+var nav_ys: Array = []        # heights of nav.gd's layers of cells (empty: the gym's own five)
+var mesh_name := "gym"
+
 var root: Node3D
 var kit: Kit
 var lamps: Kit                # lamp panels and windows: their own surface, so the lights can go out

@@ -1,15 +1,23 @@
 extends RefCounted
-## A coarse 3D grid over the gym (2 m cells) so the club pilots can find their
+## A coarse 3D grid over the venue (2 m cells) so the club pilots can find their
 ## way round the mat forts instead of hovering against them. Built once from
 ## the obstacle boxes arena_geo.gd reports; A* through AStar3D.
 ## All positions here are arena-local (origin at the centre of the floor).
 
 const CELL := 2.0
-const NX := 20
-const NY := 5                 # up to 10 m: the rafters are above that
-const NZ := 12
 const GROW := 0.45            # obstacles are fattened by a whoop and a bit
+## The gym's five layers (up to 10 m: the rafters are above that); the bottom
+## one flies at head height, over the noodle arches.
+const GYM_YS := [1.8, 3.0, 5.0, 7.0, 9.0]
+const GYM_TOPS := [2.0, 4.0, 6.0, 8.0]
+const GYM_MIDS := [1.0, 3.0, 5.0, 7.0, 9.0]
 
+var NX := 20                  # set by build() from the venue's size
+var NY := 5
+var NZ := 12
+var ys := PackedFloat32Array(GYM_YS)        # the height each layer of cells is flown at
+var tops := PackedFloat32Array(GYM_TOPS)    # where one layer ends and the next begins
+var mids := PackedFloat32Array(GYM_MIDS)    # what centre() reports for a layer (the gym: the cell's middle)
 var half := Vector3(NX, 0, NZ) * CELL * 0.5
 var blocked := PackedByteArray()
 var free_cells: PackedInt32Array = PackedInt32Array()
@@ -25,18 +33,36 @@ func index(ix: int, iy: int, iz: int) -> int:
 
 
 func cell_of(p: Vector3) -> Vector3i:
-	return Vector3i(clampi(int(floor((p.x + half.x) / CELL)), 0, NX - 1), clampi(int(floor(p.y / CELL)), 0, NY - 1), clampi(int(floor((p.z + half.z) / CELL)), 0, NZ - 1))
+	var iy = 0
+	while iy < NY - 1 and p.y >= tops[iy]:
+		iy += 1
+	return Vector3i(clampi(int(floor((p.x + half.x) / CELL)), 0, NX - 1), iy, clampi(int(floor((p.z + half.z) / CELL)), 0, NZ - 1))
 
 
 func centre(ix: int, iy: int, iz: int) -> Vector3:
-	return Vector3((ix + 0.5) * CELL - half.x, (iy + 0.5) * CELL, (iz + 0.5) * CELL - half.z)
+	return Vector3((ix + 0.5) * CELL - half.x, mids[iy], (iz + 0.5) * CELL - half.z)
 
 
 func centre_i(i: int) -> Vector3:
 	return centre(i % NX, i / (NX * NZ), (i / NX) % NZ)
 
 
-func build(obstacles: Array) -> void:
+## hx, hz: half the hall's floor (whole cells). layer_ys: the heights the
+## layers of cells are flown at, bottom up (a venue with storeys puts two in
+## each and one in every floor slab, which only the stair wells and shafts
+## leave free); the layers meet half way between unless layer_tops says where.
+func build(obstacles: Array, hx := 20.0, hz := 12.0, layer_ys: Array = GYM_YS, layer_tops: Array = GYM_TOPS, layer_mids: Array = GYM_MIDS) -> void:
+	NX = int(round(hx * 2.0 / CELL))
+	NZ = int(round(hz * 2.0 / CELL))
+	NY = layer_ys.size()
+	half = Vector3(NX, 0, NZ) * CELL * 0.5
+	ys = PackedFloat32Array(layer_ys)
+	tops = PackedFloat32Array(layer_tops)
+	mids = PackedFloat32Array(layer_mids if layer_mids.size() == NY else layer_ys)
+	if tops.size() != NY - 1:
+		tops.resize(NY - 1)
+		for i in NY - 1:
+			tops[i] = (ys[i] + ys[i + 1]) * 0.5
 	boxes.clear()
 	solids.clear()
 	_buckets.clear()
@@ -66,8 +92,7 @@ func build(obstacles: Array) -> void:
 			for ix in NX:
 				var i = index(ix, iy, iz)
 				var c = centre(ix, iy, iz)
-				if iy == 0:
-					c.y = 1.8          # the bottom layer flies at head height (over the noodle arches)
+				c.y = ys[iy]
 				var hit = false
 				for bi in _buckets.get(i, PackedInt32Array()):
 					if boxes[bi].has_point(c):

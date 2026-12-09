@@ -611,7 +611,8 @@ func _teardown() -> void:
 	if arena != null and is_instance_valid(arena):
 		# The real gun leaves its own litter in the world (impact sparks,
 		# scorch decals, rounds in flight): sweep up what is in the hall.
-		var box = AABB(arena.global_position + Vector3(-26, -4, -18), Vector3(52, 22, 36))
+		var bh = Vector3(maxf(arena.half.x, 20.0) + 6.0, 0.0, maxf(arena.half.z, 12.0) + 6.0)
+		var box = AABB(arena.global_position + Vector3(-bh.x, -4, -bh.z), Vector3(bh.x * 2.0, 26, bh.z * 2.0))
 		for c in world.get_children():
 			if c is Node3D and (c is Decal or c.get_script() == ImpactFx or c.get_script() == BulletScript) and box.has_point(c.global_position):
 				c.queue_free()

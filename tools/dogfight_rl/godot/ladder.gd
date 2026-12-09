@@ -62,7 +62,7 @@ func _next():
 		quit()
 		return
 	cur = queue.pop_front()
-	arena.progress = {"difficulty": int(env("DIFF", "1")), "classic": env("CLASSIC", "") != ""}
+	arena.progress = {"difficulty": int(env("DIFF", "1")), "classic": env("CLASSIC", "") != "", "venue": env("VENUE", "gym")}
 	arena.rng.seed = cur[1] * 7919 + cur[0] * 31 + 5
 	track.clear()
 	if env("NET", "") != "":
@@ -85,7 +85,7 @@ func _phys():
 		if is_nan(p.x) or is_nan(p.y) or is_nan(p.z):
 			flags.nan += 1
 			continue
-		if absf(p.x) > 20.01 or absf(p.z) > 12.01 or p.y < -0.01 or p.y > 12.01:
+		if absf(p.x) > float(arena.geo.hx) + 0.01 or absf(p.z) > float(arena.geo.hz) + 0.01 or p.y < -0.01 or p.y > float(arena.geo.h) + 0.01:
 			flags.out += 1
 		if not (f is NetPilot):
 			continue

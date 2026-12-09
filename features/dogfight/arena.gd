@@ -12,16 +12,21 @@ extends Node3D
 
 const Data = preload("res://features/dogfight/arena_data.gd")
 const Geo = preload("res://features/dogfight/arena_geo.gd")
+const GeoMansion = preload("res://features/dogfight/arena_geo_mansion.gd")
 const Nav = preload("res://features/dogfight/nav.gd")
 const Kit = preload("res://features/dogfight/mesh_kit.gd")
 const Whoop = preload("res://features/dogfight/whoop.gd")
 const NetPilot = preload("res://features/dogfight/net_pilot.gd")
-## Which trained weights the net pilots fly with (board: "Net version").
-const NET_FILES := [
-	["Original", "res://features/dogfight/nets/the_net.json"],
-	["Mk II", "res://features/dogfight/nets/the_net_v2.json"],
-	["Low and slow", "res://features/dogfight/nets/the_net_low.json"],
-]
+## Which trained weights the net pilots fly with (board: "Net version"), per
+## venue: [label, path] rows. A venue with none yet flies the gym's (net_files()).
+const NET_FILES := {
+	"gym": [
+		["Original", "res://features/dogfight/nets/the_net.json"],
+		["Mk II", "res://features/dogfight/nets/the_net_v2.json"],
+		["Low and slow", "res://features/dogfight/nets/the_net_low.json"],
+	],
+	"mansion": [],
+}
 const PlayerFighter = preload("res://features/dogfight/player_fighter.gd")
 const Pellets = preload("res://features/dogfight/pellets.gd")
 const Pickups = preload("res://features/dogfight/pickups.gd")
@@ -50,8 +55,11 @@ var manager = null
 var world: Node = null
 var drone: RigidBody3D = null
 var progress := {}            # the saved state (dogfight.gd owns it)
+var venue := "gym"            # which hall is built (arena_data.gd VENUES); set_venue() changes it
+var rules: Dictionary = Data.rules("gym")     # that venue's rules: every pilot, the HUD and the pickups read these
 var geo
 var nav
+var venue_root: Node3D = null # everything the venue's builder made (freed when the venue changes)
 var half := Vector3(Geo.HX, 0, Geo.HZ)
 var pellets
 var pickups = null
@@ -127,11 +135,7 @@ func setup(p_manager, p_world: Node, p_drone, p_progress: Dictionary) -> void:
 	add_to_group("dogfight_arena")
 	process_physics_priority = -5
 	rng.randomize()
-	geo = Geo.new()
-	geo.build(self)
-	zone_centre = geo.zone_centre
-	nav = Nav.new()
-	nav.build(geo.obstacles)
+	_build_venue(str(progress.get("venue", "gym")))
 	pellets = Pellets.new()
 	pellets.arena = self
 	add_child(pellets)
@@ -156,6 +160,80 @@ func _exit_tree() -> void:
 		world.child_entered_tree.disconnect(_on_world_child)
 	if get_tree() != null and menu != null and menu.visible:
 		get_tree().paused = false
+
+
+# =============================================================================
+# The venue
+# =============================================================================
+
+## Frees the hall that is built (scenery, collision, routes) and builds another.
+## Only between matches: begin_custom() and the board call it.
+func set_venue(id: String) -> void:
+	if not Data.VENUES.has(id):
+		id = "gym"
+	if id == venue and geo != null:
+		return
+	_clear_match()
+	_build_venue(id)
+
+
+func _build_venue(id: String) -> void:
+	if not Data.VENUES.has(id):
+		id = "gym"
+	if venue_root != null and is_instance_valid(venue_root):
+		remove_child(venue_root)
+		venue_root.queue_free()
+	venue = id
+	rules = Data.rules(id)
+	venue_root = Node3D.new()
+	venue_root.name = "venue_" + id
+	add_child(venue_root)
+	move_child(venue_root, 0)
+	geo = GeoMansion.new() if id == "mansion" else Geo.new()
+	geo.build(venue_root)
+	half = Vector3(geo.hx, 0, geo.hz)
+	zone_centre = geo.zone_centre
+	nav = Nav.new()
+	if geo.nav_ys.is_empty():
+		nav.build(geo.obstacles, geo.hx, geo.hz)
+	else:
+		nav.build(geo.obstacles, geo.hx, geo.hz, geo.nav_ys, [], geo.nav_ys)
+	dark = 0.0
+	Kit.set_lamp(1.0)
+
+
+## The weights the net pilots may fly with here: [label, path] rows.
+func net_files() -> Array:
+	var list: Array = NET_FILES.get(venue, [])
+	return list if not list.is_empty() else NET_FILES["gym"]
+
+
+## Which of them is picked (remembered per venue).
+func net_ver() -> int:
+	var key = "net_ver" if venue == "gym" else "net_ver_" + venue
+	return clampi(int(progress.get(key, 0)), 0, net_files().size() - 1)
+
+
+## The venue a level is flown in: the one picked on the board, except that the
+## hoop and the shuttle only exist in the gym.
+func venue_for(fmt: String) -> String:
+	var v = str(progress.get("venue", "gym"))
+	if fmt in Data.GYM_FORMATS or not Data.VENUES.has(v):
+		return "gym"
+	return v
+
+
+## What a pickup does under this venue's rules (the HUD's words).
+func pickup_desc(kind: String) -> String:
+	match kind:
+		"shield":
+			return "Soaks up %d hits" % int(rules.shield_hits)
+		"repair":
+			return "+%d hit points" % int(rules.repair_hp)
+		"rapid":
+			if float(rules.heat_max) > 0.0 and bool(rules.rapid_cools):
+				return "Double rate of fire, and no heat"
+	return str(Data.POWERUPS[kind].desc)
 
 
 # =============================================================================
@@ -288,6 +366,8 @@ func emp(by) -> void:
 
 ## The noodle windmill shoves whoops that drift into its arm.
 func push_from_hazard(p: Vector3, who) -> Vector3:
+	if geo.hazard == null:
+		return p
 	var rel = p - (global_position + geo.hazard_hub)
 	if absf(rel.y) > 0.6:
 		return p
@@ -337,7 +417,7 @@ func on_player_round(whoop, point: Vector3) -> void:
 	if seat == null:
 		return
 	_pellet_hit = false
-	whoop.take_hit(Data.PELLET_DAMAGE, seat, point)
+	whoop.take_hit(float(rules.pellet_damage), seat, point)
 	_pellet_hit = true
 
 
@@ -363,7 +443,7 @@ func on_pickup(f, kind: String, at: Vector3) -> void:
 	sound("pickup", at, -8.0, 1.3)
 	spark(at, info.color, false, 0.9)
 	if f == seat and real_seat():
-		_toast(str(info.name), str(info.desc), info.color)
+		_toast(str(info.name), pickup_desc(kind), info.color)
 
 
 func on_knockout(victim, by) -> void:
@@ -432,6 +512,7 @@ func _on_world_child(n: Node) -> void:
 	if state != "fight":
 		return
 	seat.shots += 1
+	seat.gun_fired()
 	var v: Vector3 = n.velocity
 	if v.length() < 1.0:
 		return
@@ -469,7 +550,7 @@ func act(action: String, arg = null) -> void:
 			begin_exhibition(int(arg[0]), int(arg[1]))
 		"free":
 			begin_custom({"id": "free", "title": "Free flight", "format": "free", "who": [], "target": 0, "time": 0.0,
-				"rule": "The gym to yourself. Fly into EXIT when you are done.", "pickups": Data.ALL_PICKUPS, "reward": 0, "stars": []}, -1)
+				"rule": "The place to yourself. Fly into EXIT when you are done.", "pickups": Data.ALL_PICKUPS, "reward": 0, "stars": []}, -1)
 		"launch":
 			_start_countdown(3.0)
 		"board":
@@ -481,7 +562,12 @@ func act(action: String, arg = null) -> void:
 			progress["classic"] = not bool(progress.get("classic", false))
 			open_board()
 		"net_ver":
-			progress["net_ver"] = (clampi(int(progress.get("net_ver", 0)), 0, NET_FILES.size() - 1) + 1) % NET_FILES.size()
+			progress["net_ver" if venue == "gym" else "net_ver_" + venue] = (net_ver() + 1) % net_files().size()
+			open_board()
+		"venue":
+			var order: Array = Data.VENUE_ORDER
+			progress["venue"] = order[(maxi(order.find(str(progress.get("venue", "gym"))), 0) + 1) % order.size()]
+			set_venue(str(progress["venue"]))
 			open_board()
 		"net_duel":
 			begin_custom({"id": "net_duel", "title": "Duel: The Net", "format": "duel", "who": ["net"], "target": 2, "time": 180.0,
@@ -523,6 +609,9 @@ func _rec(id: String) -> Dictionary:
 
 func open_board() -> void:
 	_clear_match()
+	# The board shows the venue that is picked (a hoop or shuttle match may have left the gym up).
+	if venue_for("") != venue:
+		_build_venue(venue_for(""))
 	state = "board"
 	if real_seat() or (drone != null and bot_seat == ""):
 		_park_drone(geo.pads[0][0], geo.pads[0][1])
@@ -548,6 +637,9 @@ func begin_exhibition(count: int, tier: int) -> void:
 
 func begin_custom(l: Dictionary, index: int) -> void:
 	_clear_match()
+	if venue_for(str(l.format)) != venue:
+		_build_venue(venue_for(str(l.format)))
+	l = _venue_level(l)
 	level = l
 	level_i = index
 	format = str(l.format)
@@ -597,6 +689,8 @@ func begin_custom(l: Dictionary, index: int) -> void:
 	add_child(pickups)
 	var spots: Array = geo.pickup_spots
 	var n = 4 if format in ["duel", "king"] else (spots.size() if format == "free" else 6)
+	if bool(rules.all_spots):
+		n = spots.size()
 	pickups.setup(self, spots.slice(0, n), l.get("pickups", Data.ALL_PICKUPS), rng)
 	if format == "tag":
 		_make_shuttle()
@@ -611,8 +705,41 @@ func begin_custom(l: Dictionary, index: int) -> void:
 		menu.show_intro()
 
 
+## A level as this venue plays it (the gym: as written). Duels go to the
+## venue's knockout target and clock, other clocks stretch, and the pickups are
+## the venue's set.
+func _venue_level(l: Dictionary) -> Dictionary:
+	if l.has("_venue"):
+		return l              # already this venue's ("Fly it again")
+	var out = l.duplicate()
+	var allowed: Array = rules.pickups
+	var kinds = []
+	for k in (allowed if bool(rules.all_spots) else l.get("pickups", Data.ALL_PICKUPS)):
+		if k in allowed:
+			kinds.append(k)
+	out["pickups"] = kinds if not kinds.is_empty() else allowed
+	var scale = float(rules.time_scale)
+	var was = float(l.get("time", 0.0))
+	if str(l.format) == "duel" and float(rules.duel_time) > 0.0:
+		out["target"] = int(rules.duel_target)
+		out["time"] = float(rules.duel_time)
+		out["rule"] = "Duel in %s. First to %d knockouts. The gun runs hot: let it cool, or go and find something better." % [str(rules.name), int(rules.duel_target)]
+		scale = float(rules.duel_time) / was if was > 0.0 else scale
+	elif scale != 1.0 and str(l.format) != "survival" and was > 0.0:
+		out["time"] = was * scale
+	else:
+		scale = 1.0
+	if scale != 1.0:
+		var stars = []
+		for c in l.get("stars", []):
+			stars.append([c[0], int(round(float(c[1]) * scale))] if str(c[0]) == "time" else c)
+		out["stars"] = stars
+		out["_venue"] = venue
+	return out
+
+
 func _add_whoop(id: String, pad: int, team: int):
-	NetPilot.default_path = NET_FILES[clampi(int(progress.get("net_ver", 0)), 0, NET_FILES.size() - 1)][1]
+	NetPilot.default_path = net_files()[net_ver()][1]
 	var w = NetPilot.new() if (id == "net" or net_brains()) else Whoop.new()
 	add_child(w)
 	w.setup(self, id, rng)
@@ -628,6 +755,10 @@ func _add_whoop(id: String, pad: int, team: int):
 ## how to fight, so the two formats with an objective to hold or carry (the
 ## hoop, the shuttle) keep the classic brain, which plays them properly.
 func net_brains() -> bool:
+	# (A venue with no network trained for it yet is flown by the classic pilots: a net that learned
+	# another building is lost in this one.)
+	if (NET_FILES.get(venue, []) as Array).is_empty() and venue != "gym":
+		return false
 	return not bool(progress.get("classic", false)) and not (format in ["king", "tag"])
 
 
@@ -754,7 +885,8 @@ func _physics_process(delta: float) -> void:
 
 func _tick(delta: float) -> void:
 	hazard_a = fmod(hazard_a + delta * 0.62, TAU)
-	geo.hazard.rotation.y = hazard_a
+	if geo.hazard != null:
+		geo.hazard.rotation.y = hazard_a
 	_tick_fx(delta)
 	if drone != null and bot_seat != "":
 		# Tests: the real drone watches from the bleachers.

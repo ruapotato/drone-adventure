@@ -35,8 +35,16 @@ func tick(delta: float) -> void:
 		# Scrambled: the gun jams and the gyro twitches.
 		drone.unlocked_gun = false
 		drone.angular_velocity += Vector3(randf_range(-1, 1), randf_range(-0.5, 0.5), randf_range(-1, 1)) * 14.0 * delta
+	elif overheated and alive:
+		drone.unlocked_gun = false
 	elif not drone.unlocked_gun:
 		drone.unlocked_gun = true
+
+
+## Overheated: the real gun is locked the way a stun jams it, from this very round on.
+func _heat_changed() -> void:
+	if drone != null and is_instance_valid(drone) and stun <= 0.0:
+		drone.unlocked_gun = not overheated
 
 
 func _fx_changed() -> void:
@@ -88,6 +96,7 @@ func place(at: Vector3, yaw: float) -> void:
 	drone.motor_thrust = 0.0
 	drone.spawn_grace = 1.0
 	drone.cam_pitch_add = 0.0
+	drone.unlocked_gun = true
 	drone.reset_physics_interpolation()
 	global_position = at
 
@@ -96,6 +105,8 @@ func place(at: Vector3, yaw: float) -> void:
 func restore() -> void:
 	fx.clear()
 	stun = 0.0
+	heat = 0.0
+	overheated = false
 	if drone == null or not is_instance_valid(drone):
 		return
 	if _down:

@@ -191,6 +191,44 @@ const SEEKER_AMMO := 5
 const EMP_RADIUS := 9.0
 const EMP_STUN := 1.8
 const PICKUP_RESPAWN := 15.0
+# --- Venues -----------------------------------------------------------------------
+## Where a match is flown, and the rules that go with the place. The gym keeps the
+## original rules (and the nets that learned them); the mansion is the big venue:
+## tougher whoops, a standard gun that only chips and overheats, and pickups that
+## are worth the trip. Everything that differs between venues is in these rows and
+## read through rules(): the arena, every pilot, the HUD and the training simulator
+## (tools/dogfight_rl exports these rows) all use the same numbers.
+##   pellet_damage   hit points a standard round takes off
+##   duel_target     knockouts that win a duel
+##   duel_time       a duel's clock, seconds (0: each level's own target and clock, as the gym always had)
+##   time_scale      other formats' clocks (and "won inside" star times) are multiplied by this
+##   heat_max        rounds of continuous fire before the gun overheats (0: no heat)
+##   heat_cool       heat lost per second, once heat_delay seconds have passed without a shot
+##   heat_resume     an overheated gun fires again when its heat is back down to this
+##   rapid_cools     RAPID FIRE also switches heat off while it lasts
+##   shield_hits, repair_hp, respawn (seconds), pickups (what the spots hold)
+##   all_spots       every pickup spot is in play in every format, holding any of `pickups`
+##                   (false: a duel uses the first four spots, the rest six, and each level's own list)
+##   nets            weights files that were trained for this venue (the board's "Net version")
+const VENUES := {
+	"gym": {"name": "The Gym", "pellet_damage": 15.0, "duel_target": 2, "duel_time": 0.0, "time_scale": 1.0,
+		"heat_max": 0.0, "heat_cool": 0.0, "heat_delay": 0.0, "heat_resume": 0.0,
+		"rapid_cools": false, "shield_hits": 4, "repair_hp": 35.0, "respawn": 15.0, "all_spots": false,
+		"pickups": ["rapid", "triple", "shield", "turbo", "repair", "seeker", "bouncy", "emp", "mini"]},
+	"mansion": {"name": "Creaky Manor", "pellet_damage": 6.0, "duel_target": 3, "duel_time": 300.0, "time_scale": 2.0,
+		"heat_max": 14.0, "heat_cool": 5.0, "heat_delay": 0.35, "heat_resume": 4.0,
+		"rapid_cools": true, "shield_hits": 10, "repair_hp": 50.0, "respawn": 20.0, "all_spots": true,
+		"pickups": ["rapid", "triple", "shield", "turbo", "repair", "emp", "mini"]},
+}
+const VENUE_ORDER := ["gym", "mansion"]
+## The formats that are only ever played in the gym (its hoop, its shuttle).
+const GYM_FORMATS := ["king", "tag"]
+
+
+static func rules(venue: String) -> Dictionary:
+	return VENUES.get(venue, VENUES["gym"])
+
+
 const ALL_PICKUPS := ["rapid", "triple", "shield", "turbo", "repair", "seeker", "bouncy", "emp", "mini"]
 
 # --- The ladder --------------------------------------------------------------------

@@ -31,9 +31,10 @@ extends "res://features/dogfight/whoop.gd"
 const NET_PATH := "res://features/dogfight/nets/the_net.json"
 const BASE_SHEET := "noodle"      # whoop.gd wants a pilot sheet for the craft's look; the brain ignores it
 const SAY := ["Policy loaded. Good luck, have fun.", "Reward received.", "Unexpected. Updating."]
-const N_OBS := 116                # this layout; earlier networks read a prefix of it plus the last action (72 or 96 inputs)
-const N_DELAYED := 110
-const PICKUP_KINDS := {"repair": 0, "rapid": 1, "triple": 2, "shield": 3, "turbo": 4, "mini": 5}      # anything else: 6
+const N_OBS := 136                # room for the widest layout. Networks say which they read by their input count:
+const N_DELAYED := 130            # 72 / 96 / 116 (the gym's three generations: a prefix of the 116 layout) or 136 (venue layout, below)
+const N_SEARCH := 16
+const PICKUP_KINDS := {"repair": 0, "rapid": 1, "triple": 2, "shield": 3, "turbo": 4, "mini": 5, "emp": 6}      # anything else: 6
 const N_RAYS := 26
 const RAY_RANGE := 10.0
 
@@ -43,6 +44,7 @@ const RAY_RANGE := 10.0
 ## per GDScript operation; about five times faster than a float loop).
 static var _nets := {}
 static var _ray_dirs := PackedVector3Array()
+static var _search_pts := {}       # venue -> PackedVector3Array
 static var stat_usec := 0         # time spent deciding (observation + network), all net pilots
 static var stat_decisions := 0
 static var stat_usec_max := 0
@@ -75,6 +77,7 @@ var _t_shots := 0
 var _t_shot_at := -99.0
 var _aim_err := Vector3.ZERO
 var _seen_for := 0.0
+var _search_t := PackedFloat32Array()
 var _hist: Array = []             # the last observations (the pilot sees an old one)
 var _tick_n := 0
 var _fresh := true
@@ -96,7 +99,7 @@ static func load_net(path: String) -> Dictionary:
 		return {}
 	var d = JSON.parse_string(f.get_as_text())
 	f.close()
-	if not (d is Dictionary) or not (int(d.get("obs_dim", 0)) in [72, 96, N_OBS]):
+	if not (d is Dictionary) or not (int(d.get("obs_dim", 0)) in [72, 96, 116, N_OBS]):
 		push_error("net_pilot: not a network for this observation layout: " + path)
 		return {}
 	var layers = []
@@ -249,7 +252,8 @@ func tick(delta: float) -> void:
 	if net.is_empty():
 		_show()
 		return
-	if _tick_n % (int(net.act_every) + slow_decisions) == 0:
+	# (Offset by the fighter's number, so six whoops never all decide in the same physics frame.)
+	if (_tick_n + fid) % (int(net.act_every) + slow_decisions) == 0:
 		var t0 = Time.get_ticks_usec()
 		_decide(delta * float(int(net.act_every) + slow_decisions))
 		var dt = Time.get_ticks_usec() - t0
@@ -261,7 +265,8 @@ func tick(delta: float) -> void:
 	_sticks()
 	# The trigger: the gun's own rate of fire, shooting wherever the airframe points it.
 	_seen_for = _seen_for + delta if los else 0.0
-	if act[5] > 0.5 and cool <= 0.0 and stun <= 0.0 and arena.fighting() and (trigger_lag <= 0.0 or _seen_for >= trigger_lag or not los):
+	if act[5] > 0.5 and cool <= 0.0 and stun <= 0.0 and arena.fighting() and (not has_method("gun_ready") or call("gun_ready")) \
+			and (trigger_lag <= 0.0 or _seen_for >= trigger_lag or not los):
 		cool = 1.0 / maxf(body.gun_rate_of_fire, 0.1)
 		_shoot(gun_dir())
 	cool = maxf(cool - delta, 0.0)
@@ -567,8 +572,128 @@ func _observe(step: float) -> void:
 		obs[107] = 1.0 if (t.fx.has("rapid") or t.fx.has("triple")) else 0.0
 		obs[108] = 1.0 if t.fx.has("turbo") else 0.0
 		obs[109] = 1.0 if t.fx.has("mini") else 0.0
+	if int(net.n_in) == N_OBS:
+		_observe_venue(step, hb, from, t)
 	for i in 6:
 		obs[N_DELAYED + i] = act[i]
+
+
+## The venue layout (136 inputs; tools/dogfight_rl/env.py OBS_LAYOUT is the specification): as the gym's up to
+## index 75, with positions scaled by the venue's size, then 16 search points, the dice, the two nearest
+## pickups, pickups in effect, and the gun's heat and stuns.
+func _observe_venue(step: float, hb: Basis, from: Vector3, t) -> void:
+	var here: Vector3 = from - origin
+	var geo = arena.geo
+	var hx = float(geo.get("hx")) if geo.get("hx") != null else 20.0
+	var hy = float(geo.get("h")) if geo.get("h") != null else 12.0
+	var hz = float(geo.get("hz")) if geo.get("hz") != null else 12.0
+	obs[9] = here.y / hy
+	obs[61] = here.x / hx
+	obs[62] = here.y / hy
+	obs[63] = here.z / hz
+	var pts = search_points(arena)
+	if _search_t.size() != N_SEARCH:
+		_search_t.resize(N_SEARCH)
+		_search_t.fill(99.0)
+	for k in N_SEARCH:
+		if k < pts.size() and arena.sight(from, origin + pts[k]):
+			_search_t[k] = 0.0
+		else:
+			_search_t[k] += step
+		obs[76 + k] = minf(_search_t[k] / 20.0, 1.0)
+	obs[92] = zlat.x
+	obs[93] = zlat.y
+	for i in range(94, 130):
+		obs[i] = 0.0
+	obs[97] = 1.0
+	obs[108] = 1.0
+	if arena.pickups != null and is_instance_valid(arena.pickups):
+		# The two nearest live pickups.
+		var b1 = null
+		var b2 = null
+		var d1 = INF
+		var d2 = INF
+		for sp in arena.pickups.spots:
+			if not sp.live:
+				continue
+			var dd = (origin + sp.pos).distance_squared_to(from)
+			if dd < d1:
+				b2 = b1
+				d2 = d1
+				b1 = sp
+				d1 = dd
+			elif dd < d2:
+				b2 = sp
+				d2 = dd
+		var base = 94
+		for sp in [b1, b2]:
+			if sp != null:
+				var pr: Vector3 = origin + sp.pos - from
+				var pd = maxf(pr.length(), 0.000001)
+				pr /= pd
+				obs[base] = pr.dot(hb.x)
+				obs[base + 1] = pr.y
+				obs[base + 2] = pr.dot(hb.z)
+				obs[base + 3] = pd / 20.0
+				obs[base + 4 + int(PICKUP_KINDS.get(str(sp.kind), 6))] = 1.0
+			base += 11
+	obs[116] = float(fx.get("rapid", 0.0)) / 9.0
+	obs[117] = float(fx.get("triple", 0.0)) / 9.0
+	obs[118] = float(fx.get("turbo", 0.0)) / 8.0
+	obs[119] = float(fx.get("mini", 0.0)) / 10.0
+	var rules: Dictionary = arena.rules if arena.get("rules") != null else {}
+	obs[120] = float(shield) / maxf(float(rules.get("shield_hits", 4)), 1.0)
+	var seen_now = t != null and is_instance_valid(t) and los
+	if seen_now:
+		obs[121] = 1.0 if t.shield > 0 else 0.0
+		obs[122] = 1.0 if (t.fx.has("rapid") or t.fx.has("triple")) else 0.0
+		obs[123] = 1.0 if t.fx.has("turbo") else 0.0
+		obs[124] = 1.0 if t.fx.has("mini") else 0.0
+	var hmax = float(rules.get("heat_max", 0.0))
+	if hmax > 0.0 and get("heat") != null:
+		obs[125] = float(get("heat")) / hmax
+		obs[126] = 1.0 if bool(get("overheated")) else 0.0
+		if seen_now and t.get("overheated") != null:
+			obs[127] = 1.0 if bool(t.get("overheated")) else 0.0
+	obs[128] = 1.0 if stun > 0.0 else 0.0
+	obs[129] = 1.0 if (seen_now and t.stun > 0.0) else 0.0
+
+
+## Sixteen points spread through the venue's free space (farthest-point sampling over the nav grid's free
+## cells, the same in the game and in the simulator's export): the pilot remembers how long ago it had a
+## clear line to each, which is its memory of where it has already looked.
+static func search_points(p_arena) -> PackedVector3Array:
+	var key = str(p_arena.get("venue")) if p_arena.get("venue") != null else "gym"
+	if _search_pts.has(key):
+		return _search_pts[key]
+	var cells := PackedVector3Array()
+	for i in p_arena.nav.free_cells:
+		cells.append(p_arena.nav.centre_i(i))
+	var out_pts := PackedVector3Array()
+	if cells.is_empty():
+		_search_pts[key] = out_pts
+		return out_pts
+	var mid := Vector3.ZERO
+	for c in cells:
+		mid += c
+	mid /= cells.size()
+	var far := PackedFloat32Array()
+	far.resize(cells.size())
+	var pick := 0
+	for i in cells.size():
+		far[i] = INF
+		if cells[i].distance_squared_to(mid) < cells[pick].distance_squared_to(mid):
+			pick = i
+	for k in N_SEARCH:
+		out_pts.append(cells[pick])
+		var best := 0
+		for i in cells.size():
+			far[i] = minf(far[i], cells[i].distance_squared_to(cells[pick]))
+			if far[i] > far[best]:
+				best = i
+		pick = best
+	_search_pts[key] = out_pts
+	return out_pts
 
 
 ## Remembers where a hit came from (a pilot sees the hit marker's direction).
@@ -590,6 +715,7 @@ func _on_relaunch(at: Vector3, p_yaw: float) -> void:
 	hit_t = 99.0
 	round_t = 0.0
 	sector_t.fill(99.0)
+	_search_t.fill(99.0)
 	zlat = Vector2(_rng.randf_range(-1.0, 1.0), _rng.randf_range(-1.0, 1.0))
 	_aim_err = Vector3.ZERO
 	_t_shot_at = -99.0
@@ -610,12 +736,13 @@ func _raw_state() -> Dictionary:
 	var d = {"p": v3.call(global_position - origin), "v": v3.call(vel), "w": v3.call(body.angular_velocity), "bx": v3.call(b.x), "by": v3.call(b.y), "bz": v3.call(b.z),
 		"mt": body.motor_thrust, "cam": body.cam_pitch_add, "aim": body.aim_held, "cool": cool, "bloom": bloom, "recent": recent_damage, "hp": hp, "max_hp": max_hp,
 		"last_seen": v3.call(last_seen), "last_seen_v": v3.call(last_seen_v), "hit_dir": v3.call(hit_dir), "hit_t": hit_t, "round_t": round_t,
-		"sector_t": Array(sector_t), "pk": _raw_pickups(), "fx": [float(fx.get("rapid", 0.0)), float(fx.get("triple", 0.0)), float(fx.get("turbo", 0.0)), float(fx.get("mini", 0.0))], "shield": shield, "zlat": [zlat.x, zlat.y], "t_aim": obs[73] > 0.5, "t_fired": obs[74] > 0.5, "unseen_t": unseen_t, "time_left": arena.time_left, "arm": arena.hazard_a, "los": los, "has_target": false}
+		"sector_t": Array(sector_t), "search_t": Array(_search_t), "heat": float(get("heat")) if get("heat") != null else 0.0, "overheated": bool(get("overheated")) if get("overheated") != null else false,
+		"stun": stun, "pk": _raw_pickups(), "fx": [float(fx.get("rapid", 0.0)), float(fx.get("triple", 0.0)), float(fx.get("turbo", 0.0)), float(fx.get("mini", 0.0))], "shield": shield, "zlat": [zlat.x, zlat.y], "t_aim": obs[73] > 0.5, "t_fired": obs[74] > 0.5, "unseen_t": unseen_t, "time_left": arena.time_left, "arm": arena.hazard_a, "los": los, "has_target": false}
 	var t = target
 	if t != null and is_instance_valid(t) and t.get("body") != null:
 		var tb: Basis = t.body.global_transform.basis
 		d.merge({"has_target": true, "tp": v3.call(t.pos() - origin), "tv": v3.call(t.vel), "tbx": v3.call(tb.x), "tby": v3.call(tb.y), "tbz": v3.call(tb.z),
-			"tcam": t.body.cam_pitch_add, "thp": t.hp, "tmax_hp": t.max_hp, "tshield": t.shield,
+			"tcam": t.body.cam_pitch_add, "thp": t.hp, "tmax_hp": t.max_hp, "tshield": t.shield, "tstun": t.stun, "toverheated": bool(t.get("overheated")) if t.get("overheated") != null else false,
 			"tfx": [float(t.fx.get("rapid", 0.0)), float(t.fx.get("triple", 0.0)), float(t.fx.get("turbo", 0.0)), float(t.fx.get("mini", 0.0))]}, true)
 	return d
 

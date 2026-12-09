@@ -155,6 +155,9 @@ func show_board() -> void:
 	col.add_child(head)
 	var done = arena.ladder_done()
 	var sub = "Sutherlin Whoop Club ladder. Airsoft only, arena hit points only: nothing in here costs you a prop or a crystal."
+	var vr: Dictionary = Data.rules(arena.venue_for(""))
+	if arena.venue_for("") != "gym":
+		sub = "Tonight at %s: a duel is first to %d, a round takes off %d hit points, and the gun overheats after %d. The hoop and the shuttle stay in the gym." % [str(vr.name), int(vr.duel_target), int(vr.pellet_damage), int(vr.heat_max)]
 	if done:
 		sub = "Club champion! The ladder is yours. Fly any match again for stars, or try an exhibition."
 	var sl = UiTheme.label(sub, UiTheme.FONT_SMALL, UiTheme.DIM)
@@ -201,8 +204,8 @@ func show_board() -> void:
 	var diff = _button("Pilots: %s" % str(Data.DIFFICULTY[clampi(int(arena.progress.get("difficulty", 1)), 0, 3)]), "difficulty", null, 54.0)
 	diff.focus_entered.connect(func(): foot.text = "How sharp the club pilots are: Club (the gentle one, for an easy evening), Pro (the default: a real fight from the first match), Ace, or Unfair (the hardest: no handicaps on their aim, reactions or hands). Same whoops, same gun; only their hands and eyes change. The board shows the hardest setting each match was won on.")
 	var free = _button("Free flight", "free", null, 54.0)
-	free.focus_entered.connect(func(): foot.text = "The gym to yourself: learn the cover, the tunnel and the pickups.")
-	var leave = _button("Leave the gym", "leave", null, 54.0)
+	free.focus_entered.connect(func(): foot.text = "The place to yourself: learn the cover, the ways through and where the pickups are.")
+	var leave = _button("Leave the gym" if arena.venue == "gym" else "Leave the manor", "leave", null, 54.0)
 	leave.focus_entered.connect(func(): foot.text = "Back outside, exactly as you came in.")
 	var log_b = _button("Match log: %s" % ("off" if bool(arena.progress.get("telemetry_off", false)) else "on"), "telemetry", null, 54.0)
 	log_b.focus_entered.connect(func(): foot.text = "Each match you fly is logged to a file on this computer (what hit what, where and when) so the club pilots can be tuned against real play. Nothing leaves the machine. Switch it off here.")
@@ -210,12 +213,14 @@ func show_board() -> void:
 	brains.focus_entered.connect(func(): foot.text = "Who flies the club whoops. Net (the default): every pilot flies with the learned brain, each held back a little in their own way. Classic: the old hand-written pilots. (The hoop and the shuttle matches are always flown the classic way.)")
 	var duel = _button("Duel The Net", "net_duel", null, 54.0)
 	duel.focus_entered.connect(func(): foot.text = "One on one with The Net itself, no handicap at all. First to two knockouts, random launch pads every round.")
-	var ver = _button("Net version: %s" % str(arena.NET_FILES[clampi(int(arena.progress.get("net_ver", 0)), 0, arena.NET_FILES.size() - 1)][0]), "net_ver", null, 54.0)
+	var ver = _button("Net version: %s" % str(arena.net_files()[arena.net_ver()][0]), "net_ver", null, 54.0)
 	ver.focus_entered.connect(func(): foot.text = "Which trained brain the net pilots use. Original: the first one. Mk II: a later one that hunts faster and shoots straighter. Low and slow: an odd specialist that creeps along the floor and aims carefully.")
 	var row2 = HBoxContainer.new()
 	row2.add_theme_constant_override("separation", 12)
 	col.add_child(row2)
-	for b in [brains, ver, duel]:
+	var ven = _button("Venue: %s" % str(vr.name), "venue", null, 54.0)
+	ven.focus_entered.connect(func(): foot.text = "Where the club flies. The Gym: the original hall and rules (15 a hit, duels to two). Creaky Manor: a big old house on four floors with secret ways through, tougher whoops (6 a hit, duels to three), a gun that overheats, and pickups in every room.")
+	for b in [ven, brains, ver, duel]:
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		row2.add_child(b)
@@ -238,6 +243,8 @@ func show_board() -> void:
 func show_intro() -> void:
 	var l: Dictionary = arena.level
 	_reset("intro", 1040.0, 760.0, "board")
+	if arena.venue != "gym":
+		col.add_child(UiTheme.label(str(arena.rules.name).to_upper(), UiTheme.FONT_SMALL, UiTheme.DIM, true))
 	var n = "MATCH %d  ·  " % (arena.level_i + 1) if arena.level_i >= 0 else ""
 	col.add_child(UiTheme.label(n + str(FORMAT_NAMES.get(str(l.format), "")).to_upper(), UiTheme.FONT_SMALL, UiTheme.GOLD, true))
 	var head = UiTheme.heading(str(l.title).to_upper())

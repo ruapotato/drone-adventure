@@ -429,7 +429,7 @@ func tick(delta: float) -> void:
 		if popup_t > 0.0:
 			popup_t -= delta
 			aim_mode = false
-			want = Vector3(_pop_dir.x, 3.5 if local().y < 8.5 else 0.0, _pop_dir.z)
+			want = Vector3(_pop_dir.x, 3.5 if local().y < arena.geo.fly_top - 0.7 else 0.0, _pop_dir.z)
 		else:
 			want = _avoid(_steer())
 	_pilot(delta, want, yaw_to)
@@ -618,7 +618,7 @@ func _camp_think(here: Vector3) -> void:
 				continue
 			for off in [Vector3(1.2, 0, 0), Vector3(-1.2, 0, 0), Vector3(0, 0, 1.2), Vector3(0, 0, -1.2), Vector3(0, 1.3, 0)]:
 				var q: Vector3 = c + off
-				if q.y > 9.2 or nav.inside_solid(q) or not arena.sight(c + origin, q + origin):
+				if q.y > arena.geo.fly_top or nav.inside_solid(q) or not arena.sight(c + origin, q + origin):
 					continue
 				var n = 0
 				for k in 14:
@@ -829,7 +829,7 @@ func _peek_from(c: Vector3, tl: Vector3, shun := false) -> Vector3:
 	var side = Vector3(to.x, 0.0, to.z).normalized().cross(Vector3.UP)
 	for off in [side * 1.1, -side * 1.1, Vector3(0, 1.2, 0), side * 1.9, -side * 1.9, Vector3(0, -1.0, 0), Vector3(0, 2.0, 0)]:
 		var q: Vector3 = c + off
-		if q.y < 0.9 or q.y > 9.3 or nav.inside_solid(q):
+		if q.y < 0.9 or q.y > arena.geo.fly_top + 0.1 or nav.inside_solid(q):
 			continue
 		if not arena.sight(c + origin, q + origin):
 			continue                       # something between the hiding place and the peek
@@ -1229,8 +1229,8 @@ func _avoid(want: Vector3) -> Vector3:
 	var lo = 0.9 + margin * 0.3
 	if here.y < lo:
 		want.y += (lo - here.y) * 4.0
-	elif here.y > 9.2:
-		want.y -= (here.y - 9.2) * 4.0
+	elif here.y > arena.geo.fly_top:
+		want.y -= (here.y - arena.geo.fly_top) * 4.0
 	var hx = arena.half.x - 0.5 - margin * 0.3
 	var hz = arena.half.z - 0.5 - margin * 0.3
 	if absf(here.x) > hx:
@@ -1440,6 +1440,9 @@ func _fire(delta: float) -> void:
 		if arena.clock > burst_end or not los or not arena.fighting() or lost_t > 0.0:
 			_end_burst()
 			return
+		if not gun_ready():
+			_end_burst()          # overheated: back off and let it cool
+			return
 		if shot_t <= 0.0 and aim_dir != Vector3.ZERO:
 			# Only when the crosshair is about on: the gun shoots where the airframe points it.
 			var gd = gun_dir()
@@ -1451,7 +1454,7 @@ func _fire(delta: float) -> void:
 					_end_burst()
 		return
 	gap_t -= delta
-	if gap_t > 0.0 or aim_dir == Vector3.ZERO or aim_dist > (22.0 if legacy else 70.0) or not arena.fighting():
+	if gap_t > 0.0 or not gun_ready() or aim_dir == Vector3.ZERO or aim_dist > (22.0 if legacy else 70.0) or not arena.fighting():
 		return
 	if absf(angle_difference(yaw, atan2(-aim_dir.x, -aim_dir.z))) > 0.5:
 		return
@@ -1484,6 +1487,7 @@ func _shoot(dir: Vector3) -> void:
 	dir = (dir + gb.x * cos(a) * tan(r) + gb.y * sin(a) * tan(r)).normalized()
 	bloom = minf(bloom + body.gun_bloom_per_shot_deg, body.gun_bloom_max_deg)
 	since_shot = 0.0
+	gun_fired()
 	peek_fired = true
 	var band = _band(aim_dist)
 	if not stat_rng.has(band):

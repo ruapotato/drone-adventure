@@ -27,7 +27,7 @@ import time
 import torch
 import torch.nn as nn
 
-from consts import Consts
+from consts import Consts, venue_json
 from env import DogfightEnv, Config, OBS_DIM, OBS_DELAYED, PRIV_DIM, ACT_DIM
 from bots import Bots, N_STYLES
 
@@ -154,9 +154,10 @@ class Trainer:
     def __init__(self, args):
         self.args = args
         self.dev = "cuda"
-        self.c = Consts()
+        os.makedirs(args.out, exist_ok=True)
+        self.c = Consts(venue_json(args.venue))
         self.cfg = Config(num_envs=args.envs, obs_delay=args.obs_delay, act_every=args.act_every, jerk_cost=args.jerk_cost, clock_reward=args.clock_reward,
-                          ground_cost=args.ground_cost, clock_penalty=args.clock_penalty, slide_knock=args.slide_knock, bump_cost=args.bump_cost,
+                          ground_cost=args.ground_cost, clock_penalty=args.clock_penalty, slide_knock=args.slide_knock, bump_cost=args.bump_cost, nav_cache=args.out,
                           start_fx=args.start_fx, start_hurt=args.start_hurt)
         self.env = DogfightEnv(self.c, self.cfg, self.dev)
         self.bots = Bots(self.env)
@@ -292,8 +293,9 @@ class Trainer:
         gd = F.gun_dir(c, s)
         ang = torch.acos(((gd * rel).sum(-1) / dist).clamp(-1, 1))
         r = 0.004 * torch.exp(-(ang / 0.25) ** 2) * env.los.float()
-        r = r + 0.01 * (prev_dist - dist).clamp(-1.0, 1.0) * (~env.los).float()
-        return r * self.cfg.shape, dist
+        route = env.nav.dist(s["p"], s["p"][env.opp])           # along the venue's shortest route, not through walls
+        r = r + 0.01 * (prev_dist - route).clamp(-1.0, 1.0) * (~env.los).float()
+        return r * self.cfg.shape, route
 
     def rollout(self):
         env, args = self.env, self.args
@@ -302,10 +304,10 @@ class Trainer:
         buf = {"obs": torch.zeros(T, N, OBS_DIM, device=dev), "cobs": torch.zeros(T, N, OBS_DELAYED + PRIV_DIM + ACT_DIM, device=dev),
                "act": torch.zeros(T, N, ACT_DIM, device=dev), "logp": torch.zeros(T, N, device=dev), "val": torch.zeros(T + 1, N, device=dev),
                "rew": torch.zeros(T, N, device=dev), "done": torch.zeros(T, N, device=dev), "own": torch.full((T, N), -1, dtype=torch.long, device=dev)}
-        keys = ("n", "win", "loss", "dealt", "taken", "shots", "hits", "bumps", "knocks", "ground", "len", "timeout", "pickups")
+        keys = ("n", "win", "loss", "dealt", "taken", "shots", "hits", "bumps", "knocks", "ground", "len", "timeout", "pickups", "hot")
         ep = {k: torch.zeros(40, device=dev) for k in keys}
         aim_frac = fire_frac = 0.0
-        prev_dist = (env.s["p"][env.opp] - env.s["p"]).norm(dim=-1)
+        prev_dist = env.nav.dist(env.s["p"], env.s["p"][env.opp])
         is_a1 = (env.ar % 2 == 1)
         shot_cost = args.shot_cost + (args.shot_cost_end - args.shot_cost) * min(1.0, self.it / float(max(args.shot_ramp, 1))) if args.shot_cost_end > 0 else args.shot_cost
         nL = len(self.L)
@@ -349,7 +351,7 @@ class Trainer:
                 # and every decision of an undecided round costs a trickle.
                 fired = (env.since_shot < self.cfg.act_every * self.c.dt - 1e-6).float()
                 rew = rew + sh + args.hit_bonus * (env.ep_hits - hits_before) + args.pickup_bonus * (env.ep_pickups - pk_before) - shot_cost * fired - args.blind_cost * fired * (~env.los).float() \
-                    - args.idle_cost * (env.los & ~env.fire).float() - args.time_cost
+                    - args.idle_cost * (env.los & ~env.fire & ~env.overheated).float() - args.time_cost
             buf["obs"][t], buf["cobs"][t], buf["act"][t], buf["logp"][t], buf["val"][t] = obs, cin, raw, logp, val
             buf["rew"][t] = rew
             buf["done"][t] = done.repeat_interleave(2).float()
@@ -369,7 +371,7 @@ class Trainer:
                 kk = torch.where(bk > 0, 19 + bk, torch.where(kd >= K_EXPL, kd - K_EXPL + 11, torch.where(kd >= K_SNAP, torch.full_like(kd, 10), kd)))
                 a0 = idx * 2
                 for name, v in (("n", torch.ones_like(res)), ("win", (res > 0.6).float()), ("loss", (res < 0.4).float()), ("dealt", env.ep_dealt[a0]), ("taken", env.ep_dealt[a0 + 1]),
-                                ("shots", env.ep_shots[a0]), ("hits", env.ep_hits[a0]), ("bumps", env.ep_bumps[a0]), ("knocks", env.ep_knocks[a0]), ("ground", env.ep_ground[a0]), ("pickups", env.ep_pickups[a0]),
+                                ("shots", env.ep_shots[a0]), ("hits", env.ep_hits[a0]), ("bumps", env.ep_bumps[a0]), ("knocks", env.ep_knocks[a0]), ("ground", env.ep_ground[a0]), ("pickups", env.ep_pickups[a0]), ("hot", env.ep_hot[a0]),
                                 ("len", env.ep_len[idx]), ("timeout", to.float())):
                     ep[name].index_add_(0, kk, v)
                 for j in range(args.slots):
@@ -388,7 +390,7 @@ class Trainer:
                 env.reset(done)
                 self.assign(done)
                 both = torch.stack([idx * 2, idx * 2 + 1], -1).reshape(-1)
-                prev_dist[both] = (env.s["p"][env.opp] - env.s["p"]).norm(dim=-1)[both]
+                prev_dist[both] = env.nav.dist(env.s["p"], env.s["p"][env.opp])[both]
             self.obs = env.observe()
         with torch.no_grad():
             obs, cobs = self.obs
@@ -559,7 +561,7 @@ class Trainer:
                 n = stats["n"][k]
                 if n > 0:
                     per[nm] = {"n": n, "win": stats["win"][k] / n, "loss": stats["loss"][k] / n, "dealt": stats["dealt"][k] / n, "taken": stats["taken"][k] / n,
-                               "acc": stats["hits"][k] / max(stats["shots"][k], 1.0), "shots": stats["shots"][k] / n, "bumps": stats["bumps"][k] / n, "knocks": stats["knocks"][k] / n, "pickups": stats["pickups"][k] / n,
+                               "acc": stats["hits"][k] / max(stats["shots"][k], 1.0), "shots": stats["shots"][k] / n, "bumps": stats["bumps"][k] / n, "knocks": stats["knocks"][k] / n, "pickups": stats["pickups"][k] / n, "hot": stats["hot"][k] / max(stats["len"][k], 1.0),
                                "ground": stats["ground"][k] / max(stats["len"][k], 1.0), "len": stats["len"][k] / n, "timeout": stats["timeout"][k] / n}
             row["per"] = per
             log.write(json.dumps(row) + "\n")
@@ -582,6 +584,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
     ap.add_argument("--resume", default="")
+    ap.add_argument("--venue", default="gym", help="which exported arena and rules (data/arena_<venue>.json)")
     ap.add_argument("--versus", default="", help="exploitability check: after stages 1 and 2, play only this frozen checkpoint")
     ap.add_argument("--hours", type=float, default=3.0)
     ap.add_argument("--iters", type=int, default=0)

@@ -152,14 +152,39 @@ func _draw_hud() -> void:
 	var rows = []
 	for id in seat.fx:
 		var info = Data.POWERUPS[id]
-		rows.append([str(info.name), float(seat.fx[id]) / maxf(float(info.time), 0.1), info.color, "%d s" % int(ceil(seat.fx[id])) if id != "shield" else "%d hits" % seat.shield])
+		rows.append([str(info.name), float(seat.fx[id]) / maxf(float(info.time), 0.1), info.color, "%d s" % int(ceil(seat.fx[id])) if id != "shield" else "%d hits  %d s" % [seat.shield, int(ceil(seat.fx[id]))], a.pickup_desc(id)])
 	if seat.seekers > 0:
-		rows.append(["SEEKERS", float(seat.seekers) / Data.SEEKER_AMMO, Data.POWERUPS.seeker.color, "x%d" % seat.seekers])
+		rows.append(["SEEKERS", float(seat.seekers) / Data.SEEKER_AMMO, Data.POWERUPS.seeker.color, "x%d" % seat.seekers, "Your next rounds hunt"])
 	for r in rows:
 		_text(Vector2(x0, py - 6.0 * k), r[0], int(18 * k), r[2])
+		_text(Vector2(x0 + 12.0 * k + bold.get_string_size(r[0], HORIZONTAL_ALIGNMENT_LEFT, -1, int(18 * k)).x, py - 6.0 * k), r[4], int(14 * k), Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_LEFT, -1.0, font)
 		_text(Vector2(x0 + 360.0 * k, py - 6.0 * k), r[3], int(16 * k), Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_RIGHT)
 		_bar(Rect2(x0, py, 360.0 * k, 7.0 * k), r[1], r[2])
 		py -= 40.0 * k
+	# --- Gun heat, under the crosshair (venues whose gun overheats).
+	var heat_max = float(a.rules.heat_max)
+	if heat_max > 0.0 and seat.alive and a.format != "free":
+		var hw = 300.0 * k
+		var hr = Rect2(size.x * 0.5 - hw * 0.5, size.y * 0.5 + 84.0 * k, hw, 14.0 * k)
+		var hf = clampf(seat.heat / heat_max, 0.0, 1.0)
+		var free_fire = bool(a.rules.rapid_cools) and seat.fx.has("rapid")
+		var hcol = Color(0.45, 0.9, 1.0) if free_fire else Color(0.5, 0.95, 0.55).lerp(Color(1.0, 0.8, 0.2), clampf(hf * 2.0, 0.0, 1.0)).lerp(Color(1.0, 0.3, 0.2), clampf(hf * 3.0 - 2.0, 0.0, 1.0))
+		if seat.overheated:
+			var blink = 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.02)
+			hcol = Color(1.0, 0.22, 0.15, blink)
+		_bar(hr, 1.0 if free_fire else hf, hcol)
+		# Where a locked gun comes back, and one tick per round.
+		var rx = hr.position.x + hw * float(a.rules.heat_resume) / heat_max
+		view.draw_rect(Rect2(rx - 1.0 * k, hr.position.y - 3.0 * k, 2.0 * k, hr.size.y + 6.0 * k), Color(1, 1, 1, 0.75))
+		for i in range(1, int(heat_max)):
+			view.draw_rect(Rect2(hr.position.x + hw * i / heat_max - 0.5, hr.position.y, 1.0, hr.size.y), Color(0, 0, 0, 0.35))
+		_text(Vector2(hr.position.x - 8.0 * k, hr.position.y + 12.0 * k), "HEAT", int(15 * k), Color(0.85, 0.88, 0.92, 0.9), HORIZONTAL_ALIGNMENT_RIGHT)
+		if seat.overheated:
+			_text(Vector2(size.x * 0.5, hr.position.y + 44.0 * k), "OVERHEATED   %.1f s" % seat.heat_wait(), int(26 * k), Color(1.0, 0.3, 0.2), HORIZONTAL_ALIGNMENT_CENTER)
+		elif free_fire:
+			_text(Vector2(size.x * 0.5, hr.position.y + 36.0 * k), "RAPID FIRE: no heat", int(16 * k), hcol, HORIZONTAL_ALIGNMENT_CENTER)
+		elif hf > 0.7:
+			_text(Vector2(size.x * 0.5, hr.position.y + 36.0 * k), "HOT: ease off", int(16 * k), hcol, HORIZONTAL_ALIGNMENT_CENTER)
 	# --- Standings, left.
 	if a.format in ["ffa", "king", "tag", "exhibition", "survival", "team"]:
 		var list = a.fighters.duplicate()
@@ -223,9 +248,9 @@ func _draw_hud() -> void:
 		var big = a.big_text.length() <= 1
 		_text(Vector2(size.x * 0.5, size.y * 0.36), a.big_text, int((150 if big else 84) * k), Color(1.0, 0.85, 0.35, al), HORIZONTAL_ALIGNMENT_CENTER)
 	if a.state == "countdown" and a.format != "free":
-		_text(Vector2(size.x * 0.5, size.y * 0.44), Prompts.fmt("[fire] shoots.  Fly through the glowing shapes to pick them up."), int(20 * k), Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, -1.0, font)
+		_text(Vector2(size.x * 0.5, size.y * 0.44), Prompts.fmt("[fire] shoots.  Fly through the glowing shapes to pick them up." if heat_max <= 0.0 else "[fire] shoots, and the gun heats up: short bursts.  The glowing shapes are worth the trip."), int(20 * k), Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_CENTER, -1.0, font)
 	if a.format == "free" and a.state == "fight":
-		_text(Vector2(size.x * 0.5, size.y - 290.0 * k), "Free flight: fly into the green EXIT door when you are done.", int(20 * k), Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, -1.0, font)
+		_text(Vector2(size.x * 0.5, size.y - 290.0 * k), "Free flight: fly into the green EXIT when you are done.", int(20 * k), Color(1, 1, 1, 0.8), HORIZONTAL_ALIGNMENT_CENTER, -1.0, font)
 	if not seat.alive and a.state == "fight" and a.format != "duel":
 		_text(Vector2(size.x * 0.5, size.y * 0.5), "Relaunching in %d" % int(ceil(seat.down_t)), int(28 * k), Color(1, 1, 1, 0.9), HORIZONTAL_ALIGNMENT_CENTER)
 	if seat.stun > 0.0 and seat.alive:

@@ -52,7 +52,7 @@ class Bots:
         self.phase[idx] = 0
         self.side[idx] = torch.where(torch.rand(k, device=dev) < 0.5, 1.0, -1.0)
         self.aim_err[idx] = 0.0
-        self.range[idx] = 4.0 + torch.rand(k, device=dev) * 6.0
+        self.range[idx] = 4.0 + torch.rand(k, device=dev) * 14.0      # the owner fights from 13 to 19 m
         self.patience[idx] = torch.rand(k, device=dev)
 
     def _yaw_stick(self, rate):
@@ -109,10 +109,13 @@ class Bots:
         self.goal = torch.where((m & due & (self.patience < 0.6)).unsqueeze(-1), rnd_goal, self.goal)       # the patient ones just hover where they are
         togo = self.goal - p
         gdist = togo.norm(dim=-1, keepdim=True).clamp(min=1e-3)
+        gdirn = torch.where(gdist > 2.5, env.nav.toward(p, self.goal), togo / gdist)
         want = torch.where(m.unsqueeze(-1), togo / gdist * (gdist.clamp(max=2.0) * (0.3 + 1.2 * sk).unsqueeze(-1)), want)
         # turret: hold still in aim mode once it has a view; otherwise creep towards the last sighting, higher up.
         m = st == 1
-        creep = fdir * 2.5 + torch.tensor([0.0, 1.0, 0.0], device=dev) * (5.0 - p[:, 1:2]).clamp(-1.5, 1.5)
+        # Out of sight: follow the venue's shortest route (through the doors and stair wells) to the last sighting.
+        route = env.nav.toward(p, tgt)
+        creep = route * 3.0
         want = torch.where(m.unsqueeze(-1), torch.where(los.unsqueeze(-1), torch.zeros_like(want), creep), want)
         aim = aim | (m & los)
         # strafer: slide across the line of fire in aim mode; hop to a new height between spells.
@@ -130,6 +133,7 @@ class Bots:
         along = ((fdist - self.range) * 1.2).clamp(-1.0, 1.0) * speed
         chase = fdir * along.unsqueeze(-1) + sidev * (self.side * 1.5).unsqueeze(-1)
         chase[:, 1] = vy
+        chase = torch.where(los.unsqueeze(-1), chase, route * speed.unsqueeze(-1))
         want = torch.where(m.unsqueeze(-1), chase, want)
         self.side = torch.where(m & due, -self.side, self.side)
         # peeker: hide at a cover cell out of sight; come out towards the target to shoot; go back.
@@ -150,7 +154,7 @@ class Bots:
             self.goal = torch.where((switch & (self.phase == 0)).unsqueeze(-1), best, self.goal)
         hide = (m & (self.phase == 0)) | camp
         peek = m & (self.phase == 1)
-        want = torch.where(hide.unsqueeze(-1), togo / gdist * (gdist * 1.5).clamp(max=1.0) * speed.unsqueeze(-1), want)
+        want = torch.where(hide.unsqueeze(-1), gdirn * (gdist * 1.5).clamp(max=1.0) * speed.unsqueeze(-1), want)
         want = torch.where(peek.unsqueeze(-1), torch.where(los.unsqueeze(-1), sidev * (self.side * 0.8).unsqueeze(-1), creep * 1.6), want)
         aim = aim | (peek & los) | (camp & (gdist.squeeze(-1) < 1.5))
         new_t = torch.where(st == 0, 3.0 + 4.0 * torch.rand(N, device=dev), torch.where(st == 4, torch.where(self.phase == 0, 1.0 + 12.0 * self.patience ** 2, 2.0 + 1.5 * sk) + torch.rand(N, device=dev),

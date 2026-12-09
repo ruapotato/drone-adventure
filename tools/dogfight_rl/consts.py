@@ -4,7 +4,11 @@ import math
 import os
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-ARENA_JSON = os.path.join(HERE, "data", "arena.json")
+ARENA_JSON = os.path.join(HERE, "data", "arena.json")          # the gym; data/arena_<venue>.json for the others
+
+
+def venue_json(venue):
+    return ARENA_JSON if venue in ("", "gym") else os.path.join(HERE, "data", "arena_%s.json" % venue)
 
 
 class Consts:

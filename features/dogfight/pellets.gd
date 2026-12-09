@@ -35,7 +35,7 @@ func _ready() -> void:
 	mmi.multimesh = mm
 	mmi.layers = Kit.LAYER
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mmi.custom_aabb = AABB(Vector3(-30, -5, -30), Vector3(60, 30, 60))
+	mmi.custom_aabb = AABB(Vector3(-45, -5, -45), Vector3(90, 30, 90))
 	add_child(mmi)
 
 
@@ -47,7 +47,7 @@ func fire(owner_f, from: Vector3, dir: Vector3, opts := {}) -> void:
 	var seek = bool(opts.get("seek", false))
 	if seek:
 		speed = minf(speed, 26.0)
-	live.append({"p": from, "v": dir.normalized() * speed, "owner": owner_f, "dmg": float(opts.get("dmg", Data.PELLET_DAMAGE)),
+	live.append({"p": from, "v": dir.normalized() * speed, "owner": owner_f, "dmg": float(opts.get("dmg", arena.rules.pellet_damage)),
 		"life": 2.2 if seek else 1.6, "bounces": int(opts.get("bounces", 0)), "seek": seek,
 		"pad": Data.PELLET_HIT_PAD, "col": owner_f.color if not seek else Color(1.0, 0.3, 0.6)})
 	stat_fired += 1

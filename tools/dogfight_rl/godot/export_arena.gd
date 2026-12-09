@@ -39,6 +39,10 @@ func _run():
 	arena.mute = true
 	arena.bot_seat = "human"
 	arena.setup(null, null, null, {})
+	var venue = OS.get_environment("VENUE") if OS.get_environment("VENUE") != "" else "gym"
+	if venue != "gym":
+		arena.progress["venue"] = venue
+		arena.set_venue(venue)
 	var s = Airframe.stock()
 	var out = {"fields": {}, "rules": {}, "geo": {}}
 	for f in s.fields:
@@ -58,14 +62,22 @@ func _run():
 	out.rules = {"pellet_damage": Data.PELLET_DAMAGE, "whoop_radius": Data.WHOOP_RADIUS, "seat_radius": Data.SEAT_RADIUS,
 		"pellet_hit_pad": Data.PELLET_HIT_PAD, "seat_hp": Data.SEAT_HP, "protect_time": Data.PROTECT_TIME, "pellet_life": 1.6}
 	var g = arena.geo
-	out.geo["half"] = [Geo.HX, Geo.H, Geo.HZ]
+	out.geo["half"] = [float(g.hx), float(g.h), float(g.hz)] if g.get("hx") != null else [Geo.HX, Geo.H, Geo.HZ]
+	out["venue"] = venue
+	var row: Dictionary = Data.rules(venue)
+	out["venue_rules"] = row
+	var sp_pts = []
+	for q in load("res://features/dogfight/net_pilot.gd").search_points(arena):
+		sp_pts.append(_v(q))
+	out.geo["search_points"] = sp_pts
 	out.geo["solid"] = _boxes(g.body, arena)
 	out.geo["thin"] = _boxes(g.thin_body, arena)
-	out.geo["hazard_hub"] = _v(g.hazard_hub)
 	out.geo["hazard_boxes"] = []
-	for cs in g.hazard.get_children():
-		if cs is CollisionShape3D:
-			out.geo.hazard_boxes.append({"c": _v(cs.position), "size": _v(cs.shape.size)})
+	if g.get("hazard") != null and g.hazard != null:
+		out.geo["hazard_hub"] = _v(g.hazard_hub)
+		for cs in g.hazard.get_children():
+			if cs is CollisionShape3D:
+				out.geo.hazard_boxes.append({"c": _v(cs.position), "size": _v(cs.shape.size)})
 	out.geo["hazard_rate"] = 0.62
 	var spots = []
 	for sp in g.pickup_spots:

@@ -35,6 +35,10 @@ var last_hit_t := -99.0
 var recent_damage := 0.0      # decays: "I am being shot at right now"
 var stat_damage := 0.0         # hit points lost over the whole match
 var carried_hits := 0         # hits taken while carrying the shuttle
+# Gun heat (venues whose rules have heat_max > 0; see arena_data.gd VENUES).
+var heat := 0.0               # one per trigger pull, cooling when the trigger rests
+var overheated := false       # locked out until the heat is back down to heat_resume
+var _heat_idle := 0.0         # seconds since the last shot
 
 
 func pos() -> Vector3:
@@ -110,17 +114,21 @@ func relaunch(at: Vector3, yaw: float) -> void:
 	carried_hits = 0
 	protect = Data.PROTECT_TIME
 	vel = Vector3.ZERO
+	heat = 0.0
+	overheated = false
+	_heat_idle = 0.0
 	_fx_changed()
 	_on_relaunch(at, yaw)
 
 
 func give(id: String) -> void:
 	var info = Data.POWERUPS[id]
+	var r: Dictionary = _rules()
 	match id:
 		"repair":
-			hp = minf(max_hp, hp + Data.REPAIR_HP)
+			hp = minf(max_hp, hp + float(r.repair_hp))
 		"shield":
-			shield = Data.SHIELD_HITS
+			shield = int(r.shield_hits)
 			fx[id] = float(info.time)
 		"seeker":
 			seekers = Data.SEEKER_AMMO
@@ -135,6 +143,14 @@ func tick_common(delta: float) -> void:
 	protect = maxf(0.0, protect - delta)
 	stun = maxf(0.0, stun - delta)
 	recent_damage = maxf(0.0, recent_damage - delta * 18.0)
+	if heat > 0.0:
+		var r: Dictionary = _rules()
+		_heat_idle += delta
+		if _heat_idle >= float(r.heat_delay):
+			heat = maxf(0.0, heat - float(r.heat_cool) * delta)
+		if overheated and heat <= float(r.heat_resume):
+			overheated = false
+			_heat_changed()
 	if not fx.is_empty():
 		var gone = []
 		for k in fx:
@@ -147,6 +163,37 @@ func tick_common(delta: float) -> void:
 				shield = 0
 		if not gone.is_empty():
 			_fx_changed()
+
+
+func _rules() -> Dictionary:
+	return arena.rules if arena != null else Data.rules("gym")
+
+
+## False while the gun is locked out by heat.
+func gun_ready() -> bool:
+	return not overheated
+
+
+## One trigger pull (however many pellets it throws).
+func gun_fired() -> void:
+	var r: Dictionary = _rules()
+	_heat_idle = 0.0
+	if float(r.heat_max) <= 0.0 or (bool(r.rapid_cools) and fx.has("rapid")):
+		return
+	heat += 1.0
+	if heat >= float(r.heat_max):
+		heat = float(r.heat_max)
+		if not overheated:
+			overheated = true
+			_heat_changed()
+
+
+## Seconds until an overheated gun fires again (0 when it is ready).
+func heat_wait() -> float:
+	if not overheated:
+		return 0.0
+	var r: Dictionary = _rules()
+	return maxf(float(r.heat_delay) - _heat_idle, 0.0) + maxf(heat - float(r.heat_resume), 0.0) / maxf(float(r.heat_cool), 0.001)
 
 
 func fire_rate_mult() -> float:
@@ -171,6 +218,10 @@ func _on_relaunch(_at: Vector3, _yaw: float) -> void:
 	pass
 
 func _fx_changed() -> void:
+	pass
+
+## The gun has just locked out, or come back.
+func _heat_changed() -> void:
 	pass
 
 ## Where this fighter's gun is pointing (others watch it to know when to duck).

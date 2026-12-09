@@ -154,7 +154,7 @@ func tick(delta: float) -> void:
 				continue
 			if f.pos().distance_squared_to(at) < GRAB * GRAB:
 				s.live = false
-				s.t = Data.PICKUP_RESPAWN
+				s.t = float(arena.rules.respawn)
 				n.visible = false
 				stat_taken += 1
 				var kind: String = s.kind

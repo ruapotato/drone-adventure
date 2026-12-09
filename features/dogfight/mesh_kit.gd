@@ -6,6 +6,7 @@ extends RefCounted
 const LAYER := 1 << 11            # render layer 12: only the arena's own lights reach it
 
 var kind := 0.0                # the surface kind given to what is added next (K_*)
+var param := 0.0               # a number for that kind's shader (K_PAPER, K_BOOKS: the height of the floor the wall stands on)
 var _v := {}
 var _n := {}
 var _c := {}
@@ -35,6 +36,12 @@ const K_LED := 12.0         # the scoreboard's dot matrix
 const K_CHECK := 13.0       # chequered hazard tape
 const K_GLOSS := 14.0       # paint on the varnished floor (court lines, the logo)
 const K_NET := 15.0         # netting ("net" material only: alpha-tested)
+const K_PAPER := 16.0       # wallpaper over dark wood panelling (param: the floor's height)
+const K_TILES := 17.0       # polished chequered floor tiles
+const K_BOOKS := 18.0       # shelves full of book spines (param: the floor's height)
+const K_STONE := 19.0       # rough stone blocks (cellars, chimneys)
+const K_RUG := 20.0         # a patterned carpet
+const K_BOARDS := 21.0      # old, wide, dark floorboards
 
 const SHADER := """
 shader_type spatial;
@@ -43,10 +50,12 @@ uniform float lamp = 1.0;
 varying vec3 lp;
 varying vec3 ln;
 varying float kind;
+varying float prm;
 void vertex() {
 	lp = VERTEX;
 	ln = NORMAL;
 	kind = UV.x;
+	prm = UV.y;
 }
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -169,6 +178,84 @@ void fragment() {
 		float c = mod(floor(uv.x / 0.12) + floor(uv.y / 0.12), 2.0);
 		col = mix(vec3(0.02), col, c);
 		rough = 0.5;
+	} else if (k == 16) {
+		float hgt = lp.y - prm;
+		if (hgt < 1.1 && an.y < 0.6) {
+			col = mix(col * 0.3, vec3(0.1, 0.05, 0.025), 0.6);
+			vec2 f = vec2(fract(uv.x / 0.9), hgt / 1.1);
+			float inset = smoothstep(0.06, 0.1, f.x) * smoothstep(0.06, 0.1, 1.0 - f.x) * smoothstep(0.1, 0.16, f.y) * smoothstep(0.1, 0.16, 1.0 - f.y);
+			col *= 0.75 + 0.4 * mix(1.0, inset, fine);
+			col *= 0.88 + 0.2 * vnoise(vec2(uv.x * 3.0, uv.y * 30.0));
+			col *= 1.0 + 0.7 * step(1.03, hgt);
+			rough = 0.5;
+			spec = 0.45;
+		} else {
+			float sx = uv.x / 0.5;
+			col *= 0.9 + 0.14 * step(0.5, fract(sx));
+			vec2 d = vec2(fract(sx * 2.0) - 0.5, fract(uv.y / 0.5 + 0.5 * floor(sx * 2.0)) - 0.5);
+			float motif = 1.0 - smoothstep(0.14, 0.22, abs(d.x) + abs(d.y));
+			col *= 1.0 + 0.3 * motif * fine;
+			col *= 0.9 + 0.14 * vnoise(uv * 1.7);
+			rough = 0.92;
+		}
+	} else if (k == 17) {
+		vec2 t = uv / 1.0;
+		float c = mod(floor(t.x) + floor(t.y), 2.0);
+		col = mix(col * 0.16, col, c);
+		col *= 0.9 + 0.12 * vnoise(uv * 3.0);
+		col *= 1.0 - 0.45 * max(edge(t.x, 0.015), edge(t.y, 0.015)) * fine;
+		rough = 0.45;
+		spec = 0.4;
+	} else if (k == 18) {
+		if (an.y > 0.6) {
+			col *= 0.85 + 0.15 * vnoise(vec2(uv.x * 2.0, uv.y * 30.0));
+		} else {
+			float sh = (lp.y - prm) / 0.5;
+			float row = floor(sh);
+			float fy = fract(sh);
+			float bx = uv.x / 0.085 + hash(vec2(row, 1.0)) * 7.0;
+			float id = floor(bx);
+			float w = hash(vec2(id, row));
+			vec3 spine = 0.5 + 0.5 * cos(6.2831 * (w + vec3(0.0, 0.33, 0.67)));
+			spine = mix(spine * spine, vec3(0.2, 0.08, 0.03), 0.72) * (0.4 + 0.6 * hash(vec2(id, row + 9.0)));
+			float top = 0.12 + (0.62 + 0.24 * hash(vec2(id + 3.0, row)));
+			float band = step(0.72, fract(fy * 5.0 + w)) * step(0.5, hash(vec2(id, 5.0)));
+			spine = mix(spine, vec3(0.75, 0.6, 0.25), band * 0.5 * fine);
+			vec3 c2 = fy < 0.12 ? col : (fy < top ? spine : vec3(0.012));
+			c2 *= 1.0 - 0.6 * edge(bx, 0.07) * fine * step(0.12, fy);
+			col = mix(mix(col * 0.5, spine, 0.5), c2, 0.25 + 0.75 * fine);
+			rough = 0.7;
+		}
+	} else if (k == 19) {
+		float row = floor(uv.y / 0.45);
+		float x = uv.x / 0.9 + 0.5 * mod(row, 2.0);
+		float mortar = max(edge(x, 0.02), edge(uv.y / 0.45, 0.04));
+		col *= 0.8 + 0.32 * hash(vec2(floor(x), row));
+		col *= 0.88 + 0.2 * vnoise(uv * 9.0);
+		col *= 1.0 - 0.4 * mortar * fine;
+		rough = 0.96;
+		spec = 0.15;
+	} else if (k == 20) {
+		col *= 0.92 + 0.08 * sin(uv.x * 210.0) * sin(uv.y * 210.0) * fine;
+		vec2 d = abs(fract(uv / 0.9) - 0.5);
+		float diamond = smoothstep(0.36, 0.4, d.x + d.y);
+		col = mix(col, col * 0.5 + vec3(0.1, 0.07, 0.01), diamond * 0.65);
+		float pip = 1.0 - smoothstep(0.05, 0.08, d.x + d.y);
+		col = mix(col, vec3(0.5, 0.38, 0.1), pip * 0.7 * fine);
+		rough = 0.98;
+		spec = 0.05;
+	} else if (k == 21) {
+		float pz = uv.y / 0.32;
+		float id = floor(pz);
+		float px = uv.x / 3.1 + hash(vec2(id, 3.0));
+		col *= 0.72 + 0.45 * hash(vec2(id, floor(px)));
+		float grain = vnoise(vec2(uv.x * 2.2, uv.y * 44.0));
+		col *= 0.86 + 0.22 * grain;
+		float knot = 1.0 - smoothstep(0.0, 0.05, abs(vnoise(uv * vec2(1.1, 5.0) + 3.0) - 0.82));
+		col *= 1.0 - 0.3 * knot * fine;
+		col *= 1.0 - 0.5 * max(edge(pz, 0.035), edge(px, 0.003)) * fine;
+		rough = 0.6;
+		spec = 0.35;
 	} else {
 		col *= 0.96 + 0.06 * vnoise(uv * 5.0);
 	}
@@ -229,7 +316,7 @@ func _tri(key: String, a: Vector3, b: Vector3, c: Vector3, na: Vector3, nb: Vect
 		_n[key] = PackedVector3Array()
 		_c[key] = PackedColorArray()
 		_u[key] = PackedVector2Array()
-	var uvk = Vector2(kind, 0.0)
+	var uvk = Vector2(kind, param)
 	_u[key].append(uvk); _u[key].append(uvk); _u[key].append(uvk)
 	# Godot's front face winds clockwise: flip if this one does not.
 	if (b - a).cross(c - a).dot(na + nb + nc) > 0.0:

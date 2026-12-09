@@ -10,6 +10,7 @@ extends SceneTree
 ## TRAJ=k (log the first k matches per foe as tracks), PARITY=/abs/file.json (dump observations for parity.py),
 ## FIXEDPADS=1 (default: random pads every round), KNOBS=temperature=1,extra_delay=2 (net_pilot.gd's handicap fields),
 ## FOES=oldnet with OLDNET=/abs/weights.json (another network flies the other side),
+## VENUE=mansion (default gym; the venue's rules set the knockouts to win),
 ## TARGET (knockouts to win, 2), TIME (match clock, 150), SEED0, NETSEAT=1 (The Net flies the seat instead).
 const Arena = preload("res://features/dogfight/arena.gd")
 const Data = preload("res://features/dogfight/arena_data.gd")
@@ -73,7 +74,7 @@ func _next():
 		return
 	cur = queue.pop_front()
 	var foe_id: String = cur[0]
-	arena.progress = {"difficulty": int(env("DIFF", "1"))}
+	arena.progress = {"difficulty": int(env("DIFF", "1")), "venue": env("VENUE", "gym")}
 	arena.rng.seed = cur[1] * 7919 + foe_id.hash() % 1000 + 5
 	var net_seat = env("NETSEAT", "") != ""
 	var old_net = foe_id == "oldnet"          # the other side is another network (OLDNET = its weights file)
@@ -145,14 +146,14 @@ var stuck_notes: Array = []
 func _phys():
 	if arena == null or net == null or arena.state != "fight" or not is_instance_valid(net):
 		return
-	if arena.clock > float(env("TIME", "150")) + 30.0:
+	if arena.clock > maxf(float(env("TIME", "150")), float(arena.level.get("time", 0.0))) + 30.0:
 		arena._finish(false, "cap")
 		return
 	var p: Vector3 = net.pos() - arena.global_position
 	if is_nan(p.x) or is_nan(p.y) or is_nan(p.z):
 		flags.nan += 1
 		return
-	if absf(p.x) > 20.01 or absf(p.z) > 12.01 or p.y < -0.01 or p.y > 12.01:
+	if absf(p.x) > float(arena.geo.hx) + 0.01 or absf(p.z) > float(arena.geo.hz) + 0.01 or p.y < -0.01 or p.y > float(arena.geo.h) + 0.01:
 		flags.out += 1
 	var dt = 1.0 / 60.0
 	if arena.pickups != null and is_instance_valid(arena.pickups):

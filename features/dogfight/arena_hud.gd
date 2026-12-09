@@ -1,6 +1,6 @@
 extends CanvasLayer
 ## The dogfight HUD, drawn over the game's own: arena hit points and shield,
-## pickups in effect, name tags and health bars over the other whoops, an
+## gun heat (where the gun overheats), pickups in effect, name tags and health bars over the other whoops, an
 ## arrow to the nearest one off screen, the standings, the countdown, pickup
 ## names, who-knocked-out-whom, hit direction, and what a pilot "says".
 ## (The clock and the score line are on the game's own activity card.)
@@ -16,6 +16,8 @@ var bold: Font
 var _hit_t := 0.0
 var _hit_dir := Vector3.ZERO
 var _hp_shown := 100.0
+var _lock_t := 0.0            # seconds left of the word by the crosshair when the gun has just locked
+var _was_locked := false
 
 
 func _ready() -> void:
@@ -44,10 +46,15 @@ func _process(delta: float) -> void:
 	if view.visible != show:
 		view.visible = show
 	if show:
+		var locked: bool = arena.seat.overheated and arena.seat.alive
+		if locked and not _was_locked:
+			_lock_t = 1.2
+		_was_locked = locked
+		_lock_t = maxf(0.0, _lock_t - delta) if locked else 0.0
 		view.queue_redraw()
 
 
-func _text(pos: Vector2, text: String, size: int, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0, f: Font = null) -> void:
+func _text(pos: Vector2, text: String, size: int, col: Color, align := HORIZONTAL_ALIGNMENT_LEFT, width := -1.0, f: Font = null, trim := false) -> void:
 	var ft = f if f != null else bold
 	var p = pos
 	if align == HORIZONTAL_ALIGNMENT_CENTER and width < 0.0:
@@ -56,6 +63,13 @@ func _text(pos: Vector2, text: String, size: int, col: Color, align := HORIZONTA
 	elif align == HORIZONTAL_ALIGNMENT_RIGHT and width < 0.0:
 		width = 600.0
 		p.x -= 600.0
+	if trim and width > 0.0:
+		# Cut to fit, with an ellipsis (draw_string would clip mid-letter).
+		var t = text
+		while t.length() > 1 and ft.get_string_size(t + "…", HORIZONTAL_ALIGNMENT_LEFT, -1, size).x > width:
+			t = t.left(t.length() - 1)
+		if t != text:
+			text = t.strip_edges() + "…"
 	view.draw_string_outline(ft, p, text, align, width, size, maxi(4, size / 5), Color(0, 0, 0, 0.75 * col.a))
 	view.draw_string(ft, p, text, align, width, size, col)
 
@@ -113,7 +127,9 @@ func _draw_hud() -> void:
 			view.draw_colored_polygon(pts, Color(0, 0, 0, 0.6))
 			var inner = PackedVector2Array([c + dir * 17.0 * k, c - dir * 7.0 * k + side * 11.0 * k, c - dir * 7.0 * k - side * 11.0 * k])
 			view.draw_colored_polygon(inner, nearest.color)
-			_text(c - dir * 34.0 * k + Vector2(0, 6.0 * k), "%s  %d m" % [nearest.display, int(nearest_d)], int(15 * k), nearest.color, HORIZONTAL_ALIGNMENT_CENTER)
+			# (Its name goes behind the arrow, or under it when the arrow points sideways and the name would run into it.)
+			var name_at = c - dir * 34.0 * k + Vector2(0, 6.0 * k) if absf(dir.x) < 0.6 else c + Vector2(0, 40.0 * k)
+			_text(name_at, "%s  %d m" % [nearest.display, int(nearest_d)], int(15 * k), nearest.color, HORIZONTAL_ALIGNMENT_CENTER)
 		# The hoop / the shuttle, as an on-screen marker.
 		var mark = null
 		var mark_text = ""
@@ -147,45 +163,79 @@ func _draw_hud() -> void:
 		view.draw_arc(Vector2(x0 + 10.0 * k + i * 24.0 * k, y0 + 34.0 * k), 8.0 * k, 0.0, TAU, 16, Color(1, 1, 1, 0.8), 1.5 * k)
 	if seat.protect > 0.0 and seat.alive:
 		_text(Vector2(x0 + 380.0 * k, y0 + 14.0 * k), "JUST LAUNCHED", int(16 * k), Color(1.0, 0.85, 0.35))
-	# --- Pickups in effect, stacked above the hit points.
+	# --- Gun heat (venues whose gun overheats): a row with the hit points, out of the middle of the view.
 	var py = y0 - 52.0 * k
+	var heat_max = float(a.rules.heat_max)
+	var heat_on = heat_max > 0.0 and seat.alive and a.format != "free"
+	var hf = clampf(seat.heat / heat_max, 0.0, 1.0) if heat_on else 0.0
+	var free_fire = heat_on and bool(a.rules.rapid_cools) and seat.fx.has("rapid")
+	var hcol = Color(0.45, 0.9, 1.0) if free_fire else Color(0.5, 0.95, 0.55).lerp(Color(1.0, 0.8, 0.2), clampf(hf * 2.0, 0.0, 1.0)).lerp(Color(1.0, 0.3, 0.2), clampf(hf * 3.0 - 2.0, 0.0, 1.0))
+	var locked = heat_on and seat.overheated
+	var blink = 0.78 + 0.22 * sin(Time.get_ticks_msec() * 0.02)
+	if locked:
+		hcol = Color(1.0, 0.25, 0.17)
+	if heat_on:
+		var hr = Rect2(x0, py, 360.0 * k, 9.0 * k)
+		var state = "%d / %d" % [int(round(seat.heat)), int(heat_max)]
+		if locked:
+			state = "LOCKED  %.1f s" % seat.heat_wait()
+		elif free_fire:
+			state = "no heat"
+		elif hf > 0.7:
+			state = "HOT: ease off"
+		_text(Vector2(x0, py - 7.0 * k), "GUN HEAT", int(18 * k), Color(0.8, 0.84, 0.88))
+		_text(Vector2(x0 + 360.0 * k, py - 7.0 * k), state, int(18 * k), Color(hcol.r, hcol.g, hcol.b, blink if locked else 1.0), HORIZONTAL_ALIGNMENT_RIGHT)
+		_bar(hr, 1.0 if free_fire else hf, hcol)
+		# Where a locked gun comes back, and one tick per round.
+		for i in range(1, int(heat_max)):
+			view.draw_rect(Rect2(hr.position.x + hr.size.x * i / heat_max - 0.5, hr.position.y, 1.0, hr.size.y), Color(0, 0, 0, 0.35))
+		var rx = hr.position.x + hr.size.x * float(a.rules.heat_resume) / heat_max
+		view.draw_rect(Rect2(rx - 1.0 * k, hr.position.y - 3.0 * k, 2.0 * k, hr.size.y + 6.0 * k), Color(1, 1, 1, 0.75))
+		py -= 44.0 * k
+		# ... and by the crosshair, only as much as matters: its ring takes the heat's colour as the gun
+		# gets hot, and turns red (with a word, briefly) while the gun is locked.
+		var c = size * 0.5
+		if locked:
+			view.draw_arc(c, 13.0 * k, 0.0, TAU, 32, Color(1.0, 0.25, 0.17, blink), maxf(2.0, 2.5 * k), true)
+			# The ring closes again as the gun cools toward the mark where it comes back.
+			var span = maxf(heat_max - float(a.rules.heat_resume), 0.001)
+			var left = clampf((seat.heat - float(a.rules.heat_resume)) / span, 0.0, 1.0)
+			view.draw_arc(c, 19.0 * k, -PI * 0.5, -PI * 0.5 + TAU * left, 32, Color(1.0, 0.25, 0.17, 0.7), maxf(1.5, 2.0 * k), true)
+			if _lock_t > 0.0:
+				_text(c + Vector2(0, 46.0 * k), "OVERHEATED", int(16 * k), Color(1.0, 0.3, 0.2, clampf(_lock_t * 3.0, 0.0, 1.0)), HORIZONTAL_ALIGNMENT_CENTER)
+		elif hf > 0.4 and not free_fire:
+			var al = clampf((hf - 0.4) / 0.4, 0.0, 1.0)
+			view.draw_arc(c, 13.0 * k, 0.0, TAU, 32, Color(hcol.r, hcol.g, hcol.b, 0.85 * al), maxf(1.5, 2.0 * k), true)
+			view.draw_arc(c, 19.0 * k, -PI * 0.5, -PI * 0.5 + TAU * hf, 32, Color(hcol.r, hcol.g, hcol.b, 0.6 * al), maxf(1.5, 2.0 * k), true)
+	# --- Pickups in effect, stacked above that. A row shows what is left of it in whatever it is counted
+	# in: seconds, or (a POWERUPS row with `shots`) trigger pulls.
 	var rows = []
 	for id in seat.fx:
-		var info = Data.POWERUPS[id]
-		rows.append([str(info.name), float(seat.fx[id]) / maxf(float(info.time), 0.1), info.color, "%d s" % int(ceil(seat.fx[id])) if id != "shield" else "%d hits  %d s" % [seat.shield, int(ceil(seat.fx[id]))], a.pickup_desc(id)])
+		var info: Dictionary = Data.POWERUPS.get(id, {})
+		if info.is_empty():
+			continue
+		var left = float(seat.fx[id])
+		var full = float(info.get("shots", info.get("time", 0.0)))
+		var left_text = "x%d" % int(ceil(left)) if info.has("shots") else "%d s" % int(ceil(left))
+		if id == "shield":
+			left_text = "%d hits  %s" % [seat.shield, left_text]
+		rows.append([str(info.name), left / maxf(full, 0.1), info.color, left_text, a.pickup_desc(id)])
 	if seat.seekers > 0:
 		rows.append(["SEEKERS", float(seat.seekers) / Data.SEEKER_AMMO, Data.POWERUPS.seeker.color, "x%d" % seat.seekers, "Your next rounds hunt"])
 	for r in rows:
+		var name_w = bold.get_string_size(r[0], HORIZONTAL_ALIGNMENT_LEFT, -1, int(18 * k)).x
+		var left_w = bold.get_string_size(r[3], HORIZONTAL_ALIGNMENT_LEFT, -1, int(16 * k)).x
 		_text(Vector2(x0, py - 6.0 * k), r[0], int(18 * k), r[2])
-		_text(Vector2(x0 + 12.0 * k + bold.get_string_size(r[0], HORIZONTAL_ALIGNMENT_LEFT, -1, int(18 * k)).x, py - 6.0 * k), r[4], int(14 * k), Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_LEFT, -1.0, font)
+		# (What it does, in the room between its name and what is left of it.)
+		var room = 360.0 * k - name_w - left_w - 24.0 * k
+		if room > 60.0 * k:
+			_text(Vector2(x0 + 12.0 * k + name_w, py - 6.0 * k), r[4], int(14 * k), Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_LEFT, room, font, true)
 		_text(Vector2(x0 + 360.0 * k, py - 6.0 * k), r[3], int(16 * k), Color(1, 1, 1, 0.85), HORIZONTAL_ALIGNMENT_RIGHT)
 		_bar(Rect2(x0, py, 360.0 * k, 7.0 * k), r[1], r[2])
 		py -= 40.0 * k
-	# --- Gun heat, under the crosshair (venues whose gun overheats).
-	var heat_max = float(a.rules.heat_max)
-	if heat_max > 0.0 and seat.alive and a.format != "free":
-		var hw = 300.0 * k
-		var hr = Rect2(size.x * 0.5 - hw * 0.5, size.y * 0.5 + 84.0 * k, hw, 14.0 * k)
-		var hf = clampf(seat.heat / heat_max, 0.0, 1.0)
-		var free_fire = bool(a.rules.rapid_cools) and seat.fx.has("rapid")
-		var hcol = Color(0.45, 0.9, 1.0) if free_fire else Color(0.5, 0.95, 0.55).lerp(Color(1.0, 0.8, 0.2), clampf(hf * 2.0, 0.0, 1.0)).lerp(Color(1.0, 0.3, 0.2), clampf(hf * 3.0 - 2.0, 0.0, 1.0))
-		if seat.overheated:
-			var blink = 0.55 + 0.45 * sin(Time.get_ticks_msec() * 0.02)
-			hcol = Color(1.0, 0.22, 0.15, blink)
-		_bar(hr, 1.0 if free_fire else hf, hcol)
-		# Where a locked gun comes back, and one tick per round.
-		var rx = hr.position.x + hw * float(a.rules.heat_resume) / heat_max
-		view.draw_rect(Rect2(rx - 1.0 * k, hr.position.y - 3.0 * k, 2.0 * k, hr.size.y + 6.0 * k), Color(1, 1, 1, 0.75))
-		for i in range(1, int(heat_max)):
-			view.draw_rect(Rect2(hr.position.x + hw * i / heat_max - 0.5, hr.position.y, 1.0, hr.size.y), Color(0, 0, 0, 0.35))
-		_text(Vector2(hr.position.x - 8.0 * k, hr.position.y + 12.0 * k), "HEAT", int(15 * k), Color(0.85, 0.88, 0.92, 0.9), HORIZONTAL_ALIGNMENT_RIGHT)
-		if seat.overheated:
-			_text(Vector2(size.x * 0.5, hr.position.y + 44.0 * k), "OVERHEATED   %.1f s" % seat.heat_wait(), int(26 * k), Color(1.0, 0.3, 0.2), HORIZONTAL_ALIGNMENT_CENTER)
-		elif free_fire:
-			_text(Vector2(size.x * 0.5, hr.position.y + 36.0 * k), "RAPID FIRE: no heat", int(16 * k), hcol, HORIZONTAL_ALIGNMENT_CENTER)
-		elif hf > 0.7:
-			_text(Vector2(size.x * 0.5, hr.position.y + 36.0 * k), "HOT: ease off", int(16 * k), hcol, HORIZONTAL_ALIGNMENT_CENTER)
+	var stack_top = py + 10.0 * k        # the left column above this is free
 	# --- Standings, left.
+	var sy_end = 0.0
 	if a.format in ["ffa", "king", "tag", "exhibition", "survival", "team"]:
 		var list = a.fighters.duplicate()
 		var by_score = a.format in ["king", "tag"]
@@ -209,6 +259,8 @@ func _draw_hud() -> void:
 			_text(Vector2(x0, sy + 6.0 * k), "Launches left", int(16 * k), Color(0.8, 0.84, 0.88))
 			for i in maxi(a.lives_left, 0):
 				view.draw_circle(Vector2(x0 + 150.0 * k + i * 22.0 * k, sy), 7.0 * k, Color(1.0, 0.85, 0.35))
+			sy += 28.0 * k
+		sy_end = sy
 	elif a.format == "duel":
 		var sy = 330.0 * k
 		for row in [[seat, a.seat_rounds], [a.fighters[1] if a.fighters.size() > 1 else seat, a.foe_rounds]]:
@@ -222,9 +274,12 @@ func _draw_hud() -> void:
 				else:
 					view.draw_arc(c, 7.0 * k, 0.0, TAU, 16, Color(1, 1, 1, 0.6), 1.5 * k)
 			sy += 28.0 * k
-	# --- Who knocked out whom.
-	var fy = 470.0 * k
+		sy_end = sy
+	# --- Who knocked out whom: under the standings, and never down into the pickup rows.
+	var fy = maxf(470.0 * k, sy_end + 34.0 * k)
 	for e in a.feed:
+		if fy > stack_top - 8.0 * k:
+			break
 		_text(Vector2(x0, fy), e[0], int(16 * k), Color(e[1].r, e[1].g, e[1].b, clampf(e[2], 0.0, 1.0)))
 		fy += 24.0 * k
 	# --- What a pilot says.
@@ -256,7 +311,7 @@ func _draw_hud() -> void:
 	if seat.stun > 0.0 and seat.alive:
 		_text(Vector2(size.x * 0.5, size.y * 0.58), "SCRAMBLED", int(30 * k), Color(0.7, 0.9, 1.0), HORIZONTAL_ALIGNMENT_CENTER)
 	if a.dark > 0.5:
-		_text(Vector2(size.x * 0.5, 150.0 * k), "LIGHTS OUT", int(20 * k), Color(0.3, 1.0, 1.0, 0.8), HORIZONTAL_ALIGNMENT_CENTER)
+		_text(Vector2(size.x * 0.5, 262.0 * k), "LIGHTS OUT", int(20 * k), Color(0.3, 1.0, 1.0, 0.8), HORIZONTAL_ALIGNMENT_CENTER)
 	# --- Being hit: red edges and a wedge toward whoever did it.
 	if _hit_t > 0.0:
 		var al = _hit_t / 0.5

@@ -199,6 +199,7 @@ func _build_venue(id: String) -> void:
 	else:
 		nav.build(geo.obstacles, geo.hx, geo.hz, geo.nav_ys, [], geo.nav_ys)
 	dark = 0.0
+	Kit.set_pools(geo.pool_tex, global_position + geo.pool_org, geo.pool_size)
 	Kit.set_lamp(1.0)
 
 

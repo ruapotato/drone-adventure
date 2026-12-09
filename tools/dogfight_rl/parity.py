@@ -83,7 +83,7 @@ err = (mine - theirs).abs()
 print("decisions compared:", B)
 print("line of sight: game and simulator disagree on %d of %d" % ((los_g != los_s).sum().item(), B))
 names = [(0, 3, "velocity"), (3, 6, "up in body"), (6, 9, "angular velocity"), (9, 18, "height, hp, motor, gun state"), (18, 34, "opponent block"),
-         (34, 60, "26 range rays"), (60, 66, "clock, position, heading"), (66, 76, "last-seen velocity, hit memory, flags"), (76, 94, "search memory, dice"), (94, 125, "pickups"), (125, 130, "heat, stuns")]
+         (34, 60, "26 range rays"), (60, 66, "clock, position, heading"), (66, 76, "last-seen velocity, hit memory, flags"), (76, 94, "search memory, dice"), (94, 125, "pickups"), (125, 130, "heat, stuns"), (130, 142, "routes")]
 for a, b, nm in names:
     e = err[:, a:b]
     print("  %-30s max abs err %.2e   mean %.2e" % (nm, e.max().item(), e.mean().item()))

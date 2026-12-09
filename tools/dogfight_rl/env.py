@@ -16,7 +16,7 @@ import torch
 import flight as F
 
 # ---- Observation layout (index ranges into the vector) --------------------------------
-OBS_DELAYED = 130          # everything the pilot sees, `obs_delay` policy steps late
+OBS_DELAYED = 142          # everything the pilot sees, `obs_delay` policy steps late
 ACT_DIM = 6               # forward, right, turn, up (or gimbal in aim mode), aim button, fire
 OBS_DIM = OBS_DELAYED + ACT_DIM     # the last action is appended fresh (a pilot knows their own hands)
 N_RAYS = 26
@@ -66,7 +66,12 @@ OBS_LAYOUT = """
  127    opponent's gun overheated, while in sight
  128    own whoop scrambled by an EMP (0/1)
  129    the opponent scrambled, while in sight
- 130..135 the last action (forward, right, turn, up, aim, fire), not delayed
+ 130..132 the way to fly to reach the opponent (or where it was last seen) by the venue's shortest route:
+        the direction of the route's next point, heading frame
+ 133    that route's length / 40
+ 134..137 the same for the nearest live pickup (zeros and 1 if none)
+ 138..141 and for the second nearest
+ 142..147 the last action (forward, right, turn, up, aim, fire), not delayed
 Positions (9, 61..63) are divided by the venue's half extents (x, height, z).
 (The gym's three generations of network read the layout of the commit before this one: 72 / 96 / 116 inputs.
 This simulator now trains the 136-input venue layout only.)
@@ -308,7 +313,7 @@ class DogfightEnv:
         self.fx_time = torch.tensor([ft["rapid"], ft["triple"], ft["turbo"], ft["mini"]], device=dev)
         self.ep_pickups = z(N)
         from navfield import NavField
-        self.nav = NavField(self.geo, c.geo["free"], dev, cfg.nav_cache)
+        self.nav = NavField(self.geo, c.geo, dev, cfg.nav_cache)
         self.reset(torch.ones(B, dtype=torch.bool, device=dev))
 
     # ---------------------------------------------------------------------------------
@@ -850,11 +855,23 @@ class DogfightEnv:
             self.overheated[opp].float().unsqueeze(-1) * vis,
             (self.stun > 0).float().unsqueeze(-1),
             (self.stun[opp] > 0).float().unsqueeze(-1) * vis,
+            self._route_obs(hv, tgt),
         ], -1)
         relt = p[opp] - p
         priv = torch.cat([hv(relt) / 20.0, hv(v[opp]) / 10.0, hv(ogun), (self.cool[opp] * c.gun_rate_of_fire).unsqueeze(-1),
                           self.aim[opp].float().unsqueeze(-1), self.los.float().unsqueeze(-1)], -1)
         return o, priv
+
+    def _route_obs(self, hv, tgt):
+        """Which way to the opponent's (last known) place and to the two nearest pickups, along the venue's routes."""
+        p = self.s["p"]
+        d0, l0 = self.nav.route(p, tgt)
+        out = [hv(d0), (l0 / 40.0).unsqueeze(-1)]
+        for q in range(2):
+            has = self._pk_has[q]
+            dq, lq = self.nav.route(p, self._pk_pos[q])
+            out += [hv(dq) * has.unsqueeze(-1), torch.where(has, lq / 40.0, torch.ones_like(lq)).unsqueeze(-1)]
+        return torch.cat(out, -1)
 
     def _pickup_obs(self, hv, vis):
         B, N = self.B, self.N
@@ -865,12 +882,15 @@ class DogfightEnv:
         d = torch.where(self.pk_live.unsqueeze(1), d, torch.full_like(d, 1e6))
         d2, j2 = torch.topk(d, 2, dim=-1, largest=False)                      # (B, 2, 2): the two nearest
         parts = []
+        self._pk_pos, self._pk_has = [], []
         for q in range(2):
             dmin, j = d2[..., q], j2[..., q]
             has = (dmin < 1e5).reshape(-1)
             relj = torch.gather(rel, 2, j.view(B, 2, 1, 1).expand(-1, -1, 1, 3)).reshape(N, 3)
             dist = dmin.reshape(-1).clamp(min=1e-6)
             dirw = relj / dist.unsqueeze(-1)
+            self._pk_pos.append(p + relj)
+            self._pk_has.append(has)
             kind = torch.gather(self.pk_kind, 1, j).reshape(-1)
             onehot = torch.nn.functional.one_hot(kind, 7).float() * has.unsqueeze(-1)
             parts += [hv(dirw) * has.unsqueeze(-1), torch.where(has, dist / 20.0, torch.ones_like(dist)).unsqueeze(-1), onehot]
@@ -880,7 +900,7 @@ class DogfightEnv:
         return torch.cat(parts + [mine, theirs], -1)
 
     def observe(self):
-        """Senses, then returns (actor obs (N,136), critic input (N,142)) with the pilot's delay applied."""
+        """Senses, then returns (actor obs (N,148), critic input (N,154)) with the pilot's delay applied."""
         self.sense()
         o, priv = self.build_obs()
         if self.cfg.obs_noise > 0:

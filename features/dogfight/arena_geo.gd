@@ -42,6 +42,14 @@ var h := H                    # floor to ceiling
 var fly_top := 9.2            # club pilots keep below this (the gym: under the rafters and lamps)
 var nav_ys: Array = []        # heights of nav.gd's layers of cells (empty: the gym's own five)
 var mesh_name := "gym"
+# The look of the place: the ambient light dogfight.gd gives the hall (and what is left of it with the lights out),
+# and, for a venue that bakes them, its light pools (mesh_kit.gd set_pools).
+var ambient_energy := 0.68
+var ambient_dark := 0.06
+var ambient_color := Color(0.74, 0.76, 0.82)
+var pool_tex: Texture3D = null
+var pool_org := Vector3.ZERO      # arena-local corner of the box the texture covers
+var pool_size := Vector3.ONE
 
 var root: Node3D
 var kit: Kit

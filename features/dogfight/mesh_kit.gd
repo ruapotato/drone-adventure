@@ -13,6 +13,9 @@ var _c := {}
 var _u := {}
 
 static var _mats := {}
+static var _pool_tex: Texture3D = null     # a venue's baked light pools (set_pools)
+static var _pool_org := Vector3.ZERO
+static var _pool_inv := Vector3.ONE
 
 
 ## Shared materials. matte: lit, colour from the vertices. glow: unshaded and
@@ -42,11 +45,18 @@ const K_BOOKS := 18.0       # shelves full of book spines (param: the floor's he
 const K_STONE := 19.0       # rough stone blocks (cellars, chimneys)
 const K_RUG := 20.0         # a patterned carpet
 const K_BOARDS := 21.0      # old, wide, dark floorboards
+const K_COFFER := 22.0      # a coffered ceiling: dark beams on a 2 m grid, stained plaster panels between
 
 const SHADER := """
 shader_type spatial;
 render_mode CULLMODE;
 uniform float lamp = 1.0;
+uniform float pool_on = 0.0;
+uniform vec3 pool_org = vec3(0.0);
+uniform vec3 pool_inv = vec3(1.0);
+uniform sampler3D pool_tex : filter_linear, repeat_disable;
+varying vec3 wp;
+varying vec3 wn;
 varying vec3 lp;
 varying vec3 ln;
 varying float kind;
@@ -56,6 +66,8 @@ void vertex() {
 	ln = NORMAL;
 	kind = UV.x;
 	prm = UV.y;
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wn = normalize(MODEL_NORMAL_MATRIX * NORMAL);
 }
 float hash(vec2 p) {
 	return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -195,7 +207,8 @@ void fragment() {
 			vec2 d = vec2(fract(sx * 2.0) - 0.5, fract(uv.y / 0.5 + 0.5 * floor(sx * 2.0)) - 0.5);
 			float motif = 1.0 - smoothstep(0.14, 0.22, abs(d.x) + abs(d.y));
 			col *= 1.0 + 0.3 * motif * fine;
-			col *= 0.9 + 0.14 * vnoise(uv * 1.7);
+			col *= 0.74 + 0.32 * vnoise(uv * 0.9);
+			col *= 1.0 - 0.3 * smoothstep(0.5, 0.85, vnoise(vec2(uv.x * 3.0, uv.y * 0.4) + 11.0));
 			rough = 0.92;
 		}
 	} else if (k == 17) {
@@ -256,8 +269,31 @@ void fragment() {
 		col *= 1.0 - 0.5 * max(edge(pz, 0.035), edge(px, 0.003)) * fine;
 		rough = 0.6;
 		spec = 0.35;
+	} else if (k == 22) {
+		vec2 t = uv / 2.0;
+		vec2 f = abs(fract(t + 0.5) - 0.5);
+		float m = min(f.x, f.y);
+		if (m < 0.07) {
+			col = vec3(0.05, 0.028, 0.016) * (0.8 + 0.5 * vnoise(vec2(uv.x * 2.0 + uv.y * 31.0, uv.y * 2.0 + uv.x * 31.0)));
+			rough = 0.6;
+		} else {
+			float lip = 1.0 - smoothstep(0.07, 0.14, m);
+			col *= 0.62 + 0.3 * vnoise(uv * 1.3) - 0.3 * lip;
+			col *= 1.0 - 0.35 * smoothstep(0.6, 0.9, vnoise(uv * 0.55 + 5.0));
+			vec2 c = fract(t) - 0.5;
+			col *= 1.0 - 0.3 * (1.0 - smoothstep(0.08, 0.1, length(c))) * fine;
+			rough = 0.95;
+		}
 	} else {
 		col *= 0.96 + 0.06 * vnoise(uv * 5.0);
+	}
+	if (pool_on > 0.5) {
+		// A venue's candle and moonlight pools, baked into a small 3D texture (looked up a step off the surface, so light does not come through walls).
+		vec3 q = (wp - pool_org + wn * 0.45) * pool_inv;
+		if (all(greaterThanEqual(q, vec3(0.0))) && all(lessThanEqual(q, vec3(1.0)))) {
+			float fl = 1.0 + 0.05 * sin(TIME * 9.0 + wp.x * 0.8 + wp.z * 0.6) + 0.03 * sin(TIME * 13.7 + wp.y * 1.3);
+			glow += col * texture(pool_tex, q).rgb * fl * mix(0.1, 1.0, lamp);
+		}
 	}
 	NETCODE
 	ALBEDO = col;
@@ -284,6 +320,22 @@ static func material(key: String) -> Material:
 		sm.set_shader_parameter("energy", 2.2 if key == "glow" else (1.6 if key == "lamp" else 1.0))
 		_mats[key] = sm
 		return sm
+	if key == "flame":
+		# Candle flames and embers: as glow, but they gutter, and they go down with the lights.
+		var shf = Shader.new()
+		shf.code = "shader_type spatial;\nrender_mode unshaded, fog_disabled;\nuniform float lamp = 1.0;\nvarying vec3 wp;\nvoid vertex() {\n\twp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;\n}\nvoid fragment() {\n\tfloat f = 0.82 + 0.22 * sin(TIME * 17.0 + wp.x * 37.0 + wp.z * 29.0) * sin(TIME * 7.3 + wp.x * 11.0 + wp.y * 5.0);\n\tALBEDO = pow(COLOR.rgb, vec3(2.2)) * 2.6 * f * mix(0.15, 1.0, lamp);\n}\n"
+		var smf = ShaderMaterial.new()
+		smf.shader = shf
+		_mats[key] = smf
+		return smf
+	if key == "shaft":
+		# Moonlight in dusty air: faint, additive, fading along its length (alpha from the vertices).
+		var shs = Shader.new()
+		shs.code = "shader_type spatial;\nrender_mode unshaded, blend_add, cull_disabled, depth_draw_never, fog_disabled;\nvoid fragment() {\n\tALBEDO = COLOR.rgb;\n\tALPHA = COLOR.a;\n}\n"
+		var sms = ShaderMaterial.new()
+		sms.shader = shs
+		_mats[key] = sms
+		return sms
 	if key == "clear":
 		var m = StandardMaterial3D.new()
 		m.vertex_color_use_as_albedo = true
@@ -299,13 +351,33 @@ static func material(key: String) -> Material:
 	surf.code = SHADER.replace("CULLMODE", "cull_back" if key == "matte" else "cull_disabled").replace("NETCODE", net)
 	var mat = ShaderMaterial.new()
 	mat.shader = surf
+	if _pool_tex != null:
+		mat.set_shader_parameter("pool_tex", _pool_tex)
+		mat.set_shader_parameter("pool_org", _pool_org)
+		mat.set_shader_parameter("pool_inv", _pool_inv)
+		mat.set_shader_parameter("pool_on", 1.0)
 	_mats[key] = mat
 	return mat
 
 
+## A venue's baked light pools for everything drawn with the matte materials
+## (its scenery and the whoops in it): a 3D texture of light colour over the
+## box that starts at `origin` (world) and is `size` across. null: none (the gym).
+static func set_pools(tex: Texture3D, origin := Vector3.ZERO, size := Vector3.ONE) -> void:
+	_pool_tex = tex
+	_pool_org = origin
+	_pool_inv = Vector3(1.0 / maxf(size.x, 0.001), 1.0 / maxf(size.y, 0.001), 1.0 / maxf(size.z, 0.001))
+	for key in ["matte", "matte2", "net"]:
+		if _mats.has(key):
+			_mats[key].set_shader_parameter("pool_tex", tex)
+			_mats[key].set_shader_parameter("pool_org", _pool_org)
+			_mats[key].set_shader_parameter("pool_inv", _pool_inv)
+			_mats[key].set_shader_parameter("pool_on", 1.0 if tex != null else 0.0)
+
+
 ## The floor's mirrored lamps follow the real ones (lights-out matches).
 static func set_lamp(v: float) -> void:
-	for key in ["matte", "matte2", "net"]:
+	for key in ["matte", "matte2", "net", "flame"]:
 		if _mats.has(key):
 			_mats[key].set_shader_parameter("lamp", v)
 
@@ -454,6 +526,7 @@ func build() -> ArrayMesh:
 ## Drops the shared materials (when the arena is torn down).
 static func clear_cache() -> void:
 	_mats.clear()
+	_pool_tex = null
 
 
 ## The mesh as a node on the arena's render layer, no shadows.

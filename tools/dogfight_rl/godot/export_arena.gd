@@ -102,6 +102,23 @@ func _run():
 	for i in arena.nav.free_cells:
 		free.append(_v(arena.nav.centre_i(i)))
 	out.geo["free"] = free
+	# The game's own route graph (nav.gd's AStar3D), so the simulator's shortest routes are the game's.
+	var nav = arena.nav
+	var slot = {}
+	var k = 0
+	for i in nav.free_cells:
+		slot[i] = k
+		k += 1
+	var npos = []
+	var links = []
+	for i in nav.free_cells:
+		npos.append(_v(nav.astar.get_point_position(i)))
+		var conn = []
+		for j in nav.astar.get_point_connections(i):
+			conn.append(slot[j])
+		links.append(conn)
+	out.geo["nav"] = {"pos": npos, "links": links, "tops": Array(nav.tops), "cell": nav.CELL, "nx": nav.NX, "ny": nav.NY, "nz": nav.NZ,
+		"index": Array(nav.free_cells)}
 	var f = FileAccess.open(OS.get_environment("OUT"), FileAccess.WRITE)
 	f.store_string(JSON.stringify(out, " "))
 	f.close()

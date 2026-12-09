@@ -542,8 +542,9 @@ func _process(_delta: float) -> void:
 	var env: Environment = world.env.environment
 	var dark = arena.dark if arena != null and is_instance_valid(arena) else 0.0
 	env.ambient_light_sky_contribution = 0.0
-	env.ambient_light_color = Color(0.74, 0.76, 0.82)
-	env.ambient_light_energy = lerpf(0.68, 0.06, dark)
+	var g = arena.geo if arena != null and is_instance_valid(arena) else null
+	env.ambient_light_color = g.ambient_color if g != null else Color(0.74, 0.76, 0.82)
+	env.ambient_light_energy = lerpf(g.ambient_energy, g.ambient_dark, dark) if g != null else lerpf(0.68, 0.06, dark)
 	env.fog_density = 0.0
 	env.volumetric_fog_density = 0.0
 	if world.get("sun") != null:

@@ -31,8 +31,8 @@ extends "res://features/dogfight/whoop.gd"
 const NET_PATH := "res://features/dogfight/nets/the_net.json"
 const BASE_SHEET := "noodle"      # whoop.gd wants a pilot sheet for the craft's look; the brain ignores it
 const SAY := ["Policy loaded. Good luck, have fun.", "Reward received.", "Unexpected. Updating."]
-const N_OBS := 136                # room for the widest layout. Networks say which they read by their input count:
-const N_DELAYED := 130            # 72 / 96 / 116 (the gym's three generations: a prefix of the 116 layout) or 136 (venue layout, below)
+const N_OBS := 148                # room for the widest layout. Networks say which they read by their input count:
+const N_DELAYED := 142            # 72 / 96 / 116 (the gym's three generations: a prefix of the 116 layout) or 136 (venue layout, below)
 const N_SEARCH := 16
 const PICKUP_KINDS := {"repair": 0, "rapid": 1, "triple": 2, "shield": 3, "turbo": 4, "mini": 5, "emp": 6}      # anything else: 6
 const N_RAYS := 26
@@ -78,6 +78,9 @@ var _t_shot_at := -99.0
 var _aim_err := Vector3.ZERO
 var _seen_for := 0.0
 var _search_t := PackedFloat32Array()
+var _pk_goal: Array = [null, null]
+var _routes: Array = []
+var _route_n := 0
 var _hist: Array = []             # the last observations (the pilot sees an old one)
 var _tick_n := 0
 var _fresh := true
@@ -99,7 +102,7 @@ static func load_net(path: String) -> Dictionary:
 		return {}
 	var d = JSON.parse_string(f.get_as_text())
 	f.close()
-	if not (d is Dictionary) or not (int(d.get("obs_dim", 0)) in [72, 96, 116, N_OBS]):
+	if not (d is Dictionary) or not (int(d.get("obs_dim", 0)) in [72, 96, 116, N_OBS]):        # (gym nets: 72 / 96 / 116; venue nets: 148)
 		push_error("net_pilot: not a network for this observation layout: " + path)
 		return {}
 	var layers = []
@@ -607,6 +610,7 @@ func _observe_venue(step: float, hb: Basis, from: Vector3, t) -> void:
 		obs[i] = 0.0
 	obs[97] = 1.0
 	obs[108] = 1.0
+	_pk_goal = [null, null]
 	if arena.pickups != null and is_instance_valid(arena.pickups):
 		# The two nearest live pickups.
 		var b1 = null
@@ -626,6 +630,7 @@ func _observe_venue(step: float, hb: Basis, from: Vector3, t) -> void:
 				b2 = sp
 				d2 = dd
 		var base = 94
+		_pk_goal = [origin + b1.pos if b1 != null else null, origin + b2.pos if b2 != null else null]
 		for sp in [b1, b2]:
 			if sp != null:
 				var pr: Vector3 = origin + sp.pos - from
@@ -657,6 +662,52 @@ func _observe_venue(step: float, hb: Basis, from: Vector3, t) -> void:
 			obs[127] = 1.0 if bool(t.get("overheated")) else 0.0
 	obs[128] = 1.0 if stun > 0.0 else 0.0
 	obs[129] = 1.0 if (seen_now and t.stun > 0.0) else 0.0
+	# Which way to go, by the venue's routes (nav.gd): to the opponent's last known place and to those two pickups.
+	_route_n += 1
+	var fresh_routes = _route_n % 4 == 1 or _routes.size() != 3
+	var goals = [last_seen + origin if (t != null and is_instance_valid(t)) else from, _pk_goal[0], _pk_goal[1]]
+	if _routes.size() != 3:
+		_routes = [[from, 0.0], [from, 0.0], [from, 0.0]]
+	for q in 3:
+		var base_i = 130 + q * 4
+		if goals[q] == null:
+			obs[base_i] = 0.0
+			obs[base_i + 1] = 0.0
+			obs[base_i + 2] = 0.0
+			obs[base_i + 3] = 1.0
+			continue
+		var r: Array = _routes[q]
+		if fresh_routes or (r[0] as Vector3).distance_to(from) < 1.2:
+			r = _route(from, goals[q])
+			_routes[q] = r
+		var dv: Vector3 = (r[0] as Vector3) - from
+		var dl = dv.length()
+		dv = dv / dl if dl > 0.000001 else Vector3.ZERO
+		obs[base_i] = dv.dot(hb.x)
+		obs[base_i + 1] = dv.y
+		obs[base_i + 2] = dv.dot(hb.z)
+		obs[base_i + 3] = float(r[1]) / 40.0
+
+
+## [the next point to fly to (world), the route's length]: nav.gd's shortest route from a to b. In one
+## cell (or with no route) that is b itself and the straight distance. (tools/dogfight_rl/navfield.py
+## does the same on the exported graph.) Recomputed every fourth decision; the direction is kept fresh.
+func _route(a: Vector3, b: Vector3) -> Array:
+	var nav_ = arena.nav
+	var ia = nav_.nearest(a - origin)
+	var ib = nav_.nearest(b - origin)
+	if ia == ib:
+		return [b, a.distance_to(b)]
+	var ids: PackedInt64Array = nav_.astar.get_id_path(ia, ib)
+	if ids.size() < 2:
+		return [b, a.distance_to(b)]
+	var total := 0.0
+	var prev: Vector3 = nav_.astar.get_point_position(ids[0])
+	for i in range(1, ids.size()):
+		var q: Vector3 = nav_.astar.get_point_position(ids[i])
+		total += prev.distance_to(q)
+		prev = q
+	return [origin + nav_.astar.get_point_position(ids[1]), total]
 
 
 ## Sixteen points spread through the venue's free space (farthest-point sampling over the nav grid's free
@@ -716,6 +767,8 @@ func _on_relaunch(at: Vector3, p_yaw: float) -> void:
 	round_t = 0.0
 	sector_t.fill(99.0)
 	_search_t.fill(99.0)
+	_routes = []
+	_route_n = fid          # (so pilots do not all refresh their routes in the same frame)
 	zlat = Vector2(_rng.randf_range(-1.0, 1.0), _rng.randf_range(-1.0, 1.0))
 	_aim_err = Vector3.ZERO
 	_t_shot_at = -99.0

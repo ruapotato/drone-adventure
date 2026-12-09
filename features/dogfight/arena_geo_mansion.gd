@@ -3,6 +3,12 @@ extends "res://features/dogfight/arena_geo.gd"
 ## ground, first, attic; 16 m in all) for Whoop Club Dogfights. Spooky-fun, not
 ## scary: dust, candles, cobwebs, portraits whose eyes glow and bedsheet ghosts.
 ##
+## The mood is cheap: a dim blue ambient, two faint directional lights, and the
+## candle, hearth and moonlight pools baked at build time into one small 3D
+## texture that mesh_kit.gd's matte shader adds on (so there is not one real
+## lamp in the house). What moves (ghosts, bats, dust, eyes, the armour's
+## heads) is mansion_fx.gd, drawn only.
+##
 ## Arena-local like the gym: origin at the middle of the footprint, x along the
 ## long side, y = 0 on the cellar floor. Same outputs as arena_geo.gd (body,
 ## thin_body, obstacles, pads, pickup_spots, labels, lights); there is no moving
@@ -35,32 +41,39 @@ const WOOD_D := Color("#4a2f1c")
 const WOOD_M := Color("#7a5232")
 const WOOD_L := Color("#a07448")
 const BRASS := Color("#c9a24a")
-const PLASTER := Color("#8f887c")
+const PLASTER := Color("#857a68")
 const BONE := Color("#e9e4d6")
 const SOOT := Color("#1c1a1a")
+const Fx = preload("res://features/dogfight/mansion_fx.gd")
+const WARM := Color(1.0, 0.6, 0.27)          # candlelight
+const MOONC := Color(0.36, 0.52, 1.0)        # moonlight
+const EMBER := Color(1.0, 0.32, 0.08)
+const PX := 60                      # the light-pool texture: 1 m texels in plan, 0.4 m in height (floors and ceilings fall between texels)
+const PY := 40
+const PZ := 40
 const FLAME := Color(1.0, 0.72, 0.3)
 const MOON := Color(0.42, 0.56, 0.9)
 
 ## Wall skins: [colour, surface kind]. One per room, so a room is known by its colour.
 const SK := {
-	"hall": [Color("#a9987b"), Kit.K_PAPER],
-	"hallway": [Color("#b08f3e"), Kit.K_PAPER],
-	"uphall": [Color("#75823c"), Kit.K_PAPER],
-	"kitchen": [Color("#7fa58c"), Kit.K_PAPER],
-	"dining": [Color("#8f2b36"), Kit.K_PAPER],
-	"cons": [Color("#8fa08c"), Kit.K_STONE],
-	"library": [Color("#5e3c22"), Kit.K_BOOKS],
-	"billiard": [Color("#2e4f86"), Kit.K_PAPER],
-	"ballroom": [Color("#b8607c"), Kit.K_PAPER],
-	"master": [Color("#63459a"), Kit.K_PAPER],
-	"nursery": [Color("#3d9aa2"), Kit.K_PAPER],
-	"study": [Color("#b5672c"), Kit.K_PAPER],
-	"bath": [Color("#8fd0dc"), Kit.K_TILES],
-	"attic": [Color("#6e4c30"), Kit.K_WOOD],
-	"wine": [Color("#75606a"), Kit.K_STONE],
-	"boiler": [Color("#8a4a35"), Kit.K_BRICK],
-	"vault": [Color("#5c6876"), Kit.K_STONE],
-	"crawl": [Color("#7a6a5a"), Kit.K_BLOCK],
+	"hall": [Color("#8a7a62"), Kit.K_PAPER],
+	"hallway": [Color("#8a6e2c"), Kit.K_PAPER],
+	"uphall": [Color("#566230"), Kit.K_PAPER],
+	"kitchen": [Color("#5f8270"), Kit.K_PAPER],
+	"dining": [Color("#74222c"), Kit.K_PAPER],
+	"cons": [Color("#74867a"), Kit.K_STONE],
+	"library": [Color("#4e321c"), Kit.K_BOOKS],
+	"billiard": [Color("#26406e"), Kit.K_PAPER],
+	"ballroom": [Color("#8f4a63"), Kit.K_PAPER],
+	"master": [Color("#4d377a"), Kit.K_PAPER],
+	"nursery": [Color("#2f7a82"), Kit.K_PAPER],
+	"study": [Color("#8f5224"), Kit.K_PAPER],
+	"bath": [Color("#6faab6"), Kit.K_TILES],
+	"attic": [Color("#5c4028"), Kit.K_WOOD],
+	"wine": [Color("#5e4d58"), Kit.K_STONE],
+	"boiler": [Color("#7c4632"), Kit.K_BLOCK],
+	"vault": [Color("#4c5866"), Kit.K_STONE],
+	"crawl": [Color("#6a5c4e"), Kit.K_BLOCK],
 	"shaft": [Color("#4a3f3a"), Kit.K_BRICK],
 }
 
@@ -83,6 +96,14 @@ var slab2 := [TOWER_W, TOWER_E, DUMB, CHUTE, FLUE, HALL_VOID, BALL_VOID, CONS_VO
 var slab3 := [TOWER_W, TOWER_E, FLUE, SKYLIGHT, WARDROBE, BALL_HOLE]
 
 var rooms: Array = []         # [name, storey, centre] for the report and the tests
+var room_boxes: Array = []    # [name, AABB]: a light only reaches the room it is in
+var room_fill := {}           # room name -> Vector3: light everywhere in that room (its character)
+var pool_lights: Array = []   # [position, colour * strength (Vector3), half-distance, reach]
+var fx_eyes: Array = []       # portraits' eyes for mansion_fx.gd: [position, normal, right, up]
+var fx_suits: Array = []      # the suits of armour: [helmet node, visor glow node, neck position]
+var fx_motes: Array = []      # AABBs of moonlit air to put dust in
+var fx_clock := Vector3(-7.3, F1 + 2.0, 6.0)
+var stat_bake_ms := 0
 var _font: Font
 
 
@@ -99,6 +120,9 @@ func build(parent: Node3D) -> void:
 	perch = Vector3(0, 10.2, 19.0)
 	exit_at = Vector3(0, 5.3, 19.2)
 	_font = ThemeDB.fallback_font
+	ambient_energy = 0.36
+	ambient_dark = 0.05
+	ambient_color = Color(0.5, 0.56, 0.86)
 	kit = Kit.new()
 	lamps = Kit.new()
 	body = StaticBody3D.new()
@@ -130,6 +154,7 @@ func build(parent: Node3D) -> void:
 	_pads()
 	_secrets()
 	_dressing()
+	_mood()
 	var mi = kit.instance("mansion")
 	root.add_child(mi)
 	lamp_mesh = lamps.instance("lamps")
@@ -140,6 +165,13 @@ func build(parent: Node3D) -> void:
 	for s in lamp_mesh.mesh.get_surface_count():
 		stat_tris += lamp_mesh.mesh.surface_get_array_len(s) / 3
 	_lights()
+	if DisplayServer.get_name() != "headless":
+		# Looks only: nothing below is made when there is no display (the headless trainers and tests).
+		_bake_pools()
+		var fx = Fx.new()
+		fx.name = "mansion_fx"
+		root.add_child(fx)
+		fx.setup(self)
 	# Every one is in play in every format (arena_data.gd: all_spots).
 	pickup_spots = [
 		Vector3(0, 5.6, 13),          # grand hall, in the open at the foot of the stairs
@@ -228,7 +260,14 @@ func liner(side: String, a0: float, a1: float, y0: float, y1: float, fy: float, 
 
 
 ## A room's floor, ceiling and whatever of the outer wall it has.
-func room(nm: String, storey: int, x0: float, x1: float, z0: float, z1: float, y0: float, y1: float, skin: Array, fl: Array, ceil_col: Color, fholes: Array = [], choles: Array = [], ceil_kind := Kit.K_PAINT) -> void:
+func room(nm: String, storey: int, x0: float, x1: float, z0: float, z1: float, y0: float, y1: float, skin: Array, fl: Array, ceil_col: Color, fholes: Array = [], choles: Array = [], ceil_kind := Kit.K_COFFER) -> void:
+	room_boxes.append([nm, AABB(Vector3(x0, y0, z0), Vector3(x1 - x0, y1 - y0, z1 - z0))])
+	if nm != "Attic" and nm != "Crawlspace":
+		for cx in [[x0 + 0.21, 1.0], [x1 - 0.21, -1.0]]:
+			for cz in [[z0 + 0.21, 1.0], [z1 - 0.21, -1.0]]:
+				var corner = Vector3(cx[0], y1 - 0.02, cz[0])
+				cobweb(corner, corner + Vector3(float(cx[1]) * 1.7, 0, 0), corner + Vector3(0, -1.5, float(cz[1]) * 0.02))
+				cobweb(corner, corner + Vector3(0, 0, float(cz[1]) * 1.7), corner + Vector3(float(cx[1]) * 0.02, -1.5, 0))
 	area(x0, x1, z0, z1, y0 + 0.012, true, fl[0], fl[1], fholes)
 	area(x0, x1, z0, z1, y1 - 0.012, false, ceil_col, ceil_kind, choles)
 	if x0 <= -MX + 0.01:
@@ -318,6 +357,13 @@ func fb(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, col: C
 	collide(c, s, Basis.IDENTITY, nav)
 
 
+## Collided with and routed round, drawn by something else (the same arithmetic as fb()).
+func fbc(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, nav := true) -> void:
+	var c = Vector3((x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5)
+	var s = Vector3(x1 - x0, y1 - y0, z1 - z0)
+	collide(c, s, Basis.IDENTITY, nav)
+
+
 ## Drawn only.
 func vb(x0: float, x1: float, y0: float, y1: float, z0: float, z1: float, col: Color, knd := Kit.K_PAINT, key := "matte", shade := 0.9) -> void:
 	kit.kind = knd
@@ -340,6 +386,12 @@ func plate(text: String, at: Vector3, yaw: float, w: float, hgt: float, col := C
 	return l
 
 
+## A light for the baked pools (drawn nowhere itself): where it is, its colour, its
+## strength at the source, the distance at which that has halved, and how far it reaches.
+func glow(at: Vector3, col: Color, k: float, r0: float, reach: float) -> void:
+	pool_lights.append([at, Vector3(col.r, col.g, col.b) * k, r0, reach])
+
+
 ## A candle on a wall bracket (yaw: which way the wall faces).
 func sconce(at: Vector3, yaw: float) -> void:
 	var b = Basis(Vector3.UP, yaw)
@@ -348,30 +400,38 @@ func sconce(at: Vector3, yaw: float) -> void:
 	kit.cyl("matte", at + b.z * 0.18, at + b.z * 0.18 + Vector3(0, 0.05, 0), 0.07, BRASS, 8)
 	kit.kind = Kit.K_PAINT
 	kit.cyl("matte", at + b.z * 0.18 + Vector3(0, 0.05, 0), at + b.z * 0.18 + Vector3(0, 0.3, 0), 0.03, BONE, 6)
-	lamps.sphere("lamp", at + b.z * 0.18 + Vector3(0, 0.39, 0), 0.07, FLAME, 6, 4, Vector3(0.75, 1.5, 0.75))
+	lamps.sphere("flame", at + b.z * 0.18 + Vector3(0, 0.39, 0), 0.07, FLAME, 6, 4, Vector3(0.75, 1.5, 0.75))
 	# A polished plate behind the flame.
 	var flat = Vector3(absf(b.z.x) * 0.1 + absf(b.z.z), 1.5, absf(b.z.z) * 0.1 + absf(b.z.x))
 	kit.kind = Kit.K_STEEL
 	kit.sphere("matte", at + b.z * 0.02 + Vector3(0, 0.36, 0), 0.17, BRASS.lightened(0.2), 8, 4, flat)
+	glow(at + b.z * 0.4 + Vector3(0, 0.4, 0), WARM, 1.15, 1.5, 5.5)
 
 
-## A portrait whose eyes glow (yaw: which way the wall faces).
-func portrait(at: Vector3, yaw: float, w: float, hgt: float, tint: Color, shirt: Color) -> void:
-	var b = Basis(Vector3.UP, yaw)
+## A portrait whose eyes glow, and follow you (yaw: which way the wall faces;
+## tilt: hanging crooked, radians; crack: the canvas has split).
+func portrait(at: Vector3, yaw: float, w: float, hgt: float, tint: Color, shirt: Color, tilt := 0.0, crack := false) -> void:
+	var b = Basis(Vector3.UP, yaw) * Basis(Vector3(0, 0, 1), tilt)
 	kit.kind = Kit.K_PAINT
-	kit.box("matte", at + b.z * 0.03, Vector3(w + 0.24, hgt + 0.24, 0.06), BRASS, b, 0.9)
+	kit.box("matte", at + b.z * 0.03, Vector3(w + 0.24, hgt + 0.24, 0.06), BRASS.darkened(0.15), b, 0.9)
 	kit.kind = Kit.K_FABRIC
 	kit.box("matte", at + b.z * 0.05, Vector3(w, hgt, 0.05), tint, b, 0.7)
 	var flat = Vector3(absf(b.z.x) * 0.12 + absf(b.z.z), 1.25, absf(b.z.z) * 0.12 + absf(b.z.x))
 	kit.kind = Kit.K_PAINT
-	kit.sphere("matte", at + b.z * 0.08 + Vector3(0, hgt * 0.12, 0), w * 0.2, Color("#d9c2a0"), 10, 5, flat)
-	kit.box("matte", at + b.z * 0.075 + Vector3(0, -hgt * 0.3, 0), Vector3(w * 0.62, hgt * 0.32, 0.03), shirt, b, 0.8)
+	kit.sphere("matte", at + b.z * 0.08 + b.y * hgt * 0.12, w * 0.2, Color("#d9c2a0"), 10, 5, flat)
+	kit.box("matte", at + b.z * 0.075 - b.y * hgt * 0.3, Vector3(w * 0.62, hgt * 0.32, 0.03), shirt, b, 0.8)
+	if crack:
+		kit.box("matte", at + b.z * 0.079 + b.x * w * 0.1, Vector3(hgt * 0.8, 0.014, 0.004), SOOT, b * Basis(Vector3(0, 0, 1), 1.05), 1.0)
+		kit.box("matte", at + b.z * 0.079 + b.x * w * 0.22 + b.y * hgt * 0.12, Vector3(hgt * 0.3, 0.01, 0.004), SOOT, b * Basis(Vector3(0, 0, 1), 0.3), 1.0)
 	for sx in [-1.0, 1.0]:
-		kit.sphere("glow_dim", at + b.z * 0.105 + b.x * sx * w * 0.075 + Vector3(0, hgt * 0.15, 0), 0.03, Color(0.9, 1.0, 0.4), 6, 3)
+		var pe = at + b.z * 0.1 + b.x * sx * w * 0.075 + b.y * hgt * 0.15
+		kit.sphere("glow_dim", pe, 0.032, Color(0.9, 1.0, 0.5), 6, 3)
+		fx_eyes.append([pe, b.z, b.x, b.y])
 
 
-## A window on the outer wall with the moon behind it (side: "W", "E", "N", "S"; u: where along the wall).
-func window(side: String, u: float, y: float, w: float, hgt: float) -> void:
+## A window on the outer wall with the moon behind it (side: "W", "E", "N", "S";
+## u: where along the wall). shaft > 0: a beam of moonlight slants that far down into the dusty room.
+func window(side: String, u: float, y: float, w: float, hgt: float, shaft := 0.0) -> void:
 	var p: Vector3
 	var yaw = 0.0
 	match side:
@@ -390,7 +450,7 @@ func window(side: String, u: float, y: float, w: float, hgt: float) -> void:
 	var r = b.x * w * 0.5
 	var up = Vector3(0, hgt * 0.5, 0)
 	var o = b.z * 0.02
-	lamps.quad("lamp", p - r - up + o, p + r - up + o, p + r + up + o, p - r + up + o, b.z, Color(0.2, 0.26, 0.5), null, MOON, MOON)
+	lamps.quad("glow_dim", p - r - up + o, p + r - up + o, p + r + up + o, p - r + up + o, b.z, Color(0.34, 0.44, 0.74), null, Color(0.62, 0.76, 1.0), Color(0.62, 0.76, 1.0))
 	kit.kind = Kit.K_WOOD
 	kit.box("matte", p + b.z * 0.04, Vector3(0.08, hgt, 0.06), WOOD_D, b, 1.0)
 	for k in [-0.5, 0.0, 0.5]:
@@ -398,6 +458,17 @@ func window(side: String, u: float, y: float, w: float, hgt: float) -> void:
 	for sx in [-1.0, 1.0]:
 		kit.box("matte", p + b.z * 0.04 + r * sx, Vector3(0.1, hgt + 0.1, 0.08), WOOD_D, b, 1.0)
 	kit.box("matte", p + b.z * 0.1 - up - Vector3(0, 0.05, 0), Vector3(w + 0.3, 0.08, 0.2), WOOD_M, b, 1.0)
+	glow(p + b.z * 1.3 - Vector3(0, hgt * 0.2, 0), MOONC, 0.75 + 0.1 * hgt, 1.4 + hgt * 0.4, 5.5 + hgt * 0.7)
+	if shaft > 0.0:
+		var far = b.z * shaft * 1.1 - Vector3(0, shaft, 0)
+		var c0 = Color(0.45, 0.6, 1.0, 0.06)
+		var c1 = Color(0.45, 0.6, 1.0, 0.0)
+		for sx in [-1.0, 0.0, 1.0]:
+			lamps.quad("shaft", p + r * sx + up + o, p + r * sx - up + o, p + r * sx * 1.25 - up + far, p + r * sx * 1.25 + up + far, b.x, c0, c0, c1, c1)
+		lamps.quad("shaft", p - r + up + o, p + r + up + o, p + r * 1.25 + up + far, p - r * 1.25 + up + far, Vector3.UP, c0, c0, c1, c1)
+		var lo = p - r - up + far * 0.75
+		var hi = p + r + up + b.z * 0.4
+		fx_motes.append(AABB(Vector3(minf(lo.x, hi.x), minf(lo.y, hi.y), minf(lo.z, hi.z)), Vector3(absf(hi.x - lo.x), absf(hi.y - lo.y), absf(hi.z - lo.z))))
 
 
 ## A bedsheet ghost (decoration only).
@@ -437,7 +508,11 @@ func chandelier(c: Vector3, R: float, top: float, solid_it := true) -> void:
 			var p = c + Vector3(cos(a) * float(ring[0]), float(ring[2]) + 0.07, sin(a) * float(ring[0]))
 			kit.kind = Kit.K_PAINT
 			kit.cyl("matte", p, p + Vector3(0, 0.22, 0), 0.028, BONE, 5)
-			lamps.sphere("lamp", p + Vector3(0, 0.3, 0), 0.06, FLAME, 6, 3, Vector3(0.75, 1.5, 0.75))
+			lamps.sphere("flame", p + Vector3(0, 0.3, 0), 0.06, FLAME, 6, 3, Vector3(0.75, 1.5, 0.75))
+	glow(c + Vector3(0, -0.4, 0), WARM, 1.35, 3.6, 13.0)
+	for i in 3:
+		var a = i * TAU / 3.0 + 1.1
+		cobweb(c + Vector3(0, 0.9, 0), c + Vector3(cos(a) * R, 0.05, sin(a) * R), c + Vector3(cos(a + 0.9) * R, 0.05, sin(a + 0.9) * R))
 	if solid_it:
 		collide(c + Vector3(0, 0.3, 0), Vector3(R * 2.0 + 0.2, 1.4, R * 2.0 + 0.2))
 		collide(Vector3(c.x, (c.y + 0.9 + top) * 0.5, c.z), Vector3(0.1, top - c.y - 0.9, 0.1), Basis.IDENTITY, false, true)
@@ -459,8 +534,9 @@ func pumpkin(at: Vector3, r: float, yaw: float) -> void:
 	kit.sphere("matte", at + Vector3(0, r * 0.8, 0), r, Color("#e07a1f"), 10, 5, Vector3(1.0, 0.8, 1.0), false, Color("#c9661a"))
 	kit.cyl("matte", at + Vector3(0, r * 1.55, 0), at + Vector3(0.03, r * 1.85, 0), r * 0.1, Color("#4f6b2a"), 5)
 	for sx in [-1.0, 1.0]:
-		lamps.sphere("lamp", at + Vector3(0, r * 0.95, 0) + b.z * r * 0.9 + b.x * sx * r * 0.35, r * 0.14, FLAME, 4, 2)
-	lamps.box("lamp", at + Vector3(0, r * 0.55, 0) + b.z * r * 0.93, Vector3(r * 0.7, r * 0.12, 0.03), FLAME, b, 1.0)
+		lamps.sphere("flame", at + Vector3(0, r * 0.95, 0) + b.z * r * 0.9 + b.x * sx * r * 0.35, r * 0.14, FLAME, 4, 2)
+	lamps.box("flame", at + Vector3(0, r * 0.55, 0) + b.z * r * 0.93, Vector3(r * 0.7, r * 0.12, 0.03), FLAME, b, 1.0)
+	glow(at + Vector3(0, r, 0) + b.z * r * 1.6, Color(1.0, 0.5, 0.1), 0.9, 0.7, 3.2)
 
 
 # --- The house ------------------------------------------------------------------------
@@ -494,13 +570,13 @@ func _rooms() -> void:
 	var ceil = PLASTER
 	# Cellar.
 	room("Wine cellar", 0, -30, 0, -20, 0, F0, C0, SK.wine, flag, Color("#5a5458"), [], slab1, Kit.K_STONE)
-	room("Boiler room", 0, 0, 30, -20, 0, F0, C0, SK.boiler, [Color("#5c5550"), Kit.K_STONE], Color("#59463c"), [], slab1, Kit.K_BRICK)
+	room("Boiler room", 0, 0, 30, -20, 0, F0, C0, SK.boiler, [Color("#5c5550"), Kit.K_STONE], Color("#59463c"), [], slab1, Kit.K_STONE)
 	room("The vaults", 0, -30, 30, 0, 20, F0, C0, SK.vault, [Color("#59606a"), Kit.K_STONE], Color("#4c5560"), [], slab1, Kit.K_STONE)
 	# Ground floor.
 	room("Kitchen", 1, -30, -12, -20, -10, F1, C1, SK.kitchen, [Color("#e6dfc8"), Kit.K_TILES], ceil, slab1, slab2)
 	room("Dining room", 1, -12, 10, -18, -10, F1, C1, SK.dining, boards, ceil, slab1, slab2)
 	room("Crawlspace", 1, -12, 10, -20, -18, F1, C1, SK.crawl, [Color("#4a4038"), Kit.K_BOARDS], Color("#3c342e"), slab1, slab2)
-	room("Conservatory", 1, 10, 30, -20, -10, F1, C2, SK.cons, [Color("#b56f47"), Kit.K_TILES], Color("#3a4f52"), slab1, slab3)
+	room("Conservatory", 1, 10, 30, -20, -10, F1, C2, SK.cons, [Color("#b56f47"), Kit.K_TILES], Color("#2a3a3e"), slab1, slab3, Kit.K_STEEL)
 	room("Long gallery", 1, -30, 30, -10, -6, F1, C1, SK.hallway, boards, ceil, slab1, slab2)
 	room("Library", 1, -30, -8, -6, 8, F1, C1, SK.library, [Color("#5a3d28"), Kit.K_BOARDS], ceil, slab1, slab2)
 	room("Billiard room", 1, -30, -8, 8, 20, F1, C1, SK.billiard, boards, ceil, slab1, slab2)
@@ -514,9 +590,9 @@ func _rooms() -> void:
 	room("Bathroom", 2, -30, -8, 8, 20, F2, C2, SK.bath, [Color("#cfe4e6"), Kit.K_TILES], ceil, slab2, slab3)
 	# The balconies round the grand hall and across the end of the ballroom (floor and underside).
 	area(-8, 8, -6, 20, F2 + 0.012, true, boards[0], boards[1], slab2)
-	area(-8, 8, -6, 20, C1 - 0.012, false, ceil, Kit.K_PAINT, slab2)
+	area(-8, 8, -6, 20, C1 - 0.012, false, ceil, Kit.K_COFFER, slab2)
 	area(8, 30, -6, 20, F2 + 0.012, true, boards[0], boards[1], slab2)
-	area(8, 30, -6, 20, C1 - 0.012, false, ceil, Kit.K_PAINT, slab2)
+	area(8, 30, -6, 20, C1 - 0.012, false, ceil, Kit.K_COFFER, slab2)
 	rooms.append(["Hall balcony", 2, Vector3(0, F2, 7)])
 	rooms.append(["Minstrels' balcony", 2, Vector3(19, F2, -4)])
 	# Attic: bare boards under the roof.
@@ -586,7 +662,7 @@ func _shafts() -> void:
 	kit.kind = Kit.K_PAINT
 	for fy in [F1, F2, F3]:
 		vb(-27.9, -27.55, fy + 2.0, fy + 2.16, -0.4, 2.4, WOOD_D, Kit.K_WOOD)
-		lamps.box("lamp", Vector3(-29.0, fy + 0.06, 1.0), Vector3(1.2, 0.1, 1.2), Color(0.9, 0.3, 0.08), Basis.IDENTITY, 1.0)
+		lamps.box("flame", Vector3(-29.0, fy + 0.06, 1.0), Vector3(1.2, 0.1, 1.2), Color(0.9, 0.3, 0.08), Basis.IDENTITY, 1.0)
 		for i in 3:
 			kit.kind = Kit.K_WOOD
 			kit.cyl("matte", Vector3(-29.5, fy + 0.16, 0.5 + i * 0.5), Vector3(-28.5, fy + 0.2, 0.6 + i * 0.4), 0.09, SOOT.lightened(0.1), 6)
@@ -617,13 +693,10 @@ func _grand_hall() -> void:
 		kit.quad("matte", Vector3(-1.2, top - 0.96, 6.0 - 2.0 * i + 0.012), Vector3(1.2, top - 0.96, 6.0 - 2.0 * i + 0.012), Vector3(1.2, top, 6.0 - 2.0 * i + 0.012), Vector3(-1.2, top, 6.0 - 2.0 * i + 0.012), Vector3(0, 0, 1), Color("#7a1a24"))
 		kit.kind = Kit.K_STEEL
 		kit.box("matte", Vector3(0, top - 0.02, 6.0 - 2.0 * i + 0.03), Vector3(4.04, 0.05, 0.06), BRASS, Basis.IDENTITY, 1.0)
-	# Newel posts at the foot, each with a suit of armour's helmet on top.
+	# A suit of armour on a plinth each side of the foot of the stairs (the solid box is the plinth and the suit together).
 	for sx in [-1.0, 1.0]:
-		fb(sx * 2.5 - 0.5, sx * 2.5 + 0.5, F1, F1 + 2.4, 6.0, 7.0, Color("#6f7a86"), Kit.K_STEEL)
-		kit.kind = Kit.K_STEEL
-		kit.sphere("matte", Vector3(sx * 2.5, F1 + 2.75, 6.5), 0.36, Color("#8c97a3"), 10, 5, Vector3(1, 1.15, 1))
-		kit.box("matte", Vector3(sx * 2.5, F1 + 2.78, 6.86), Vector3(0.4, 0.07, 0.04), SOOT, Basis.IDENTITY, 1.0)
-		kit.cyl("matte", Vector3(sx * 2.5, F1 + 3.05, 6.5), Vector3(sx * 2.5, F1 + 3.5, 6.3), 0.05, Color("#b3262e"), 5, true, 0.12)
+		fbc(sx * 2.5 - 0.5, sx * 2.5 + 0.5, F1, F1 + 2.4, 6.0, 7.0)
+		_armour(Vector3(sx * 2.5, F1, 6.5), sx, Color("#9c1f28") if sx < 0.0 else Color("#24408a"))
 	# Balcony parapets: solid, a little under a metre.
 	var pc = WOOD_D.lightened(0.08)
 	fb(-6.1, -5.9, F2, F2 + 0.9, -4, 18, pc)
@@ -640,7 +713,7 @@ func _grand_hall() -> void:
 	kit.cyl("matte", Vector3(-6.8, F1 + 3.0, 6.0), Vector3(-6.76, F1 + 3.0, 6.0), 0.42, BONE, 18)
 	kit.box("matte", Vector3(-6.75, F1 + 3.16, 6.0), Vector3(0.012, 0.32, 0.03), SOOT, Basis.IDENTITY, 1.0)
 	kit.box("matte", Vector3(-6.745, F1 + 3.12, 6.0), Vector3(0.012, 0.24, 0.045), SOOT, Basis.IDENTITY, 1.0)
-	lamps.cyl("lamp", Vector3(-6.79, F1 + 1.5, 6.0), Vector3(-6.78, F1 + 1.5, 6.0), 0.2, BRASS, 12)
+	lamps.cyl("glow_dim", Vector3(-6.79, F1 + 1.5, 6.0), Vector3(-6.78, F1 + 1.5, 6.0), 0.2, BRASS, 12)
 	kit.cyl("matte", Vector3(-6.79, F1 + 1.6, 6.0), Vector3(-6.79, F1 + 2.5, 6.0), 0.015, BRASS, 4, false)
 	chandelier(Vector3(0, 10.3, 9), 1.2, C2)
 	rug(-3, 3, 8, 17, F1, Color("#8f1f2a"))
@@ -652,7 +725,7 @@ func _grand_hall() -> void:
 		vb(sx * 1.45 - 0.14, sx * 1.45 + 0.14, F1, F1 + 3.2, MZ - 0.18, MZ, WOOD_D, Kit.K_WOOD)
 		kit.sphere("matte", e + Vector3(sx * 0.2, 1.4, -0.16), 0.07, BRASS, 6, 3)
 	vb(-1.6, 1.6, F1 + 3.06, F1 + 3.3, MZ - 0.18, MZ, WOOD_D, Kit.K_WOOD)
-	lamps.box("lamp", e + Vector3(0, 3.6, -0.07), Vector3(1.0, 0.36, 0.06), Color(0.2, 0.9, 0.4), Basis.IDENTITY, 1.0)
+	lamps.box("glow_dim", e + Vector3(0, 3.6, -0.07), Vector3(1.0, 0.36, 0.06), Color(0.2, 0.9, 0.4), Basis.IDENTITY, 1.0)
 	var ex = label("EXIT", e + Vector3(0, 3.6, -0.11), PI, 0.0045, Color(0.02, 0.15, 0.05), 64)
 	ex.double_sided = false
 	kit.kind = Kit.K_WOOD
@@ -670,10 +743,10 @@ func _grand_hall() -> void:
 		kit.box("matte", Vector3((r[0] + r[1]) * 0.5, F1 + 0.03, (r[2] + r[3]) * 0.5), Vector3(maxf(r[1] - r[0], 0.0) + 0.12, 0.06, maxf(r[3] - r[2], 0.0) + 0.12), BRASS.darkened(0.2), Basis.IDENTITY, 1.0)
 	plate("CELLAR", Vector3(-7.78, F1 + 1.6, 18.0), PI * 0.5, 1.4, 0.36)
 	# Family portraits up the walls, and ghosts looking over the parapet.
-	portrait(Vector3(-7.78, F1 + 2.4, 9.5), PI * 0.5, 1.3, 1.7, Color("#3d2a2a"), Color("#6a2030"))
-	portrait(Vector3(7.78, F1 + 2.4, 7.0), -PI * 0.5, 1.3, 1.7, Color("#2a3340"), Color("#2c4a7a"))
+	portrait(Vector3(-7.78, F1 + 2.4, 9.5), PI * 0.5, 1.3, 1.7, Color("#3d2a2a"), Color("#6a2030"), 0.07)
+	portrait(Vector3(7.78, F1 + 2.4, 7.0), -PI * 0.5, 1.3, 1.7, Color("#2a3340"), Color("#2c4a7a"), -0.05, true)
 	portrait(Vector3(-7.78, F2 + 2.0, 7.0), PI * 0.5, 1.5, 1.9, Color("#33302a"), Color("#4a6a2a"))
-	portrait(Vector3(7.78, F2 + 2.0, 7.0), -PI * 0.5, 1.5, 1.9, Color("#3a2a3a"), Color("#7a5a20"))
+	portrait(Vector3(7.78, F2 + 2.0, 7.0), -PI * 0.5, 1.5, 1.9, Color("#3a2a3a"), Color("#7a5a20"), 0.11)
 	ghost(Vector3(-7.0, F2, 16.5), PI * 0.5, 1.1)
 	ghost(Vector3(7.0, F2, -2.5), -PI * 0.5, 1.0)
 	for z in [3.5, 10.5, 16.0]:
@@ -682,8 +755,8 @@ func _grand_hall() -> void:
 			sconce(Vector3(sx * 7.78, F2 + 2.2, z), -PI * 0.5 * sx)
 	window("S", -5.0, F1 + 2.6, 1.6, 2.6)
 	window("S", 5.0, F1 + 2.6, 1.6, 2.6)
-	window("S", -5.0, F2 + 2.0, 1.6, 2.2)
-	window("S", 5.0, F2 + 2.0, 1.6, 2.2)
+	window("S", -5.0, F2 + 2.0, 1.6, 2.2, 4.0)
+	window("S", 5.0, F2 + 2.0, 1.6, 2.2, 4.0)
 
 
 func _ballroom() -> void:
@@ -706,7 +779,7 @@ func _ballroom() -> void:
 		fb(t[0] - 0.8, t[0] + 0.8, F1, F1 + 1.1, t[1] - 0.8, t[1] + 0.8, BONE.darkened(0.08), Kit.K_FABRIC)
 		kit.kind = Kit.K_STEEL
 		kit.cyl("matte", Vector3(t[0], F1 + 1.1, t[1]), Vector3(t[0], F1 + 1.45, t[1]), 0.05, BRASS, 6)
-		lamps.sphere("lamp", Vector3(t[0], F1 + 1.55, t[1]), 0.06, FLAME, 6, 3, Vector3(0.75, 1.5, 0.75))
+		lamps.sphere("flame", Vector3(t[0], F1 + 1.55, t[1]), 0.06, FLAME, 6, 3, Vector3(0.75, 1.5, 0.75))
 	# Ghosts caught mid-waltz, and tall mirrors along the east wall.
 	ghost(Vector3(18.0, F1, 6.0), 0.6, 1.2)
 	ghost(Vector3(19.4, F1, 7.0), 3.7, 1.2)
@@ -718,7 +791,7 @@ func _ballroom() -> void:
 		kit.box("matte", Vector3(MX - 0.08, F1 + 2.6, z), Vector3(0.04, 3.3, 1.9), Color("#8fa6b3"), Basis.IDENTITY, 0.7)
 	for x in [11.0, 16.5, 21.5, 27.0]:
 		window("S", x, F1 + 2.8, 1.8, 3.2)
-		window("S", x, F2 + 2.0, 1.8, 2.2)
+		window("S", x, F2 + 2.0, 1.8, 2.2, 5.0)
 	for z in [3.0, 9.5, 17.0]:
 		sconce(Vector3(MX - 0.02, F2 + 2.0, z), -PI * 0.5)
 		sconce(Vector3(8.22, F1 + 2.5, z + 4.0), PI * 0.5)
@@ -737,7 +810,7 @@ func _library() -> void:
 	# A reading lamp, a globe, and books left lying about.
 	kit.kind = Kit.K_STEEL
 	kit.cyl("matte", Vector3(-11.8, F1 + 1.0, 4.1), Vector3(-11.8, F1 + 1.5, 4.1), 0.03, BRASS, 5)
-	lamps.sphere("lamp", Vector3(-11.8, F1 + 1.6, 4.1), 0.16, Color(0.6, 1.0, 0.5), 8, 4, Vector3(1.3, 0.7, 1.3))
+	lamps.sphere("flame", Vector3(-11.8, F1 + 1.6, 4.1), 0.16, Color(0.6, 1.0, 0.5), 8, 4, Vector3(1.3, 0.7, 1.3))
 	kit.kind = Kit.K_PAINT
 	kit.sphere("matte", Vector3(-9.4, F1 + 1.3, -4.6), 0.5, Color("#3f7f8f"), 12, 6, Vector3.ONE, false, Color("#7fa05a"))
 	kit.cyl("matte", Vector3(-9.4, F1, -4.6), Vector3(-9.4, F1 + 0.8, -4.6), 0.06, WOOD_D, 6)
@@ -750,7 +823,7 @@ func _library() -> void:
 	plate("A - F", Vector3(-24.0, F1 + 3.1, -3.02), PI, 0.7, 0.3)
 	plate("G - P", Vector3(-20.0, F1 + 3.1, -3.02), PI, 0.7, 0.3)
 	plate("Q - Z", Vector3(-16.0, F1 + 3.1, -3.02), PI, 0.7, 0.3)
-	window("W", -4.0, F1 + 2.6, 1.4, 2.6)
+	window("W", -4.0, F1 + 2.6, 1.4, 2.6, 2.4)
 	window("W", 5.5, F1 + 2.6, 1.4, 2.6)
 
 
@@ -798,7 +871,7 @@ func _kitchen() -> void:
 	kit.kind = Kit.K_STEEL
 	for i in 3:
 		kit.cyl("matte", Vector3(-19.2 + i * 1.2, F1 + 1.2, -19.5), Vector3(-19.2 + i * 1.2, F1 + 1.55, -19.5), 0.3, Color("#3a3d42"), 10)
-	lamps.cyl("lamp", Vector3(-18.0, F1 + 1.55, -19.5), Vector3(-18.0, F1 + 1.57, -19.5), 0.27, Color(0.4, 1.0, 0.3), 10)
+	lamps.cyl("flame", Vector3(-18.0, F1 + 1.55, -19.5), Vector3(-18.0, F1 + 1.57, -19.5), 0.27, Color(0.4, 1.0, 0.3), 10)
 	kit.cyl("matte", Vector3(-22, F1 + 3.2, -15), Vector3(-16, F1 + 3.2, -15), 0.03, steel, 5)
 	for i in 6:
 		kit.cyl("matte", Vector3(-21.5 + i, F1 + 3.2, -15), Vector3(-21.5 + i, F1 + 2.8, -15), 0.012, steel, 4, false)
@@ -826,7 +899,7 @@ func _dining() -> void:
 		for a in [-0.18, 0.0, 0.18]:
 			kit.kind = Kit.K_PAINT
 			kit.cyl("matte", Vector3(x + a, F1 + 1.8, -14), Vector3(x + a, F1 + 2.0, -14), 0.02, BONE, 5)
-			lamps.sphere("lamp", Vector3(x + a, F1 + 2.07, -14), 0.045, FLAME, 5, 3, Vector3(0.75, 1.5, 0.75))
+			lamps.sphere("flame", Vector3(x + a, F1 + 2.07, -14), 0.045, FLAME, 5, 3, Vector3(0.75, 1.5, 0.75))
 		kit.kind = Kit.K_VINYL
 		for sz in [-0.75, 0.75]:
 			kit.cyl("matte", Vector3(x + 1.1, F1 + 1.4, -14 + sz), Vector3(x + 1.1, F1 + 1.43, -14 + sz), 0.2, BONE, 10)
@@ -837,7 +910,7 @@ func _dining() -> void:
 	ghost(Vector3(-8.6, F1 + 1.0, -14.0), -PI * 0.5, 0.9)
 	rug(-8, 6, -17.0, -11.0, F1, Color("#6a1f2a"))
 	portrait(Vector3(-7.0, F1 + 2.6, -17.78), 0.0, 1.2, 1.5, Color("#33302a"), Color("#7a5a20"))
-	portrait(Vector3(5.0, F1 + 2.6, -17.78), 0.0, 1.2, 1.5, Color("#2a3340"), Color("#6a2030"))
+	portrait(Vector3(5.0, F1 + 2.6, -17.78), 0.0, 1.2, 1.5, Color("#2a3340"), Color("#6a2030"), -0.09, true)
 	sconce(Vector3(-4.0, F1 + 2.6, -17.78), 0.0)
 	sconce(Vector3(2.0, F1 + 2.6, -17.78), 0.0)
 	sconce(Vector3(-1.0, F1 + 2.6, -10.22), PI)
@@ -873,11 +946,11 @@ func _conservatory() -> void:
 	kit.sphere("matte", Vector3(25, F1 + 2.4, -15), 0.3, Color("#9a958a"), 8, 4)
 	# The glass: tall panes with the moon behind them, and the roof lights.
 	for x in [12.5, 16.0, 19.5, 23.0, 26.5]:
-		window("N", x, F1 + 4.6, 2.6, 6.4)
+		window("N", x, F1 + 4.6, 2.6, 6.4, 3.0 if int(x) % 2 == 0 else 0.0)
 	window("E", -17.5, F1 + 4.6, 2.6, 6.4)
 	window("E", -13.0, F1 + 4.6, 2.6, 6.4)
 	for x in [15.0, 20.0, 25.0]:
-		lamps.quad("lamp", Vector3(x - 1.6, C2 - 0.03, -18.5), Vector3(x + 1.6, C2 - 0.03, -18.5), Vector3(x + 1.6, C2 - 0.03, -11.5), Vector3(x - 1.6, C2 - 0.03, -11.5), Vector3.DOWN, Color(0.18, 0.24, 0.46))
+		lamps.quad("glow_dim", Vector3(x - 1.6, C2 - 0.03, -18.5), Vector3(x + 1.6, C2 - 0.03, -18.5), Vector3(x + 1.6, C2 - 0.03, -11.5), Vector3(x - 1.6, C2 - 0.03, -11.5), Vector3.DOWN, Color(0.18, 0.24, 0.46))
 	# The trapdoor down to the boiler room.
 	kit.kind = Kit.K_STEEL
 	for r in [[20.0, 22.0, -16.0, -16.0], [20.0, 22.0, -14.0, -14.0], [20.0, 20.0, -16.0, -14.0], [22.0, 22.0, -16.0, -14.0]]:
@@ -905,7 +978,7 @@ func _hallways() -> void:
 	for x in [-22.0, -12.0, 0.0, 12.0, 22.0]:
 		sconce(Vector3(x, F1 + 2.7, -6.22), PI)
 	portrait(Vector3(-3.0, F1 + 2.4, -9.78), 0.0, 1.0, 1.3, Color("#3d2a2a"), Color("#2c4a7a"))
-	portrait(Vector3(1.0, F1 + 2.4, -9.78), 0.0, 1.0, 1.3, Color("#2a3340"), Color("#4a6a2a"))
+	portrait(Vector3(1.0, F1 + 2.4, -9.78), 0.0, 1.0, 1.3, Color("#2a3340"), Color("#4a6a2a"), 0.13)
 	portrait(Vector3(-15.0, F1 + 2.4, -6.22), PI, 1.0, 1.3, Color("#33302a"), Color("#6a2030"))
 	ghost(Vector3(18.5, F1, -6.8), PI, 1.0)
 	# Upper gallery.
@@ -919,7 +992,7 @@ func _hallways() -> void:
 		sconce(Vector3(x, F2 + 2.2, -9.78), 0.0)
 	for x in [-14.0, 0.5, 13.0]:
 		sconce(Vector3(x, F2 + 2.2, -6.22), PI)
-	portrait(Vector3(-6.0, F2 + 2.0, -9.78), 0.0, 1.0, 1.3, Color("#3a2a3a"), Color("#7a5a20"))
+	portrait(Vector3(-6.0, F2 + 2.0, -9.78), 0.0, 1.0, 1.3, Color("#3a2a3a"), Color("#7a5a20"), -0.06, true)
 	ghost(Vector3(-14.0, F2 + 1.0, -9.3), 0.3, 0.8)
 
 
@@ -957,7 +1030,7 @@ func _bedrooms() -> void:
 	fb(7.6, 9.8, F2, F2 + 0.8, -11.6, -10.2, cols[1], Kit.K_WOOD)
 	# Stars on the ceiling and a mobile of little ghosts.
 	for i in 14:
-		lamps.sphere("lamp", Vector3(-10.0 + (i * 37 % 19) * 1.0, C2 - 0.05, -18.5 + (i * 53 % 8) * 1.0), 0.07, Color(1.0, 0.95, 0.6), 4, 2)
+		lamps.sphere("flame", Vector3(-10.0 + (i * 37 % 19) * 1.0, C2 - 0.05, -18.5 + (i * 53 % 8) * 1.0), 0.07, Color(1.0, 0.95, 0.6), 4, 2)
 	for i in 3:
 		var a = i * TAU / 3.0
 		ghost(Vector3(-2.0 + cos(a) * 0.8, C2 - 1.5, -14.0 + sin(a) * 0.8), a, 0.4)
@@ -977,7 +1050,7 @@ func _bedrooms() -> void:
 	kit.cyl("matte", Vector3(-29.0, F2 + 1.4, 6.0), Vector3(-29.8, F2 + 2.0, 6.2), 0.1, BRASS, 8, true, 0.07)
 	for i in 3:
 		kit.cyl("matte", Vector3(-29.0, F2 + 1.3, 6.0), Vector3(-29.0 + cos(i * 2.1) * 0.5, F2, 6.0 + sin(i * 2.1) * 0.5), 0.02, WOOD_D, 4)
-	lamps.sphere("lamp", Vector3(-18.0, F2 + 1.3, 1.0), 0.14, Color(0.6, 1.0, 0.5), 8, 4, Vector3(1.3, 0.7, 1.3))
+	lamps.sphere("flame", Vector3(-18.0, F2 + 1.3, 1.0), 0.14, Color(0.6, 1.0, 0.5), 8, 4, Vector3(1.3, 0.7, 1.3))
 	kit.kind = Kit.K_PAINT
 	kit.box("matte", Vector3(-17.0, F2 + 1.02, 0.8), Vector3(0.9, 0.02, 0.6), BONE, Basis(Vector3.UP, 0.2), 1.0)
 	rug(-22, -14, -2, 4, F2, Color("#7a3a1a"))
@@ -1057,8 +1130,8 @@ func _attic() -> void:
 		l.basis = fl
 		l.visibility_range_end = 20.0
 	for x in [-24.0, -8.0, 8.0, 24.0]:
-		window("N", x, F3 + 1.7, 1.2, 1.4)
-		window("S", x, F3 + 1.7, 1.2, 1.4)
+		window("N", x, F3 + 1.7, 1.2, 1.4, 2.2)
+		window("S", x, F3 + 1.7, 1.2, 1.4, 2.2)
 	for z in [-14.0, 6.0, 14.0]:
 		sconce(Vector3(-9.78, F3 + 2.0, z), PI * 0.5)
 		sconce(Vector3(9.78, F3 + 2.0, z), -PI * 0.5)
@@ -1093,7 +1166,7 @@ func _cellar() -> void:
 	kit.cyl("matte", Vector3(19.0, 3.0, -18.0), Vector3(19.0, C0, -18.0), 0.3, Color("#5c656e"), 8, false)
 	kit.cyl("matte", Vector3(22.0, 2.4, -16.0), Vector3(22.0, 2.4, -6.0), 0.14, Color("#b87333"), 6)
 	kit.cyl("matte", Vector3(22.0, 2.4, -6.0), Vector3(29.9, 2.4, -6.0), 0.14, Color("#b87333"), 6)
-	lamps.box("lamp", Vector3(20.5, 0.9, -15.97), Vector3(1.4, 0.7, 0.05), Color(1.0, 0.45, 0.12), Basis.IDENTITY, 1.0)
+	lamps.box("flame", Vector3(20.5, 0.9, -15.97), Vector3(1.4, 0.7, 0.05), Color(1.0, 0.45, 0.12), Basis.IDENTITY, 1.0)
 	for i in 4:
 		kit.box("matte", Vector3(19.9 + i * 0.4, 0.9, -15.94), Vector3(0.06, 0.8, 0.06), SOOT, Basis.IDENTITY, 1.0)
 	kit.cyl("matte", Vector3(21.9, 2.2, -15.96), Vector3(21.9, 2.2, -15.9), 0.25, BONE, 10)
@@ -1156,7 +1229,7 @@ func _secrets() -> void:
 	kit.kind = Kit.K_FABRIC
 	kit.quad("matte2", Vector3(-2.1, F1 + 0.5, -17.72), Vector3(0.1, F1 + 0.5, -17.72), Vector3(0.1, F1 + 2.7, -17.72), Vector3(-2.1, F1 + 2.7, -17.72), Vector3(0, 0, 1), Color("#1f3a4a"), null, Color("#5a6a7a"), Color("#5a6a7a"))
 	kit.sphere("matte", Vector3(-1.4, F1 + 2.1, -17.7), 0.22, BONE, 8, 4, Vector3(1, 1, 0.1))
-	lamps.sphere("lamp", Vector3(-1, F1 + 2.95, -17.7), 0.05, BRASS, 5, 3)
+	lamps.sphere("flame", Vector3(-1, F1 + 2.95, -17.7), 0.05, BRASS, 5, 3)
 	cobweb(Vector3(-2, F1 + 2.6, -18.22), Vector3(0, F1 + 2.6, -18.22), Vector3(-2, F1 + 0.9, -18.22))
 	for i in 6:
 		cobweb(Vector3(-11.0 + i * 4.0, C1, -20.0), Vector3(-11.0 + i * 4.0, C1, -18.2), Vector3(-10.0 + i * 4.0, C1 - 1.4, -19.9))
@@ -1173,7 +1246,7 @@ func _secrets() -> void:
 	kit.kind = Kit.K_BOOKS
 	kit.param = F1
 	kit.quad("matte2", Vector3(-26, F1, 7.79), Vector3(-24, F1, 7.79), Vector3(-24, F1 + 3.0, 7.79), Vector3(-26, F1 + 3.0, 7.79), Vector3(0, 0, -1), (SK.library[0] as Color).lightened(0.12))
-	lamps.sphere("lamp", Vector3(-25, F1 + 3.12, 7.76), 0.05, BRASS, 5, 3)
+	lamps.sphere("flame", Vector3(-25, F1 + 3.12, 7.76), 0.05, BRASS, 5, 3)
 	# ...and from the billiard room it is a tapestry.
 	kit.kind = Kit.K_FABRIC
 	kit.quad("matte2", Vector3(-26.1, F1, 8.22), Vector3(-23.9, F1, 8.22), Vector3(-23.9, F1 + 3.1, 8.22), Vector3(-26.1, F1 + 3.1, 8.22), Vector3(0, 0, 1), Color("#7a2a30"), null, Color("#b08f3e"), Color("#b08f3e"))
@@ -1202,7 +1275,7 @@ func _secrets() -> void:
 		kit.box("matte", Vector3(x - side * 0.02, F2 + 1.8, -15), Vector3(0.05, 2.5, 2.5), Color("#3f7a3a") if side < 0.0 else BRASS, Basis.IDENTITY, 0.9)
 		kit.kind = Kit.K_FABRIC
 		kit.quad("matte2", Vector3(x + side * 0.02, F2 + 0.7, -16.1), Vector3(x + side * 0.02, F2 + 0.7, -13.9), Vector3(x + side * 0.02, F2 + 2.9, -13.9), Vector3(x + side * 0.02, F2 + 2.9, -16.1), Vector3(side, 0, 0), Color("#356a35") if side < 0.0 else Color("#2f6f8f"), null, Color("#8fb5d0") if side < 0.0 else Color("#e9d9a0"), Color("#8fb5d0") if side < 0.0 else Color("#e9d9a0"))
-		lamps.sphere("lamp", Vector3(x + side * 0.03, F2 + 3.12, -15), 0.05, BRASS, 5, 3)
+		lamps.sphere("flame", Vector3(x + side * 0.03, F2 + 3.12, -15), 0.05, BRASS, 5, 3)
 
 
 func _dressing() -> void:
@@ -1227,9 +1300,10 @@ func _dressing() -> void:
 		cobweb(corner, corner + Vector3(0, 0, c[3] * 2.6), corner + Vector3(c[2] * 0.01, -2.2, 0))
 
 
+## The lighting that is not baked: dogfight.gd's ambient (the fields set in build()), a faint moon and a fainter
+## warm fill, both shadowless, so nothing is ever in the pitch dark. Lights Out turns these down as it does the gym's.
 func _lights() -> void:
-	# Candlelight from one side, moonlight from the other: moody, but nothing is in the dark.
-	for d in [[Vector3(-58, 34, 0), 0.62, Color(1.0, 0.86, 0.66)], [Vector3(-36, -146, 0), 0.36, Color(0.66, 0.76, 1.0)]]:
+	for d in [[Vector3(-52, -150, 0), 0.26, Color(0.56, 0.68, 1.0)], [Vector3(-60, 30, 0), 0.12, Color(1.0, 0.8, 0.6)]]:
 		var l = DirectionalLight3D.new()
 		l.rotation_degrees = d[0]
 		l.light_energy = d[1]
@@ -1239,3 +1313,234 @@ func _lights() -> void:
 		l.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
 		root.add_child(l)
 		lights.append([l, float(d[1])])
+
+
+## The pools of light that are not a sconce, a chandelier, a window or a pumpkin; each room's own
+## tint; and the dust sheets. Drawn (or baked) only.
+func _mood() -> void:
+	# Hearths, the furnace, candles on tables, and a few things that glow green or purple for no good reason.
+	for fy in [F1, F2, F3]:
+		glow(Vector3(-27.2, fy + 0.7, 1.0), EMBER, 1.3, 1.6, 6.5)
+	glow(Vector3(20.5, 1.0, -14.6), EMBER, 2.0, 3.0, 12.0)                  # the furnace door
+	glow(Vector3(27.0, 1.4, -17.0), EMBER, 0.5, 2.0, 6.0)
+	for i in 5:
+		glow(Vector3(-5.5 + i * 2.25, F1 + 2.2, -14), WARM, 0.75, 1.5, 5.0)  # the banquet's candelabra
+	for t in [[17.0, 18.0], [21.0, 0.0], [28.9, 9.0]]:
+		glow(Vector3(t[0], F1 + 1.7, t[1]), WARM, 0.7, 1.3, 4.5)
+	var green = Color(0.35, 1.0, 0.4)
+	var purple = Color(0.62, 0.3, 1.0)
+	glow(Vector3(-11.8, F1 + 1.7, 4.1), green, 1.0, 1.3, 5.0)               # the library's reading lamp
+	glow(Vector3(-18.0, F2 + 1.4, 1.0), green, 0.9, 1.2, 4.5)               # the study's
+	glow(Vector3(-18.0, F1 + 2.0, -19.0), green, 1.0, 1.2, 4.5)             # whatever is in that pot
+	glow(Vector3(0, 1.4, -11), purple, 0.9, 1.6, 5.0)                       # inside the great barrel
+	glow(Vector3(-1, F1 + 1.6, -19), purple, 0.6, 2.0, 7.0)                 # the crawlspace
+	glow(Vector3(-29, F2 + 1.2, -19), purple, 0.8, 1.5, 5.0)                # the dumbwaiter
+	glow(Vector3(-29, 1.2, 19), purple, 0.8, 1.5, 5.0)                      # the bottom of the laundry chute
+	for x in [-21.0, 0.0, 21.0]:
+		glow(Vector3(x, 2.2, 12.0), purple, 0.55, 2.4, 8.0)                 # the vaults
+	glow(Vector3(3, F2 + 1.5, -19), purple, 0.7, 1.2, 4.0)                  # the back of the wardrobe
+	glow(Vector3(-2.0, C2 - 0.8, -14.0), Color(0.6, 0.65, 1.0), 0.5, 2.5, 7.0)   # the nursery's stars
+	glow(Vector3(0, F1 + 3.6, MZ - 0.6), green, 0.6, 1.0, 3.5)              # EXIT
+	glow(Vector3(0, 10.6, MZ - 1.2), WARM, 0.8, 2.5, 6.0)                   # the scoreboard
+	for x in [15.0, 20.0, 25.0]:
+		glow(Vector3(x, C2 - 1.5, -15), Color(0.3, 0.7, 0.75), 1.0, 4.0, 11.0)   # the conservatory's roof lights
+	for sx in [-1.0, 1.0]:
+		for y in [2.0, F1 + 2.0, F2 + 1.8, F3 + 1.6]:
+			glow(Vector3(sx * 28.0, y, -8.0), MOONC, 0.5, 2.0, 6.0)         # the towers
+	# Each room's own air.
+	room_fill = {"Conservatory": Vector3(0.03, 0.1, 0.08), "Boiler room": Vector3(0.09, 0.025, 0.0), "Wine cellar": Vector3(0.03, 0.01, 0.05),
+		"The vaults": Vector3(0.02, 0.02, 0.07), "Attic": Vector3(0.03, 0.05, 0.11), "Ballroom": Vector3(0.05, 0.03, 0.06), "Grand hall": Vector3(0.05, 0.04, 0.03),
+		"Crawlspace": Vector3(0.04, 0.02, 0.07), "Bathroom": Vector3(0.02, 0.05, 0.07), "Nursery": Vector3(0.02, 0.04, 0.08)}
+	# Dust sheets over what nobody has sat on for years.
+	var sheet = BONE.darkened(0.12)
+	vb(-27.06, -25.74, F1, F1 + 1.76, 3.34, 4.66, sheet, Kit.K_FABRIC)
+	vb(-27.06, -22.94, F1, F1 + 1.56, 16.54, 17.86, sheet, Kit.K_FABRIC)
+	vb(24.94, 28.56, F1 + 0.5, F1 + 1.44, 14.94, 16.4, sheet, Kit.K_FABRIC)
+	vb(-27.06, -25.74, F2, F2 + 1.16, 3.34, 4.66, sheet, Kit.K_FABRIC)
+	vb(-17.06, -14.94, F3, F3 + 1.46, 13.94, 16.06, sheet, Kit.K_FABRIC)
+	vb(21.94, 25.06, F3, F3 + 1.46, 7.94, 9.26, sheet, Kit.K_FABRIC)
+	vb(12.34, 13.66, F3, F3 + 2.26, -0.06, 4.06, sheet, Kit.K_FABRIC)
+
+
+## A suit of plate armour on a stone plinth, about 1 x 2.4 x 1 m with the plinth (its collision box, made by the
+## caller). `at`: the middle of the plinth's foot. m: +1 / -1, which hand has the halberd. It faces +z.
+## The helmet is its own node, so mansion_fx.gd can turn it.
+func _armour(at: Vector3, m: float, tint: Color) -> void:
+	var steel = Color("#8e99a6")
+	var dull = Color("#687573")           # tarnish: greener and darker, low down and in the joints
+	var dark = Color("#3c4248")
+	var flat = Basis(Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0))
+	kit.kind = Kit.K_STONE
+	kit.param = 0.0
+	kit.box("matte", at + Vector3(0, 0.21, 0), Vector3(1.0, 0.42, 1.0), Color("#77726a"), Basis.IDENTITY, 0.8)
+	kit.box("matte", at + Vector3(0, 0.445, 0), Vector3(1.06, 0.05, 1.06), Color("#8a857c"), Basis.IDENTITY, 1.0)
+	var f = at + Vector3(0, 0.47, -0.05)      # the soles
+	kit.kind = Kit.K_STEEL
+	for sx in [-1.0, 1.0]:
+		var lx = sx * 0.14
+		# Sabaton, greave, knee cop with its fan, cuisse.
+		kit.box("matte", f + Vector3(lx, 0.045, 0.06), Vector3(0.14, 0.09, 0.26), dull, Basis.IDENTITY, 0.85)
+		kit.sphere("matte", f + Vector3(lx, 0.05, 0.2), 0.07, dull, 8, 4, Vector3(1.0, 0.7, 1.5))
+		kit.cyl("matte", f + Vector3(lx, 0.08, 0), f + Vector3(lx, 0.5, 0), 0.07, dull, 8, false, 0.088, steel)
+		kit.sphere("matte", f + Vector3(lx, 0.53, 0.02), 0.098, steel, 8, 5)
+		kit.sphere("matte", f + Vector3(lx + sx * 0.085, 0.53, 0.0), 0.06, dull, 6, 4, Vector3(0.4, 1.2, 1.2))
+		kit.cyl("matte", f + Vector3(lx, 0.56, 0), f + Vector3(lx * 0.95, 0.9, 0), 0.092, steel, 8, false, 0.118, steel)
+		# Tassets hanging from the fauld.
+		kit.box("matte", f + Vector3(sx * 0.125, 0.78, 0.17), Vector3(0.19, 0.24, 0.035), steel, Basis(Vector3(1, 0, 0), -0.22), 0.85)
+		kit.box("matte", f + Vector3(sx * 0.125, 0.885, 0.2), Vector3(0.15, 0.02, 0.04), BRASS.darkened(0.2), Basis.IDENTITY, 1.0)
+		# Pauldron (two lames) and a besagew.
+		kit.sphere("matte", f + Vector3(sx * 0.33, 1.5, 0.0), 0.155, steel, 10, 5, Vector3(1.15, 0.85, 1.15))
+		kit.sphere("matte", f + Vector3(sx * 0.385, 1.4, 0.0), 0.12, dull, 8, 4, Vector3(1.0, 0.9, 1.1))
+		kit.cyl("matte", f + Vector3(sx * 0.25, 1.42, 0.17), f + Vector3(sx * 0.25, 1.42, 0.185), 0.07, BRASS.darkened(0.15), 10)
+	# Fauld (the skirt of hoops), belt, breastplate with its ridge, backplate, gorget.
+	kit.cyl("matte", f + Vector3(0, 0.84, 0), f + Vector3(0, 0.94, 0), 0.275, dull, 12, false, 0.25, steel)
+	kit.cyl("matte", f + Vector3(0, 0.94, 0), f + Vector3(0, 1.05, 0), 0.25, steel, 12, false, 0.215, steel)
+	kit.torus("matte", f + Vector3(0, 1.05, 0), flat, 0.218, 0.026, BRASS.darkened(0.15), 14, 5)
+	kit.sphere("matte", f + Vector3(0, 1.3, 0.03), 0.265, steel, 12, 7, Vector3(1.0, 1.18, 0.82))
+	kit.sphere("matte", f + Vector3(0, 1.3, -0.04), 0.25, dull, 10, 6, Vector3(1.0, 1.15, 0.7))
+	kit.box("matte", f + Vector3(0, 1.3, 0.238), Vector3(0.022, 0.46, 0.03), steel.lightened(0.15), Basis(Vector3(1, 0, 0), 0.06), 1.0)
+	kit.cyl("matte", f + Vector3(0, 1.53, 0), f + Vector3(0, 1.62, 0), 0.16, steel, 10, false, 0.125, dull)
+	kit.torus("matte", f + Vector3(0, 1.53, 0), flat, 0.16, 0.018, BRASS.darkened(0.15), 12, 4)
+	# The weapon arm: rerebrace, couter, vambrace, gauntlet, gripping a halberd that stands on the plinth.
+	var hx_ = m * 0.42
+	var sh = f + Vector3(m * 0.36, 1.42, 0.0)
+	var el = f + Vector3(m * 0.42, 1.12, 0.03)
+	var hand = f + Vector3(hx_, 0.98, 0.27)
+	kit.cyl("matte", sh, el, 0.068, steel, 8, false, 0.062, steel)
+	kit.sphere("matte", el, 0.082, dull, 8, 4)
+	kit.cyl("matte", el, hand, 0.06, steel, 8, false, 0.052, steel)
+	kit.cyl("matte", hand - (hand - el).normalized() * 0.12, hand - (hand - el).normalized() * 0.02, 0.062, dull, 8, false, 0.085, steel)
+	kit.sphere("matte", hand, 0.08, steel, 8, 4, Vector3(1.0, 1.1, 1.0))
+	kit.kind = Kit.K_WOOD
+	var foot = Vector3(hand.x, at.y + 0.47, hand.z)
+	kit.cyl("matte", foot, foot + Vector3(0, 2.02, 0), 0.022, WOOD_M, 6)
+	kit.kind = Kit.K_STEEL
+	var hd = foot + Vector3(0, 1.84, 0)
+	kit.cyl("matte", foot + Vector3(0, 2.0, 0), foot + Vector3(0, 2.36, 0), 0.032, steel, 6, true, 0.0, steel.lightened(0.2))          # the spike
+	kit.box("matte", hd + Vector3(0, 0, 0.13), Vector3(0.016, 0.3, 0.2), steel, Basis.IDENTITY, 0.8)                                   # the axe blade
+	kit.cyl("matte", hd + Vector3(0, 0.15, 0.22), hd + Vector3(0, 0.26, 0.3), 0.01, steel, 4, true, 0.0)
+	kit.cyl("matte", hd + Vector3(0, -0.15, 0.22), hd + Vector3(0, -0.26, 0.3), 0.01, steel, 4, true, 0.0)
+	kit.cyl("matte", hd + Vector3(0, 0.02, -0.02), hd + Vector3(0, -0.04, -0.2), 0.028, dull, 5, true, 0.0)                            # the beak behind
+	kit.cyl("matte", hd + Vector3(0, -0.2, 0), hd + Vector3(0, 0.18, 0), 0.03, dull, 6)
+	kit.kind = Kit.K_FABRIC
+	kit.cyl("matte", hd + Vector3(0, -0.22, 0), hd + Vector3(0, -0.42, 0.02), 0.05, tint, 6, true, 0.012)                               # a tassel
+	# The shield arm.
+	kit.kind = Kit.K_STEEL
+	var sh2 = f + Vector3(-m * 0.36, 1.42, 0.0)
+	var el2 = f + Vector3(-m * 0.43, 1.14, 0.06)
+	var hand2 = f + Vector3(-m * 0.34, 1.12, 0.27)
+	kit.cyl("matte", sh2, el2, 0.068, steel, 8, false, 0.062, steel)
+	kit.sphere("matte", el2, 0.082, dull, 8, 4)
+	kit.cyl("matte", el2, hand2, 0.06, steel, 8, false, 0.055, steel)
+	kit.sphere("matte", hand2, 0.075, steel, 8, 4)
+	var sc = f + Vector3(-m * 0.33, 1.1, 0.34)
+	kit.kind = Kit.K_PAINT
+	kit.box("matte", sc + Vector3(0, 0.1, 0), Vector3(0.46, 0.42, 0.035), tint, Basis.IDENTITY, 0.8)
+	kit.box("matte", sc + Vector3(0, -0.17, 0), Vector3(0.325, 0.325, 0.035), tint.darkened(0.12), Basis(Vector3(0, 0, 1), PI * 0.25), 0.9)
+	kit.box("matte", sc + Vector3(0, 0.1, 0.02), Vector3(0.06, 0.4, 0.012), BONE, Basis.IDENTITY, 1.0)
+	kit.box("matte", sc + Vector3(0, 0.14, 0.02), Vector3(0.44, 0.06, 0.012), BONE, Basis.IDENTITY, 1.0)
+	kit.kind = Kit.K_STEEL
+	kit.sphere("matte", sc + Vector3(0, 0.14, 0.03), 0.05, BRASS, 8, 4, Vector3(1, 1, 0.6))
+	kit.box("matte", sc + Vector3(0, 0.325, 0), Vector3(0.48, 0.03, 0.045), BRASS.darkened(0.2), Basis.IDENTITY, 1.0)
+	# The helmet: a pointed visor with an eye slit and breaths, a comb, a plume.
+	var k = Kit.new()
+	k.kind = Kit.K_STEEL
+	k.cyl("matte", Vector3(0, -0.02, 0), Vector3(0, 0.1, 0), 0.125, dull, 10, false, 0.15, steel)
+	k.sphere("matte", Vector3(0, 0.22, 0), 0.172, steel, 12, 7, Vector3(1.0, 1.14, 1.1))
+	k.cyl("matte", Vector3(0, 0.17, 0.07), Vector3(0, 0.13, 0.3), 0.135, steel, 10, true, 0.025, steel.lightened(0.1))
+	k.box("matte", Vector3(0, 0.39, -0.02), Vector3(0.028, 0.07, 0.3), dull, Basis.IDENTITY, 1.0)
+	for sx in [-1.0, 1.0]:
+		k.cyl("matte", Vector3(sx * 0.165, 0.2, 0.02), Vector3(sx * 0.185, 0.2, 0.02), 0.035, BRASS.darkened(0.15), 8)       # the visor's pivots
+	k.kind = Kit.K_PAINT
+	k.box("matte", Vector3(0, 0.262, 0.15), Vector3(0.24, 0.026, 0.07), Color(0.01, 0.01, 0.012), Basis(Vector3(1, 0, 0), -0.15), 1.0)
+	for i in 3:
+		for sx in [-1.0, 1.0]:
+			k.sphere("matte", Vector3(sx * (0.085 - i * 0.02), 0.145, 0.15 + i * 0.04), 0.011, Color(0.01, 0.01, 0.012), 4, 2)
+	k.kind = Kit.K_FABRIC
+	var pl = [[0.47, -0.06, 0.07], [0.56, -0.11, 0.07], [0.62, -0.2, 0.062], [0.62, -0.3, 0.05], [0.57, -0.38, 0.038]]
+	for q in pl:
+		k.sphere("matte", Vector3(0, q[0], q[1]), q[2], tint, 7, 4, Vector3(0.7, 1.0, 1.0), false, tint.lightened(0.15))
+	var head = k.instance("helmet")
+	head.position = f + Vector3(0, 1.62, 0)
+	root.add_child(head)
+	var kg = Kit.new()
+	kg.box("glow", Vector3(0, 0.262, 0.172), Vector3(0.2, 0.014, 0.03), Color(0.45, 1.0, 0.35), Basis(Vector3(1, 0, 0), -0.15), 1.0)
+	var eyes = kg.instance("visor_glow")
+	eyes.visible = false
+	head.add_child(eyes)
+	fx_suits.append([head, eyes, head.position])
+	glow(at + Vector3(0, 2.0, 1.2), WARM, 0.5, 1.2, 3.5)
+
+
+## Adds every light in pool_lights (kept to its own room) and every room's fill into the 3D texture
+## mesh_kit.gd's matte shader looks up (Kit.set_pools; arena.gd hands it over).
+func _bake_pools() -> void:
+	var t0 = Time.get_ticks_msec()
+	var data = PackedFloat32Array()
+	data.resize(PX * PY * PZ * 4)
+	var sy = C3 / PY
+	for rb in room_boxes:
+		var fill: Vector3 = room_fill.get(rb[0], Vector3.ZERO)
+		if fill == Vector3.ZERO:
+			continue
+		var bx: AABB = rb[1]
+		for iz in range(int(bx.position.z + MZ), int(bx.end.z + MZ)):
+			for iy in range(int(ceil(bx.position.y / sy - 0.5)), int(floor(bx.end.y / sy - 0.5)) + 1):
+				var row = ((iz * PY + iy) * PX) * 4
+				for ix in range(int(bx.position.x + MX), int(bx.end.x + MX)):
+					var i = row + ix * 4
+					data[i] += fill.x
+					data[i + 1] += fill.y
+					data[i + 2] += fill.z
+	for l in pool_lights:
+		var at: Vector3 = l[0]
+		var col: Vector3 = l[1]
+		var r0: float = l[2]
+		var reach: float = l[3]
+		var lo = at - Vector3.ONE * reach
+		var hi = at + Vector3.ONE * reach
+		var best = INF
+		for rb in room_boxes:
+			var bx: AABB = rb[1]
+			if bx.has_point(at) and bx.get_volume() < best:
+				best = bx.get_volume()
+				lo = Vector3(maxf(at.x - reach, bx.position.x), maxf(at.y - reach, bx.position.y), maxf(at.z - reach, bx.position.z))
+				hi = Vector3(minf(at.x + reach, bx.end.x), minf(at.y + reach, bx.end.y), minf(at.z + reach, bx.end.z))
+		var ix0 = clampi(int(floor(lo.x + MX)), 0, PX - 1)
+		var ix1 = clampi(int(ceil(hi.x + MX)) - 1, 0, PX - 1)
+		var iy0 = clampi(int(ceil(lo.y / sy - 0.5)), 0, PY - 1)
+		var iy1 = clampi(int(floor(hi.y / sy - 0.5)), 0, PY - 1)
+		var iz0 = clampi(int(floor(lo.z + MZ)), 0, PZ - 1)
+		var iz1 = clampi(int(ceil(hi.z + MZ)) - 1, 0, PZ - 1)
+		var rr = reach * reach
+		var k0 = 1.0 / (r0 * r0)
+		for iz in range(iz0, iz1 + 1):
+			var dz = iz + 0.5 - MZ - at.z
+			for iy in range(iy0, iy1 + 1):
+				var dy = (iy + 0.5) * sy - at.y
+				var d0 = dz * dz + dy * dy
+				if d0 >= rr:
+					continue
+				var row = ((iz * PY + iy) * PX) * 4
+				for ix in range(ix0, ix1 + 1):
+					var dx = ix + 0.5 - MX - at.x
+					var d2 = d0 + dx * dx
+					if d2 >= rr:
+						continue
+					var w = 1.0 - d2 / rr
+					var g = w * w / (1.0 + d2 * k0)
+					var i = row + ix * 4
+					data[i] += col.x * g
+					data[i + 1] += col.y * g
+					data[i + 2] += col.z * g
+	var bytes = data.to_byte_array()
+	var images: Array[Image] = []
+	var n = PX * PY * 16
+	for iz in PZ:
+		images.append(Image.create_from_data(PX, PY, false, Image.FORMAT_RGBAF, bytes.slice(iz * n, (iz + 1) * n)))
+	var tex = ImageTexture3D.new()
+	tex.create(Image.FORMAT_RGBAF, PX, PY, PZ, false, images)
+	pool_tex = tex
+	pool_org = Vector3(-MX, 0, -MZ)
+	pool_size = Vector3(MX * 2.0, C3, MZ * 2.0)
+	stat_bake_ms = Time.get_ticks_msec() - t0

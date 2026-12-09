@@ -1275,6 +1275,52 @@ class DogfightEnv:
         delayed = self.obs_buf[self.cfg.obs_delay]
         return torch.cat([delayed, self.last_act], -1), torch.cat([o, priv], -1)
 
+    def legacy_obs(self, n):
+        """The gym's first observation layout (72 inputs: 66 seen two decisions late, then the last action) for
+        whoops n, so the gym's Original (the_net.json) can fly as a frozen opponent here. Only meaningful in the
+        gym (its place in the hall is among the inputs)."""
+        c, s = self.c, self.s
+        if not hasattr(self, "_leg_buf"):
+            self._leg_buf = torch.zeros(3, self.N, 66, device=self.dev)
+            self._leg_age = torch.zeros(self.N, dtype=torch.long, device=self.dev)
+            dirs = []
+            for i in range(12):
+                az = math.radians(30.0 * i)
+                dirs.append((math.sin(az), 0.0, -math.cos(az)))
+            for el_deg, off in ((40.0, 0.0), (-40.0, 30.0)):
+                el = math.radians(el_deg)
+                for i in range(6):
+                    az = math.radians(60.0 * i + off)
+                    dirs.append((math.sin(az) * math.cos(el), math.sin(el), -math.cos(az) * math.cos(el)))
+            dirs += [(0.0, 1.0, 0.0), (0.0, -1.0, 0.0)]
+            self._leg_rays = torch.tensor(dirs, device=self.dev)
+        opp = n ^ 1
+        yaw, Hm = self.heading()
+        yaw, Hm, R = yaw[n], Hm[n], s["R"][n]
+        hv = lambda v: torch.einsum("nij,nj->ni", Hm, v)
+        p, v = s["p"][n], s["v"][n]
+        vis = self.los[n].float().unsqueeze(-1)
+        rel = torch.where(self.los[n].unsqueeze(-1), s["p"][opp], self.last_seen[n]) - p
+        dist = rel.norm(dim=-1, keepdim=True).clamp(min=1e-6)
+        dirw = rel / dist
+        gx, gy, gz = self.gun_frame()
+        in_gun = torch.stack([(dirw * gx[n]).sum(-1), (dirw * gy[n]).sum(-1), (dirw * gz[n]).sum(-1)], -1)
+        ogun = -gz[opp]
+        dw = torch.einsum("nji,rj->nri", Hm, self._leg_rays).reshape(-1, 3)
+        rays = self.geo.raycast(p.unsqueeze(1).expand(-1, 26, -1).reshape(-1, 3), dw, 10.0, self.duel[n].repeat_interleave(26), self.arm).view(-1, 26)
+        u1 = lambda x: x.float().unsqueeze(-1)
+        o = torch.cat([hv(v) / 10.0, R[:, 1, :], torch.einsum("nji,nj->ni", R, s["w"][n]) / 10.0, p[:, 1:2] / 12.0, u1(self.hp[n] / self.max_hp[n]), u1(self.hp[opp] / self.max_hp[opp]),
+                       u1(s["mt"][n]), u1(s["cam"][n]), u1(self.aim[n]), u1(self.cool[n] * self.rof[n]), u1(self.bloom[n] / c.gun_bloom_max_deg), u1((self.recent[n] / 50.0).clamp(max=2.0)),
+                       vis, hv(dirw), dist / 20.0, hv(s["v"][opp]) / 10.0 * vis, in_gun, hv(ogun) * vis, -(ogun * dirw).sum(-1, keepdim=True) * vis, u1((self.unseen_t[n] / 10.0).clamp(max=1.0)),
+                       1.0 - rays / 10.0, u1((self.time_left[self.duel[n]] / 40.0).clamp(0.0, 1.0)), p / torch.tensor([20.0, 12.0, 12.0], device=self.dev), u1(torch.sin(yaw)), u1(torch.cos(yaw))], -1)
+        # Its own 100 ms: a whoop that was not flown by it a step ago (a new round) starts with no stale view.
+        new = (self.round_t[self.duel[n]] <= self.cfg.act_every * c.dt + 1e-6)
+        buf = torch.roll(self._leg_buf[:, n], 1, 0)
+        buf[0] = o
+        buf = torch.where(new.view(1, -1, 1), o.unsqueeze(0), buf)
+        self._leg_buf[:, n] = buf
+        return torch.cat([buf[2], self.last_act[n]], -1)
+
     def regen(self, n):
         """New procedural arenas in place of n old ones; the duels in them start again. Returns their mask."""
         mask = self.geo.regen(n)

@@ -141,11 +141,14 @@ K_SELF = 0
 K_BOT = 1            # 1..N_STYLES: scripted style k-1
 K_SNAP = 10          # 10 + slot: a league member
 K_EXPL = 30          # 30 + j: live exploiter j
+K_LEG = 60           # the gym's Original (the_net.json), frozen, through its own observation layout (gym duels only)
 
 STAGES = {
     1: {"bots": [1.0, 0, 0, 0, 0, 0], "self": 0.0, "snap": 0.0, "near": 0.8, "random": 0.2},
     2: {"bots": [0.08, 0.2, 0.2, 0.12, 0.25, 0.15], "self": 0.0, "snap": 0.0, "near": 0.2, "random": 0.4},
-    3: {"bots": [0.03, 0.03, 0.03, 0.02, 0.09, 0.10], "self": 0.22, "snap": 0.36, "near": 0.03, "random": 0.47},
+    # (More passive and camping opponents than the gym runs had: in a big building they are the lesson in going
+    # to find someone, which self-play alone does not teach: two copies wait for each other.)
+    3: {"bots": [0.12, 0.03, 0.03, 0.02, 0.09, 0.12], "self": 0.19, "snap": 0.31, "near": 0.03, "random": 0.47},
 }
 EXPL_SHARE_OF_MAIN = 0.12      # of the main pilot's duels, against the live exploiters (once there are any)
 
@@ -162,6 +165,27 @@ class Trainer:
                           rule_venues=[x for x in args.rule_venues.split(",") if x], home_rules=args.home_rules)
         self.env = DogfightEnv(self.c, self.cfg, self.dev)
         self.bots = Bots(self.env)
+        # The game's fallback navigator (net_pilot.gd _assist), here too: a pilot out of sight for 6 s without getting
+        # 2 m closer is flown along the route to its opponent by a scripted follower until it has it in sight.
+        # Those steps are not the pilot's own and are left out of its training.
+        self.navbot = Bots(self.env)
+        self.navbot.omni = True
+        self.navbot.style[:] = 3
+        self.navbot.skill[:] = 0.6
+        N = self.env.N
+        self.nc_t = torch.zeros(N, device=self.dev)
+        self.nc_best = torch.full((N,), 1e9, device=self.dev)
+        self.nav_on = torch.zeros(N, dtype=torch.bool, device=self.dev)
+        self.legacy = None
+        if args.legacy:
+            jd = json.load(open(args.legacy))
+            la = Actor(hid=jd["layers"][0]["n_out"], n_in=jd["obs_dim"]).to(self.dev)
+            with torch.no_grad():
+                for lin, L in zip((la.l1, la.l2, la.out), jd["layers"]):
+                    lin.weight.copy_(torch.tensor(L["w"]).view(L["n_out"], L["n_in"]))
+                    lin.bias.copy_(torch.tensor(L["b"]))
+                la.logstd.copy_(torch.tensor(jd["logstd"]).clamp(math.log(0.05), 0.0))
+            self.legacy = la
         B = self.env.B
         self.L = [Learner(args, self.dev, args.ent)] + [Learner(args, self.dev, args.expl_ent) for _ in range(args.exploiters)]
         self.expl_on = False
@@ -235,6 +259,10 @@ class Trainer:
         kind = torch.where(pick < N_STYLES, pick + K_BOT, torch.where(pick == N_STYLES, torch.zeros_like(pick),
                            torch.where(pick == N_STYLES + 1, K_SNAP + torch.randint(0, a.slots, (k,), device=self.dev),
                                        K_EXPL + torch.randint(0, max(a.exploiters, 1), (k,), device=self.dev))))
+        if self.legacy is not None and self.stage == 3:
+            # In the gym, a share of the rounds are against the Original itself.
+            gym = (self.env.geo.home[idx] == 0) & (self.block[idx] == 0) & (torch.rand(k, device=self.dev) < a.legacy_share)
+            kind = torch.where(gym, torch.full_like(kind, K_LEG), kind)
         self.kind[idx] = kind
         self.bots.reset(idx * 2 + 1, (kind - K_BOT).clamp(0, N_STYLES - 1))
 
@@ -311,7 +339,9 @@ class Trainer:
         dev = self.dev
         buf = {"obs": torch.zeros(T, N, OBS_DIM, device=dev), "cobs": torch.zeros(T, N, OBS_DELAYED + PRIV_DIM + ACT_DIM, device=dev),
                "act": torch.zeros(T, N, ACT_DIM, device=dev), "logp": torch.zeros(T, N, device=dev), "val": torch.zeros(T + 1, N, device=dev),
-               "rew": torch.zeros(T, N, device=dev), "done": torch.zeros(T, N, device=dev), "own": torch.full((T, N), -1, dtype=torch.long, device=dev)}
+               "rew": torch.zeros(T, N, device=dev), "done": torch.zeros(T, N, device=dev), "own": torch.full((T, N), -1, dtype=torch.long, device=dev),
+               "nav": torch.zeros(T, N, dtype=torch.bool, device=dev)}
+        nav_frac = 0.0
         keys = ("n", "win", "loss", "dealt", "taken", "shots", "hits", "bumps", "knocks", "ground", "len", "timeout", "pickups", "hot")
         ep = {k: torch.zeros(40, device=dev) for k in keys}
         aim_frac = fire_frac = 0.0
@@ -330,7 +360,7 @@ class Trainer:
                 own = torch.where(~is_a1, blk_n, torch.where((blk_n == 0) & (kind_n == K_SELF), torch.zeros_like(blk_n), torch.full_like(blk_n, -1)))
                 # Who flies whoop 1 otherwise: in an exploiter's duel the main pilot; else by kind.
                 fly = torch.where(own >= 0, own, torch.where(is_a1 & (blk_n > 0), torch.zeros_like(blk_n),
-                                  torch.where(is_a1 & (kind_n >= K_EXPL), kind_n - K_EXPL + 1, torch.full_like(blk_n, -1))))
+                                  torch.where(is_a1 & (kind_n >= K_EXPL) & (kind_n < K_LEG), kind_n - K_EXPL + 1, torch.full_like(blk_n, -1))))
                 act = torch.zeros(N, ACT_DIM, device=dev)
                 raw = torch.zeros(N, ACT_DIM, device=dev)
                 logp = torch.zeros(N, device=dev)
@@ -351,6 +381,23 @@ class Trainer:
                         # League members fly nearly as they would in the game (which takes the most likely action),
                         # not with their training noise: a noisy copy is a much weaker opponent than the real thing.
                         act[m] = self.slots[j].sample(obs[m], temperature=args.pool_temp)[0]
+                nav_m = torch.zeros(N, dtype=torch.bool, device=dev)
+                if args.nav_assist:
+                    dist = (env.s["p"] - env.s["p"][env.opp]).norm(dim=-1)
+                    contact = env.los | (dist < torch.where(self.nav_on, 2.5, 5.0))
+                    closer = dist < self.nc_best - 2.0
+                    self.nc_best = torch.where(contact | closer, dist, self.nc_best)
+                    self.nc_t = torch.where(contact | closer, torch.zeros_like(self.nc_t), self.nc_t + self.cfg.act_every * self.c.dt)
+                    self.nav_on = ~contact & (self.nav_on | (self.nc_t >= 6.0))
+                    nav_m = self.nav_on & ~bot_m & (kind_n < K_LEG) & (env.hold <= 0.0)
+                    if nav_m.any():
+                        self.navbot.timer[:] = 1.0
+                        act = torch.where(nav_m.unsqueeze(-1), self.navbot.act(), act)
+                    nav_frac += (nav_m & (own == 0)).float().sum().item() / max((own == 0).float().sum().item(), 1.0)
+                if self.legacy is not None:
+                    m = ((fly < 0) & (kind_n == K_LEG)).nonzero().squeeze(-1)
+                    if m.numel():
+                        act[m] = self.legacy.sample(env.legacy_obs(m), temperature=args.pool_temp)[0]
                 hits_before = env.ep_hits.clone()
                 pk_before = env.ep_pickups.clone()
                 rew, done, info = env.step(act)
@@ -366,6 +413,7 @@ class Trainer:
             buf["rew"][t] = rew
             buf["done"][t] = done.repeat_interleave(2).float()
             buf["own"][t] = own
+            buf["nav"][t] = nav_m
             m0 = (own == 0)
             aim_frac += (env.aim & m0).float().sum().item() / max(m0.float().sum().item(), 1.0)
             fire_frac += (env.fire & m0).float().sum().item() / max(m0.float().sum().item(), 1.0)
@@ -378,7 +426,7 @@ class Trainer:
                 ld = info["lead"].view(-1, 2)[idx, 0]
                 res = torch.where(to, 0.5 + 0.25 * ld, 0.5 + 0.5 * w)       # 1 win .. 0 loss (a clock lead counts 0.75)
                 # Rows: 0 self, 1..6 bots, 10 league, 11.. live exploiters (as the main's opponents), 20.. exploiter j's own duels.
-                kk = torch.where(bk > 0, 19 + bk, torch.where(kd >= K_EXPL, kd - K_EXPL + 11, torch.where(kd >= K_SNAP, torch.full_like(kd, 10), kd)))
+                kk = torch.where(kd == K_LEG, torch.full_like(kd, 39), torch.where(bk > 0, 19 + bk, torch.where(kd >= K_EXPL, kd - K_EXPL + 11, torch.where(kd >= K_SNAP, torch.full_like(kd, 10), kd))))
                 a0 = idx * 2
                 for name, v in (("n", torch.ones_like(res)), ("win", (res > 0.6).float()), ("loss", (res < 0.4).float()), ("dealt", env.ep_dealt[a0]), ("taken", env.ep_dealt[a0 + 1]),
                                 ("shots", env.ep_shots[a0]), ("hits", env.ep_hits[a0]), ("bumps", env.ep_bumps[a0]), ("knocks", env.ep_knocks[a0]), ("ground", env.ep_ground[a0]), ("pickups", env.ep_pickups[a0]), ("hot", env.ep_hot[a0]),
@@ -405,6 +453,9 @@ class Trainer:
                 env.reset(done)
                 self.assign(done)
                 both = torch.stack([idx * 2, idx * 2 + 1], -1).reshape(-1)
+                self.nc_t[both] = 0.0
+                self.nc_best[both] = 1e9
+                self.nav_on[both] = False
                 prev_dist[both] = env.nav.dist(env.s["p"], env.s["p"][env.opp])[both]
             self.obs = env.observe()
         with torch.no_grad():
@@ -419,6 +470,7 @@ class Trainer:
         stats["aim_frac"] = aim_frac / T
         stats["fire_frac"] = fire_frac / T
         stats["banks"] = vs.tolist()
+        stats["nav_frac"] = nav_frac / T
         return buf, stats
 
     def update(self, buf):
@@ -438,7 +490,7 @@ class Trainer:
         out = {}
         for li in range(len(self.L) if self.expl_on else 1):
             Lr = self.L[li]
-            keep = (buf["own"] == li).reshape(-1)
+            keep = ((buf["own"] == li) & ~buf["nav"]).reshape(-1)
             f = lambda x: x.reshape(T * N, *x.shape[2:])[keep]
             obs, cobs, act, logp_old, ad, rt, nobs, sm = f(buf["obs"]), f(buf["cobs"]), f(buf["act"]), f(buf["logp"]), f(adv), f(ret), f(nxt), f(same)
             ad = (ad - ad.mean()) / (ad.std() + 1e-8)
@@ -553,7 +605,7 @@ class Trainer:
     def run(self):
         args = self.args
         log = open(os.path.join(args.out, "log.jsonl"), "a")
-        names = {0: "self", 10: "league"}
+        names = {0: "self", 10: "league", 39: "orig"}
         names.update({K_BOT + i: "bot%d" % i for i in range(N_STYLES)})
         names.update({11 + j: "vsx%d" % j for j in range(args.exploiters)})
         names.update({20 + j: "x%d" % j for j in range(args.exploiters)})
@@ -576,7 +628,7 @@ class Trainer:
             row = {"it": self.it, "stage": self.stage, "samples": self.samples, "hours": self.train_secs / 3600.0, "shape": self.cfg.shape, "pool": len(self.pool),
                    "ema": dict(self.ema), "logstd": self.main.actor.logstd.tolist(), "t_roll": t1 - t0, "t_upd": time.time() - t1, "expl_wr": list(self.expl_wr)}
             row.update(info)
-            row["aim_frac"], row["fire_frac"] = stats["aim_frac"], stats["fire_frac"]
+            row["aim_frac"], row["fire_frac"], row["nav_frac"] = stats["aim_frac"], stats["fire_frac"], stats["nav_frac"]
             per = {}
             for k, nm in names.items():
                 n = stats["n"][k]
@@ -591,8 +643,8 @@ class Trainer:
             if self.it % 20 == 0 or self.it < 3:
                 s = " ".join("%s %.2f" % (nm, p["win"]) for nm, p in per.items())
                 s += " | " + " ".join("%s w%.2f t%.2f l%.2f" % (nm, b["win"], b["timeout"], b["los"]) for nm, b in row["banks"].items())
-                print("it %d st %d %.2fh rew %.4f kl %.4f ent %.2f aim %.2f fire %.2f pool %d | %s" % (
-                    self.it, self.stage, self.train_secs / 3600.0, info["rew"], info["kl"], info["ent"], stats["aim_frac"], stats["fire_frac"], len(self.pool), s), flush=True)
+                print("it %d st %d %.2fh rew %.4f kl %.4f ent %.2f aim %.2f fire %.2f nav %.2f pool %d | %s" % (
+                    self.it, self.stage, self.train_secs / 3600.0, info["rew"], info["kl"], info["ent"], stats["aim_frac"], stats["fire_frac"], stats["nav_frac"], len(self.pool), s), flush=True)
             if self.it % 25 == 0:
                 self.save()
             if self.it % 250 == 0:
@@ -626,6 +678,9 @@ def main():
     ap.add_argument("--home_rules", type=float, default=0.6)
     ap.add_argument("--seek", type=float, default=0.004, help="per metre closer along the route while the opponent is out of sight (not annealed)")
     ap.add_argument("--hid", type=int, default=HID)
+    ap.add_argument("--nav_assist", type=int, default=1, help="the game's fallback navigator in training too (0: off)")
+    ap.add_argument("--legacy", default="", help="weights JSON of the gym's Original (72 inputs): a frozen opponent in --legacy_share of the gym's rounds")
+    ap.add_argument("--legacy_share", type=float, default=0.35)
     ap.add_argument("--lurk_cost", type=float, default=0.004, help="per decision spent out of sight for over 3 s and near enough standing still (waiting for the other to come is a draw that helps nobody)")
     ap.add_argument("--versus", default="", help="exploitability check: after stages 1 and 2, play only this frozen checkpoint")
     ap.add_argument("--hours", type=float, default=3.0)

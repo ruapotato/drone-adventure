@@ -32,6 +32,7 @@ class Bots:
         self.aim_err = torch.zeros(N, 2, device=dev)
         self.range = torch.full((N,), 7.0, device=dev)
         self.patience = torch.zeros(N, device=dev)        # peekers and campers: how long they stay put
+        self.omni = False
         # Yaw stick for a yaw rate: invert bf_rate by table.
         c = env.c
         x = torch.linspace(0, 1, 65, device=dev)
@@ -73,6 +74,8 @@ class Bots:
         opp = env.opp
         los = env.los
         tgt = torch.where(los.unsqueeze(-1), p[opp], env.last_seen)
+        if self.omni:
+            tgt = p[opp]          # (the fallback navigator's stand-in knows where the opponent is)
         tv = v[opp] * los.unsqueeze(-1)
         st = self.style
         sk = self.skill

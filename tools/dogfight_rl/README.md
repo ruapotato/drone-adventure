@@ -13,15 +13,18 @@ side is `features/dogfight/net_pilot.gd` plus the weights in
 | `godot/export_traj.gd` | Flies the real airframe (Jolt + `flight_model.gd`) through a scripted stick sequence and logs its state every tick. |
 | `consts.py`, `flight.py` | `flight_model.gd` ported line by line to batched PyTorch, plus the rigid-body step Jolt does to a free body. |
 | `validate_flight.py` | Replays the game's stick log through `flight.py` and reports the drift. |
-| `env.py` | The fast simulator: thousands of 1v1 duels on the GPU (flight, box collisions, pellets, line of sight, the range fan, observations, rewards). `OBS_LAYOUT` in this file is the observation specification. |
+| `env.py` | The fast simulator: thousands of 1v1 duels on the GPU, each in its own arena under its own rules (flight, box collisions, pellets, line of sight, the range fan, routes, observations, rewards). `OBS_LAYOUT` in this file is the observation specification (the general layout, 168 inputs). |
+| `navfield.py` | The earlier single-venue route table. Not used any more (routes are per layout in `env.py` `Bank`); kept for the commits that train the older layouts. |
+| `procgen.py` | Procedural arenas (rooms, houses, mazes, halls, outdoor) with pads, pickup spots and route grids; also turns a real venue's export into the same form. |
 | `bots.py` | Six simple scripted sim pilots (passive, turret, strafer, chaser, peeker, camper). Not ports of `whoop.gd`. |
 | `train.py` | PPO (our own compact implementation) with a curriculum and a league of frozen past versions. |
 | `evaluate.py` | In the simulator: a checkpoint against every scripted style and league member. |
 | `export_weights.py` | Checkpoint -> the JSON file `net_pilot.gd` loads. |
 | `godot/duel.gd`, `run_duel.sh` | Headless duels in the real arena: The Net against club pilots' sheets or another network; results, soak flags, tracks, parity dumps. |
 | `godot/ladder.gd`, `run_ladder.sh`, `ladder_table.py` | The whole ladder headless with a test pilot in the seat: difficulty curve and soak of every format. |
-| `parity.py` | Rebuilds The Net's observations from raw game state with `env.py` and compares them (and the network's outputs) with what `net_pilot.gd` computed in the game. |
-| `plots.py`, `summarise.py` | Learning curves, top-down tracks of real matches, and the results table from `duel.gd`'s OUT files. |
+| `parity.py` | Rebuilds The Net's observations from raw game state with `env.py` and compares them (and the network's outputs) with what `net_pilot.gd` computed in the game. Takes the venue as its third argument. |
+| `eval_table.py` | Results tables from `duel.gd`'s OUT files: knockout wins apart from clock results, round lengths, accuracy, time in sight, pickups, heat, knocks, stuck flags, how much the fallback navigator flew, decision cost. |
+| `plots.py`, `summarise.py` | Learning curves, top-down tracks of real matches (`tracks_venue` for any venue), and the older results table from `duel.gd`'s OUT files. |
 
 ## Reproduce
 
@@ -38,7 +41,8 @@ OUT=$S/traj.json XDG_DATA_HOME=$S/xdg ./godot.linuxbsd.editor.x86_64 --headless 
 (cd $RL && $PY validate_flight.py $S/traj.json)
 
 # 3. Train (checkpoints and logs go to the scratch directory; --resume continues one).
-#    These are the settings of the shipped network (about one hour on an RTX 3090, 800 iterations).
+#    (History: these were the settings of the gym's first network, with the simulator of that commit. Today's
+#    train.py trains the general pilot: see "The general pilot" below. `--banks gym:16384 --home_rules 1` is gym only.)
 #    The defaults alone (no clock penalty, no floor cost) reproduce the floor-camping pilot described below.
 (cd $RL && $PY train.py --out $S/run1 --hours 1.1 --iters 800 --clock_reward 0.25 --clock_penalty 1.0 \
    --ground_cost 0.02 --slide_knock 3 --shot_cost 0.008 --shot_cost_end 0.016 --shot_ramp 800 --blind_cost 0.01 \
@@ -58,7 +62,88 @@ SCRATCH=$S FOES=wobbles,slowroll,tater,tot,whistle,noodle,skeeter,pixel,fridge,k
 `run_duel.sh` uses a throw-away `XDG_DATA_HOME` under `$SCRATCH`; no save or
 settings file of the player's is read or written.
 
-## The pilot
+## The general pilot (one net for any space and any gun)
+
+`features/dogfight/nets/general_net.json`, board "Net version: General" (the default in The Glow Pit and in
+any venue without a specialist; selectable in the gym and the manor). Everything below replaces the
+venue-specific simulator of the earlier runs: `env.py` now trains this layout only (the 72 / 96 / 116 / 148
+layouts are in the commits before; their nets still load and fly in the game).
+
+**Inputs: 168, all relative** (`OBS_LAYOUT` in `env.py`; `net_pilot.gd` `_observe_general()`): no position,
+heading, height or venue search points. Own motion and gun state; the opponent (or its last sighting) in the
+heading and gun frames; a *firing solution* (where the gun must point for this round's speed and drop, with
+lead); 42 range rays to 40 m, log scaled; *hearing* (the opponent's true position plus a wandering error of
+0.5 m + 8 % of the distance, to 50 m, with a valid flag); the two nearest pickups; three *route hints*
+(opponent, two pickups: direction of the route's next point, route length, valid flag); 14 *rule inputs*
+(round speed, gravity, range, damage over hit points, fire interval, heat limit / cooling / delay / resume,
+shield, repair, respawn). Network 168-160-160-6, 53,766 parameters.
+
+**Per-duel arenas and rules** (`env.py` `Geometry` / `Bank`): duels are laid out bank after bank, layout after
+layout; a bank is a stack of layouts padded to one size (boxes, route grid, all-pairs route table), so rays,
+collisions and routes are batched without gathering boxes per ray. `--banks proc:256:48,gym:2048,mansion:2048`
+is 256 procedural layouts with 48 duels each plus the two real exports. Every duel draws its rules at the
+start of a round (`_draw_rules`): its venue's own row (60 % of the rounds in a real venue), the gym's or the
+manor's row anywhere, or random rules reaching past all three rows (damage 4..34, round speed 25..115 m/s,
+gravity 0 or 1.5..12, heat or none, fire rate 0.6..1.6 x, ...). The Glow Pit's geometry and its exact rule row
+are never trained on: it is the zero-shot test.
+
+**Procedural arenas** (`procgen.py`, `python procgen.py 1 /scratch/layouts.png` draws a sheet): rooms from a
+closet to a hangar with clutter, houses (rooms, doors with lintels, one to four storeys joined by shafts,
+stair wells and atria), mazes of partial-height walls, open halls with pillars, blocks and mezzanines,
+outdoor (ground, buildings, trees, the lid out of ray range). Each gets four pads, 0..16 pickup spots and a
+route grid like nav.gd's (cell 1..6 m, at most 768 cells); everything is built on that grid so doors and
+floor openings sit on cell centres. `--regen_every 10 --regen_n 32` replaces 32 of the 256 every 10 iterations.
+
+**Dropout**: 20 % of pilots are deaf for the round (`--hear`), 30 % get no route hints (`--hints`: the open
+world has no route graph), and the hint to the opponent appears 0.1..1.2 s after sight is lost (in the game
+it waits for a distance field).
+
+**Reward**: as before (damage, knockout, clock = loss for both, hit bonus, per-shot cost with blind extra,
+in-view-not-firing cost, resting / scraping cost), plus two for big spaces: `--seek` per metre closer along
+the route while out of sight (and the same taken back per metre further), and `--lurk_cost` per decision
+spent out of sight for over 3 s while nearly standing still.
+
+**In the game** (`net_pilot.gd`): route hints never call A*. `routes_for()` flattens the venue's route graph
+once (kept on the arena node); `_field_job()` works out the route length from every cell to one goal cell on
+a worker thread, cached per goal cell; `_hint()` is a table look-up and 18 additions, and averages all next
+points within 5 cm of the best (a grid is full of ties; the simulator does the same, which is what brought
+the hint parity error from 0.13 to under 0.02). A moving goal asks for a new field at most every 0.4 s and
+the last one serves meanwhile.
+
+**The fallback navigator** (`net_pilot.gd` `_assist()`; every net, every venue; not learned): when the
+opponent has been out of sight for 6 s without the net getting 2 m closer, a hand-written route follower
+takes the sticks, flies to the last sighting and then to the opponent's true position, and hands back when
+the opponent is in sight. `nav_assist = false` (duel.gd `KNOBS=nav_assist=0`) switches it off; duel.gd
+`FOES=hider` is a test opponent that flies to the far end of the venue and sits there.
+
+**TRIPLE SHOT** is counted in trigger pulls (20), in the game (`fighter.gd` `gun_fired()`) and here.
+
+**Training with the navigator and with the Original** (`train.py`): the same fallback is in the rollout
+(`--nav_assist 1`, a scripted route follower from `bots.py` that knows where the opponent is): steps it
+flies are not the pilot's and are left out of the update. Without it two copies of the net wait for each
+other in the simulated manor (half of those rounds ran out of time, and the net never learned to follow the
+route hints across storeys); with it 1-2 % do. `--legacy the_net.json` seats the gym's Original as a frozen
+opponent in 35 % of the gym bank's rounds through its own 72-input layout (`env.legacy_obs()`); the league's
+scripted share has more passive and camping pilots than the gym runs had (`STAGES`).
+
+```bash
+# the general run (as launched; --resume continues; one trainer per --out directory)
+$PY train.py --out $S/g1 --hours 6 --exploiters 0 --seek 0.02 --lurk_cost 0.004 --legacy ../../features/dogfight/nets/the_net.json
+$PY export_weights.py $S/g1/latest.pt ../../features/dogfight/nets/general_net.json --name GENERAL
+# parity in each venue (random pads, pickups on)
+SCRATCH=$S VENUE=neon NET=$S/g.json FOES=noodle N=1 PICKUPS=1 PARITY=$S/par.json ./run_duel.sh par && $PY parity.py $S/par.json $S/g.json neon
+# real-game tables: classic pilots, test sheets, the hider; head to head against a specialist
+SCRATCH=$S VENUE=mansion NET=$S/g.json FOES=camper N=4 PICKUPS=1 TRAJ=1 OUT=$S/m_camper.json ./run_duel.sh m_camper
+SCRATCH=$S VENUE=mansion NET=$S/g.json OLDNET=res://features/dogfight/nets/manor_net.json FOES=oldnet N=10 PICKUPS=1 OUT=$S/h2h.json ./run_duel.sh h2h
+$PY eval_table.py camper=$S/m_camper.json h2h=$S/h2h.json
+$PY plots.py tracks_venue $S/m_camper.json $S/tracks.png mansion
+# in the simulator, anywhere, under any rule row
+$PY evaluate.py $S/g1/latest.pt --banks neon:2048 --rules neon --deterministic
+```
+
+RESULTS_PLACEHOLDER
+
+## The pilot (the gym's first network; history from here on)
 
 * **Network**: 72 -> 128 -> 128 -> 6, tanh; 26,630 parameters. The critic used in
   training (2 x 256, also sees the opponent's true state) is not exported.
@@ -171,29 +256,7 @@ direction components: the game refreshes routes every fourth decision and breaks
 decision costs about 1.2 ms on a loaded machine (the A* queries); the handicap curve was never measured in
 the manor; no specialist or exploiter cycle was run.
 
-### Not started: the general pilot (one net for any space and any gun)
-
-The owner's direction after the manor run. Nothing below is built. Notes for whoever picks it up:
-
-* **Inputs must be relative.** Drop absolute position (61..63), heading (64, 65), height (9) and the
-  16 search points (76..91: venue-specific); keep everything in the heading / gun frames. More and longer
-  rays (the 10 m fan is blind in a 52 m gallery), log-scaled. Route hints stay, each with a "no hint" flag,
-  and with dropout in training so it also flies without a nav graph.
-* **Rules as inputs**: ball speed, gravity, damage per hit over hit points, fire interval, heat limit /
-  cooling (0 = none), shield size; randomise them per round, across and beyond the three rule rows. The
-  simulator already reads all of them from one dictionary (`env.vr`), per process; they need to become
-  per-duel tensors.
-* **Per-duel geometry.** `env.Geometry` holds one set of boxes for every duel. A procedural generator needs
-  boxes as (layouts, boxes, 3) tensors gathered by each duel's layout id in `raycast`, `_collide`, the pad /
-  pickup / free-cell tables and `NavField` (one small route table per layout; the manor's takes a second to
-  build). A few hundred layouts regenerated every so often is enough to stop memorising.
-* **What tied the gym nets to the gym** (measured by the coordinator): they still dogfight when they see
-  someone, but cannot find anyone in the manor and cannot loft a paintball.
-* **Passivity** is the failure to watch for in big spaces: the first manor run (no route inputs) ended 68 %
-  of its self-play rounds on the clock; with route inputs 20 %.
-* Hold out The Glow Pit for a zero-shot test; the gym's `the_net.json` is the bar in the gym.
-* For the open world later: no nav graph (hints masked), voxel terrain instead of boxes (rays only, which
-  is why the inputs should already be rays plus relative vectors), other weapons (rules as inputs).
+(The general pilot that came out of this is described at the top of this file's history section: see "The general pilot" above.)
 
 ### What the second run found
 

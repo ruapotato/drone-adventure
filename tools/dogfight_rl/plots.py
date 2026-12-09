@@ -112,5 +112,46 @@ def tracks(path, out):
     print("wrote", out)
 
 
+def tracks_venue(path, out, venue="gym", n=6):
+    """Top views of the first tracked matches of a duel.gd OUT file in any venue: the net's path coloured by
+    height (the manor has four storeys), the opponent's in orange, dots where the net fired with a target in sight."""
+    from consts import venue_json
+    d = json.load(open(path))
+    g = Consts(venue_json(venue)).geo
+    hx, hy, hz = g["half"]
+    T = [t for t in d["traj"] if t["rows"]][:n]
+    cols = min(len(T), 3)
+    rws = (len(T) + cols - 1) // cols
+    fig, ax = plt.subplots(rws, cols, figsize=(6.4 * cols, 6.4 * hz / hx * rws + 0.9 * rws), squeeze=False)
+    fig.subplots_adjust(left=0.01, right=0.99, top=0.95, bottom=0.06, wspace=0.03, hspace=0.16)
+    for i, tr in enumerate(T):
+        a = ax[i // cols][i % cols]
+        a.grid(False)
+        for b in g["solid"]:
+            sx, sy, sz = b["size"]
+            if abs(b["bx"][0] - 1) > 1e-3 or sy < 1.0 or sx * sz > 0.25 * hx * hz or abs(b["c"][0]) > hx or abs(b["c"][2]) > hz:
+                continue                                     # floors, the shell, hoops
+            a.add_patch(Rectangle((b["c"][0] - sx / 2, b["c"][2] - sz / 2), sx, sz, facecolor="#dddddd", edgecolor="none"))
+        a.add_patch(Rectangle((-hx, -hz), 2 * hx, 2 * hz, fill=False, edgecolor=DIM, lw=1))
+        rows = tr["rows"]
+        a.plot([r[10] for r in rows], [r[12] for r in rows], color=ORANGE, lw=0.8, alpha=0.7, label=tr["foe"])
+        sc = a.scatter([r[2] for r in rows], [r[4] for r in rows], c=[r[3] for r in rows], cmap="viridis", vmin=0, vmax=hy, s=2.5, label="the net (colour: height)")
+        sh = [r for r in rows if r[7] == 1 and r[8] == 1]
+        a.scatter([r[2] for r in sh], [r[4] for r in sh], s=7, color=INK, zorder=3, marker="x", lw=0.6, label="net firing, target in sight")
+        a.set_xlim(-hx - 1, hx + 1)
+        a.set_ylim(-hz - 1, hz + 1)
+        a.set_aspect("equal")
+        los = sum(r[8] for r in rows) / max(len(rows), 1)
+        a.set_title("%s: vs %s (seed %d), %.0f s, in sight %.0f%%" % (venue, tr["foe"], tr["seed"], rows[-1][0], 100 * los), loc="left", fontsize=9)
+        a.set_xticks([])
+        a.set_yticks([])
+        if i == 0:
+            a.legend(frameon=False, fontsize=8, loc="upper left", ncol=3, bbox_to_anchor=(0.0, -0.01))
+    for j in range(len(T), rws * cols):
+        ax[j // cols][j % cols].axis("off")
+    fig.savefig(out, dpi=110)
+    print("wrote", out)
+
+
 if __name__ == "__main__":
-    {"curves": curves, "tracks": tracks}[sys.argv[1]](sys.argv[2], sys.argv[3])
+    {"curves": curves, "tracks": tracks, "tracks_venue": tracks_venue}[sys.argv[1]](*sys.argv[2:])

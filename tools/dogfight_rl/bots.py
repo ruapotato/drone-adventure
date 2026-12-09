@@ -82,8 +82,7 @@ class Bots:
         dist = rel.norm(dim=-1).clamp(min=1e-3)
         sigma = torch.deg2rad(1.0 + 5.0 * (1.0 - sk)) * torch.where(st >= 4, 0.35, 1.0)       # the cover players are the marksmen
         self.aim_err += -self.aim_err * 2.5 * dt + torch.randn(N, 2, device=dev) * (sigma * math.sqrt(5.0 * dt)).unsqueeze(-1)
-        ball = env.ball_speed if env.ball_speed > 0 else c.shoot_speed
-        tof = dist / ball
+        tof = dist / env.ball_speed
         at = tgt + tv * tof.unsqueeze(-1) * sk.unsqueeze(-1)
         at[:, 1] = at[:, 1] + 0.5 * env.ball_g * tof * tof          # an arcing ball: aim above by its drop
         ad = at - p
@@ -105,8 +104,7 @@ class Bots:
         speed = 2.5 + 4.5 * sk
         # New goals when the timer runs out.
         due = self.timer <= 0.0
-        nf = env.geo.free.shape[0]
-        rnd_goal = env.geo.free[torch.randint(0, nf, (N,), device=dev)]
+        rnd_goal = env.geo.rand_free(env.duel)
         # passive: wander between random free cells, slowly.
         m = st == 0
         self.goal = torch.where((m & due & (self.patience < 0.6)).unsqueeze(-1), rnd_goal, self.goal)       # the patient ones just hover where they are
@@ -145,15 +143,16 @@ class Bots:
         switch = (m | camp) & due
         self.phase = torch.where(switch & m, 1 - self.phase, self.phase)
         if switch.any():
-            cov = env.geo.cover
-            cand = cov[torch.randint(0, cov.shape[0], (N, 8), device=dev)]
+            sw = switch.nonzero().squeeze(-1)
+            cand = env.geo.rand_free(env.duel[sw], 8, cover=True)
             o = cand.reshape(-1, 3)
-            dv = tgt.unsqueeze(1).expand(-1, 8, -1).reshape(-1, 3) - o
+            dv = tgt[sw].unsqueeze(1).expand(-1, 8, -1).reshape(-1, 3) - o
             dn = dv.norm(dim=-1).clamp(min=1e-6)
-            hidden = (env.geo.raycast(o, dv / dn.unsqueeze(-1), dn) < dn - 1e-3).view(N, 8)
-            dd = (cand - p.unsqueeze(1)).norm(dim=-1)
+            hidden = (env.geo.raycast(o, dv / dn.unsqueeze(-1), dn, env.duel[sw].repeat_interleave(8)) < dn - 1e-3).view(-1, 8)
+            dd = (cand - p[sw].unsqueeze(1)).norm(dim=-1)
             score = torch.where(hidden, -dd, -dd - 100.0)
-            best = cand[env.ar, score.argmax(-1)]
+            best = self.goal.clone()
+            best[sw] = cand[torch.arange(sw.numel(), device=dev), score.argmax(-1)]
             self.goal = torch.where((switch & (self.phase == 0)).unsqueeze(-1), best, self.goal)
         hide = (m & (self.phase == 0)) | camp
         peek = m & (self.phase == 1)
@@ -164,16 +163,16 @@ class Bots:
                             torch.where(st == 5, 6.0 + 20.0 * self.patience, 1.5 + 2.5 * torch.rand(N, device=dev))))
         self.timer = torch.where(due, new_t, self.timer)
         # --- Do not fly into things: steer off whatever the range fan sees close by (it is in the heading frame).
-        rays = env.rays[:, :12]
-        az = torch.arange(12, device=dev) * (math.pi / 6.0)
+        rays = env.rays[:, :16]
+        az = torch.arange(16, device=dev) * (math.pi / 8.0)
         close = (1.6 - rays).clamp(min=0.0)
-        push_r = -(close * torch.sin(az)).sum(-1)
-        push_f = -(close * torch.cos(az)).sum(-1)
+        push_r = -(close * torch.sin(az)).sum(-1) * 0.75
+        push_f = -(close * torch.cos(az)).sum(-1) * 0.75
         cyh, syh = torch.cos(yaw), torch.sin(yaw)
         # heading frame -> world: right = (cy, 0, -sy), forward = (-sy, 0, -cy)
         want[:, 0] += (push_r * cyh - push_f * syh) * 2.0
         want[:, 2] += (-push_r * syh - push_f * cyh) * 2.0
-        want[:, 1] += ((1.2 - env.rays[:, 25]).clamp(min=0.0) - (1.2 - env.rays[:, 24]).clamp(min=0.0)) * 3.0
+        want[:, 1] += ((1.2 - env.rays[:, 41]).clamp(min=0.0) - (1.2 - env.rays[:, 40]).clamp(min=0.0)) * 3.0
         # Blocked ahead on the way to something: go over it.
         fwd_blocked = (env.rays[:, 0] < 2.0) & (want.norm(dim=-1) > 1.0) & ~aim
         want[:, 1] += fwd_blocked.float() * 2.0

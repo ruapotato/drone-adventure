@@ -19,15 +19,19 @@ const Kit = preload("res://features/dogfight/mesh_kit.gd")
 const Whoop = preload("res://features/dogfight/whoop.gd")
 const NetPilot = preload("res://features/dogfight/net_pilot.gd")
 ## Which trained weights the net pilots fly with (board: "Net version"), per
-## venue: [label, path] rows. A venue with none yet flies the gym's (net_files()).
+## venue: [label, path] rows; the first row is the venue's default. A row with
+## no path means the classic pilots (no network was trained for that venue).
+## "General" is one network for any space and any gun (tools/dogfight_rl).
+const GENERAL_NET := "res://features/dogfight/nets/general_net.json"
 const NET_FILES := {
 	"gym": [
 		["Original", "res://features/dogfight/nets/the_net.json"],
 		["Mk II", "res://features/dogfight/nets/the_net_v2.json"],
 		["Low and slow", "res://features/dogfight/nets/the_net_low.json"],
+		["General", GENERAL_NET],
 	],
-	"mansion": [["Manor net", "res://features/dogfight/nets/manor_net.json"]],
-	"neon": [],
+	"mansion": [["Manor net", "res://features/dogfight/nets/manor_net.json"], ["General", GENERAL_NET]],
+	"neon": [["None (classic pilots)", ""], ["General", GENERAL_NET]],
 }
 const PlayerFighter = preload("res://features/dogfight/player_fighter.gd")
 const Pellets = preload("res://features/dogfight/pellets.gd")
@@ -216,6 +220,16 @@ func net_files() -> Array:
 func net_ver() -> int:
 	var key = "net_ver" if venue == "gym" else "net_ver_" + venue
 	return clampi(int(progress.get(key, 0)), 0, net_files().size() - 1)
+
+
+## The weights file picked. (Where "classic pilots" is picked, The Net itself, on the duel button, still needs one.)
+func net_path() -> String:
+	var p = str(net_files()[net_ver()][1])
+	if p == "":
+		for row in net_files():
+			if str(row[1]) != "":
+				return str(row[1])
+	return p
 
 
 ## The venue a level is flown in: the one picked on the board, except that the
@@ -751,7 +765,7 @@ func _venue_level(l: Dictionary) -> Dictionary:
 
 
 func _add_whoop(id: String, pad: int, team: int):
-	NetPilot.default_path = net_files()[net_ver()][1]
+	NetPilot.default_path = net_path()
 	var w = NetPilot.new() if (id == "net" or net_brains()) else Whoop.new()
 	add_child(w)
 	w.setup(self, id, rng)
@@ -769,7 +783,7 @@ func _add_whoop(id: String, pad: int, team: int):
 func net_brains() -> bool:
 	# (A venue with no network trained for it yet is flown by the classic pilots: a net that learned
 	# another building is lost in this one.)
-	if (NET_FILES.get(venue, []) as Array).is_empty() and venue != "gym":
+	if str(net_files()[net_ver()][1]) == "":
 		return false
 	return not bool(progress.get("classic", false)) and not (format in ["king", "tag"])
 

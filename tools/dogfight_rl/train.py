@@ -27,7 +27,7 @@ import time
 import torch
 import torch.nn as nn
 
-from consts import Consts, venue_json
+from consts import Consts
 from env import DogfightEnv, Config, OBS_DIM, OBS_DELAYED, PRIV_DIM, ACT_DIM
 from bots import Bots, N_STYLES
 
@@ -106,7 +106,7 @@ class Critic(nn.Module):
 
 class Learner:
     def __init__(self, args, dev, ent):
-        self.actor = Actor().to(dev)
+        self.actor = Actor(hid=args.hid).to(dev)
         self.critic = Critic().to(dev)
         self.ent = ent
         self.args = args
@@ -155,10 +155,11 @@ class Trainer:
         self.args = args
         self.dev = "cuda"
         os.makedirs(args.out, exist_ok=True)
-        self.c = Consts(venue_json(args.venue))
-        self.cfg = Config(num_envs=args.envs, obs_delay=args.obs_delay, act_every=args.act_every, jerk_cost=args.jerk_cost, clock_reward=args.clock_reward,
-                          ground_cost=args.ground_cost, clock_penalty=args.clock_penalty, slide_knock=args.slide_knock, bump_cost=args.bump_cost, nav_cache=args.out,
-                          start_fx=args.start_fx, start_hurt=args.start_hurt)
+        self.c = Consts()              # the airframe and gun constants (the same in every venue)
+        self.cfg = Config(banks=parse_banks(args.banks), seed=args.seed, obs_delay=args.obs_delay, act_every=args.act_every, jerk_cost=args.jerk_cost, clock_reward=args.clock_reward,
+                          ground_cost=args.ground_cost, clock_penalty=args.clock_penalty, slide_knock=args.slide_knock, bump_cost=args.bump_cost,
+                          start_fx=args.start_fx, start_hurt=args.start_hurt, hear=args.hear, hints=args.hints, pickups=args.pickups,
+                          rule_venues=[x for x in args.rule_venues.split(",") if x], home_rules=args.home_rules)
         self.env = DogfightEnv(self.c, self.cfg, self.dev)
         self.bots = Bots(self.env)
         B = self.env.B
@@ -286,7 +287,7 @@ class Trainer:
         env, c = self.env, self.c
         s = env.s
         if self.cfg.shape <= 0.0:
-            return torch.zeros(env.N, device=self.dev), prev_dist
+            return self.seek(prev_dist)
         import flight as F
         rel = s["p"][env.opp] - s["p"]
         dist = rel.norm(dim=-1).clamp(min=1e-6)
@@ -295,7 +296,14 @@ class Trainer:
         r = 0.004 * torch.exp(-(ang / 0.25) ** 2) * env.los.float()
         route = env.nav.dist(s["p"], s["p"][env.opp])           # along the venue's shortest route, not through walls
         r = r + 0.01 * (prev_dist - route).clamp(-1.0, 1.0) * (~env.los).float()
-        return r * self.cfg.shape, route
+        return r * self.cfg.shape + self.args.seek * (prev_dist - route).clamp(-1.0, 1.0) * (~env.los).float(), route
+
+    def seek(self, prev_dist):
+        """Permanent, for big spaces: a little for every metre closer along the route while the opponent is out
+        of sight (and the same taken back for every metre further: nothing is gained by pacing up and down)."""
+        env = self.env
+        route = env.nav.dist(env.s["p"], env.s["p"][env.opp])
+        return self.args.seek * (prev_dist - route).clamp(-1.0, 1.0) * (~env.los).float(), route
 
     def rollout(self):
         env, args = self.env, self.args
@@ -307,6 +315,7 @@ class Trainer:
         keys = ("n", "win", "loss", "dealt", "taken", "shots", "hits", "bumps", "knocks", "ground", "len", "timeout", "pickups", "hot")
         ep = {k: torch.zeros(40, device=dev) for k in keys}
         aim_frac = fire_frac = 0.0
+        vs = torch.zeros(len(env.geo.banks), 5, device=dev)
         prev_dist = env.nav.dist(env.s["p"], env.s["p"][env.opp])
         is_a1 = (env.ar % 2 == 1)
         shot_cost = args.shot_cost + (args.shot_cost_end - args.shot_cost) * min(1.0, self.it / float(max(args.shot_ramp, 1))) if args.shot_cost_end > 0 else args.shot_cost
@@ -374,6 +383,11 @@ class Trainer:
                                 ("shots", env.ep_shots[a0]), ("hits", env.ep_hits[a0]), ("bumps", env.ep_bumps[a0]), ("knocks", env.ep_knocks[a0]), ("ground", env.ep_ground[a0]), ("pickups", env.ep_pickups[a0]), ("hot", env.ep_hot[a0]),
                                 ("len", env.ep_len[idx]), ("timeout", to.float())):
                     ep[name].index_add_(0, kk, v)
+                # ... and the main pilot's results by where it fought (each bank of arenas).
+                for bi, bank in enumerate(env.geo.banks):
+                    mb = (idx >= bank.b0) & (idx < bank.b1) & (bk == 0)
+                    if mb.any():
+                        vs[bi] += torch.stack([mb.float().sum(), (res[mb] > 0.6).float().sum(), to[mb].float().sum(), env.ep_los[a0][mb].sum(), env.ep_len[idx][mb].sum()])
                 for j in range(args.slots):
                     m = (bk == 0) & (kd == K_SNAP + j)
                     if m.any() and self.slot_id[j] >= 0:
@@ -403,6 +417,7 @@ class Trainer:
         stats = {k: v.tolist() for k, v in ep.items()}
         stats["aim_frac"] = aim_frac / T
         stats["fire_frac"] = fire_frac / T
+        stats["banks"] = vs.tolist()
         return buf, stats
 
     def update(self, buf):
@@ -551,6 +566,11 @@ class Trainer:
             self.it += 1
             self.samples += info["samples"]
             self.curriculum(stats)
+            if args.regen_every and self.it % args.regen_every == 0:
+                # New arenas in place of some of the procedural ones (their duels start again).
+                m = self.env.regen(args.regen_n)
+                self.assign(m)
+                self.obs = self.env.observe()
             self.train_secs += time.time() - t0
             row = {"it": self.it, "stage": self.stage, "samples": self.samples, "hours": self.train_secs / 3600.0, "shape": self.cfg.shape, "pool": len(self.pool),
                    "ema": dict(self.ema), "logstd": self.main.actor.logstd.tolist(), "t_roll": t1 - t0, "t_upd": time.time() - t1, "expl_wr": list(self.expl_wr)}
@@ -564,10 +584,12 @@ class Trainer:
                                "acc": stats["hits"][k] / max(stats["shots"][k], 1.0), "shots": stats["shots"][k] / n, "bumps": stats["bumps"][k] / n, "knocks": stats["knocks"][k] / n, "pickups": stats["pickups"][k] / n, "hot": stats["hot"][k] / max(stats["len"][k], 1.0),
                                "ground": stats["ground"][k] / max(stats["len"][k], 1.0), "len": stats["len"][k] / n, "timeout": stats["timeout"][k] / n}
             row["per"] = per
+            row["banks"] = {(bk.home or "proc"): {"n": v[0], "win": v[1] / max(v[0], 1), "timeout": v[2] / max(v[0], 1), "los": v[3] / max(v[4], 1)} for bk, v in zip(self.env.geo.banks, stats["banks"])}
             log.write(json.dumps(row) + "\n")
             log.flush()
             if self.it % 20 == 0 or self.it < 3:
                 s = " ".join("%s %.2f" % (nm, p["win"]) for nm, p in per.items())
+                s += " | " + " ".join("%s w%.2f t%.2f l%.2f" % (nm, b["win"], b["timeout"], b["los"]) for nm, b in row["banks"].items())
                 print("it %d st %d %.2fh rew %.4f kl %.4f ent %.2f aim %.2f fire %.2f pool %d | %s" % (
                     self.it, self.stage, self.train_secs / 3600.0, info["rew"], info["kl"], info["ent"], stats["aim_frac"], stats["fire_frac"], len(self.pool), s), flush=True)
             if self.it % 25 == 0:
@@ -580,16 +602,33 @@ class Trainer:
         print("done: it %d, %.2f h" % (self.it, self.train_secs / 3600.0), flush=True)
 
 
+def parse_banks(spec):
+    out = []
+    for row in spec.split(","):
+        b = row.split(":")
+        out.append(("proc", int(b[1]), int(b[2])) if b[0] == "proc" else (b[0], int(b[1])))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", required=True)
     ap.add_argument("--resume", default="")
-    ap.add_argument("--venue", default="gym", help="which exported arena and rules (data/arena_<venue>.json)")
+    ap.add_argument("--banks", default="proc:256:48,gym:2048,mansion:2048", help="where the duels are fought: proc:<layouts>:<duels each> and <venue>:<duels> (gym, mansion, neon)")
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--regen_every", type=int, default=10, help="every this many iterations, --regen_n procedural arenas are replaced by new ones")
+    ap.add_argument("--regen_n", type=int, default=32)
+    ap.add_argument("--hear", type=float, default=0.8, help="share of pilots that hear the opponent through walls")
+    ap.add_argument("--hints", type=float, default=0.7, help="share of pilots that get route hints")
+    ap.add_argument("--pickups", type=float, default=0.8, help="share of rounds with pickups in play")
+    ap.add_argument("--rule_venues", default="gym,mansion", help="rule rows used as they are in some duels (the rest are random)")
+    ap.add_argument("--home_rules", type=float, default=0.6)
+    ap.add_argument("--seek", type=float, default=0.004, help="per metre closer along the route while the opponent is out of sight (not annealed)")
+    ap.add_argument("--hid", type=int, default=HID)
     ap.add_argument("--versus", default="", help="exploitability check: after stages 1 and 2, play only this frozen checkpoint")
     ap.add_argument("--hours", type=float, default=3.0)
     ap.add_argument("--iters", type=int, default=0)
     ap.add_argument("--stage", type=int, default=0)
-    ap.add_argument("--envs", type=int, default=16384)
     ap.add_argument("--horizon", type=int, default=32)
     ap.add_argument("--epochs", type=int, default=3)
     ap.add_argument("--minibatches", type=int, default=4)

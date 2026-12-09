@@ -37,6 +37,15 @@ const N_SEARCH := 16
 const PICKUP_KINDS := {"repair": 0, "rapid": 1, "triple": 2, "shield": 3, "turbo": 4, "mini": 5, "emp": 6}      # anything else: 6
 const N_RAYS := 26
 const RAY_RANGE := 10.0
+## The general layout (168 inputs; tools/dogfight_rl/env.py OBS_LAYOUT): nothing tied to a venue. See _observe_general().
+const N_GEN := 168
+const G_DELAYED := 162
+const G_RAYS := 42
+const G_RANGE := 40.0
+const G_RAY_LOG := 4.394449154672439      # log(1 + 40 / 0.5)
+const HEAR_RANGE := 50.0
+const ROUTE_DEG := 18
+const ROUTE_FIELDS := 160         # distance fields kept per venue (one per goal cell asked for)
 
 ## One loaded network: {"l": [layer, ...], "act_every", "obs_delay", "sample", "logstd", ...}.
 ## A layer is {"w": Array[Projection], "b": Array[Vector4], "nib", "nob"}: weights
@@ -45,9 +54,11 @@ const RAY_RANGE := 10.0
 static var _nets := {}
 static var _ray_dirs := PackedVector3Array()
 static var _search_pts := {}       # venue -> PackedVector3Array
+static var _ray_dirs_g := PackedVector3Array()
 static var stat_usec := 0         # time spent deciding (observation + network), all net pilots
 static var stat_decisions := 0
 static var stat_usec_max := 0
+static var stat_slow := 0         # decisions that took over 3 ms
 
 ## Handicaps, for difficulty tiers (no retraining; 0 / defaults = the pilot as trained):
 var extra_delay := 0              # decisions (50 ms each) of reaction time on top of the trained 100 ms
@@ -57,6 +68,8 @@ var slow_decisions := 0           # extra physics ticks between decisions (the t
 var stick_scale := 1.0            # how far it pushes the tilt sticks (1 = all the way when it wants to)
 var trigger_lag := 0.0            # seconds the enemy must have been in view before it will shoot
 var random_heading := true        # half its launches start facing a random way, as in training
+var hearing := true               # general net: it hears where the opponent's motors are, through walls (roughly)
+var route_hints := true           # general net: it is told which way the venue's route graph says to go
 
 static var default_path := NET_PATH      # tests point this at other weights
 
@@ -79,6 +92,15 @@ var _aim_err := Vector3.ZERO
 var _seen_for := 0.0
 var _search_t := PackedFloat32Array()
 var _pk_goal: Array = [null, null]
+var _hear_n := Vector3.ZERO       # the wandering error on what it hears
+var _hint_f: Array = [null, null, null]       # the distance field each route hint last used (kept while a new one is worked out)
+var _hint_valid := [false, false, false]
+var _hint_ask_t := -99.0
+var _hint_goal := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
+var _ray_d := PackedFloat32Array()            # general net: the range fan, metres
+var _t_aim_now := false
+var _t_fired_now := false
+var _rt = null                    # this venue's route tables (routes_for)
 var _routes: Array = []
 var _route_n := 0
 var _hist: Array = []             # the last observations (the pilot sees an old one)
@@ -102,7 +124,7 @@ static func load_net(path: String) -> Dictionary:
 		return {}
 	var d = JSON.parse_string(f.get_as_text())
 	f.close()
-	if not (d is Dictionary) or not (int(d.get("obs_dim", 0)) in [72, 96, 116, N_OBS]):        # (gym nets: 72 / 96 / 116; venue nets: 148)
+	if not (d is Dictionary) or not (int(d.get("obs_dim", 0)) in [72, 96, 116, N_OBS, N_GEN]):        # (gym nets: 72 / 96 / 116; manor net: 148; general: 168)
 		push_error("net_pilot: not a network for this observation layout: " + path)
 		return {}
 	var layers = []
@@ -214,8 +236,12 @@ func setup(p_arena, pilot_id: String, p_rng: RandomNumberGenerator) -> void:
 		model.get_child(0).mesh = whoop_mesh(color, "blackout")
 	_hover = Flight.hover_throttle(body)
 	_rng.seed = p_rng.randi()
-	obs.resize(N_OBS)
+	obs.resize(N_GEN)
 	out.resize(8)
+	_ray_d.resize(G_RAYS)
+	_ray_d.fill(G_RANGE)
+	if not net.is_empty() and int(net.n_in) == N_GEN and route_hints:
+		_rt = routes_for(arena)
 	sector_t.resize(12)
 	sector_t.fill(99.0)
 
@@ -263,6 +289,8 @@ func tick(delta: float) -> void:
 		stat_usec += dt
 		stat_decisions += 1
 		stat_usec_max = maxi(stat_usec_max, dt)
+		if dt > 3000:
+			stat_slow += 1
 	_tick_n += 1
 	_wedged(delta)
 	_sticks()
@@ -307,10 +335,11 @@ func _wedged(delta: float) -> void:
 	_unstuck_p = here
 	# Away from whatever the twelve level rays see closest (forward, right in the heading frame).
 	var away = Vector2.ZERO
-	for i in 12:
-		var near = obs[34 + i]            # 1 at the surface .. 0 at 10 m or more
+	var gen = int(net.n_in) == N_GEN
+	for i in (16 if gen else 12):
+		var near = clampf(1.0 - _ray_d[i] / 10.0, 0.0, 1.0) if gen else obs[34 + i]            # 1 at the surface .. 0 at 10 m or more
 		if near > 0.85:
-			var az = deg_to_rad(30.0 * i)
+			var az = deg_to_rad((22.5 if gen else 30.0) * i)
 			away -= Vector2(cos(az), sin(az)) * near
 	_pop = away.normalized() * 0.8 if away.length() > 0.01 else Vector2(-0.8, 0.0)
 	_pop_t = 0.6
@@ -363,7 +392,7 @@ func _decide(step: float) -> void:
 	var n_hist = int(net.obs_delay) + extra_delay + 1
 	var n_in = int(net.n_in)
 	var n_del = n_in - 6
-	var cur = obs.slice(0, N_DELAYED)
+	var cur = obs.slice(0, G_DELAYED if n_in == N_GEN else N_DELAYED)
 	if _fresh or _hist.size() != n_hist:
 		_hist.clear()
 		for i in n_hist:
@@ -431,6 +460,9 @@ func _decide(step: float) -> void:
 
 ## Fills obs[0..65] from the arena as it is now, and obs[66..71] with the last action.
 func _observe(step: float) -> void:
+	if int(net.n_in) == N_GEN:
+		_observe_general(step)
+		return
 	var b: Basis = body.global_transform.basis
 	var here: Vector3 = global_position - origin
 	var hb := Basis(Vector3.UP, yaw)          # the heading frame: x right, y up, z back
@@ -494,6 +526,8 @@ func _observe(step: float) -> void:
 		var t_aim = t.body.aim_held if t.get("body") != null else Input.is_action_pressed("aim")
 		obs[73] = vis if t_aim else 0.0
 		obs[74] = vis if arena.clock - _t_shot_at < 0.3 else 0.0
+		_t_aim_now = obs[73] > 0.5
+		_t_fired_now = obs[74] > 0.5
 	else:
 		# Nobody to fight (between relaunches in the bigger formats): "last seen straight ahead, long ago".
 		los = false
@@ -710,6 +744,403 @@ func _route(a: Vector3, b: Vector3) -> Array:
 	return [origin + nav_.astar.get_point_position(ids[1]), total]
 
 
+# =============================================================================
+# The general layout (one network for any space and any gun)
+# =============================================================================
+
+## The 42 ray directions of the general layout, heading frame (as env.py's ray_dirs()).
+static func ray_dirs_general() -> PackedVector3Array:
+	if _ray_dirs_g.is_empty():
+		for row in [[16, 0.0, 0.0], [8, 35.0, 0.0], [8, -35.0, 22.5], [4, 65.0, 45.0], [4, -65.0, 0.0]]:
+			var el = deg_to_rad(row[1])
+			for i in int(row[0]):
+				var az = deg_to_rad(360.0 / row[0] * i + row[2])
+				_ray_dirs_g.append(Vector3(sin(az) * cos(el), sin(el), -cos(az) * cos(el)))
+		_ray_dirs_g.append(Vector3(0, 1, 0))
+		_ray_dirs_g.append(Vector3(0, -1, 0))
+	return _ray_dirs_g
+
+
+static func _ld(d: float) -> float:
+	return minf(log(1.0 + d / 4.0) / 3.0, 1.5)
+
+
+## Fills obs[0..161] with the general layout: everything relative to the pilot (no position, no heading, no
+## height), the range fan out to 40 m, what it hears of the opponent, route hints where the space has a
+## route graph, and the rules of the fight (the round's speed and drop, damage, heat ...). Nothing here
+## needs a dogfight venue: with no route graph the hints are simply flagged absent.
+func _observe_general(step: float) -> void:
+	var b: Basis = body.global_transform.basis
+	var from: Vector3 = global_position
+	var hb := Basis(Vector3.UP, yaw)
+	var w: Vector3 = body.angular_velocity
+	var rules: Dictionary = arena.rules
+	var rof = float(_base.gun_rate_of_fire)
+	var hmax = float(rules.heat_max)
+	obs.fill(0.0)
+	obs[0] = vel.dot(hb.x) / 10.0
+	obs[1] = vel.y / 10.0
+	obs[2] = vel.dot(hb.z) / 10.0
+	obs[3] = b.x.y
+	obs[4] = b.y.y
+	obs[5] = b.z.y
+	obs[6] = w.dot(b.x) / 10.0
+	obs[7] = w.dot(b.y) / 10.0
+	obs[8] = w.dot(b.z) / 10.0
+	obs[9] = hp / max_hp
+	obs[10] = 1.0
+	obs[11] = body.motor_thrust
+	obs[12] = body.cam_pitch_add
+	obs[13] = 1.0 if body.aim_held else 0.0
+	obs[14] = cool * rof
+	obs[15] = bloom / body.gun_bloom_max_deg
+	obs[16] = minf(recent_damage / 50.0, 2.0)
+	obs[17] = heat / maxf(hmax, 1.0)
+	obs[18] = 1.0 if overheated else 0.0
+	obs[19] = 1.0 if stun > 0.0 else 0.0
+	var speed = ball_speed()
+	var grav = float(rules.pellet_gravity)
+	var t = target
+	var has_t = t != null and is_instance_valid(t)
+	var t_max_hp = max_hp
+	var heard := Vector3.ZERO
+	var heard_ok := false
+	_t_aim_now = false
+	_t_fired_now = false
+	_hear_n = _hear_n * (1.0 - step / 2.0) + Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn()) * sqrt(step)
+	if has_t:
+		var tp: Vector3 = t.pos()
+		los = arena.sight(from, tp)
+		sight_ok = los
+		if los or _fresh:
+			last_seen = tp - origin
+			last_seen_v = t.vel if los else Vector3.ZERO
+		unseen_t = 0.0 if (los or _fresh) else unseen_t + step
+		var vis = 1.0 if los else 0.0
+		var rel: Vector3 = (last_seen + origin) - from
+		var dist = maxf(rel.length(), 0.000001)
+		var dirw = rel / dist
+		var gb: Basis = body.gun_basis()
+		var og: Vector3 = t.aim_vector()
+		var tv: Vector3 = t.vel
+		# The firing solution: lead by the round's time of flight, aim above by its drop.
+		var tof = dist / speed
+		var at: Vector3 = rel + tv * vis * tof + Vector3(0, 0.5 * grav * tof * tof, 0)
+		var sol = at.normalized()
+		if aim_noise_deg > 0.0:
+			_aim_err += -_aim_err * 2.5 * step + Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn()) * deg_to_rad(aim_noise_deg) * sqrt(5.0 * step)
+			dirw = (dirw + _aim_err).normalized()
+			sol = (sol + _aim_err).normalized()
+		t_max_hp = t.max_hp
+		obs[10] = t.hp / t.max_hp
+		obs[20] = vis
+		obs[21] = dirw.dot(hb.x)
+		obs[22] = dirw.y
+		obs[23] = dirw.dot(hb.z)
+		obs[24] = _ld(dist)
+		obs[25] = tv.dot(hb.x) / 10.0 * vis
+		obs[26] = tv.y / 10.0 * vis
+		obs[27] = tv.dot(hb.z) / 10.0 * vis
+		obs[28] = dirw.dot(gb.x)
+		obs[29] = dirw.dot(gb.y)
+		obs[30] = dirw.dot(gb.z)
+		obs[31] = sol.dot(gb.x)
+		obs[32] = sol.dot(gb.y)
+		obs[33] = sol.dot(gb.z)
+		obs[34] = minf(tof / 2.0, 1.0)
+		obs[35] = og.dot(hb.x) * vis
+		obs[36] = og.y * vis
+		obs[37] = og.dot(hb.z) * vis
+		obs[38] = -og.dot(dirw) * vis
+		obs[39] = minf(unseen_t / 10.0, 1.0)
+		if int(t.shots) != _t_shots:
+			_t_shots = int(t.shots)
+			_t_shot_at = arena.clock
+		var t_aim = t.body.aim_held if t.get("body") != null else Input.is_action_pressed("aim")
+		_t_aim_now = los and t_aim
+		_t_fired_now = los and arena.clock - _t_shot_at < 0.3
+		obs[47] = 1.0 if _t_aim_now else 0.0
+		obs[48] = 1.0 if _t_fired_now else 0.0
+		if los:
+			obs[49] = 1.0 if (t.get("overheated") != null and bool(t.get("overheated"))) else 0.0
+			obs[50] = 1.0 if t.stun > 0.0 else 0.0
+			obs[129] = 1.0 if t.shield > 0 else 0.0
+			obs[130] = 1.0 if (t.fx.has("rapid") or t.fx.has("triple")) else 0.0
+			obs[131] = 1.0 if t.fx.has("turbo") else 0.0
+			obs[132] = 1.0 if t.fx.has("mini") else 0.0
+		# Hearing: the true position with an error that wanders and grows with distance.
+		var true_d = from.distance_to(tp)
+		heard = tp + _hear_n * Vector3(1.0, 0.5, 1.0) * (0.5 + 0.08 * true_d)
+		heard_ok = hearing and true_d < HEAR_RANGE
+		if heard_ok:
+			var hr: Vector3 = heard - from
+			var hd = maxf(hr.length(), 0.000001)
+			hr /= hd
+			obs[55] = hr.dot(hb.x)
+			obs[56] = hr.y
+			obs[57] = hr.dot(hb.z)
+			obs[58] = _ld(hd)
+			obs[59] = 1.0
+	else:
+		# Nobody to fight (between relaunches in the bigger formats): "last seen straight ahead, long ago".
+		los = false
+		obs[23] = -1.0
+		obs[24] = _ld(10.0)
+		obs[30] = -1.0
+		obs[33] = -1.0
+		obs[39] = 1.0
+	obs[40] = last_seen_v.dot(hb.x) / 10.0
+	obs[41] = last_seen_v.y / 10.0
+	obs[42] = last_seen_v.dot(hb.z) / 10.0
+	obs[43] = hit_dir.dot(hb.x)
+	obs[44] = hit_dir.y
+	obs[45] = hit_dir.dot(hb.z)
+	obs[46] = minf(hit_t / 10.0, 1.0)
+	obs[51] = minf(round_t / 20.0, 1.0)
+	var timed = float(arena.level.get("time", 0.0)) > 0.0
+	obs[52] = clampf(arena.time_left / 40.0, 0.0, 1.0) if timed else 1.0
+	obs[53] = zlat.x
+	obs[54] = zlat.y
+	hit_t += step
+	round_t += step
+	# The range fan.
+	var dirs = ray_dirs_general()
+	for i in G_RAYS:
+		var hit: Dictionary = arena.ray(from, from + hb * dirs[i] * G_RANGE)
+		if hit.is_empty():
+			_ray_d[i] = G_RANGE
+		else:
+			var d = from.distance_to(hit.position)
+			_ray_d[i] = d
+			obs[60 + i] = maxf(1.0 - log(1.0 + d * 2.0) / G_RAY_LOG, 0.0)
+	# Pickups: the two nearest live ones.
+	obs[105] = 1.0
+	obs[116] = 1.0
+	_pk_goal = [null, null]
+	if arena.pickups != null and is_instance_valid(arena.pickups):
+		var b1 = null
+		var b2 = null
+		var d1 = INF
+		var d2 = INF
+		for sp in arena.pickups.spots:
+			if not sp.live:
+				continue
+			var dd = (origin + sp.pos).distance_squared_to(from)
+			if dd < d1:
+				b2 = b1
+				d2 = d1
+				b1 = sp
+				d1 = dd
+			elif dd < d2:
+				b2 = sp
+				d2 = dd
+		var base = 102
+		_pk_goal = [origin + b1.pos if b1 != null else null, origin + b2.pos if b2 != null else null]
+		for sp in [b1, b2]:
+			if sp != null:
+				var pr: Vector3 = origin + sp.pos - from
+				var pd = maxf(pr.length(), 0.000001)
+				pr /= pd
+				obs[base] = pr.dot(hb.x)
+				obs[base + 1] = pr.y
+				obs[base + 2] = pr.dot(hb.z)
+				obs[base + 3] = _ld(pd)
+				obs[base + 4 + int(PICKUP_KINDS.get(str(sp.kind), 6))] = 1.0
+			base += 11
+	obs[124] = float(fx.get("rapid", 0.0)) / 9.0
+	obs[125] = float(fx.get("triple", 0.0)) / 9.0
+	obs[126] = float(fx.get("turbo", 0.0)) / 8.0
+	obs[127] = float(fx.get("mini", 0.0)) / 10.0
+	obs[128] = float(shield) / maxf(float(rules.shield_hits), 1.0)
+	# Route hints: to the opponent (where it is heard, else where it was last seen) and to those two pickups.
+	var goals = [null, _pk_goal[0], _pk_goal[1]]
+	if has_t and not los:
+		goals[0] = heard if heard_ok else last_seen + origin
+	for q in 3:
+		_hint_valid[q] = false
+		if goals[q] == null or _rt == null or not route_hints:
+			_hint_f[q] = null
+			continue
+		_hint_goal[q] = (goals[q] as Vector3) - origin
+		var r: Array = _hint(q, from - origin, _hint_goal[q])
+		if r.is_empty():
+			continue
+		_hint_valid[q] = true
+		var dv: Vector3 = (r[0] as Vector3) + origin - from
+		var dl = dv.length()
+		dv = dv / dl if dl > 0.000001 else Vector3.ZERO
+		var bi = 133 + q * 5
+		obs[bi] = dv.dot(hb.x)
+		obs[bi + 1] = dv.y
+		obs[bi + 2] = dv.dot(hb.z)
+		obs[bi + 3] = _ld(float(r[1]))
+		obs[bi + 4] = 1.0
+	# The rules of this fight.
+	var dmg = float(rules.pellet_damage)
+	obs[148] = speed / 100.0
+	obs[149] = grav / 10.0
+	obs[150] = speed * float(rules.pellet_life) / 100.0
+	obs[151] = dmg / max_hp
+	obs[152] = dmg / t_max_hp
+	obs[153] = 6.0 / rof
+	obs[154] = hmax / 20.0
+	obs[155] = float(rules.heat_cool) / 10.0
+	obs[156] = float(rules.heat_delay)
+	obs[157] = float(rules.heat_resume) / 20.0
+	obs[158] = 1.0 if bool(rules.rapid_cools) else 0.0
+	obs[159] = float(rules.shield_hits) / 10.0
+	obs[160] = float(rules.repair_hp) / max_hp
+	obs[161] = float(rules.respawn) / 30.0
+	for i in 6:
+		obs[G_DELAYED + i] = act[i]
+
+
+## The venue's route tables for the general net's hints, built once per route graph (nav.gd): every free
+## cell's links and their lengths as flat arrays, and a cache of distance fields (one per goal cell that has
+## been asked for: the route length from every cell to that goal). A field is worked out on a worker
+## thread (some milliseconds for the manor's 4,800 cells) and the hint is simply absent until it is there,
+## so a decision never waits for a route: asking costs a table look-up and 18 additions.
+static func routes_for(p_arena) -> Dictionary:
+	var nav_ = p_arena.nav
+	if nav_ == null or nav_.free_cells.is_empty():
+		return {}
+	# (Kept on the arena node, not in a static: it goes when the arena goes.)
+	if p_arena.has_meta("net_routes"):
+		var old: Dictionary = p_arena.get_meta("net_routes")
+		if int(old.n) == nav_.free_cells.size() and old.first == nav_.astar.get_point_position(nav_.free_cells[0]) and old.last == nav_.astar.get_point_position(nav_.free_cells[-1]):
+			return old
+	var n = nav_.free_cells.size()
+	var slot := {}
+	var pos := PackedVector3Array()
+	pos.resize(n)
+	for k in n:
+		slot[nav_.free_cells[k]] = k
+		pos[k] = nav_.astar.get_point_position(nav_.free_cells[k])
+	var nbr := PackedInt32Array()
+	var wt := PackedFloat32Array()
+	nbr.resize(n * ROUTE_DEG)
+	nbr.fill(-1)
+	wt.resize(n * ROUTE_DEG)
+	for k in n:
+		var conn: PackedInt64Array = nav_.astar.get_point_connections(nav_.free_cells[k])
+		for j in mini(conn.size(), ROUTE_DEG):
+			var m = int(slot[int(conn[j])])
+			nbr[k * ROUTE_DEG + j] = m
+			wt[k * ROUTE_DEG + j] = pos[k].distance_to(pos[m])
+	var rt = {"n": n, "first": pos[0], "last": pos[n - 1], "slot": slot, "pos": pos, "nbr": nbr, "w": wt, "fields": {}, "pending": {}, "order": [], "tasks": [], "mutex": Mutex.new()}
+	p_arena.set_meta("net_routes", rt)
+	return rt
+
+
+## Worker thread: route lengths from every cell to cell `goal` (label-correcting, first in first out).
+static func _field_job(rt: Dictionary, goal: int) -> void:
+	var n: int = rt.n
+	var nbr: PackedInt32Array = rt.nbr
+	var wt: PackedFloat32Array = rt.w
+	var dist := PackedFloat32Array()
+	dist.resize(n)
+	dist.fill(1e9)
+	var queued := PackedByteArray()
+	queued.resize(n)
+	var ring := PackedInt32Array()
+	ring.resize(n + 1)
+	var head := 0
+	var tail := 1
+	ring[0] = goal
+	dist[goal] = 0.0
+	queued[goal] = 1
+	while head != tail:
+		var i = ring[head]
+		head = (head + 1) % (n + 1)
+		queued[i] = 0
+		var di = dist[i]
+		var base = i * ROUTE_DEG
+		for j in ROUTE_DEG:
+			var m = nbr[base + j]
+			if m < 0:
+				break
+			var nd = di + wt[base + j]
+			if nd < dist[m] - 0.0001:
+				dist[m] = nd
+				if queued[m] == 0:
+					queued[m] = 1
+					ring[tail] = m
+					tail = (tail + 1) % (n + 1)
+	var mx: Mutex = rt.mutex
+	mx.lock()
+	rt.fields[goal] = dist
+	rt.order.append(goal)
+	rt.pending.erase(goal)
+	if rt.order.size() > ROUTE_FIELDS:
+		rt.fields.erase(rt.order.pop_front())
+	mx.unlock()
+
+
+## Route hint q from a to b (arena-local): [the next point to fly to, the route's length], or [] while the
+## field for b's cell is still being worked out and there is no older one to go by. In one cell, or with no
+## route, that is b itself and the straight distance (as tools/dogfight_rl/env.py Bank.route()).
+func _hint(q: int, a: Vector3, b: Vector3) -> Array:
+	var rt: Dictionary = _rt
+	if rt.is_empty():
+		return []
+	var nav_ = arena.nav
+	var ia = nav_.nearest(a)
+	var ib = nav_.nearest(b)
+	if ia == ib or not rt.slot.has(ia) or not rt.slot.has(ib):
+		return [b, a.distance_to(b)]
+	var sa: int = rt.slot[ia]
+	var sb: int = rt.slot[ib]
+	var mx: Mutex = rt.mutex
+	mx.lock()
+	var f = rt.fields.get(sb)
+	# (A moving opponent changes cell several times a second: a new field is asked for at most every 0.4 s,
+	# and the last one serves meanwhile.)
+	if f == null and not rt.pending.has(sb) and rt.pending.size() < 6 and (q != 0 or _hint_f[0] == null or arena.clock - _hint_ask_t >= 0.4):
+		if q == 0:
+			_hint_ask_t = arena.clock
+		rt.pending[sb] = true
+		var tasks: Array = rt.tasks
+		for k in range(tasks.size() - 1, -1, -1):          # (finished jobs are handed back to the pool)
+			if WorkerThreadPool.is_task_completed(tasks[k]):
+				WorkerThreadPool.wait_for_task_completion(tasks[k])
+				tasks.remove_at(k)
+		tasks.append(WorkerThreadPool.add_task(_field_job.bind(rt, sb)))
+	mx.unlock()
+	if f == null:
+		f = _hint_f[q]          # the field of the goal's cell a moment ago: still about the right way
+		if f == null:
+			return []
+	else:
+		_hint_f[q] = f
+	var field: PackedFloat32Array = f
+	if field[sa] > 1e8 or field[sa] <= 0.0:
+		return [b, a.distance_to(b)]
+	var nbr: PackedInt32Array = rt.nbr
+	var wt: PackedFloat32Array = rt.w
+	var best_c := 1e18
+	var base = sa * ROUTE_DEG
+	for j in ROUTE_DEG:
+		var m = nbr[base + j]
+		if m < 0:
+			break
+		best_c = minf(best_c, wt[base + j] + field[m])
+	if best_c > 1e8:
+		return [b, a.distance_to(b)]
+	# A grid is full of equally short ways on: the hint is the middle of every next point within 5 cm of the best
+	# (so it does not flip between them on rounding, here or in the simulator).
+	var mid := Vector3.ZERO
+	var cnt := 0
+	var pos: PackedVector3Array = rt.pos
+	for j in ROUTE_DEG:
+		var m = nbr[base + j]
+		if m < 0:
+			break
+		if wt[base + j] + field[m] <= best_c + 0.05:
+			mid += pos[m]
+			cnt += 1
+	return [mid / cnt, field[sa]]
+
+
 ## Sixteen points spread through the venue's free space (farthest-point sampling over the nav grid's free
 ## cells, the same in the game and in the simulator's export): the pilot remembers how long ago it had a
 ## clear line to each, which is its memory of where it has already looked.
@@ -769,6 +1200,8 @@ func _on_relaunch(at: Vector3, p_yaw: float) -> void:
 	_search_t.fill(99.0)
 	_routes = []
 	_route_n = fid          # (so pilots do not all refresh their routes in the same frame)
+	_hear_n = Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn())
+	_hint_f = [null, null, null]
 	zlat = Vector2(_rng.randf_range(-1.0, 1.0), _rng.randf_range(-1.0, 1.0))
 	_aim_err = Vector3.ZERO
 	_t_shot_at = -99.0
@@ -790,7 +1223,8 @@ func _raw_state() -> Dictionary:
 		"mt": body.motor_thrust, "cam": body.cam_pitch_add, "aim": body.aim_held, "cool": cool, "bloom": bloom, "recent": recent_damage, "hp": hp, "max_hp": max_hp,
 		"last_seen": v3.call(last_seen), "last_seen_v": v3.call(last_seen_v), "hit_dir": v3.call(hit_dir), "hit_t": hit_t, "round_t": round_t,
 		"sector_t": Array(sector_t), "search_t": Array(_search_t), "heat": float(get("heat")) if get("heat") != null else 0.0, "overheated": bool(get("overheated")) if get("overheated") != null else false,
-		"stun": stun, "pk": _raw_pickups(), "fx": [float(fx.get("rapid", 0.0)), float(fx.get("triple", 0.0)), float(fx.get("turbo", 0.0)), float(fx.get("mini", 0.0))], "shield": shield, "zlat": [zlat.x, zlat.y], "t_aim": obs[73] > 0.5, "t_fired": obs[74] > 0.5, "unseen_t": unseen_t, "time_left": arena.time_left, "arm": arena.hazard_a, "los": los, "has_target": false}
+		"stun": stun, "pk": _raw_pickups(), "fx": [float(fx.get("rapid", 0.0)), float(fx.get("triple", 0.0)), float(fx.get("turbo", 0.0)), float(fx.get("mini", 0.0))], "shield": shield, "zlat": [zlat.x, zlat.y], "t_aim": _t_aim_now, "t_fired": _t_fired_now, "hear_n": v3.call(_hear_n), "hear_on": hearing, "hint_valid": _hint_valid.duplicate(),
+		"hint_goal": [v3.call(_hint_goal[0]), v3.call(_hint_goal[1]), v3.call(_hint_goal[2])], "rof": float(_base.gun_rate_of_fire), "unseen_t": unseen_t, "time_left": arena.time_left, "arm": arena.hazard_a, "los": los, "has_target": false}
 	var t = target
 	if t != null and is_instance_valid(t) and t.get("body") != null:
 		var tb: Basis = t.body.global_transform.basis

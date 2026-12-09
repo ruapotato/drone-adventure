@@ -215,7 +215,7 @@ func show_board() -> void:
 	var duel = _button("Duel The Net", "net_duel", null, 54.0)
 	duel.focus_entered.connect(func(): foot.text = "One on one with The Net itself, no handicap at all. First to two knockouts, random launch pads every round.")
 	var ver = _button("Net version: %s" % str(arena.net_files()[arena.net_ver()][0]), "net_ver", null, 54.0)
-	ver.focus_entered.connect(func(): foot.text = "Which trained brain the net pilots use. Original: the first one. Mk II: a later one that hunts faster and shoots straighter. Low and slow: an odd specialist that creeps along the floor and aims carefully.")
+	ver.focus_entered.connect(func(): foot.text = "Which trained brain the net pilots use. Original: the first one. Mk II: a later one that hunts faster and shoots straighter. Low and slow: an odd specialist that creeps along the floor and aims carefully. General: one brain trained for any building and any gun, not for this venue (it also hears roughly where you are through walls). Each venue remembers its own pick.")
 	var row2 = HBoxContainer.new()
 	row2.add_theme_constant_override("separation", 12)
 	col.add_child(row2)

@@ -131,7 +131,9 @@ func _next():
 	_mark = net.pos()
 	_mark_t = 0.0
 	_far = 0.0
-	_stats = {"aim_t": 0.0, "fire_t": 0.0, "los_t": 0.0, "alt": 0.0, "speed": 0.0, "t": 0.0, "range": 0.0, "below": 0.0, "bumps": 0, "foe_aim_t": 0.0, "floor": 0.0, "still": 0.0, "idle_los": 0.0, "shots_los": 0, "net_pk": 0, "foe_pk": 0}
+	_stats = {"aim_t": 0.0, "fire_t": 0.0, "los_t": 0.0, "alt": 0.0, "speed": 0.0, "t": 0.0, "range": 0.0, "below": 0.0, "bumps": 0, "foe_aim_t": 0.0, "floor": 0.0, "still": 0.0, "idle_los": 0.0, "shots_los": 0, "net_pk": 0, "foe_pk": 0, "hot_t": 0.0}
+	_rlog = []
+	_rtot = 0
 	_live = []
 	_shots_seen = 0
 	if cur[1] - int(env("SEED0", "1")) < int(env("TRAJ", "0")):
@@ -142,8 +144,14 @@ var _lastv := Vector3.ZERO
 var _shots_seen := 0
 var _live: Array = []
 var stuck_notes: Array = []
+var _rlog: Array = []             # [match clock, net rounds, foe rounds] each time a round is decided
+var _rtot := 0
 
 func _phys():
+	if arena != null and arena.seat_rounds + arena.foe_rounds != _rtot:
+		_rtot = arena.seat_rounds + arena.foe_rounds
+		var ns = env("NETSEAT", "") != ""
+		_rlog.append([snappedf(arena.clock, 0.1), arena.seat_rounds if ns else arena.foe_rounds, arena.foe_rounds if ns else arena.seat_rounds])
 	if arena == null or net == null or arena.state != "fight" or not is_instance_valid(net):
 		return
 	if arena.clock > maxf(float(env("TIME", "150")), float(arena.level.get("time", 0.0))) + 30.0:
@@ -177,6 +185,7 @@ func _phys():
 		s.foe_aim_t += dt if foe.body.aim_held else 0.0
 		s.fire_t += dt if net.act[5] > 0.5 else 0.0
 		s.los_t += dt if net.los else 0.0
+		s.hot_t += dt if net.overheated else 0.0
 		s.idle_los += dt if (net.los and net.act[5] < 0.5) else 0.0
 		if net.shots > _shots_seen:
 			if net.los:
@@ -220,7 +229,7 @@ func _done(res: Dictionary):
 	var row = {"foe": cur[0], "seed": cur[1], "net_won": net_won, "net_rounds": net_rounds, "foe_rounds": foe_rounds, "time": res.time, "reason": res.reason,
 		"net_shots": net.shots, "net_hits": net.hits, "foe_shots": foe.shots, "foe_hits": foe.hits, "net_damage_taken": net.stat_damage, "foe_damage_taken": foe.stat_damage,
 		"foe_max_hp": foe.max_hp, "aim_frac": s.aim_t / T, "foe_aim_frac": s.foe_aim_t / T, "fire_frac": s.fire_t / T, "los_frac": s.los_t / T, "alt": s.alt / T, "speed": s.speed / T,
-		"range": s.range / T, "below_frac": s.below / T, "floor_frac": s.floor / T, "still_frac": s.still / T, "los_s": s.los_t, "idle_los_s": s.idle_los, "shots_los": s.shots_los, "fight_s": s.t, "bumps": s.bumps, "net_pickups": s.net_pk, "foe_pickups": s.foe_pk, "net_unstuck": net.stat_unstuck, "net_marshalled": net.stat_resets, "foe_marshalled": foe.stat_resets, "foe_bumps": foe.stat_bumps, "foe_tumbles": foe.stat_tumbles}
+		"range": s.range / T, "below_frac": s.below / T, "floor_frac": s.floor / T, "still_frac": s.still / T, "los_s": s.los_t, "idle_los_s": s.idle_los, "shots_los": s.shots_los, "fight_s": s.t, "bumps": s.bumps, "net_pickups": s.net_pk, "foe_pickups": s.foe_pk, "net_unstuck": net.stat_unstuck, "net_marshalled": net.stat_resets, "foe_marshalled": foe.stat_resets, "foe_bumps": foe.stat_bumps, "foe_tumbles": foe.stat_tumbles, "hot_frac": s.hot_t / T, "rounds_log": _rlog.duplicate()}
 	results.append(row)
 	print("MATCH %-9s seed %d  net %d : %d foe  %s  %.0fs  (%s)  net acc %d/%d  foe acc %d/%d  dmg dealt %.0f taken %.0f  aim %.2f los %.2f floor %.2f still %.2f alt %.1f spd %.1f bumps %d" % [cur[0], cur[1], net_rounds, foe_rounds,
 		"NET WINS" if net_won else "net loses", res.time, res.reason, net.hits, net.shots, foe.hits, foe.shots, foe.stat_damage, net.stat_damage, row.aim_frac, row.los_frac, row.floor_frac, row.still_frac, row.alt, row.speed, s.bumps])
@@ -252,11 +261,11 @@ func _report():
 		print("FOE %-9s matches %d  net wins %d (%.0f%%)  rounds %d : %d  avg %.0fs  dmg dealt %.0f taken %.0f  net acc %.0f%%  foe acc %.0f%%" % [k, b.n, b.wins, 100.0 * b.wins / b.n, b.nr, b.fr,
 			b.time / b.n, b.dealt / b.n, b.taken / b.n, 100.0 * b.nh / maxf(b.ns, 1), 100.0 * b.fh / maxf(b.fs, 1)])
 	var usec = float(NetPilot.stat_usec) / maxf(NetPilot.stat_decisions, 1)
-	print("FLAGS ", flags, "  decisions ", NetPilot.stat_decisions, "  avg ", snappedf(usec, 0.1), " us per decision (", snappedf(usec / 3.0, 0.1), " us per tick), max ", NetPilot.stat_usec_max, " us",
+	print("FLAGS ", flags, "  decisions ", NetPilot.stat_decisions, "  avg ", snappedf(usec, 0.1), " us per decision (", snappedf(usec / 3.0, 0.1), " us per tick), max ", NetPilot.stat_usec_max, " us, over 3 ms: ", NetPilot.stat_slow,
 		"  arena tick avg ", snappedf(float(arena.stat_usec) / maxf(arena.stat_ticks, 1), 0.1), " us  wall ", (Time.get_ticks_msec() - t0_wall) / 1000.0, " s")
 	if env("OUT", "") != "":
 		var f = FileAccess.open(env("OUT", ""), FileAccess.WRITE)
-		f.store_string(JSON.stringify({"results": results, "flags": flags, "usec_per_decision": usec, "usec_max": NetPilot.stat_usec_max, "traj": traj, "stuck_notes": stuck_notes}))
+		f.store_string(JSON.stringify({"results": results, "flags": flags, "usec_per_decision": usec, "usec_max": NetPilot.stat_usec_max, "decisions": NetPilot.stat_decisions, "slow_decisions": NetPilot.stat_slow, "traj": traj, "stuck_notes": stuck_notes}))
 		f.close()
 	if env("PARITY", "") != "":
 		var f = FileAccess.open(env("PARITY", ""), FileAccess.WRITE)

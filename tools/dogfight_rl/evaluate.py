@@ -1,5 +1,5 @@
 """In the simulator: one policy against every scripted style and every league snapshot.
-  python evaluate.py /scratch/run1/latest.pt [--episodes 2000] [--deterministic] [--out league.json]
+  python evaluate.py /scratch/run1/latest.pt [--banks mansion:2048] [--rules neon] [--episodes 2000] [--deterministic] [--out league.json]
 Prints win / loss / clock-decision shares, damage, accuracy, and how the policy flies
 (aim-mode share, speed, height, share of time below the target, time in sight)."""
 import argparse
@@ -71,7 +71,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("ckpt")
     ap.add_argument("--episodes", type=int, default=2000)
-    ap.add_argument("--envs", type=int, default=2048)
+    ap.add_argument("--banks", default="gym:2048", help="where: gym:2048, mansion:2048, neon:2048, proc:64:32 (as train.py)")
+    ap.add_argument("--rules", default="", help="fight everything under this venue's rule row (default: each venue's own; random in procedural arenas)")
+    ap.add_argument("--versus", default="", help="also against this other checkpoint's main pilot")
     ap.add_argument("--deterministic", action="store_true")
     ap.add_argument("--out", default="")
     ap.add_argument("--every", type=int, default=1, help="evaluate against every k-th league snapshot")
@@ -80,7 +82,11 @@ def main():
     d = torch.load(a.ckpt, map_location=dev, weights_only=False)
     me = make_actor(d["L"][0]["actor"] if "L" in d else d["actor"], dev)
     c = Consts()
-    env = DogfightEnv(c, Config(num_envs=a.envs, shape=0.0, near_spawn=0.0, random_spawn=0.3), dev)
+    from train import parse_banks
+    from consts import venue_json
+    from env import rules_row
+    env = DogfightEnv(c, Config(banks=parse_banks(a.banks), shape=0.0, near_spawn=0.0, random_spawn=0.3, home_rules=1.0,
+                                fixed_rules=rules_row(Consts(venue_json(a.rules))) if a.rules else None), dev)
     bots = Bots(env)
     res = {}
     fmt = "%-14s win %.2f  loss %.2f  clock %.2f  dealt %5.1f  taken %5.1f  acc %.2f  bumps %.1f  %4.1fs | aim %.2f los %.2f speed %.1f alt %.1f below %.2f range %.1f floor %.2f still %.2f"
@@ -88,7 +94,11 @@ def main():
         r = play(env, bots, me, None, s, a.episodes, a.deterministic)
         res[NAMES[s]] = r
         print(fmt % (NAMES[s], r["win"], r["loss"], r["clock"], r["dealt"], r["taken"], r["accuracy"], r["bumps"], r["seconds"], r["aim"], r["los"], r["speed"], r["alt"], r["below"], r["range"], r["floor"], r["still"]), flush=True)
-    for e in d["pool"][::a.every]:
+    pool = d["pool"][::a.every]
+    if a.versus:
+        dv = torch.load(a.versus, map_location=dev, weights_only=False)
+        pool = [{"state": dv["L"][0]["actor"], "tag": "versus", "id": 0, "iter": dv.get("it", 0)}] + pool
+    for e in pool:
         foe = make_actor(e["state"], dev)
         r = play(env, bots, me, foe, 0, a.episodes, a.deterministic)
         nm = "%s%d@it%d" % (e.get("tag", "snap")[:9], e["id"], e["iter"])

@@ -82,7 +82,10 @@ class Bots:
         dist = rel.norm(dim=-1).clamp(min=1e-3)
         sigma = torch.deg2rad(1.0 + 5.0 * (1.0 - sk)) * torch.where(st >= 4, 0.35, 1.0)       # the cover players are the marksmen
         self.aim_err += -self.aim_err * 2.5 * dt + torch.randn(N, 2, device=dev) * (sigma * math.sqrt(5.0 * dt)).unsqueeze(-1)
-        at = tgt + tv * (dist / c.shoot_speed).unsqueeze(-1) * sk.unsqueeze(-1)
+        ball = env.ball_speed if env.ball_speed > 0 else c.shoot_speed
+        tof = dist / ball
+        at = tgt + tv * tof.unsqueeze(-1) * sk.unsqueeze(-1)
+        at[:, 1] = at[:, 1] + 0.5 * env.ball_g * tof * tof          # an arcing ball: aim above by its drop
         ad = at - p
         ad = ad / ad.norm(dim=-1, keepdim=True).clamp(min=1e-6)
         want_yaw = torch.atan2(-ad[:, 0], -ad[:, 2]) + self.aim_err[:, 0]

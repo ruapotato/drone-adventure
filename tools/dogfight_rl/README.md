@@ -143,6 +143,58 @@ matches always use the scripted brain). `KNOBS`, `H_BASE` and `H_SPAN` in `net_p
 pilot is held back at each board setting; `set_handicap(h)` spreads one number over reaction delay, aim
 noise, trigger lag. Changing the decision rate is not a usable handicap: it breaks the pilot outright.
 
+## Venues (third round of work)
+
+The arena now has three venues with their own rules (`arena_data.gd` `VENUES`): the gym (original rules),
+Creaky Manor (`mansion`: 6 damage, gun heat, first to 3, 16 pickup spots) and The Glow Pit (`neon`:
+arcing paintballs at 45 m/s, 10 damage). `godot/export_arena.gd` takes `VENUE=<id>` and writes
+`data/arena_<id>.json` (the gym stays `data/arena.json`): collision boxes, pads, pickup spots, the venue's
+rule row, the game's own route graph (nav.gd's AStar3D points and links) and the 16 search points.
+`train.py --venue <id>` trains there; the runners take `VENUE=<id>`.
+
+What the simulator now models, from the rule row: damage, heat (limit, cooling, delay, resume, rapid-fire
+cooling), shield / repair / respawn numbers, the venue's pickup set (EMP stun included), any number of
+pickup spots, ball speed, gravity and life (an arcing ball's wall hit is found by eight chords along its
+flight; gravity first, then the move, as `pellets.gd`). `navfield.py` builds all-pairs route lengths on the
+exported graph; the scripted sim pilots follow routes, the early shaping measures distance along them, and
+the venue observation layout (148 inputs, `OBS_LAYOUT` in `env.py`) gives the pilot the direction of the
+next route point towards the opponent's last known place and towards the two nearest pickups.
+`net_pilot.gd` reads 72 / 96 / 116-input files (the gym's three nets, their own older layout) and 148-input
+venue files. This simulator trains the 148 layout only; the gym nets' layout is in the commit before.
+
+`features/dogfight/nets/manor_net.json`: 2.2 h league run in the manor (`m2`). Real game, classic pilots,
+pickups on, 4 matches each against expert / human / camper / whistle / blackout / knitpick: 24 of 24,
+rounds 60:0, 6 decided on the clock (the camper hides; it does not dig him out), accuracy 57 %, rounds a
+median 38 s, 2.4 pickups a match, aim mode 19 % of the time, 13 knocks a match, 28 stuck flags (not
+diagnosed). Known gaps: the route inputs do not match the simulator exactly (mean error 0.13 on the
+direction components: the game refreshes routes every fourth decision and breaks ties differently); a
+decision costs about 1.2 ms on a loaded machine (the A* queries); the handicap curve was never measured in
+the manor; no specialist or exploiter cycle was run.
+
+### Not started: the general pilot (one net for any space and any gun)
+
+The owner's direction after the manor run. Nothing below is built. Notes for whoever picks it up:
+
+* **Inputs must be relative.** Drop absolute position (61..63), heading (64, 65), height (9) and the
+  16 search points (76..91: venue-specific); keep everything in the heading / gun frames. More and longer
+  rays (the 10 m fan is blind in a 52 m gallery), log-scaled. Route hints stay, each with a "no hint" flag,
+  and with dropout in training so it also flies without a nav graph.
+* **Rules as inputs**: ball speed, gravity, damage per hit over hit points, fire interval, heat limit /
+  cooling (0 = none), shield size; randomise them per round, across and beyond the three rule rows. The
+  simulator already reads all of them from one dictionary (`env.vr`), per process; they need to become
+  per-duel tensors.
+* **Per-duel geometry.** `env.Geometry` holds one set of boxes for every duel. A procedural generator needs
+  boxes as (layouts, boxes, 3) tensors gathered by each duel's layout id in `raycast`, `_collide`, the pad /
+  pickup / free-cell tables and `NavField` (one small route table per layout; the manor's takes a second to
+  build). A few hundred layouts regenerated every so often is enough to stop memorising.
+* **What tied the gym nets to the gym** (measured by the coordinator): they still dogfight when they see
+  someone, but cannot find anyone in the manor and cannot loft a paintball.
+* **Passivity** is the failure to watch for in big spaces: the first manor run (no route inputs) ended 68 %
+  of its self-play rounds on the clock; with route inputs 20 %.
+* Hold out The Glow Pit for a zero-shot test; the gym's `the_net.json` is the bar in the gym.
+* For the open world later: no nav graph (hints masked), voxel terrain instead of boxes (rays only, which
+  is why the inputs should already be rays plus relative vectors), other weapons (rules as inputs).
+
 ### What the second run found
 
 * A bug let the throttle's noise scale grow past its clamp (the entropy bonus pushed it for ever), so

@@ -282,6 +282,9 @@ class DogfightEnv:
         vr = c.raw.get("venue_rules", {})
         self.vr = vr
         self.dmg = float(vr.get("pellet_damage", c.rules["pellet_damage"]))
+        self.ball_speed = float(vr.get("pellet_speed", 0.0))
+        self.ball_g = float(vr.get("pellet_gravity", 0.0))
+        self.ball_life = float(vr.get("pellet_life", c.rules["pellet_life"]))
         self.heat_max = float(vr.get("heat_max", 0.0))
         self.heat_cool = float(vr.get("heat_cool", 0.0))
         self.heat_delay = float(vr.get("heat_delay", 0.0))
@@ -584,15 +587,31 @@ class DogfightEnv:
         r = cone * torch.sqrt(torch.rand(N, device=dev))
         d = d + gx * (torch.cos(ang) * torch.tan(r)).unsqueeze(-1) + gy * (torch.sin(ang) * torch.tan(r)).unsqueeze(-1)
         d = d / d.norm(dim=-1, keepdim=True)
-        speed = c.shoot_speed + (s["v"] * d).sum(-1).clamp(min=0.0)
+        speed = (self.ball_speed if self.ball_speed > 0 else c.shoot_speed) + (s["v"] * d).sum(-1).clamp(min=0.0)
         o = s["p"] + d * 0.3
-        life = c.rules["pellet_life"]
-        wall = self.geo.raycast(o, d, speed * life)
+        life = self.ball_life
+        v0 = d * speed.unsqueeze(-1)
+        if self.ball_g > 0.0:
+            # An arcing ball: where it meets the venue, by eight straight chords along its flight.
+            wall = torch.full((N,), life, device=dev)
+            K = 8
+            hgt = torch.tensor([0.0, 1.0, 0.0], device=dev)
+            pos = lambda tt: o + v0 * tt - hgt * (0.5 * self.ball_g * tt * tt)
+            for kk in range(K):
+                t0_, t1_ = life * kk / K, life * (kk + 1) / K
+                a_, b_ = pos(t0_), pos(t1_)
+                dv = b_ - a_
+                ln = dv.norm(dim=-1).clamp(min=1e-6)
+                hd = self.geo.raycast(a_, dv / ln.unsqueeze(-1), ln)
+                th = t0_ + (hd / ln) * (t1_ - t0_)
+                wall = torch.where((hd < ln - 1e-4) & (wall >= life), th, wall)
+        else:
+            wall = self.geo.raycast(o, d, speed * life) / speed          # seconds until it meets the venue
         slot = self.pi
         g = go.nonzero().squeeze(-1)
         sl = slot[g]
         self.pp[g, sl] = o[g]
-        self.pv[g, sl] = (d * speed.unsqueeze(-1))[g]
+        self.pv[g, sl] = v0[g]
         self.pmult[g, sl] = torch.where(self.fx[g, 1] > 0, 3.0, 1.0)
         self.pdist[g, sl] = 0.0
         self.plife[g, sl] = life
@@ -619,6 +638,8 @@ class DogfightEnv:
         dmg = torch.zeros(self.N, device=self.dev)
         if not live.any():
             return dmg
+        if self.ball_g > 0.0:
+            self.pv[..., 1] = self.pv[..., 1] - self.ball_g * dt          # gravity first, then the move (as pellets.gd)
         seg = self.pv * dt
         seg_len = seg.norm(dim=-1)
         tc = self.s["p"][self.opp].unsqueeze(1)               # the target's centre
@@ -627,7 +648,7 @@ class DogfightEnv:
         closest = self.pp + seg * along.unsqueeze(-1)
         # (Mini mode halves the whoop, not the pellet's pad.)
         rad = torch.where(self.fx[self.opp, 3] > 0, cfg.hit_radius - 0.5 * c.rules["whoop_radius"], cfg.hit_radius).unsqueeze(-1)
-        hit = live & (((closest - tc) ** 2).sum(-1) <= rad ** 2) & (along * seg_len <= self.pwall)
+        hit = live & (((closest - tc) ** 2).sum(-1) <= rad ** 2) & (along * dt <= self.pwall)
         # Triple shot: the two side pellets fan out 6 degrees, so they only count up close.
         n_hit = (hit.float() * torch.where((self.pmult > 1.5) & (self.pdist < 6.0), 3.0, 1.0)).sum(-1)
         self.ep_hits += n_hit
@@ -638,7 +659,7 @@ class DogfightEnv:
         dmg = dmg_to_opp[self.opp]
         self.pdist = self.pdist + seg_len
         self.pp = self.pp + seg
-        self.pwall = self.pwall - seg_len
+        self.pwall = self.pwall - dt
         self.plife = torch.where(hit | (self.pwall <= 0.0), torch.zeros_like(self.plife), self.plife - dt)
         return dmg
 

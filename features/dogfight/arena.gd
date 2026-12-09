@@ -26,7 +26,7 @@ const NET_FILES := {
 		["Mk II", "res://features/dogfight/nets/the_net_v2.json"],
 		["Low and slow", "res://features/dogfight/nets/the_net_low.json"],
 	],
-	"mansion": [],
+	"mansion": [["Manor net", "res://features/dogfight/nets/manor_net.json"]],
 	"neon": [],
 }
 const PlayerFighter = preload("res://features/dogfight/player_fighter.gd")

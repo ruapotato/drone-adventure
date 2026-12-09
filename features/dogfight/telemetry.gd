@@ -203,7 +203,8 @@ func finish(res: Dictionary) -> void:
 		if is_instance_valid(S[id].f):
 			pilots.append(_block(S[id].f, S[id]))
 	var line = {"v": 1, "when": Time.get_datetime_string_from_system(), "level": str(arena.level.get("id", "")), "title": str(arena.level.get("title", "")),
-		"format": str(arena.format), "difficulty": int(arena.progress.get("difficulty", 1)), "won": bool(res.get("won", false)), "reason": str(res.get("reason", "")),
+		"format": str(arena.format), "difficulty": int(arena.progress.get("difficulty", 1)),
+		"venue": str(arena.venue), "brains": ("net" if arena.net_brains() else "classic"), "net": str(arena.net_path()).get_file(), "won": bool(res.get("won", false)), "reason": str(res.get("reason", "")),
 		"length": snappedf(arena.clock, 0.1), "player": _block(arena.seat, _s(arena.seat)), "pilots": pilots, "hits_on_player": hits_on_player}
 	_append_line(JSON.stringify(line))
 	var names = []

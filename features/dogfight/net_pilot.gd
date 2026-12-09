@@ -93,20 +93,27 @@ var _seen_for := 0.0
 var _search_t := PackedFloat32Array()
 var _pk_goal: Array = [null, null]
 var _hear_n := Vector3.ZERO       # the wandering error on what it hears
-var _hint_f: Array = [null, null, null]       # the distance field each route hint last used (kept while a new one is worked out)
+var _hint_f: Array = [null, null, null, null]       # (the fourth is the navigator's)
+var _hint_ask := [-99.0, -99.0, -99.0, -99.0]
+# the distance field each route hint last used (kept while a new one is worked out)
 var _hint_valid := [false, false, false]
-var _hint_ask_t := -99.0
 var _hint_goal := [Vector3.ZERO, Vector3.ZERO, Vector3.ZERO]
 var _ray_d := PackedFloat32Array()            # general net: the range fan, metres
 var _t_aim_now := false
 var _t_fired_now := false
 var _rt = null                    # this venue's route tables (routes_for)
-var _hy_fight := false            # hybrid: the network is flying (contact), else the explorer
-var _hy_lost := 0.0
-var _hy_anchor := Vector3.ZERO
-var _hy_goal = null
-var _hy_goal_t := 0.0
-var _hy_k := 0
+var nav_assist := true            # the fallback navigator (_assist) may take the sticks when the net is not finding its opponent
+var test_hider := false           # tests: no net; fly to the far end of the venue and sit there (_hide)
+var nav_n := 0                    # times the navigator stepped in, and for how long in all (seconds)
+var nav_s := 0.0
+var _nav_on := false
+var _nav_t := 0.0
+var _nav_at_last := false
+var _nav_blend := 0
+var _nc_t := 0.0                  # seconds out of sight without getting closer
+var _nc_best := 1e9
+var _handicap := 0.0
+var _hide_at = null
 var _routes: Array = []
 var _route_n := 0
 var _hist: Array = []             # the last observations (the pilot sees an old one)
@@ -130,16 +137,6 @@ static func load_net(path: String) -> Dictionary:
 		return {}
 	var d = JSON.parse_string(f.get_as_text())
 	f.close()
-	if d is Dictionary and bool(d.get("hybrid", false)):
-		# A hybrid: the scripted explorer (_explore) with this gym network for the fighting.
-		var fight: Dictionary = load_net(str(d.get("fight", NET_PATH)))
-		if fight.is_empty():
-			return {}
-		var hy = fight.duplicate()
-		hy["hybrid"] = true
-		hy["name"] = str(d.get("name", "HYBRID"))
-		_nets[path] = hy
-		return hy
 	if not (d is Dictionary) or not (int(d.get("obs_dim", 0)) in [72, 96, 116, N_OBS, N_GEN]):        # (gym nets: 72 / 96 / 116; manor net: 148; general: 168)
 		push_error("net_pilot: not a network for this observation layout: " + path)
 		return {}
@@ -256,14 +253,15 @@ func setup(p_arena, pilot_id: String, p_rng: RandomNumberGenerator) -> void:
 	out.resize(8)
 	_ray_d.resize(G_RAYS)
 	_ray_d.fill(G_RANGE)
-	if not net.is_empty() and ((int(net.n_in) == N_GEN and route_hints) or bool(net.get("hybrid", false))):
-		_rt = routes_for(arena)
+	if not net.is_empty():
+		_rt = routes_for(arena)          # (the general net's route hints, and every net's fallback navigator)
 	sector_t.resize(12)
 	sector_t.fill(99.0)
 
 
 ## One number for "how held back" (0 = as trained), spread over the knobs.
 func set_handicap(h: float, temp := -1.0, stick := 1.0) -> void:
+	_handicap = maxf(h, 0.0)
 	extra_delay = mini(int(round(3.0 * h)), 8)    # +50 ms of reaction per step
 	aim_noise_deg = minf(5.0 * h, 15.0)
 	slow_decisions = 0                            # (slower decisions break its timing outright: not a graceful knob)
@@ -417,8 +415,9 @@ func _decide(step: float) -> void:
 	else:
 		_hist.pop_back()
 		_hist.push_front(cur)
-	if bool(net.get("hybrid", false)) and _explore(step):
+	if _assist(step):
 		return
+	var was := act.duplicate()
 	var seen: PackedFloat32Array = _hist[n_hist - 1]
 	# Into blocks of four: the delayed view, then the last action (which the pilot knows exactly).
 	var x: Array[Vector4] = []
@@ -470,6 +469,12 @@ func _decide(step: float) -> void:
 			act[i] = clampf(out[i], -1.0, 1.0)
 		act[4] = 1.0 if out[4] > 0.0 else 0.0
 		act[5] = 1.0 if out[5] > 0.0 else 0.0
+	if _nav_blend > 0:
+		# Just back from the navigator: ease the sticks over to what the network wants.
+		var ease = 1.0 - _nav_blend / 5.0
+		for i in 4:
+			act[i] = lerpf(was[i], act[i], ease)
+		_nav_blend -= 1
 	if row != null:
 		row["out"] = Array(out)
 		row["act"] = Array(act)
@@ -629,8 +634,6 @@ func _observe(step: float) -> void:
 		obs[109] = 1.0 if t.fx.has("mini") else 0.0
 	if int(net.n_in) == N_OBS:
 		_observe_venue(step, hb, from, t)
-	elif bool(net.get("hybrid", false)) and str(arena.venue) != "gym":
-		_gym_inputs_elsewhere()
 	for i in 6:
 		obs[N_DELAYED + i] = act[i]
 
@@ -1115,9 +1118,8 @@ func _hint(q: int, a: Vector3, b: Vector3) -> Array:
 	var f = rt.fields.get(sb)
 	# (A moving opponent changes cell several times a second: a new field is asked for at most every 0.4 s,
 	# and the last one serves meanwhile.)
-	if f == null and not rt.pending.has(sb) and rt.pending.size() < 6 and (q != 0 or _hint_f[0] == null or arena.clock - _hint_ask_t >= 0.4):
-		if q == 0:
-			_hint_ask_t = arena.clock
+	if f == null and not rt.pending.has(sb) and rt.pending.size() < 6 and (_hint_f[q] == null or arena.clock - float(_hint_ask[q]) >= 0.4 or q == 1 or q == 2):
+		_hint_ask[q] = arena.clock
 		rt.pending[sb] = true
 		var tasks: Array = rt.tasks
 		for k in range(tasks.size() - 1, -1, -1):          # (finished jobs are handed back to the pool)
@@ -1158,114 +1160,143 @@ func _hint(q: int, a: Vector3, b: Vector3) -> Array:
 		if wt[base + j] + field[m] <= best_c + 0.05:
 			mid += pos[m]
 			cnt += 1
-	return [mid / cnt, field[sa]]
+	return [mid / cnt, field[sa], pos[sa]]
 
 
 # =============================================================================
-# The hybrid pilot: a scripted explorer that hands over to a gym network on contact
+# The fallback navigator (every network, every venue)
 # =============================================================================
 
-## A weights file {"hybrid": true, "fight": <path of a gym network>} makes this pilot a hybrid: while the
-## opponent is neither in sight nor close it is flown by this hand-written explorer (same sticks, same
-## airframe): to where the opponent was last seen along the venue's route graph, then round the venue's
-## search points (the one not looked at for longest first), taking a pickup that is close by or a repair kit
-## when hurt. In sight, or within HY_NEAR metres, the network flies; HY_HOLD seconds after contact is lost
-## the explorer takes over again. It does not hear through walls. Returns true if it flew this decision.
-const HY_NEAR := 5.0
-const HY_HOLD := 2.5
-const HY_SPEED := 5.5
+## A patch over the networks, not something they learned: when a net has had no contact for a while and is
+## not getting any closer (it hovers, circles a room, will not go where the opponent is), this hand-written
+## navigator takes the sticks and flies the venue's route graph (the cached distance fields, no A*) to the
+## opponent: first to where it was last seen, and once that place has been reached or NAV_TRUE seconds have
+## passed, to where it really is, so nobody can simply hide and no room is out of an AI pilot's reach. The
+## network gets the sticks back as soon as the opponent is in sight (or within arm's reach), eased in over a few
+## decisions; and it is not interrupted in the first place while the opponent is within NAV_NEAR metres by the route. The network's inputs are built every decision either way, so it resumes with a current
+## view and its own memory. Slower to kick in and slower in flight for handicapped pilots.
+## `nav_assist = false` switches it off. Returns true if the navigator flew this decision.
+const NAV_NEAR := 5.0
+const NAV_WAIT := 6.0             # seconds out of sight without getting 2 m closer before it steps in
+const NAV_TRUE := 10.0            # seconds it flies to the last sighting before it homes on the real position
+const NAV_SPEED := 5.5
 
-func _explore(step: float) -> bool:
-	var t = target
-	var has_t = t != null and is_instance_valid(t)
-	var here: Vector3 = global_position - origin
-	if has_t and (los or global_position.distance_to(t.pos()) < HY_NEAR):
-		if not _hy_fight:
-			_hy_fight = true
-			_hy_anchor = here
-		_hy_lost = 0.0
+func _assist(step: float) -> bool:
+	if test_hider:
+		return _hide()
+	if not nav_assist or _rt == null or (_rt as Dictionary).is_empty():
 		return false
-	if _hy_fight:
-		_hy_lost += step
-		if _hy_lost < HY_HOLD:
+	var t = target
+	if t == null or not is_instance_valid(t) or not arena.fighting():
+		_nav_on = false
+		return false
+	var here: Vector3 = global_position - origin
+	var tp: Vector3 = t.pos() - origin
+	var d = here.distance_to(tp)
+	var near = d < NAV_NEAR
+	if near and not los:
+		# Close as the crow flies is not close if there is a floor or a wall between: by the route, then.
+		var rr: Array = _hint(3, here, tp)
+		near = rr.is_empty() or float(rr[1]) < NAV_NEAR + 3.0
+	if _nav_on and not los and d > 2.5:
+		near = false          # once in charge it goes all the way: until the opponent is in sight, or right there
+	if los or near:
+		if _nav_on:
+			_nav_on = false
+			_nav_blend = 4
+		_nc_t = 0.0 if los else minf(_nc_t, NAV_WAIT * 0.5 * (1.0 + _handicap))
+		_nc_best = d
+		return false
+	if not _nav_on:
+		_nc_t += step
+		if d < _nc_best - 2.0:          # still closing in by itself: leave it be
+			_nc_best = d
+			_nc_t = 0.0
+		if _nc_t < NAV_WAIT * (1.0 + _handicap):
 			return false
-		_hy_fight = false
-		_hy_goal = last_seen          # first, go and look where it went
-		_hy_goal_t = 0.0
-	# What has been looked at lately (four of the sixteen search points a decision).
-	var pts = search_points(arena)
-	if _search_t.size() != N_SEARCH:
-		_search_t.resize(N_SEARCH)
-		_search_t.fill(99.0)
-	for k in N_SEARCH:
-		_search_t[k] += step
-	for j in 4:
-		_hy_k = (_hy_k + 1) % maxi(pts.size(), 1)
-		if _hy_k < pts.size() and (here.distance_to(pts[_hy_k]) < 3.0 or arena.sight(global_position, origin + pts[_hy_k])):
-			_search_t[_hy_k] = 0.0
-	_hy_goal_t += step
-	if _hy_goal == null or here.distance_to(_hy_goal) < 2.5 or _hy_goal_t > 25.0:
-		var best := -1
-		var best_s := -INF
-		for k in pts.size():
-			var sc = minf(_search_t[k], 60.0) - 0.4 * here.distance_to(pts[k]) + _rng.randf() * 6.0
-			if sc > best_s:
-				best_s = sc
-				best = k
-		_hy_goal = pts[best] if best >= 0 else last_seen
-		_hy_goal_t = 0.0
-	var goal: Vector3 = _hy_goal
-	# A pickup worth the detour: one close by, or a repair kit when hurt.
-	if arena.pickups != null and is_instance_valid(arena.pickups):
-		var bd := 9.0
-		for sp in arena.pickups.spots:
-			if not sp.live:
-				continue
-			var d = here.distance_to(sp.pos)
-			if str(sp.kind) == "repair" and hp < 0.6 * max_hp:
-				d *= 0.3
-			if d < bd:
-				bd = d
-				goal = sp.pos
+		_nav_on = true
+		_nav_t = 0.0
+		_nav_at_last = false
+		nav_n += 1
+	_nav_t += step
+	nav_s += step
+	if here.distance_to(last_seen) < 3.0:
+		_nav_at_last = true
+	var goal: Vector3 = tp if (_nav_at_last or _nav_t > NAV_TRUE * (1.0 + _handicap)) else last_seen
+	_fly_to(goal, NAV_SPEED / (1.0 + 0.4 * _handicap))
+	return true
+
+
+## Sticks for "fly the route to `goal` (arena-local) at about `speed`": towards the route's next point,
+## turned to face the way it is going, off anything the range fan sees close by.
+func _fly_to(goal: Vector3, speed: float) -> void:
+	var here: Vector3 = global_position - origin
 	var nxt: Vector3 = goal
-	if _rt != null and not (_rt as Dictionary).is_empty():
-		var r: Array = _hint(0, here, goal)
-		if not r.is_empty():
-			nxt = r[0]
+	var r: Array = _hint(3, here, goal)
+	if not r.is_empty():
+		nxt = r[0]
 	var to: Vector3 = nxt - here
-	var dist = to.length()
-	var want: Vector3 = to / maxf(dist, 0.001) * minf(HY_SPEED, 1.0 + here.distance_to(goal))
-	# Keep off whatever the gym layout's range fan sees close by (obs[34..59]: 12 level rays, ..., up, down).
 	var hb := Basis(Vector3.UP, yaw)
-	for i in 12:
-		var near = obs[34 + i]
-		if near > 0.84:
-			var az = deg_to_rad(30.0 * i)
-			want -= (hb.x * sin(az) - hb.z * cos(az)) * (near - 0.84) * 30.0
-	want.y += maxf(obs[59] - 0.9, 0.0) * 25.0 - maxf(obs[58] - 0.93, 0.0) * 25.0
+	var gen = int(net.n_in) == N_GEN
+	var n_lv = 16 if gen else 12
+	var push := Vector3.ZERO
+	var room := 10.0
+	for i in n_lv:
+		var dist = _ray_d[i] if gen else (1.0 - obs[34 + i]) * RAY_RANGE
+		room = minf(room, dist)
+		if dist < 1.3:
+			var az = TAU * i / n_lv
+			push -= (hb.x * sin(az) - hb.z * cos(az)) * (1.3 - dist) * 2.5
+	# Slower where it is tight (a doorway, a stair well), and never faster than it can stop for the goal.
+	var want: Vector3 = to / maxf(to.length(), 0.001) * minf(speed * clampf(room / 2.5, 0.4, 1.0), 0.5 + here.distance_to(goal)) + push
+	if r.size() > 2:
+		# Stay on the line from this cell's route point to the next (a shaft or a stair well is only as wide as
+		# the line through it): pull towards the nearest point of that line, and do not climb or drop until on it.
+		var a: Vector3 = r[2]
+		var ab: Vector3 = nxt - a
+		var q: Vector3 = a + ab * clampf((here - a).dot(ab) / maxf(ab.length_squared(), 0.0001), 0.0, 1.0)
+		var off: Vector3 = q - here
+		want += off * 2.0
+		if absf(ab.y) > 0.5 and Vector2(off.x, off.z).length() > 0.35:
+			want.y = off.y * 2.0
+	var up_d = _ray_d[40] if gen else (1.0 - obs[58]) * RAY_RANGE
+	var down_d = _ray_d[41] if gen else (1.0 - obs[59]) * RAY_RANGE
+	want.y += maxf(1.0 - down_d, 0.0) * 3.0 - maxf(0.7 - up_d, 0.0) * 3.0
+	# Never asked to go faster than the place allows, however many corrections add up.
+	var lim = maxf(speed * clampf(room / 2.5, 0.25, 1.0), 1.0)
+	var flat := Vector2(want.x, want.z)
+	if flat.length() > lim:
+		flat = flat.normalized() * lim
+	want = Vector3(flat.x, clampf(want.y, -2.5, 2.5), flat.y)
 	var e: Vector3 = want - vel
 	act[0] = clampf(-e.dot(hb.z) * 0.3, -1.0, 1.0)
 	act[1] = clampf(e.dot(hb.x) * 0.3, -1.0, 1.0)
 	act[3] = clampf(e.y * 0.6, -1.0, 1.0)
 	act[2] = 0.0
-	if Vector2(to.x, to.z).length() > 0.6:
+	if lean < 0.75:
+		# Knocked about: level out first (the angle mode does that with the sticks let go).
+		act[0] = 0.0
+		act[1] = 0.0
+		act[3] = clampf(act[3], -0.2, 0.3)
+	elif Vector2(to.x, to.z).length() > 0.6:
 		act[2] = clampf(wrapf(atan2(-to.x, -to.z) - yaw, -PI, PI) * 1.5, -1.0, 1.0)
 	act[4] = 0.0
 	act[5] = 0.0
+
+
+## Tests only (`test_hider`): no network at all. It flies to the search point furthest from the opponent's
+## launch and sits there without firing: the opponent nobody finds unless they go and look.
+func _hide() -> bool:
+	if _hide_at == null:
+		var pts = search_points(arena)
+		var from: Vector3 = (target.pos() - origin) if (target != null and is_instance_valid(target)) else Vector3.ZERO
+		var best := Vector3.ZERO
+		for p in pts:
+			if _hide_at == null or p.distance_to(from) > best.distance_to(from):
+				best = p
+				_hide_at = p
+	_fly_to(_hide_at, NAV_SPEED)
 	return true
-
-
-## A gym network in another building: it was taught with its place in the gym among its inputs. Outside the
-## gym it is told the height over whatever floor is under it and a place relative to where this fight began,
-## kept inside the gym's bounds.
-func _gym_inputs_elsewhere() -> void:
-	var here: Vector3 = global_position - origin
-	var floor_d = (1.0 - obs[59]) * RAY_RANGE if obs[59] > 0.0 else here.y
-	var rel: Vector3 = here - _hy_anchor
-	obs[9] = clampf(floor_d, 0.0, 11.0) / 12.0
-	obs[61] = clampf(rel.x, -15.0, 15.0) / 20.0
-	obs[62] = obs[9]
-	obs[63] = clampf(rel.z, -9.0, 9.0) / 12.0
 
 
 ## Sixteen points spread through the venue's free space (farthest-point sampling over the nav grid's free
@@ -1328,10 +1359,12 @@ func _on_relaunch(at: Vector3, p_yaw: float) -> void:
 	_routes = []
 	_route_n = fid          # (so pilots do not all refresh their routes in the same frame)
 	_hear_n = Vector3(_rng.randfn(), _rng.randfn(), _rng.randfn())
-	_hint_f = [null, null, null]
-	_hy_fight = false
-	_hy_goal = null
-	_hy_anchor = at - origin
+	_hint_f = [null, null, null, null]
+	_nav_on = false
+	_nav_blend = 0
+	_nc_t = 0.0
+	_nc_best = 1e9
+	_hide_at = null
 	zlat = Vector2(_rng.randf_range(-1.0, 1.0), _rng.randf_range(-1.0, 1.0))
 	_aim_err = Vector3.ZERO
 	_t_shot_at = -99.0

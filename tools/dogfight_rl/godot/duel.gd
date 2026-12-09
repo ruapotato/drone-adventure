@@ -11,6 +11,8 @@ extends SceneTree
 ## FIXEDPADS=1 (default: random pads every round), KNOBS=temperature=1,extra_delay=2 (net_pilot.gd's handicap fields),
 ## FOES=oldnet with OLDNET=/abs/weights.json (another network flies the other side),
 ## VENUE=mansion (default gym; the venue's rules set the knockouts to win),
+## FOES=hider (a test opponent that flies to the far end of the venue and sits there, never firing),
+## KNOBS=nav_assist=0 (the net without net_pilot.gd's fallback navigator), OLDNAV=0 (the same for the OLDNET side),
 ## TARGET (knockouts to win, 2), TIME (match clock, 150), SEED0, NETSEAT=1 (The Net flies the seat instead).
 const Arena = preload("res://features/dogfight/arena.gd")
 const Data = preload("res://features/dogfight/arena_data.gd")
@@ -77,7 +79,7 @@ func _next():
 	arena.progress = {"difficulty": int(env("DIFF", "1")), "venue": env("VENUE", "gym")}
 	arena.rng.seed = cur[1] * 7919 + foe_id.hash() % 1000 + 5
 	var net_seat = env("NETSEAT", "") != ""
-	var old_net = foe_id == "oldnet"          # the other side is another network (OLDNET = its weights file)
+	var old_net = foe_id == "oldnet" or foe_id == "hider"          # the other side is another network (OLDNET = its weights file), or the test hider
 	arena.net_random_pads = env("FIXEDPADS", "") == ""
 	arena.bot_seat = "human" if (net_seat or old_net) else foe_id
 	var level = {"id": "net_duel", "title": "Net duel", "format": "duel", "who": [foe_id if (net_seat and not old_net) else "noodle"], "target": int(env("TARGET", "2")),
@@ -117,6 +119,8 @@ func _next():
 		other.pad = o2.pad
 		other.team = o2.team
 		other.display = "OLD NET"
+		other.test_hider = foe_id == "hider"          # no net: flies to the far end of the venue and sits there
+		other.nav_assist = env("OLDNAV", "1") != "0"
 		if slot == 1:
 			other.is_seat = true
 			arena.seat = other
@@ -229,7 +233,7 @@ func _done(res: Dictionary):
 	var row = {"foe": cur[0], "seed": cur[1], "net_won": net_won, "net_rounds": net_rounds, "foe_rounds": foe_rounds, "time": res.time, "reason": res.reason,
 		"net_shots": net.shots, "net_hits": net.hits, "foe_shots": foe.shots, "foe_hits": foe.hits, "net_damage_taken": net.stat_damage, "foe_damage_taken": foe.stat_damage,
 		"foe_max_hp": foe.max_hp, "aim_frac": s.aim_t / T, "foe_aim_frac": s.foe_aim_t / T, "fire_frac": s.fire_t / T, "los_frac": s.los_t / T, "alt": s.alt / T, "speed": s.speed / T,
-		"range": s.range / T, "below_frac": s.below / T, "floor_frac": s.floor / T, "still_frac": s.still / T, "los_s": s.los_t, "idle_los_s": s.idle_los, "shots_los": s.shots_los, "fight_s": s.t, "bumps": s.bumps, "net_pickups": s.net_pk, "foe_pickups": s.foe_pk, "net_unstuck": net.stat_unstuck, "net_marshalled": net.stat_resets, "foe_marshalled": foe.stat_resets, "foe_bumps": foe.stat_bumps, "foe_tumbles": foe.stat_tumbles, "hot_frac": s.hot_t / T, "rounds_log": _rlog.duplicate()}
+		"range": s.range / T, "below_frac": s.below / T, "floor_frac": s.floor / T, "still_frac": s.still / T, "los_s": s.los_t, "idle_los_s": s.idle_los, "shots_los": s.shots_los, "fight_s": s.t, "bumps": s.bumps, "net_pickups": s.net_pk, "foe_pickups": s.foe_pk, "net_unstuck": net.stat_unstuck, "net_marshalled": net.stat_resets, "foe_marshalled": foe.stat_resets, "foe_bumps": foe.stat_bumps, "foe_tumbles": foe.stat_tumbles, "hot_frac": s.hot_t / T, "nav_n": net.nav_n, "nav_s": net.nav_s, "rounds_log": _rlog.duplicate()}
 	results.append(row)
 	print("MATCH %-9s seed %d  net %d : %d foe  %s  %.0fs  (%s)  net acc %d/%d  foe acc %d/%d  dmg dealt %.0f taken %.0f  aim %.2f los %.2f floor %.2f still %.2f alt %.1f spd %.1f bumps %d" % [cur[0], cur[1], net_rounds, foe_rounds,
 		"NET WINS" if net_won else "net loses", res.time, res.reason, net.hits, net.shots, foe.hits, foe.shots, foe.stat_damage, net.stat_damage, row.aim_frac, row.los_frac, row.floor_frac, row.still_frac, row.alt, row.speed, s.bumps])

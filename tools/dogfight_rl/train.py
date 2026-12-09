@@ -360,7 +360,8 @@ class Trainer:
                 # and every decision of an undecided round costs a trickle.
                 fired = (env.since_shot < self.cfg.act_every * self.c.dt - 1e-6).float()
                 rew = rew + sh + args.hit_bonus * (env.ep_hits - hits_before) + args.pickup_bonus * (env.ep_pickups - pk_before) - shot_cost * fired - args.blind_cost * fired * (~env.los).float() \
-                    - args.idle_cost * (env.los & ~env.fire & ~env.overheated).float() - args.time_cost
+                    - args.idle_cost * (env.los & ~env.fire & ~env.overheated).float() - args.time_cost \
+                    - args.lurk_cost * (~env.los & (env.unseen_t > 3.0) & (env.s["v"].norm(dim=-1) < 1.0)).float()
             buf["obs"][t], buf["cobs"][t], buf["act"][t], buf["logp"][t], buf["val"][t] = obs, cin, raw, logp, val
             buf["rew"][t] = rew
             buf["done"][t] = done.repeat_interleave(2).float()
@@ -625,6 +626,7 @@ def main():
     ap.add_argument("--home_rules", type=float, default=0.6)
     ap.add_argument("--seek", type=float, default=0.004, help="per metre closer along the route while the opponent is out of sight (not annealed)")
     ap.add_argument("--hid", type=int, default=HID)
+    ap.add_argument("--lurk_cost", type=float, default=0.004, help="per decision spent out of sight for over 3 s and near enough standing still (waiting for the other to come is a draw that helps nobody)")
     ap.add_argument("--versus", default="", help="exploitability check: after stages 1 and 2, play only this frozen checkpoint")
     ap.add_argument("--hours", type=float, default=3.0)
     ap.add_argument("--iters", type=int, default=0)

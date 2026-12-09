@@ -1409,10 +1409,14 @@ func show_paint(col: Color) -> void:
 	if paint_mesh == null:
 		if _blot == null:
 			var k = Kit.new()
-			k.sphere("glow_dim", Vector3(0.03, 0.115, 0.03), 0.09, Color.WHITE, 8, 4, Vector3(1.2, 0.35, 1.0))
-			k.sphere("glow_dim", Vector3(-0.12, 0.05, 0.12), 0.06, Color.WHITE, 6, 3, Vector3(1.0, 0.4, 1.0))
-			k.sphere("glow_dim", Vector3(0.14, 0.045, -0.1), 0.05, Color.WHITE, 6, 3, Vector3(1.0, 0.4, 1.0))
-			k.cyl("glow_dim", Vector3(0.1, 0.1, 0.06), Vector3(0.13, 0.0, 0.08), 0.02, Color.WHITE, 5, true, 0.012)
+			# A big splash over the canopy, smaller ones on two ducts and runs down the sides: all on top, so the LED halo underneath still shows.
+			k.sphere("glow_dim", Vector3(0.02, 0.125, 0.02), 0.17, Color.WHITE, 10, 4, Vector3(1.25, 0.38, 1.1))
+			k.sphere("glow_dim", Vector3(-0.17, 0.05, 0.16), 0.11, Color.WHITE, 8, 3, Vector3(1.0, 0.4, 1.0))
+			k.sphere("glow_dim", Vector3(0.18, 0.05, -0.15), 0.1, Color.WHITE, 8, 3, Vector3(1.0, 0.4, 1.0))
+			k.sphere("glow_dim", Vector3(0.2, 0.06, 0.12), 0.06, Color.WHITE, 6, 3, Vector3(1.0, 0.5, 1.0))
+			k.sphere("glow_dim", Vector3(-0.08, 0.1, -0.2), 0.05, Color.WHITE, 6, 3, Vector3(1.0, 0.5, 1.0))
+			k.cyl("glow_dim", Vector3(0.14, 0.12, 0.08), Vector3(0.2, -0.03, 0.11), 0.03, Color.WHITE, 5, true, 0.014)
+			k.cyl("glow_dim", Vector3(-0.1, 0.12, -0.1), Vector3(-0.14, 0.0, -0.14), 0.026, Color.WHITE, 5, true, 0.012)
 			_blot = k.build()
 		paint_mesh = MeshInstance3D.new()
 		paint_mesh.mesh = _blot
@@ -1423,10 +1427,10 @@ func show_paint(col: Color) -> void:
 		m.disable_fog = true
 		paint_mesh.material_override = m
 		model.add_child(paint_mesh)
-	(paint_mesh.material_override as StandardMaterial3D).albedo_color = col
+	(paint_mesh.material_override as StandardMaterial3D).albedo_color = col.lerp(Color.WHITE, 0.22)
 	paint_mesh.rotation.y = fmod(paint_mesh.rotation.y + 2.1, TAU)
 	paint_mesh.visible = true
-	paint_t = 9.0
+	paint_t = 12.0
 
 
 ## Where the gun actually points.

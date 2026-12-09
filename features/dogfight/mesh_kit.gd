@@ -55,6 +55,7 @@ shader_type spatial;
 render_mode CULLMODE;
 uniform float lamp = 1.0;
 uniform float blacklight = 0.0;
+uniform float fleck = 1.0;
 uniform float pool_on = 0.0;
 uniform vec3 pool_org = vec3(0.0);
 uniform vec3 pool_inv = vec3(1.0);
@@ -103,6 +104,26 @@ vec4 splat(vec2 uv, float amount, float wall) {
 	m = max(m, dots);
 	vec3 pc = 0.5 + 0.5 * cos(6.2831 * (hash(id + 5.5) + vec3(0.0, 0.33, 0.67)));
 	return vec4(pc * pc * 1.5, m);
+}
+// Years of overspray on a floor: one size of fleck (cells of `s` metres, `density` of them holding a fleck, some drawn out into drips).
+vec3 fleck1(vec2 uv, float s, float density) {
+	vec2 g = uv / s;
+	vec2 id = floor(g);
+	if (hash(id + s * 91.0) > density) {
+		return vec3(0.0);
+	}
+	vec2 dd = fract(g) - 0.5 - (vec2(hash(id + 1.7), hash(id + 5.3)) - 0.5) * 0.6;
+	float st = hash(id + 4.4);
+	dd = mix(dd, vec2(dd.x * 3.0, dd.y * 0.8), step(0.7, st));
+	float r = 0.1 + 0.3 * hash(id + 9.1);
+	vec3 pc = 0.5 + 0.5 * cos(6.2831 * (hash(id + 2.2) + vec3(0.0, 0.33, 0.67)));
+	return pc * pc * (1.0 - smoothstep(r * 0.65, r, length(dd)));
+}
+// Three sizes, mostly tiny; the tiny ones are only drawn close to (they would shimmer far off).
+vec3 flecks(vec2 uv, float dist) {
+	float close = 1.0 - smoothstep(5.0, 14.0, dist);
+	float mid = 1.0 - smoothstep(14.0, 34.0, dist);
+	return fleck1(uv, 0.055, 0.3) * close + fleck1(uv + 3.3, 0.14, 0.16) * mid + fleck1(uv + 7.7, 0.4, 0.07) * 0.8;
 }
 float edge(float x, float w) {
 	float e = min(fract(x), 1.0 - fract(x));
@@ -300,6 +321,22 @@ void fragment() {
 		col *= 0.75 + 0.3 * vnoise(uv * 3.0);
 		glow += sp.rgb * sp.a * mix(0.3, 1.0, lamp);
 		col *= 1.0 - sp.a;
+		if (an.y > 0.6 && ln.y > 0.0) {
+			glow += flecks(uv, dist) * 0.34 * fleck * (1.0 - sp.a) * mix(0.3, 1.0, lamp);       // the tops of steps, crates and walls
+		}
+		// Close to, the black is not featureless: faint UV brickwork and flecks of paint fade in over the
+		// last few metres (so a wall filling the view can be judged), and are gone again from across the room.
+		float near = 1.0 - smoothstep(2.0, 8.0, dist);
+		if (near > 0.0 && an.y < 0.6) {
+			float brow = floor(uv.y / 0.5);
+			float bx = uv.x + 0.5 * mod(brow, 2.0);
+			float bline = max(edge(bx, 0.012), edge(uv.y / 0.5, 0.024));
+			vec2 fc = uv / 0.11;
+			vec2 fid = floor(fc);
+			float fk = step(0.9, hash(fid + 31.0)) * (1.0 - smoothstep(0.12, 0.3, length(fract(fc) - 0.5 - (vec2(hash(fid + 2.0), hash(fid + 4.0)) - 0.5) * 0.5)));
+			vec3 fcol = 0.5 + 0.5 * cos(6.2831 * (hash(fid + 8.0) + vec3(0.0, 0.33, 0.67)));
+			glow += (vec3(0.17, 0.08, 0.44) * bline + fcol * fcol * fk * 0.55) * near * (1.0 - sp.a) * mix(0.3, 1.0, lamp);
+		}
 		rough = 0.95;
 		spec = 0.1;
 	} else if (k == 24) {
@@ -308,6 +345,7 @@ void fragment() {
 		vec4 sp = splat(uv + 17.0, 0.22, 0.0);
 		col *= 0.8 + 0.25 * vnoise(uv * 4.0);
 		glow += (COLOR.rgb * 6.0 + vec3(0.1, 0.03, 0.2)) * line * 0.5 * mix(0.3, 1.0, lamp) + sp.rgb * sp.a * 0.8 * mix(0.3, 1.0, lamp);
+		glow += flecks(uv, dist) * 0.34 * fleck * (1.0 - sp.a) * mix(0.3, 1.0, lamp);
 		rough = 0.7;
 		spec = 0.25;
 	} else if (k == 22) {

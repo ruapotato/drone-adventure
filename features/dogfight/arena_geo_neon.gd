@@ -231,11 +231,52 @@ func wall(axis: String, at: float, a0: float, a1: float, y0: float, top: float, 
 		var s = Vector3(T, yh, ln) if axis == "x" else Vector3(ln, yh, T)
 		collide(c, s)
 		kit.box("matte", c, s, BLACK, Basis.IDENTITY, 1.0)
+		_face_paint(axis, at, mid, ln, float(p[2]), float(p[3]), y0, top, tint)
 		if absf(float(p[3]) - top) < 0.01 and top < TOP - 0.5:
 			tape(Vector3(at, top, mid) if axis == "x" else Vector3(mid, top, at), Vector3(w, e, ln) if axis == "x" else Vector3(ln, e, w), tint)
 	# Tape down both ends.
 	for u in [a0, a1]:
 		tape(Vector3(at, (y0 + top) * 0.5, u) if axis == "x" else Vector3(u, (y0 + top) * 0.5, at), Vector3(w, top - y0, e) if axis == "x" else Vector3(e, top - y0, w), tint)
+
+
+## What makes a big black face readable from close by (drawn only): a soft glow on the floor along its foot,
+## and on a full-height stretch a stencil in the wall's colour, dim enough not to change the look from afar.
+func _face_paint(axis: String, at: float, mid: float, ln: float, py0: float, py1: float, y0: float, top: float, tint: Color) -> void:
+	var foot = absf(py0 - y0) < 0.01 and (absf(y0) < 0.01 or absf(y0 - L1) < 0.01)
+	var full = foot and absf(py1 - top) < 0.01 and top - y0 >= 3.0 and ln >= 2.6
+	var c0 = Color(tint.r, tint.g, tint.b, 0.14)
+	var c1 = Color(tint.r, tint.g, tint.b, 0.0)
+	for side in [-1.0, 1.0]:
+		var n = Vector3(side, 0, 0) if axis == "x" else Vector3(0, 0, side)
+		var along = Vector3(0, 0, 1) if axis == "x" else Vector3(1, 0, 0)
+		var face = (Vector3(at, 0, mid) if axis == "x" else Vector3(mid, 0, at)) + n * (T * 0.5)
+		if foot:
+			var y = y0 + 0.022
+			var a = face + Vector3(0, y, 0) - along * ln * 0.5
+			var b = face + Vector3(0, y, 0) + along * ln * 0.5
+			lamps.quad("shaft", a, b, b + n * 0.7, a + n * 0.7, Vector3.UP, c0, c0, c1, c1)
+		if full:
+			var bs = Basis(Vector3.UP, (PI * 0.5 * side) if axis == "x" else (0.0 if side > 0.0 else PI))
+			var sc = face + n * 0.014 + Vector3(0, y0 + 2.25, 0)
+			var col = tint.darkened(0.5)
+			match (int(absf(mid) * 3.0 + absf(at) * 5.0) + (1 if side > 0.0 else 0)) % 5:
+				0:
+					lamps.torus("tape", sc, bs, 0.5, 0.03, col, 18, 4)
+					lamps.torus("tape", sc, bs, 0.2, 0.03, col, 12, 4)
+				1:
+					for a2 in [PI * 0.25, -PI * 0.25]:
+						lamps.box("tape", sc, Vector3(1.1, 0.07, 0.012), col, bs * Basis(Vector3(0, 0, 1), a2), 1.0)
+				2:
+					for k in 3:
+						var a3 = k * TAU / 3.0 + PI * 0.5
+						lamps.box("tape", sc + bs * Vector3(cos(a3 + PI) * 0.26, sin(a3 + PI) * 0.26, 0), Vector3(0.9, 0.06, 0.012), col, bs * Basis(Vector3(0, 0, 1), a3 + PI * 0.5), 1.0)
+				3:
+					for k in 4:
+						lamps.box("tape", sc + bs * Vector3(0, 0.36 - k * 0.24, 0), Vector3(1.1 - k * 0.22, 0.07, 0.012), col, bs, 1.0)
+				_:
+					for sy in [-1.0, 1.0]:
+						lamps.box("tape", sc + bs * Vector3(0, sy * 0.2, 0), Vector3(0.75, 0.07, 0.012), col, bs * Basis(Vector3(0, 0, 1), -sy * 0.55), 1.0)
+						lamps.box("tape", sc + bs * Vector3(-0.5, sy * 0.2, 0), Vector3(0.75, 0.07, 0.012), col, bs * Basis(Vector3(0, 0, 1), -sy * 0.55), 1.0)
 
 
 ## wall(), and the same again half a turn round.

@@ -19,9 +19,11 @@ const Kit = preload("res://features/dogfight/mesh_kit.gd")
 const Whoop = preload("res://features/dogfight/whoop.gd")
 const NetPilot = preload("res://features/dogfight/net_pilot.gd")
 ## Which trained weights the net pilots fly with (board: "Net version"), per
-## venue: [label, path] rows; the first row is the venue's default. A row with
-## no path means the classic pilots (no network was trained for that venue).
-## "General" is one network for any space and any gun (tools/dogfight_rl).
+## venue: [label, path] rows; the first row is the venue's default: its own
+## specialist where one was trained, otherwise "General", the one network for
+## any space and any gun (tools/dogfight_rl). A venue with no rows flies General.
+## (A row with no path would mean the classic pilots; none has one now. They
+## are on the board's Brains toggle.)
 const GENERAL_NET := "res://features/dogfight/nets/general_net.json"
 const NET_FILES := {
 	"gym": [
@@ -31,7 +33,7 @@ const NET_FILES := {
 		["General", GENERAL_NET],
 	],
 	"mansion": [["Manor net", "res://features/dogfight/nets/manor_net.json"], ["General", GENERAL_NET]],
-	"neon": [["None (classic pilots)", ""], ["General", GENERAL_NET]],
+	"neon": [["General", GENERAL_NET]],
 }
 const PlayerFighter = preload("res://features/dogfight/player_fighter.gd")
 const Pellets = preload("res://features/dogfight/pellets.gd")
@@ -213,7 +215,7 @@ func _build_venue(id: String) -> void:
 ## The weights the net pilots may fly with here: [label, path] rows.
 func net_files() -> Array:
 	var list: Array = NET_FILES.get(venue, [])
-	return list if not list.is_empty() else NET_FILES["gym"]
+	return list if not list.is_empty() else [["General", GENERAL_NET]]
 
 
 ## Which of them is picked (remembered per venue).
@@ -546,7 +548,7 @@ func _on_world_child(n: Node) -> void:
 		opts["speed"] = float(rules.pellet_speed) + maxf(drone.linear_velocity.dot(dir), 0.0)
 	if seat.fx.has("bouncy"):
 		opts["bounces"] = 3
-	if seat.fx.has("triple"):
+	if seat.triple_volley:
 		var side = dir.cross(drone.camera.global_transform.basis.y).normalized()
 		for s in [-1.0, 1.0]:
 			pellets.fire(seat, from, (dir + side * 0.11 * s).normalized(), opts)
@@ -581,17 +583,22 @@ func act(action: String, arg = null) -> void:
 		"board":
 			open_board()
 		"difficulty":
-			progress["difficulty"] = (clampi(int(progress.get("difficulty", 1)), 0, 3) + 1) % 4
+			# (arg: -1 steps back, for left on the board's selector; nothing: on to the next.)
+			progress["difficulty"] = posmod(clampi(int(progress.get("difficulty", 1)), 0, 3) + (int(arg) if arg is int else 1), 4)
 			open_board()
 		"brains":
 			progress["classic"] = not bool(progress.get("classic", false))
 			open_board()
 		"net_ver":
-			progress["net_ver" if venue == "gym" else "net_ver_" + venue] = (net_ver() + 1) % net_files().size()
+			progress["net_ver" if venue == "gym" else "net_ver_" + venue] = posmod(net_ver() + (int(arg) if arg is int else 1), net_files().size())
 			open_board()
 		"venue":
 			var order: Array = Data.VENUE_ORDER
-			progress["venue"] = order[(maxi(order.find(str(progress.get("venue", "gym"))), 0) + 1) % order.size()]
+			# (arg: a venue id picks that one, -1 steps back; nothing: on to the next.)
+			if arg is String and Data.VENUES.has(arg):
+				progress["venue"] = arg
+			else:
+				progress["venue"] = order[posmod(maxi(order.find(str(progress.get("venue", "gym"))), 0) + (int(arg) if arg is int else 1), order.size())]
 			set_venue(str(progress["venue"]))
 			open_board()
 		"net_duel":
@@ -780,12 +787,13 @@ func _add_whoop(id: String, pad: int, team: int):
 ## the hand-written one (whoop.gd: "Classic" on the board). The net only knows
 ## how to fight, so the two formats with an objective to hold or carry (the
 ## hoop, the shuttle) keep the classic brain, which plays them properly.
-func net_brains() -> bool:
+func net_brains(fmt = null) -> bool:
 	# (A venue with no network trained for it yet is flown by the classic pilots: a net that learned
 	# another building is lost in this one.)
 	if str(net_files()[net_ver()][1]) == "":
 		return false
-	return not bool(progress.get("classic", false)) and not (format in ["king", "tag"])
+	# (fmt: ask about a format other than the one being flown; the board does, to say who you will face.)
+	return not bool(progress.get("classic", false)) and not ((format if fmt == null else str(fmt)) in ["king", "tag"])
 
 
 ## Matches with The Net in them launch everyone from a random pad each round

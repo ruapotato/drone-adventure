@@ -1555,7 +1555,7 @@ func _shoot(dir: Vector3) -> void:
 		opts["seek"] = true
 	var from = global_position + dir * 0.3
 	var dirs = [dir]
-	if fx.has("triple"):
+	if triple_volley:
 		var side = dir.cross(Vector3.UP).normalized()
 		dirs = [dir, (dir + side * 0.11).normalized(), (dir - side * 0.11).normalized()]
 	for d in dirs:

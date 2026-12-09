@@ -33869,7 +33869,7 @@
    "mini": 10.0,
    "rapid": 9.0,
    "shield": 25.0,
-   "triple": 9.0,
+   "triple": 20.0,
    "turbo": 8.0
   },
   "pellet_damage": 15.0,
@@ -33896,7 +33896,11 @@
   "heat_max": 0.0,
   "heat_resume": 0.0,
   "name": "The Gym",
+  "paint": false,
   "pellet_damage": 15.0,
+  "pellet_gravity": 0.0,
+  "pellet_life": 1.6,
+  "pellet_speed": 0.0,
   "pickups": [
    "rapid",
    "triple",

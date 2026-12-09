@@ -16,7 +16,8 @@ var is_seat := false          # the player's place in the match
 var max_hp := 100.0
 var hp := 100.0
 var shield := 0               # hits the bubble still soaks up
-var fx := {}                  # pickup id -> seconds left
+var fx := {}                  # pickup id -> seconds left (or trigger pulls left, for a pickup whose POWERUPS row has `shots`)
+var triple_volley := false    # the pull gun_fired() just counted throws three pellets
 var seekers := 0
 var alive := true
 var down_t := 0.0             # seconds until relaunch (while knocked out)
@@ -154,6 +155,8 @@ func tick_common(delta: float) -> void:
 	if not fx.is_empty():
 		var gone = []
 		for k in fx:
+			if Data.POWERUPS[k].has("shots"):
+				continue          # counted in trigger pulls (gun_fired)
 			fx[k] -= delta
 			if fx[k] <= 0.0:
 				gone.append(k)
@@ -177,6 +180,13 @@ func gun_ready() -> bool:
 ## One trigger pull (however many pellets it throws).
 func gun_fired() -> void:
 	var r: Dictionary = _rules()
+	# TRIPLE SHOT lasts a number of pulls, not seconds.
+	triple_volley = fx.has("triple")
+	if triple_volley:
+		fx["triple"] -= 1.0
+		if fx["triple"] <= 0.0:
+			fx.erase("triple")
+		_fx_changed()
 	_heat_idle = 0.0
 	if float(r.heat_max) <= 0.0 or (bool(r.rapid_cools) and fx.has("rapid")):
 		return

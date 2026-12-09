@@ -76,7 +76,7 @@ ld(d) = min(log(1 + d / 4) / 3, 1.5) scales a distance in metres (4 m: 0.23, 20 
  102..112 the nearest live pickup: direction (3), ld(distance) (1 if none), and what it is, one of seven:
         repair, rapid, triple, shield, turbo, mini, emp / other
  113..123 the second nearest, the same way
- 124..128 own pickups in effect: rapid, triple, turbo, mini (share of their time left), shield (hits left / max)
+ 124..128 own pickups in effect: rapid, triple, turbo, mini (share of their time left; triple: of its 20 pulls), shield (hits left / max)
  129..132 the opponent's, while in sight (0/1): shield, rapid or triple, turbo, mini
  133..137 route hint to the opponent (to where it is heard, else to where it was last seen), by the space's
         route graph if it has one: direction of the route's next point (3), ld(route length), valid (0/1).
@@ -599,6 +599,7 @@ class DogfightEnv:
         self.pdist = z(N, cfg.pellets)
         ft = c.rules["fx_time"]
         self.fx_time = torch.tensor([ft["rapid"], ft["triple"], ft["turbo"], ft["mini"]], device=dev)
+        self._fx_dt = torch.tensor([1.0, 0.0, 1.0, 1.0], device=dev)
         self.ep_pickups = z(N)
         # Senses beyond sight: hearing (a wandering error on the true position) and route hints.
         self.hear_on = torch.ones(N, dtype=torch.bool, device=dev)
@@ -758,7 +759,7 @@ class DogfightEnv:
             what = torch.randint(0, 5, (2 * k,), device=dev)
             fx0 = torch.zeros(2 * k, 4, device=dev)
             for col in range(4):
-                fx0[:, col] = torch.where(lucky & (what == col), self.fx_time[col] * (0.4 + 0.6 * torch.rand(2 * k, device=dev)), fx0[:, col])
+                fx0[:, col] = torch.where(lucky & (what == col), (self.fx_time[col] * (0.4 + 0.6 * torch.rand(2 * k, device=dev))).ceil(), fx0[:, col])
             self.fx[both] = fx0
             shl = lucky & (what == 4)
             self.shield[both] = torch.where(shl, torch.rand(2 * k, device=dev) * self.shield_hits[both], torch.zeros(2 * k, device=dev)).ceil()
@@ -941,6 +942,7 @@ class DogfightEnv:
         self.pv[g, sl] = v0
         self.pg[g, sl] = grav
         self.pmult[g, sl] = torch.where(self.fx[g, 1] > 0, 3.0, 1.0)
+        self.fx[g, 1] = (self.fx[g, 1] - 1.0).clamp(min=0.0)          # one pull of the triple shot used
         self.pdist[g, sl] = 0.0
         self.plife[g, sl] = life
         self.pwall[g, sl] = wall
@@ -994,7 +996,7 @@ class DogfightEnv:
         c, s = self.c, self.s
         B, dev = self.B, self.dev
         r = c.rules
-        self.fx = (self.fx - dt_step).clamp(min=0.0)
+        self.fx = (self.fx - self._fx_dt * dt_step).clamp(min=0.0)          # (triple shot is counted in pulls: _fire_tick)
         self.shield_t = (self.shield_t - dt_step).clamp(min=0.0)
         self.shield = torch.where(self.shield_t > 0, self.shield, torch.zeros_like(self.shield))
         nS = 16

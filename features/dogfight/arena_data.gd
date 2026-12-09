@@ -176,7 +176,7 @@ const JUNIOR_COLORS := [Color(1.0, 0.8, 0.5), Color(0.6, 0.9, 1.0), Color(1.0, 0
 ## name, colour, what it does, seconds it lasts (0 = instant / until used).
 const POWERUPS := {
 	"rapid": {"name": "RAPID FIRE", "color": Color(1.0, 0.55, 0.15), "desc": "Double rate of fire", "time": 9.0},
-	"triple": {"name": "TRIPLE SHOT", "color": Color(0.7, 0.4, 1.0), "desc": "Three pellets a pull", "time": 9.0},
+	"triple": {"name": "TRIPLE SHOT", "color": Color(0.7, 0.4, 1.0), "desc": "Three pellets a pull, for 20 pulls", "time": 20.0, "shots": 20},      # `shots`: the effect is counted in trigger pulls, not seconds (fx.triple = pulls left; `time` is that count, for the bar)
 	"shield": {"name": "BUBBLE SHIELD", "color": Color(0.3, 0.9, 1.0), "desc": "Soaks up 4 hits", "time": 25.0},
 	"turbo": {"name": "TURBO", "color": Color(1.0, 0.92, 0.2), "desc": "More thrust, less drag", "time": 8.0},
 	"repair": {"name": "REPAIR KIT", "color": Color(0.35, 1.0, 0.45), "desc": "+35 hit points", "time": 0.0},

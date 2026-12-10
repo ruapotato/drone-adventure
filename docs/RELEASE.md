@@ -9,7 +9,7 @@ pressing upload. The version shown on the title screen and in the credits is
 | Thing | Where | State |
 |---|---|---|
 | Editor, custom build (Godot 4.7.2 + Zylann voxel module) | `./godot.linuxbsd.editor.x86_64`, `./godot.windows.editor.x86_64.exe` (git-ignored) | present |
-| **Export templates built from the same engine source** | `~/.local/share/godot/export_templates/4.7.2.stable/` | **missing: must be built** |
+| Export templates built from the same engine source | `./godot.linuxbsd.template_release.x86_64`, `./godot.windows.template_release.x86_64.exe` (git-ignored), installed to `~/.local/share/godot/export_templates/4.7.2.stable/` | present |
 | Export presets | `export_presets.cfg` (`Linux/X11`, `Windows Desktop`) | ready |
 
 The editor binary can pack the game (`--export-pack`) but it cannot produce a release executable:
@@ -94,10 +94,17 @@ editor binary. It proves the pack is complete; it does not prove the release tem
 
 ## 3. Steam
 
-1. Copy `build/linux/Linux.x86_64` and `build/windows/Windows.exe` (plus `LICENSE`, `ref.txt`,
-   `CREDITS.md`) into the ContentBuilder `content/` folder, **replacing its old contents**: the
-   2024 depot holds the whole project folder, none of which is needed any more.
-2. Upload to a beta branch first (the existing app build script sets a beta branch live).
+1. Copy **everything** in `build/linux/` and `build/windows/` into the ContentBuilder `content/`
+   folder, **replacing its old contents** (the 2024 depot holds the whole project folder, none of
+   which is needed any more). Each platform is the executable plus two Steam libraries that must
+   sit beside it (`libgodotsteam.*` and `libsteam_api.so` / `steam_api64.dll`), plus `LICENSE`,
+   `ref.txt`, `CREDITS.md` and `GODOTSTEAM_LICENSE.md`. Without the two libraries the game still
+   runs, but with no Steam achievements, invites or Steam multiplayer.
+2. Upload to a private branch first. In Steamworks: SteamPipe > Builds > "Create new app branch",
+   name it `alpha` and give it a password. Upload with SteamCMD as usual, then set that build live
+   on `alpha` only. Testers open the game's Properties > Betas in Steam, type the password and pick
+   `alpha`; nobody else sees the branch and the default branch is untouched. Keep the login and the
+   `.vdf` build scripts outside the repo (they are git-ignored here in any case).
 3. Achievements: `docs/STEAM_ACHIEVEMENTS.md` lists the 95 achievements to create in Steamworks.
    The Steam bridge (`features/achievements/steam_bridge.gd`) is optional at run time; without a
    Steam API extension in the build, achievements are tracked locally only.

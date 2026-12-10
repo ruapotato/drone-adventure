@@ -30,3 +30,7 @@ docs/*.csv.import
 features/wilds/tools/*.translation
 features/wilds/tools/*.csv.import
 __pycache__/
+
+# Release export templates for the custom engine (large binaries)
+godot.linuxbsd.template_release.x86_64
+godot.windows.template_release.x86_64.exe

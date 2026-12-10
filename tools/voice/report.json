@@ -3005,6 +3005,31 @@
   "why": [],
   "wps": 3.43
  },
+ "16e0967d3670": {
+  "clean": 1.0,
+  "heard": "It's put the lamp on you. I'm sorry in advance for whatever my helicopter does next.",
+  "heard_listen": "It's put the lamp on you. I'm sorry in advance for whatever my helicopter does next.",
+  "how": "",
+  "listen": 1.0,
+  "lost": [],
+  "lost_listen": [],
+  "low": [],
+  "radio": true,
+  "rate": 12.5,
+  "score": 1.0,
+  "secs": 5.67,
+  "speaker": "skids",
+  "spoken": "It's put the lamp on you. I'm sorry in advance for whatever my helicopter does next.",
+  "src": "bosses/chopper_boss",
+  "status": "ok",
+  "syl_s": 4.51,
+  "text": "It's put the lamp on you. I'm sorry in advance for whatever my helicopter does next.",
+  "tier": 1,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 3.14
+ },
  "16e83f5402b9": {
   "clean": 1.0,
   "heard": "You made a wish in the Soda Well. It made a counter offer.",
@@ -11645,6 +11670,36 @@
   "why": [],
   "wps": 4.15
  },
+ "536c12db18d9": {
+  "clean": 0.967,
+  "heard": "The Sheriff begs, something round and glowing just clamped on to my helicopter. It's flying itself with my deputy in it.",
+  "heard_listen": "to share figs, something round and glowing just clamped onto my helicopter. It's flying itself, my deputy in it.",
+  "how": "",
+  "listen": 0.915,
+  "lost": [],
+  "lost_listen": [
+   "sheriff",
+   "with"
+  ],
+  "low": [
+   "Sheriff"
+  ],
+  "radio": true,
+  "rate": 11.5,
+  "score": 0.967,
+  "secs": 9.74,
+  "speaker": "sheriff",
+  "spoken": "Sheriff Biggs. Something round and glowing just clamped onto my helicopter. It's flying itself. With my deputy in it.",
+  "src": "story/first_contact",
+  "status": "ok",
+  "syl_s": 3.16,
+  "text": "Sheriff Biggs. Something round and glowing just clamped onto my helicopter. It's flying itself. With my deputy in it.",
+  "tier": 1,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 1.9
+ },
  "537062f02b3c": {
   "clean": 0.962,
   "heard": "They made me judge a mushroom cast. I gave first prize to the door. Thank you, pilot.",
@@ -12867,6 +12922,31 @@
   "why": [],
   "wps": 3.12
  },
+ "5be43e3c9096": {
+  "clean": 0.979,
+  "heard": "Nettaway, that wasn't me, Dodge.",
+  "heard_listen": "Net away, that wasn't me, Dodge.",
+  "how": "shouting",
+  "listen": 1.0,
+  "lost": [],
+  "lost_listen": [],
+  "low": [],
+  "radio": true,
+  "rate": 12.66,
+  "score": 0.979,
+  "secs": 2.77,
+  "speaker": "skids",
+  "spoken": "Net away! That wasn't me! Dodge!",
+  "src": "bosses/chopper_boss",
+  "status": "ok",
+  "syl_s": 2.76,
+  "text": "Net away! That wasn't me! Dodge!",
+  "tier": 2,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 2.36
+ },
  "5bed4ddf6c66": {
   "clean": 1.0,
   "heard": "The enormous sock is back on the line. Whose sock is this? Seriously?",
@@ -12916,6 +12996,34 @@
   "tries_total": 1,
   "why": [],
   "wps": 4.38
+ },
+ "5cc4539513e5": {
+  "clean": 0.991,
+  "heard": "You shot it off my lamp. Do you know what a bulb cost the county? Worth it.",
+  "heard_listen": "You shot it off my lamp. Do you know what a full cost of counting worth it?",
+  "how": "excited",
+  "listen": 0.877,
+  "lost": [],
+  "lost_listen": [
+   "bulb",
+   "the"
+  ],
+  "low": [],
+  "radio": true,
+  "rate": 12.62,
+  "score": 0.991,
+  "secs": 4.75,
+  "speaker": "skids",
+  "spoken": "You shot it off my lamp! Do you know what a bulb costs the county? Worth it!",
+  "src": "bosses/chopper_boss",
+  "status": "ok",
+  "syl_s": 4.59,
+  "text": "You shot it off my LAMP! Do you know what a bulb costs the county? Worth it!",
+  "tier": 2,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 4.34
  },
  "5d206cfb615b": {
   "clean": 0.976,
@@ -13836,6 +13944,31 @@
   "why": [],
   "wps": 3.4
  },
+ "61eaac3a2470": {
+  "clean": 1.0,
+  "heard": "That alien gadget's a shock pulse now. One burst stuns everything near you. Good timing too.",
+  "heard_listen": "That alien gadget's a shock pulse now. One burst stunts everything near you. Good timing, too.",
+  "how": "",
+  "listen": 0.993,
+  "lost": [],
+  "lost_listen": [],
+  "low": [],
+  "radio": true,
+  "rate": 13.5,
+  "score": 1.0,
+  "secs": 5.91,
+  "speaker": "gus",
+  "spoken": "That alien gadget's a Shock Pulse now. One burst stuns everything near you. Good timing, too.",
+  "src": "story/chopper",
+  "status": "ok",
+  "syl_s": 4.18,
+  "text": "That alien gadget's a Shock Pulse now. One burst stuns everything near you. Good timing, too.",
+  "tier": 1,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 3.04
+ },
  "6237c01753fc": {
   "clean": 1.0,
   "heard": "It stopped! The hum stopped! Come quick, my dish is picking something up!",
@@ -14162,6 +14295,35 @@
   "tries_total": 1,
   "why": [],
   "wps": 3.07
+ },
+ "639d94207d79": {
+  "clean": 0.963,
+  "heard": "Skyhawk 1 to the small, loud aircraft over Main Street. Help. That's the whole message.",
+  "heard_listen": "Skyhawk 1 to the small loud aircraft over Main Street. Help, that's the whole message.",
+  "how": "",
+  "listen": 0.963,
+  "lost": [
+   "hog"
+  ],
+  "lost_listen": [
+   "hog"
+  ],
+  "low": [],
+  "radio": true,
+  "rate": 11.75,
+  "score": 0.963,
+  "secs": 5.8,
+  "speaker": "skids",
+  "spoken": "Sky Hog One to the small loud aircraft over Main Street. Help. That's the whole message.",
+  "src": "bosses/chopper_boss",
+  "status": "ok",
+  "syl_s": 4.03,
+  "text": "Sky Hog One to the small loud aircraft over Main Street. Help. That's the whole message.",
+  "tier": 1,
+  "tries": 3,
+  "tries_total": 3,
+  "why": [],
+  "wps": 3.23
  },
  "63a98642e225": {
   "clean": 0.96,
@@ -14824,6 +14986,34 @@
   "why": [],
   "wps": 3.65
  },
+ "6956715deeb8": {
+  "clean": 1.0,
+  "heard": "You got my deputy down in one piece drone. Keep that glowing thing that fell off my searchlight. I don't want it.",
+  "heard_listen": "You got my deputy gal with one piece of drone. Keep that glowing thing that fell off my searchlight. I don't want it.",
+  "how": "",
+  "listen": 0.937,
+  "lost": [],
+  "lost_listen": [
+   "down",
+   "in"
+  ],
+  "low": [],
+  "radio": true,
+  "rate": 10.81,
+  "score": 1.0,
+  "secs": 10.13,
+  "speaker": "sheriff",
+  "spoken": "You got my deputy down in one piece, drone. Keep that glowing thing that fell off my searchlight. I don't want it.",
+  "src": "story/chopper",
+  "status": "ok",
+  "syl_s": 2.74,
+  "text": "You got my deputy down in one piece, drone. Keep that glowing thing that fell off my searchlight. I don't want it.",
+  "tier": 1,
+  "tries": 4,
+  "tries_total": 4,
+  "why": [],
+  "wps": 2.32
+ },
  "695dd13c9ff1": {
   "clean": 1.0,
   "heard": "Ease the throttle up until you float, then hold steady for 3 seconds. A hover is about 3 quarters throttle.",
@@ -15192,6 +15382,34 @@
   "tries_total": 1,
   "why": [],
   "wps": 4.15
+ },
+ "6b3902708cea": {
+  "clean": 1.0,
+  "heard": "I can't see! Somebody painted my windscreen! Good, neither can it!",
+  "heard_listen": "I can't see. Somebody painted my windscreen. Good. Need a cannon.",
+  "how": "excited",
+  "listen": 0.891,
+  "lost": [],
+  "lost_listen": [
+   "neither",
+   "it"
+  ],
+  "low": [],
+  "radio": true,
+  "rate": 12.62,
+  "score": 1.0,
+  "secs": 4.66,
+  "speaker": "skids",
+  "spoken": "I can't see! Somebody painted my windscreen! Good. Neither can it.",
+  "src": "bosses/chopper_boss",
+  "status": "ok",
+  "syl_s": 4.27,
+  "text": "I can't see! Somebody painted my windscreen! Good. Neither can it.",
+  "tier": 2,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 2.76
  },
  "6bf390ac93a7": {
   "clean": 0.954,
@@ -18769,6 +18987,31 @@
   "tries_total": 2,
   "why": [],
   "wps": 3.57
+ },
+ "85f1d0959f4f": {
+  "clean": 1.0,
+  "heard": "The launcher's jammed. Now it's angry. It's going to try to sit on you.",
+  "heard_listen": "The launchers jam. Now it's angry, it's going to try to sit on you.",
+  "how": "cheerful",
+  "listen": 0.97,
+  "lost": [],
+  "lost_listen": [],
+  "low": [],
+  "radio": true,
+  "rate": 11.75,
+  "score": 1.0,
+  "secs": 4.65,
+  "speaker": "skids",
+  "spoken": "The launcher's jammed. Now it's angry. It's going to try to sit on you!",
+  "src": "bosses/chopper_boss",
+  "status": "ok",
+  "syl_s": 3.94,
+  "text": "The launcher's jammed. Now it's angry. It's going to try to sit on you!",
+  "tier": 2,
+  "tries": 3,
+  "tries_total": 3,
+  "why": [],
+  "wps": 3.45
  },
  "85f78615ab08": {
   "clean": 1.0,
@@ -23359,6 +23602,35 @@
   "tries_total": 1,
   "why": [],
   "wps": 3.37
+ },
+ "a4eb4c313a67": {
+  "clean": 0.977,
+  "heard": "That's a probe riding out like a tick on a dog. Pilot, get over Main Street and take a look.",
+  "heard_listen": "And that's a probe riding up like a tick on a song. Pilot, get over Main Street and take a look.",
+  "how": "",
+  "listen": 0.947,
+  "lost": [
+   "it"
+  ],
+  "lost_listen": [
+   "it"
+  ],
+  "low": [],
+  "radio": true,
+  "rate": 14.0,
+  "score": 0.977,
+  "secs": 5.62,
+  "speaker": "marge",
+  "spoken": "That's a probe riding it, like a tick on a dog! Pilot: get over Main Street and take a look.",
+  "src": "story/first_contact",
+  "status": "ok",
+  "syl_s": 4.79,
+  "text": "That's a probe riding it, like a tick on a dog! Pilot: get over Main Street and take a look.",
+  "tier": 1,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 3.96
  },
  "a590fdabd545": {
   "clean": 0.987,
@@ -29320,6 +29592,31 @@
   "why": [],
   "wps": 2.81
  },
+ "d33dc8eb0924": {
+  "clean": 1.0,
+  "heard": "Skids here, I am not flying this. Hands in my lap, it's circling Main Street and it has armed the net.",
+  "heard_listen": "Skid's here. I'm not flying this. Hands in my lap. It's circling Main Street, and it has armed the net.",
+  "how": "",
+  "listen": 0.993,
+  "lost": [],
+  "lost_listen": [],
+  "low": [],
+  "radio": true,
+  "rate": 12.5,
+  "score": 1.0,
+  "secs": 7.34,
+  "speaker": "skids",
+  "spoken": "Skids here. I am not flying this. Hands in my lap. It's circling Main Street and it has armed the net.",
+  "src": "story/first_contact",
+  "status": "ok",
+  "syl_s": 3.73,
+  "text": "Skids here. I am NOT flying this. Hands in my lap. It's circling Main Street and it has armed the net.",
+  "tier": 1,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 3.39
+ },
  "d364e4843eba": {
   "clean": 1.0,
   "heard": "If it arrives as a smoothie, I'm telling them it was you. Come grab it.",
@@ -31023,6 +31320,35 @@
   "tries_total": 1,
   "why": [],
   "wps": 2.78
+ },
+ "dd8d6572afeb": {
+  "clean": 0.971,
+  "heard": "Skyhawk, one is parked out of fuel on Main Street and I have my hands back. Sheriff, I'd like to report a very good pilot.",
+  "heard_listen": "Skyhawk 1 is parked out of fuel on Main Street and I have my hands back. Sheriff, I'd like to report a very good pilot.",
+  "how": "wondering",
+  "listen": 0.971,
+  "lost": [
+   "hog"
+  ],
+  "lost_listen": [
+   "hog"
+  ],
+  "low": [],
+  "radio": true,
+  "rate": 12.1,
+  "score": 0.971,
+  "secs": 8.67,
+  "speaker": "skids",
+  "spoken": "Sky Hog One is... Parked. Out of fuel. On Main Street. And I have my hands back. Sheriff, I'd like to report a very good pilot.",
+  "src": "story/chopper",
+  "status": "ok",
+  "syl_s": 4.2,
+  "text": "Sky Hog One is... parked. Out of fuel. On Main Street. And I have my hands back. Sheriff, I'd like to report a very good pilot.",
+  "tier": 1,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 3.5
  },
  "dda4bfc1bb90": {
   "clean": 1.0,
@@ -34395,6 +34721,31 @@
   "why": [],
   "wps": 2.94
  },
+ "f60c963bc60f": {
+  "clean": 1.0,
+  "heard": "It has you on the lamp, little buddy. Nothing personal. I'm not even flying.",
+  "heard_listen": "It has you on the lamp, little buddy. Nothing personal. I'm not even flying.",
+  "how": "",
+  "listen": 1.0,
+  "lost": [],
+  "lost_listen": [],
+  "low": [],
+  "radio": true,
+  "rate": 12.5,
+  "score": 1.0,
+  "secs": 5.13,
+  "speaker": "skids",
+  "spoken": "It has you on the lamp, little buddy. Nothing personal. I'm not even flying.",
+  "src": "bosses/chopper_boss",
+  "status": "ok",
+  "syl_s": 4.46,
+  "text": "It has you on the lamp, little buddy. Nothing personal. I'm not even flying.",
+  "tier": 2,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 3.12
+ },
  "f617c06c6e07": {
   "clean": 1.0,
   "heard": "You ping the bobber, something enormous under it leaves in a hurry.",
@@ -34575,6 +34926,39 @@
   "tries_total": 1,
   "why": [],
   "wps": 3.23
+ },
+ "f7c2cb6fe88c": {
+  "clean": 0.923,
+  "heard": "In its batch we are on fumes. Repeat fumes. I've never been so happy.",
+  "heard_listen": "Dispatch, we are on fumes. Repeat fumes. I've never been so happy.",
+  "how": "",
+  "listen": 0.98,
+  "lost": [
+   "i",
+   "have"
+  ],
+  "lost_listen": [
+   "i",
+   "have"
+  ],
+  "low": [
+   "its"
+  ],
+  "radio": true,
+  "rate": 12.5,
+  "score": 0.923,
+  "secs": 5.09,
+  "speaker": "skids",
+  "spoken": "Dispatch, we are on fumes. Repeat, fumes. I have never been so happy.",
+  "src": "bosses/chopper_boss",
+  "status": "ok",
+  "syl_s": 4.9,
+  "text": "Dispatch, we are on fumes. Repeat, FUMES. I have never been so happy.",
+  "tier": 2,
+  "tries": 2,
+  "tries_total": 2,
+  "why": [],
+  "wps": 3.35
  },
  "f7fb05539f26": {
   "clean": 0.968,
@@ -34806,6 +35190,34 @@
   "tries_total": 1,
   "why": [],
   "wps": 3.44
+ },
+ "f93fb76b2fea": {
+  "clean": 1.0,
+  "heard": "Is that my fuel gauge going down? Keep doing that.",
+  "heard_listen": "That might fuel gauge going down. Keep doing that.",
+  "how": "excited",
+  "listen": 0.911,
+  "lost": [],
+  "lost_listen": [
+   "is",
+   "my"
+  ],
+  "low": [],
+  "radio": true,
+  "rate": 12.62,
+  "score": 1.0,
+  "secs": 4.3,
+  "speaker": "skids",
+  "spoken": "Is that my fuel gauge going down? Keep doing that!",
+  "src": "bosses/chopper_boss",
+  "status": "ok",
+  "syl_s": 2.33,
+  "text": "Is that my fuel gauge going DOWN? Keep doing that!",
+  "tier": 2,
+  "tries": 2,
+  "tries_total": 2,
+  "why": [],
+  "wps": 2.33
  },
  "f951f9250a3d": {
   "clean": 1.0,

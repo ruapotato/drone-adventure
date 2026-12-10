@@ -1,5 +1,8 @@
 extends "res://features/bosses/boss_base.gd"
-## SKY HOG ONE: the sheriff's helicopter, flown by Deputy "Skids" Malloy.
+## SKY HOG ONE: the sheriff's helicopter, with Deputy "Skids" Malloy aboard
+## and an alien probe clamped to its searchlight doing the flying (the story
+## sends the pilot to investigate a report of exactly that). Skids is on the
+## radio throughout, on the pilot's side.
 ## Nobody shoots a helicopter down in this valley. You take away the three
 ## things it needs to catch you, one at a time:
 ##   1 SEARCHLIGHT   It hunts you with the beam; hold you in it and the beam
@@ -37,14 +40,14 @@ const SHUT_SHARE := 1.0
 const CELL_EVERY := 16.0           # a power cell drifts in this often, all fight long
 
 const BARKS := {
-	"start": "Skids: Sky Hog One has you on the lamp, little buddy. Nothing personal. It's a slow Tuesday.",
-	"net": "Skids: Net away! Hold still, would you?",
-	"lamp": "Skids: My LAMP! Do you know what a bulb for that costs the county?!",
-	"paint": "Skids: I can't see! Somebody painted my windscreen! Is that... magenta?",
+	"start": "Skids: It has you on the lamp, little buddy. Nothing personal. I'm not even flying.",
+	"net": "Skids: Net away! That wasn't me! Dodge!",
+	"lamp": "Skids: You shot it off my LAMP! Do you know what a bulb costs the county? Worth it!",
+	"paint": "Skids: I can't see! Somebody painted my windscreen! Good. Neither can it.",
 	"shock": "Skids: Whoa! Everything just went dark. And my radio's playing polka.",
-	"launcher": "Skids: The launcher's jammed. Fine. FINE. We do this the old way.",
-	"cap": "Skids: Is that... is that my fuel gauge going DOWN?",
-	"low": "Skids: Dispatch, I am on fumes. Repeat, FUMES.",
+	"launcher": "Skids: The launcher's jammed. Now it's angry. It's going to try to sit on you!",
+	"cap": "Skids: Is that my fuel gauge going DOWN? Keep doing that!",
+	"low": "Skids: Dispatch, we are on fumes. Repeat, FUMES. I have never been so happy.",
 }
 
 var heli: Node3D
@@ -98,6 +101,14 @@ func begin() -> void:
 	lamp = Hit.make(self, heli, sphere_shape(1.5), Transform3D(Basis(), Vector3(0, -1.9, -1.6)), "lamp", LAMP_HP)
 	lamp.shockable()
 	ball(lamp, 0.75, Vector3.ZERO, mat(Color(1.0, 0.95, 0.7), 5.0))
+	# What is flying the helicopter: an alien probe clamped round the lamp
+	# (a glowing green collar and three claws). It goes when the lamp does.
+	var probe_mat = mat(Color(0.3, 1.0, 0.45), 4.0)
+	torus(lamp, 0.78, 1.02, Vector3(0, 0.15, 0), probe_mat)
+	for k in 3:
+		var ang = TAU * k / 3.0
+		box(lamp, Vector3(0.16, 0.9, 0.16), Vector3(cos(ang) * 0.9, 0.55, sin(ang) * 0.9), probe_mat, Vector3(sin(ang) * 25.0, 0, -cos(ang) * 25.0))
+	ball(lamp, 0.3, Vector3(0, 1.0, 0), probe_mat)
 	launcher = Hit.make(self, heli, sphere_shape(1.5), Transform3D(Basis(), Vector3(0, -2.0, 0.9)), "launcher", LAUNCHER_HP)
 	launcher_mat = mat(Color(0.25, 0.25, 0.28))
 	cyl(launcher, 0.7, 0.85, 0.9, Vector3.ZERO, launcher_mat)
@@ -108,9 +119,9 @@ func begin() -> void:
 	_paint = ball(screen, 0.88, Vector3.ZERO, mat(Color(1.0, 0.3, 0.7), 0.3))
 	_paint.visible = false
 	aim = dpos()
-	hint = "It hunts with the searchlight. Stay out of the beam and shoot it anywhere: the lamp under its nose takes double. A roof is cover."
-	mgr.say([["skids", "(radio) Sky Hog One to the unlicensed aircraft over Main Street. That's you, the small loud one."],
-		["skids", "(radio) Sheriff says a flying saucer fell on his cruiser and you were seen leaving. Hold still for the net."]], "chopper_start")
+	hint = "The probe on its searchlight is doing the flying. Stay out of the beam and shoot it anywhere: the lamp under its nose takes double. A roof is cover."
+	mgr.say([["skids", "(radio) Sky Hog One to the small loud aircraft over Main Street. Help. That's the whole message."],
+		["skids", "(radio) It's put the lamp on you. I'm sorry in advance for whatever my helicopter does next."]], "chopper_start")
 	get_tree().call_group("wanted", "clear_heat", "")
 
 
@@ -344,7 +355,7 @@ func on_part_hit(part, amount: float) -> void:
 				mgr.toast(BARKS.lamp, 3.5)
 				drop_cell(dpos() + Vector3(0, 2.0, 0))
 				tell = 0.0
-				set_phase(2, "Lamp out! Now it fires nets blind. The hatch stays open after each shot.")
+				set_phase(2, "Probe off, lamp out! But the autopilot is still its: it fires nets blind. The hatch stays open after each shot.")
 				hint = "Dodge the net (break sideways on the beep) and keep shooting: the launcher under its belly takes double."
 		"launcher":
 			if phase != 2:

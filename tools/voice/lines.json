@@ -1495,56 +1495,56 @@
  },
  {
   "how": "",
-  "id": "5ecce92511eb",
+  "id": "536c12db18d9",
   "radio": true,
   "speaker": "sheriff",
   "src": "story/first_contact",
-  "text": "Sheriff Biggs. A flying saucer just landed on my cruiser. In pieces. A small drone was seen leaving.",
+  "text": "Sheriff Biggs. Something round and glowing just clamped onto my helicopter. It's flying itself. With my deputy in it.",
   "tier": 1
  },
  {
   "how": "",
-  "id": "dc847f997e05",
+  "id": "d33dc8eb0924",
   "radio": true,
   "speaker": "skids",
   "src": "story/first_contact",
-  "text": "Sky Hog One is up, Sheriff. Little drone: come over Main Street and hold still for the net.",
+  "text": "Skids here. I am NOT flying this. Hands in my lap. It's circling Main Street and it has armed the net.",
   "tier": 1
  },
  {
   "how": "",
-  "id": "04924829887e",
+  "id": "a4eb4c313a67",
   "radio": true,
   "speaker": "marge",
   "src": "story/first_contact",
-  "text": "They're blaming YOU for MY probe? Don't let them net you, pilot. Outfly that chopper till it runs dry.",
+  "text": "That's a probe riding it, like a tick on a dog! Pilot: get over Main Street and take a look.",
   "tier": 1
  },
  {
   "how": "wondering",
-  "id": "c80869507a8c",
+  "id": "dd8d6572afeb",
   "radio": true,
   "speaker": "skids",
   "src": "story/chopper",
-  "text": "Sky Hog One is... parked. Out of fuel. On Main Street. Sheriff, I'd like to report a very good pilot.",
+  "text": "Sky Hog One is... parked. Out of fuel. On Main Street. And I have my hands back. Sheriff, I'd like to report a very good pilot.",
   "tier": 1
  },
  {
   "how": "",
-  "id": "b169c78e3cc0",
+  "id": "6956715deeb8",
   "radio": true,
   "speaker": "sheriff",
   "src": "story/chopper",
-  "text": "The saucer's got alien writing on it. You're cleared, drone. And keep that capacitor that fell off my searchlight.",
+  "text": "You got my deputy down in one piece, drone. Keep that glowing thing that fell off my searchlight. I don't want it.",
   "tier": 1
  },
  {
   "how": "",
-  "id": "7efd63a767d1",
+  "id": "61eaac3a2470",
   "radio": true,
   "speaker": "gus",
   "src": "story/chopper",
-  "text": "That capacitor's a Shock Pulse now. One burst stuns everything near you. Good timing, too.",
+  "text": "That alien gadget's a Shock Pulse now. One burst stuns everything near you. Good timing, too.",
   "tier": 1
  },
  {
@@ -6967,56 +6967,56 @@
  },
  {
   "how": "",
-  "id": "dee6ddb20a05",
+  "id": "639d94207d79",
   "radio": true,
   "speaker": "skids",
   "src": "bosses/chopper_boss",
-  "text": "Sky Hog One to the unlicensed aircraft over Main Street. That's you, the small loud one.",
+  "text": "Sky Hog One to the small loud aircraft over Main Street. Help. That's the whole message.",
   "tier": 1
  },
  {
   "how": "",
-  "id": "33db25610ee1",
+  "id": "16e0967d3670",
   "radio": true,
   "speaker": "skids",
   "src": "bosses/chopper_boss",
-  "text": "Sheriff says a flying saucer fell on his cruiser and you were seen leaving. Hold still for the net.",
+  "text": "It's put the lamp on you. I'm sorry in advance for whatever my helicopter does next.",
   "tier": 1
  },
  {
   "how": "",
-  "id": "95b24656bd5e",
+  "id": "f60c963bc60f",
   "radio": true,
   "speaker": "skids",
   "src": "bosses/chopper_boss",
-  "text": "Sky Hog One has you on the lamp, little buddy. Nothing personal. It's a slow Tuesday.",
+  "text": "It has you on the lamp, little buddy. Nothing personal. I'm not even flying.",
   "tier": 2
  },
  {
-  "how": "curious",
-  "id": "633287d4af70",
+  "how": "shouting",
+  "id": "5be43e3c9096",
   "radio": true,
   "speaker": "skids",
   "src": "bosses/chopper_boss",
-  "text": "Net away! Hold still, would you?",
-  "tier": 2
- },
- {
-  "how": "excited",
-  "id": "0c2a4b8c8f9f",
-  "radio": true,
-  "speaker": "skids",
-  "src": "bosses/chopper_boss",
-  "text": "My LAMP! Do you know what a bulb for that costs the county?!",
+  "text": "Net away! That wasn't me! Dodge!",
   "tier": 2
  },
  {
   "how": "excited",
-  "id": "470166c99c5b",
+  "id": "5cc4539513e5",
   "radio": true,
   "speaker": "skids",
   "src": "bosses/chopper_boss",
-  "text": "I can't see! Somebody painted my windscreen! Is that... magenta?",
+  "text": "You shot it off my LAMP! Do you know what a bulb costs the county? Worth it!",
+  "tier": 2
+ },
+ {
+  "how": "excited",
+  "id": "6b3902708cea",
+  "radio": true,
+  "speaker": "skids",
+  "src": "bosses/chopper_boss",
+  "text": "I can't see! Somebody painted my windscreen! Good. Neither can it.",
   "tier": 2
  },
  {
@@ -7029,30 +7029,30 @@
   "tier": 2
  },
  {
-  "how": "",
-  "id": "6569a5bee60b",
+  "how": "cheerful",
+  "id": "85f1d0959f4f",
   "radio": true,
   "speaker": "skids",
   "src": "bosses/chopper_boss",
-  "text": "The launcher's jammed. Fine. FINE. We do this the old way.",
+  "text": "The launcher's jammed. Now it's angry. It's going to try to sit on you!",
   "tier": 2
  },
  {
-  "how": "curious",
-  "id": "478c6c339f88",
+  "how": "excited",
+  "id": "f93fb76b2fea",
   "radio": true,
   "speaker": "skids",
   "src": "bosses/chopper_boss",
-  "text": "Is that... is that my fuel gauge going DOWN?",
+  "text": "Is that my fuel gauge going DOWN? Keep doing that!",
   "tier": 2
  },
  {
   "how": "",
-  "id": "55bd12295239",
+  "id": "f7c2cb6fe88c",
   "radio": true,
   "speaker": "skids",
   "src": "bosses/chopper_boss",
-  "text": "Dispatch, I am on fumes. Repeat, FUMES.",
+  "text": "Dispatch, we are on fumes. Repeat, FUMES. I have never been so happy.",
   "tier": 2
  },
  {

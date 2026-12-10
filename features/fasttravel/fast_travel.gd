@@ -317,6 +317,10 @@ func travel_to(i: int) -> void:
 	visible = false
 	if pause_screen and pause_screen.has_method("set_paused"):
 		pause_screen.set_paused(false)
+	# Travelling out of the dogfight arena ends the arena: back to the ordinary drone, gun and HUD.
+	var df = get_tree().get_first_node_in_group("dogfight")
+	if df != null and df.has_method("abandon"):
+		df.abandon()
 	_travel = {"phase": "out", "t": 0.0, "dest": d, "target": d.pos, "wait": 0.0}
 
 

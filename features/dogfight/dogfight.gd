@@ -109,7 +109,11 @@ func _physics_process(delta: float) -> void:
 		"outside":
 			_outside(delta)
 		"inside":
-			_hold(delta)
+			# Carried out of the hall by something else (fast travel, a respawn, a story jump): the arena is over.
+			if arena != null and is_instance_valid(arena) and drone.global_position.distance_to(arena.global_position) > arena.half.length() + 60.0:
+				abandon()
+			else:
+				_hold(delta)
 
 
 # =============================================================================
@@ -596,6 +600,20 @@ func leave() -> void:
 		drone.save_game()
 	_fade_to(0.0, 0.4)
 	print("[dogfight] left")
+
+
+## Out of the arena where the drone now is (it has been taken somewhere else,
+## or is about to be): everything borrowed is given back, nothing is moved.
+func abandon() -> void:
+	if mode != "inside":
+		return
+	_teardown()
+	var props = _ret.get("props")
+	_ret = {}
+	mode = "outside"
+	if props != null and is_instance_valid(props):
+		_props_back(props)
+	print("[dogfight] abandoned")
 
 
 func _props_back(props: Node) -> void:

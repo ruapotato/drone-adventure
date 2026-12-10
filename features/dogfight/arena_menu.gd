@@ -28,7 +28,7 @@ var _ex_tier := 0
 var _ex_names: Label = null
 var _focus_keys := {}         # page -> key of the item last focused there (so coming back lands where you were)
 var _stay := ""               # the sub-panel to come back to when the arena reopens the board after a setting changed
-var _ladder_key := ""         # the ladder row last focused (down from the venue cards returns to it)
+var _section := ""            # the page the board reopens on: "" (front page), "challenges" or "arcade"
 var _slim := {}               # the theme's button boxes, with less padding (the board's rows)
 var _axis := {}               # stick axis -> -1 / 0 / 1 (a push counts once)
 
@@ -44,7 +44,7 @@ const NET_BLURB := {
 	"Mk II": "A later one that hunts faster and shoots straighter.",
 	"Low and slow": "An odd specialist that creeps along the floor and aims carefully.",
 	"General": "One brain trained for any building and any gun, not for this venue. It also hears roughly where you are through walls.",
-	"Manor net": "Trained in this house, with its gun.",
+	"Manor net": "The earlier one, trained only in this house.",
 }
 
 
@@ -260,17 +260,25 @@ func _press(action: String, arg = null) -> void:
 		"ex_tier":
 			_ex_step("tier", int(arg) if arg is int else 1)
 			return
-		"ex_setup":
-			_focus_keys.erase("exhibition")       # a sub-panel opens on its first item, not where it was left last time
-			show_exhibition()
+		"challenges":
+			show_challenges()
 			return
+		"arcade":
+			show_arcade()
+			return
+		"home":
+			show_home()
+			return
+		"arcade_go":
+			action = "free" if _ex_count == 0 else "exhibition"
+			arg = [_ex_count, _ex_tier]
 		"options":
 			_focus_keys.erase("options")
 			show_options()
 			return
-		"board_back":         # out of a sub-panel: nothing changed in the arena
+		"board_back":         # out of the options: nothing changed in the arena
 			_stay = ""
-			show_board()
+			show_home()
 			return
 	# A setting changed on the options panel: the arena reopens the board, and the board hands back to the panel.
 	_stay = page if page == "options" and action in ["brains", "net_ver", "telemetry"] else ""
@@ -338,19 +346,6 @@ func pilots_text(fmt: String, who: Array = []) -> String:
 	return "Pilots: Classic"
 
 
-## The same for a venue that may not be the one that is up (its own remembered net version).
-func _pilots_at(id: String) -> String:
-	var rows: Array = arena.NET_FILES.get(id, [])
-	if rows.is_empty():
-		rows = arena.NET_FILES["gym"]
-	var row = rows[clampi(int(arena.progress.get("net_ver" if id == "gym" else "net_ver_" + id, 0)), 0, rows.size() - 1)]
-	if str(row[1]) == "":
-		return "Pilots: Classic (no net here)"
-	if bool(arena.progress.get("classic", false)):
-		return "Pilots: Classic"
-	return "Pilots: Net (%s)" % str(row[0])
-
-
 func _diff_name() -> String:
 	return str(Data.DIFFICULTY[clampi(int(arena.progress.get("difficulty", 1)), 0, 3)])
 
@@ -385,127 +380,110 @@ func _venue_help(id: String) -> String:
 	return s + " Select to fly here."
 
 
-func _card_box(bg: Color, border: Color, width: int) -> StyleBoxFlat:
-	var sb = StyleBoxFlat.new()
-	sb.bg_color = bg
-	sb.set_corner_radius_all(10)
-	sb.set_border_width_all(width)
-	sb.border_color = border
-	return sb
-
-
-## A place to fly, as a card: its name, a line about it, its rules, who flies there.
-func _venue_card(id: String) -> Button:
-	var here = id == str(arena.venue)
-	var b = _button("", "", null, 164.0, "venue:" + id)
-	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	b.pressed.connect(func():
-		if id == str(arena.venue):
-			_move(Vector2i(0, 1))          # already here: on to what to fly
-		else:
-			_press("venue", id))
-	var edge = UiTheme.GOLD_DIM if here else Color(1, 1, 1, 0.12)
-	b.add_theme_stylebox_override("normal", _card_box(Color(1, 1, 1, 0.07 if here else 0.03), edge, 2))
-	b.add_theme_stylebox_override("hover", _card_box(Color(1, 1, 1, 0.1), edge, 2))
-	b.add_theme_stylebox_override("pressed", _card_box(Color(1.0, 0.82, 0.3, 0.2), UiTheme.GOLD, 3))
-	b.add_theme_stylebox_override("focus", _card_box(UiTheme.ROW_FOCUS, UiTheme.GOLD, 3))
-	var m = MarginContainer.new()
-	m.set_anchors_preset(Control.PRESET_FULL_RECT)
-	m.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	m.add_theme_constant_override("margin_left", 20)
-	m.add_theme_constant_override("margin_right", 20)
-	m.add_theme_constant_override("margin_top", 10)
-	m.add_theme_constant_override("margin_bottom", 10)
-	b.add_child(m)
-	var v = VBoxContainer.new()
-	v.add_theme_constant_override("separation", 2)
-	v.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	m.add_child(v)
-	var top = HBoxContainer.new()
-	top.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	v.add_child(top)
-	var nm = UiTheme.label(str(Data.rules(id).name), 30, UiTheme.WHITE if here else UiTheme.DIM, true)
-	nm.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(nm)
-	if here:
-		top.add_child(UiTheme.label("●  YOU ARE HERE", 20, UiTheme.GOLD, true))
-	var bl = UiTheme.label(str(VENUE_BLURB.get(id, "")), 22, UiTheme.DIM)
-	bl.clip_text = true
-	v.add_child(bl)
-	var ch = UiTheme.label(_venue_chips(id), 20, UiTheme.GREEN)
-	ch.clip_text = true
-	v.add_child(ch)
-	var pl = UiTheme.label(_pilots_at(id), 20, UiTheme.FAINT)
-	pl.clip_text = true
-	v.add_child(pl)
-	for c in [nm, bl, ch, pl]:
-		c.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_help(b, _pilots_at(id), _venue_help(id))
-	return b
-
-
 # --- The board -----------------------------------------------------------------------
-# Top to bottom, in the order the questions come: WHERE (a card per venue),
-# WHAT (the ladder on the left; the other kinds of match on the right), AGAINST
-# WHOM (how sharp the pilots are, and the rarely touched pilot options behind
-# their own panel), and the way out. The footer says who you are about to
-# face and what the focused item is.
+# Three small pages instead of one crowded one. The front page asks one
+# question: CHALLENGES (the ten set matches and the duel with The Net) or
+# ARCADE (you pick the place, how many, how good). Each page keeps to one
+# column; the footer says what the focused row is.
 
+## The arena reopens "the board" after a match or a changed setting: back to the page that was up.
 func show_board() -> void:
 	if _stay == "options":
 		_stay = ""
 		show_options()
 		return
 	if page == "result":
-		_focus_keys.erase("board")       # a match was just flown: start on the next one to win
-	_reset("board", 1800.0, 1030.0, "leave")
-	var done: bool = arena.ladder_done()
+		_focus_keys.erase("challenges")       # a match was just flown: start on the next one to win
+	match _section:
+		"challenges":
+			show_challenges()
+		"arcade":
+			show_arcade()
+		_:
+			show_home()
+
+
+func _place() -> String:
 	var here := str(arena.venue)
-	var place := "the gym" if here == "gym" else ("the manor" if here == "mansion" else "the pit")
-	# Title, the promise, the stars.
-	var top = HBoxContainer.new()
-	top.add_theme_constant_override("separation", 24)
-	col.add_child(top)
-	var head = UiTheme.heading("WHOOP CLUB DOGFIGHTS")
-	head.add_theme_font_size_override("font_size", 44)
-	top.add_child(head)
-	var promise = UiTheme.label("Airsoft only: nothing in here costs you a prop or a crystal.", 20, UiTheme.FAINT)
-	promise.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	promise.size_flags_vertical = Control.SIZE_SHRINK_END
-	promise.clip_text = true
-	top.add_child(promise)
+	return "the gym" if here == "gym" else ("the manor" if here == "mansion" else "the pit")
+
+
+func _stars_total() -> int:
 	var stars = 0
 	for l in Data.LEVELS:
 		stars += clampi(int(arena._rec(str(l.id)).get("stars", 0)), 0, 3)
-	var tally = UiTheme.label(("CLUB CHAMPION   " if done else "") + "★ %d / %d" % [stars, Data.LEVELS.size() * 3], 26, UiTheme.GOLD, true)
-	tally.size_flags_vertical = Control.SIZE_SHRINK_END
-	top.add_child(tally)
-	# 1. Where.
-	col.add_child(_caption("1   WHERE", "the club flies in three places; each has its own rules"))
-	var cards_row = HBoxContainer.new()
-	cards_row.add_theme_constant_override("separation", 14)
-	col.add_child(cards_row)
-	var cards: Array = []
-	for id in Data.VENUE_ORDER:
-		var c = _venue_card(str(id))
-		cards_row.add_child(c)
-		cards.append(c)
-	_gap(2)
-	var body = HBoxContainer.new()
-	body.add_theme_constant_override("separation", 30)
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	col.add_child(body)
-	var left = VBoxContainer.new()
-	left.add_theme_constant_override("separation", 2)
-	left.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_child(left)
-	var right = VBoxContainer.new()
-	right.add_theme_constant_override("separation", 4)
-	right.custom_minimum_size.x = 540
-	body.add_child(right)
-	# 2. What: the ladder.
-	left.add_child(_caption("2   WHAT: THE LADDER", "ten matches; winning one opens the next"))
-	var levels: Array = []
+	return stars
+
+
+func _page_head(title: String, right := "") -> void:
+	var top = HBoxContainer.new()
+	col.add_child(top)
+	var head = UiTheme.heading(title)
+	head.add_theme_font_size_override("font_size", 44)
+	head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(head)
+	if right != "":
+		var r = UiTheme.label(right, 26, UiTheme.GOLD, true)
+		r.size_flags_vertical = Control.SIZE_SHRINK_END
+		top.add_child(r)
+
+
+func _venue_row(height := 54.0) -> Button:
+	var b = _selector("Place", str(arena.rules.name), "venue", func(d): _press("venue", d), height)
+	_help(b, func(): return "%s  ·  %s" % [str(arena.rules.name), _venue_chips(str(arena.venue))],
+		str(VENUE_BLURB.get(str(arena.venue), "")) + ("" if str(arena.venue) == "gym" else " The hoop and the shuttle matches stay in the gym."))
+	return b
+
+
+func _diff_row(height := 54.0) -> Button:
+	var b = _selector("Difficulty", _diff_name(), "difficulty", func(d): _press("difficulty", d), height)
+	_help(b, "Difficulty: " + _diff_name(), "How sharp the other pilots' hands and eyes are: Club (gentle), Pro (a real fight), Ace, or Unfair (no handicap at all). Same whoops, same gun.")
+	return b
+
+
+func show_home() -> void:
+	_section = ""
+	_reset("home", 900.0, 640.0, "leave")
+	var done: bool = arena.ladder_done()
+	_page_head("WHOOP CLUB DOGFIGHTS")
+	var promise = UiTheme.label("Airsoft only: nothing in here costs you a prop or a crystal.", 22, UiTheme.DIM)
+	col.add_child(promise)
+	_gap(10)
+	var ch = _button("Challenges", "challenges", null, 84.0)
+	_row_label(ch, ("CHAMPION   " if done else "") + "★ %d / %d" % [_stars_total(), Data.LEVELS.size() * 3], 24, UiTheme.GOLD, 0.0, true)
+	_help(ch, "Ten set matches, and a duel with The Net", "The club ladder: each match is laid out for you, and winning one opens the next. Stars and crystals for winning well.")
+	var ar = _button("Arcade", "arcade", null, 84.0)
+	var best = int(arena.progress.get("exhibition_best", 0))
+	_row_label(ar, "best: %d" % best if best > 0 else "your rules", 24, UiTheme.FAINT, 0.0, true)
+	_help(ar, "You pick the place, how many, and how good", "An endless free-for-all set up the way you like, or the place to yourself for a look around.")
+	var op = _button("Options", "options", null, 54.0)
+	_help(op, "", "Rarely needed: who flies the other whoops, and the match log.")
+	var leave = _button("Leave", "leave", null, 54.0)
+	_row_label(leave, "B / Esc", 20, UiTheme.FAINT, 0.0, true)
+	_help(leave, "", "Back outside, exactly as you came in.")
+	col.add_child(ch)
+	col.add_child(ar)
+	_gap(10)
+	col.add_child(op)
+	col.add_child(leave)
+	_spacer()
+	_footer(col, 2, [["Stick / D-pad / Arrows", "Move"], ["A / Enter", "Select"], ["B / Esc", "Leave"]])
+	_nav_col(buttons)
+	_first = ch
+	_open()
+
+
+func show_challenges() -> void:
+	_section = "challenges"
+	_reset("challenges", 1240.0, 1040.0, "home")
+	var here := str(arena.venue)
+	_page_head("CHALLENGES", ("CLUB CHAMPION   " if arena.ladder_done() else "") + "★ %d / %d" % [_stars_total(), Data.LEVELS.size() * 3])
+	var list = VBoxContainer.new()
+	list.add_theme_constant_override("separation", 2)
+	col.add_child(list)
+	list.add_child(_venue_row(46.0))
+	list.add_child(_diff_row(46.0))
+	_gap(6, list)
 	var first_open: Button = null
 	for i in Data.LEVELS.size():
 		var l: Dictionary = Data.LEVELS[i]
@@ -514,14 +492,14 @@ func show_board() -> void:
 		var won = int(rec.get("wins", 0)) > 0
 		var fmt = str(l.format)
 		var away = fmt in Data.GYM_FORMATS and here != "gym"
-		var b = _button("%2d   %s" % [i + 1, str(l.title)], "play" if open else "", i, 50.0, "play:%d" % i)
+		var b = _button("%2d   %s" % [i + 1, str(l.title)], "play" if open else "", i, 46.0, "play:%d" % i)
 		var mid_text = "Win match %d to unlock" % i
 		if open:
-			mid_text = "%s  ·  %s" % [FORMAT_NAMES.get(fmt, ""), _who(l)] + ("  ·  in the gym" if away else "")
-		_row_label(b, mid_text, 22, UiTheme.DIM if open else UiTheme.FAINT, 410.0)
+			mid_text = str(FORMAT_NAMES.get(fmt, "")) + ("  ·  in the gym" if away else "")
+		_row_label(b, mid_text, 22, UiTheme.DIM if open else UiTheme.FAINT, 430.0)
 		var right_text = "locked"
 		if won:
-			right_text = "%s   %s   %s" % [stars_text(int(rec.get("stars", 0))), Data.fmt_time(float(rec.get("best", 0.0))), str(Data.DIFFICULTY[clampi(int(rec.get("tier", 1)), 0, 3)])]
+			right_text = "%s   %s" % [stars_text(int(rec.get("stars", 0))), str(Data.DIFFICULTY[clampi(int(rec.get("tier", 1)), 0, 3)])]
 		elif open:
 			right_text = "+%d crystals" % int(l.reward)
 		_row_label(b, right_text, 22, UiTheme.GOLD if won else (UiTheme.GREEN if open else UiTheme.FAINT), 0.0, true)
@@ -533,81 +511,30 @@ func show_board() -> void:
 			var rule = str(l.rule) if fmt in Data.GYM_FORMATS else str(arena._venue_level(l).rule)
 			if away:
 				rule += " Flown in the gym, by the gym's rules."
-			_help(b, "Match %d  ·  %s  ·  %s, on %s" % [i + 1, "The Gym" if away else str(arena.rules.name), pilots_text(fmt, l.who), _diff_name()], rule)
-		b.focus_entered.connect(func(): _ladder_key = "play:%d" % i)
-		left.add_child(b)
-		levels.append(b)
+			var best_t = "  ·  best %s" % Data.fmt_time(float(rec.get("best", 0.0))) if won else ""
+			_help(b, "Match %d  ·  against %s%s" % [i + 1, _who(l), best_t], rule)
+		list.add_child(b)
 		if open and not won and first_open == null:
 			first_open = b
-	# The other kinds of match.
-	right.add_child(_caption("OR FLY SOMETHING ELSE"))
-	var best = int(arena.progress.get("exhibition_best", 0))
-	var ex = _button("Exhibition", "ex_setup" if done else "", null, 50.0, "ex_setup")
-	_row_label(ex, ("best: %d" % best if best > 0 else "endless") if done else "locked", 22, UiTheme.FAINT, 0.0, true)
-	if done:
-		_help(ex, "You choose who turns up, on the next card", "Endless free-for-all: pick how many and how good. Three launches; every knockout counts. Best so far: %d." % best)
-	else:
-		_lock(ex)
-		_help(ex, "Locked", "Win all ten ladder matches and the exhibition matches open: an endless free-for-all against whoever you choose.")
-	var duel = _button("Duel The Net", "net_duel", null, 50.0)
-	_row_label(duel, net_label(), 22, UiTheme.FAINT, 220.0, true)
-	_help(duel, pilots_text("duel", ["net"]) + ", no handicap", "One on one with The Net, the learned brain itself. First to two knockouts, random launch pads every round. Which net it is depends on the venue (Pilot options).")
-	var free = _button("Free flight", "free", null, 50.0)
-	_row_label(free, "no opponents", 22, UiTheme.FAINT, 0.0, true)
-	_help(free, "Nobody else: %s to yourself" % place, "Learn the cover, the ways through and where the pickups are. Fly into the green EXIT when you are done.")
-	for b in [ex, duel, free]:
-		right.add_child(b)
-	_gap(8, right)
-	# 3. Against whom.
-	right.add_child(_caption("3   AGAINST WHOM"))
-	var who_now = UiTheme.label(pilots_text("duel"), 22, UiTheme.WHITE)
-	who_now.clip_text = true
-	var who_box = MarginContainer.new()
-	who_box.add_theme_constant_override("margin_left", 26)
-	who_box.add_child(who_now)
-	right.add_child(who_box)
-	var diff = _selector("Difficulty", _diff_name(), "difficulty", func(d): _press("difficulty", d), 50.0)
-	_help(diff, pilots_text("duel") + ", on " + _diff_name(), "How sharp the club pilots' hands and eyes are: Club (gentle), Pro (a real fight), Ace, or Unfair (no handicaps at all). Same whoops, same gun. The ladder shows the hardest setting each match was won on.")
-	var opts = _button("Pilot options", "options", null, 50.0)
-	_row_label(opts, "brains, net version, match log", 20, UiTheme.FAINT, 220.0, true)
-	_help(opts, pilots_text("duel"), "Rarely needed: who flies the club whoops (the learned Net or the hand-written Classic pilots), which trained net this venue uses, and the match log.")
-	right.add_child(diff)
-	right.add_child(opts)
-	_spacer(right)
-	var leave = _button("Leave " + place, "leave", null, 50.0)
-	_row_label(leave, "B / Esc", 20, UiTheme.FAINT, 0.0, true)
-	_help(leave, "", "Back outside, exactly as you came in.")
-	right.add_child(leave)
-	_footer(col, 2, [["Stick / D-pad / Arrows", "Move"], ["◀ ▶", "Change a setting"], ["A / Enter", "Select"], ["B / Esc", "Leave " + place]])
-	# The ways around: the cards side by side, the ladder under them, the other column beside it.
-	var side: Array = [ex, duel, free, diff, opts, leave]
-	_first = first_open if first_open != null else ex
-	var to_ladder = func():
-		for b in levels:
-			if str(b.get_meta("key")) == _ladder_key:
-				return b
-		return first_open if first_open != null else levels[0]
-	_nav_row(cards)
-	for i in cards.size():
-		_nav(cards[i], Vector2i(0, 1), to_ladder if i < cards.size() - 1 else ex)
-	for i in levels.size():
-		var b: Button = levels[i]
-		_nav(b, Vector2i(0, -1), levels[i - 1] if i > 0 else cards[0])
-		_nav(b, Vector2i(0, 1), levels[mini(i + 1, levels.size() - 1)])
-		_nav(b, Vector2i(1, 0), func(): return _nearest(side, b))
-	for i in side.size():
-		var b: Button = side[i]
-		_nav(b, Vector2i(0, -1), side[i - 1] if i > 0 else cards[cards.size() - 1])
-		_nav(b, Vector2i(0, 1), side[mini(i + 1, side.size() - 1)])
-		_nav(b, Vector2i(-1, 0), func(): return _nearest(levels, b))
+	var duel = _button("★    Duel The Net", "net_duel", null, 46.0)
+	_row_label(duel, "Duel  ·  no handicap", 22, UiTheme.DIM, 430.0)
+	_help(duel, "One on one with the learned brain itself", "First to two knockouts, random launch pads every round. It flies at full strength whatever the difficulty says.")
+	list.add_child(duel)
+	_gap(6, list)
+	var back = _button("Back", "home", null, 46.0)
+	list.add_child(back)
+	_spacer()
+	_footer(col, 2, [["Stick / D-pad / Arrows", "Move"], ["◀ ▶", "Change a setting"], ["A / Enter", "Select"], ["B / Esc", "Back"]])
+	_nav_col(buttons)
+	_first = first_open if first_open != null else duel
 	_open()
 
 
-# --- Pilot options (a sub-panel of the board) -------------------------------------------
+# --- Options (a sub-panel of the front page) ---------------------------------------------
 
 func show_options() -> void:
 	_reset("options", 1100.0, 740.0, "board_back")
-	var head = UiTheme.heading("PILOT OPTIONS")
+	var head = UiTheme.heading("OPTIONS")
 	head.add_theme_font_size_override("font_size", 44)
 	col.add_child(head)
 	var sub = UiTheme.label("Who flies the other whoops. You are at %s; each venue remembers its own net." % str(arena.rules.name), 22, UiTheme.DIM)
@@ -626,7 +553,7 @@ func show_options() -> void:
 	var ver_help = "Which trained brain the net pilots (and The Net itself) fly with at %s: %s. " % [str(arena.rules.name), "%d of %d" % [ver + 1, files.size()] if files.size() > 1 else "the only one here"]
 	ver_help += "No net: the hand-written classic pilots fly here." if none_here else str(NET_BLURB.get(str(files[ver][0]), ""))
 	var log_b = _selector("Match log", "Off" if bool(arena.progress.get("telemetry_off", false)) else "On", "telemetry", func(_d): _press("telemetry"))
-	var back = _button("Back to the board", "board_back")
+	var back = _button("Back", "board_back")
 	var now = func(): return "%s   ·   The Net itself: %s" % [pilots_text("duel"), net_label()]
 	_help(brains, now, brains_help)
 	_help(ver_b, now, ver_help)
@@ -772,78 +699,86 @@ func show_result(res: Dictionary) -> void:
 	_open()
 
 
-# --- Exhibition set-up (a sub-panel of the board) ----------------------------------------
+# --- Arcade ---------------------------------------------------------------------------------
 
-## A tier's name, with nothing left to guess: "The Net" is whichever net this venue is set to.
+## A tier's name ("The Net" is the learned brain itself).
 func _tier_name(i: int) -> String:
-	var name = str(Data.TIERS[i][0])
-	for id in Data.TIERS[i][1]:
-		if str(id) != "net":
-			return name
-	return "%s (this venue's: %s)" % [name, net_label()]
+	return str(Data.TIERS[i][0])
+
+
+func _count_name() -> String:
+	return "None (free flight)" if _ex_count == 0 else str(_ex_count)
 
 
 func _ex_step(what: String, d: int) -> void:
 	if what == "count":
-		_ex_count = posmod(_ex_count - 1 + d, 3) + 1
+		_ex_count = posmod(_ex_count + d, 4)
 	else:
 		_ex_tier = posmod(_ex_tier + d, Data.TIERS.size())
-	if page != "exhibition":
+	if page != "arcade":
 		return
 	for b in buttons:
 		if str(b.get_meta("key", "")) == "ex_count":
-			b.get_meta("value").text = "◀   %d   ▶" % _ex_count
+			b.get_meta("value").text = "◀   %s   ▶" % _count_name()
 		elif str(b.get_meta("key", "")) == "ex_tier":
 			b.get_meta("value").text = "◀   %s   ▶" % _tier_name(_ex_tier)
 	_ex_refresh()
 
 
-func _ex_refresh() -> void:
+func _ex_text() -> String:
+	if _ex_count == 0:
+		return "Nobody else: %s to yourself" % _place()
 	var names = []
 	for id in Data.TIERS[_ex_tier][1]:
 		var n = str(Data.PILOTS[id]["call"])
 		if not (n in names):
 			names.append(n)
+	return "%d of:  %s" % [_ex_count, ", ".join(names)]
+
+
+func _ex_refresh() -> void:
 	if _ex_names != null:
-		_ex_names.text = "%d of:  %s" % [_ex_count, ", ".join(names)]
-	if facing != null:
-		facing.text = "%s  ·  %s, on %s" % [str(arena.rules.name), pilots_text("exhibition", Data.TIERS[_ex_tier][1]), _diff_name()]
+		_ex_names.text = _ex_text()
+	var cur = get_viewport().gui_get_focus_owner()
+	if facing != null and cur != null and str(cur.get_meta("key", "")) in ["ex_count", "ex_tier", "arcade_go"]:
+		facing.text = _ex_text()
 
 
-func show_exhibition(focus := 0) -> void:
-	_reset("exhibition", 1100.0, 720.0, "board_back")
+func show_arcade() -> void:
+	_section = "arcade"
+	_reset("arcade", 1000.0, 760.0, "home")
 	_ex_tier = clampi(_ex_tier, 0, Data.TIERS.size() - 1)
-	var head = UiTheme.heading("EXHIBITION")
-	head.add_theme_font_size_override("font_size", 44)
-	col.add_child(head)
-	var s = UiTheme.label("Endless free-for-all at %s. Three launches; every knockout counts (and pays %d crystals). Best so far: %d." % [str(arena.rules.name), Data.EXHIBITION_PER_KO, int(arena.progress.get("exhibition_best", 0))], 22, UiTheme.DIM)
+	var best = int(arena.progress.get("exhibition_best", 0))
+	_page_head("ARCADE", "best: %d" % best if best > 0 else "")
+	var s = UiTheme.label("An endless free-for-all, your way. Three launches; every knockout counts and pays %d crystals." % Data.EXHIBITION_PER_KO, 22, UiTheme.DIM)
 	s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(s)
-	_gap(8)
-	var count = _selector("Opponents", str(_ex_count), "ex_count", func(d): _press("ex_count", d))
+	_gap(6)
+	var venue = _venue_row()
+	var count = _selector("Opponents", _count_name(), "ex_count", func(d): _press("ex_count", d))
 	var tier = _selector("Who turns up", _tier_name(_ex_tier), "ex_tier", func(d): _press("ex_tier", d))
-	col.add_child(count)
-	col.add_child(tier)
+	var diff = _diff_row()
+	for b in [venue, count, tier, diff]:
+		col.add_child(b)
 	_ex_names = UiTheme.label("", 22, UiTheme.FAINT)
 	_ex_names.clip_text = true
 	var box = MarginContainer.new()
 	box.add_theme_constant_override("margin_left", 26)
 	box.add_child(_ex_names)
 	col.add_child(box)
-	_gap(8)
-	var go = _button("Launch!", "exhibition", func(): return [_ex_count, _ex_tier])
-	var back = _button("Back to the board", "board_back")
+	_gap(6)
+	var go = _button("Launch!", "arcade_go", null, 64.0)
+	var back = _button("Back", "home")
 	col.add_child(go)
 	col.add_child(back)
 	_spacer()
 	_footer(col, 2, [["Stick / D-pad / Arrows", "Move"], ["◀ ▶", "Change"], ["A / Enter", "Select"], ["B / Esc", "Back"]])
-	for pair in [[count, "How many others are in the air with you: one, two or three."], [tier, "How good they are. The Net is the learned brain itself, with no handicap: whichever net this venue is set to (Pilot options on the board)."],
-			[go, "Knock out as many as you can before you are grounded three times."], [back, ""]]:
-		_help(pair[0], func(): return facing.text if facing != null else "", pair[1])
+	_help(count, _ex_text, "How many others are in the air with you: one, two or three. None: the place to yourself, to learn the cover and where the pickups are.")
+	_help(tier, _ex_text, "Who they are, from the rookies up to the champions. The Net is the learned brain itself, with no handicap.")
+	_help(go, _ex_text, func(): return "Fly into the green EXIT when you are done." if _ex_count == 0 else "Knock out as many as you can before you are grounded three times.")
+	_help(back, "", "")
 	_nav_col(buttons)
 	_first = go
-	if focus > 0 and focus < buttons.size():
-		_focus_keys["exhibition"] = str(buttons[focus].get_meta("key"))
 	_open()
 	_ex_refresh()
 

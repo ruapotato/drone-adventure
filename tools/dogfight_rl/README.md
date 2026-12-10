@@ -141,7 +141,68 @@ $PY plots.py tracks_venue $S/m_camper.json $S/tracks.png mansion
 $PY evaluate.py $S/g1/latest.pt --banks neon:2048 --rules neon --deterministic
 ```
 
-RESULTS_PLACEHOLDER
+### What the general run found (December 2026)
+
+Validation of the rebuilt simulator: free flight against the real airframe unchanged (open loop, 40 s: 4 mm);
+observation parity in all three venues to 5e-7 on everything but the route hints, 0 line-of-sight
+disagreements, 0 of 156,576 rays off by more than 0.02; pickup hints mean error 0.0005-0.003, opponent hint
+0.007-0.011 (the decisions on which the game still flies the previous distance field); a gym-only retrain
+(18 minutes, 200 iterations) won 18 of 18 against classic pilots in the real gym.
+
+The runs (RTX 3090, 16,384 duels, 5.5-6 s an iteration; about 6.5 GPU hours in all):
+
+1. **g1/g2, 3.5 h, a league from scratch.** Flyable everywhere after 27 minutes (250 iterations: 18 of 18
+   knockout wins against classic pilots in the three venues, the Glow Pit zero-shot at 29-42 % accuracy where
+   the gym nets manage 2-14 %). It then plateaued: iterations 1350 and 1750 were indistinguishable in the
+   real game (level with manor_net, 1 win in 20 against the gym's Original).
+2. **The exploitability check on it** (`--versus`, 36 minutes, a fresh pilot): beat it in the real game in every
+   venue (gym 6 of 8, manor 5 of 8, Glow Pit 7 of 8). As in the gym runs, a fresh specialist against the
+   frozen best is the best trainer here.
+3. **g3, 2.4 h, a league seeded from that pilot** (the step-1 net a permanent league member, the Original in
+   the gym bank): the shipped `general_net.json` (iteration 1700 of it).
+
+The shipped net in the real game (pickups on, random pads, fallback navigator on, as the game plays it):
+
+| venue | vs classic pilots, expert, human, camper, hider (24 matches) | head to head, 12 matches | accuracy | median round | knocks a match |
+|---|---|---|---|---|---|
+| gym | 24 by knockouts, rounds 48:0 | Original 11:1 (rounds 23:8); Mk II 3:9 (7:19) | 31-39 % | 5 s | 3-5 |
+| Creaky Manor | 24 by knockouts, rounds 72:0 | manor_net 12:0 (36:10) | 52-59 % | 23-28 s | 14-26 |
+| The Glow Pit (zero-shot) | 23 by knockouts, 1 clock lead, rounds 71:0 | the gym's Original 10:0, a clock tie and a clock loss (33:7) | 24-48 % | 10-16 s | 9-18 |
+
+A decision costs 0.85-0.9 ms on the desktop measured alone (42 rays, the 168-160-160-6 network; a navigator
+decision skips the network), with none over 3 ms in 7,000 decisions; with seven Godot processes in parallel
+about 1 % go over 3 ms, for the specialists' older layouts as well.
+
+What to know:
+
+* **Self-play does not teach going to find someone in a big building.** Two copies wait for each other: in
+  the simulated manor half of the self-play rounds ran out of time whatever the approach reward (0.004 or
+  0.02 a metre) or the cost for lurking, and the net never learned to follow the route hints between storeys
+  (41 % wins against a passive target there, the rest on the clock). The fallback navigator in the game, and
+  the same thing in the training rollouts, is what fixed that; the net itself still does not search.
+* **The firing-solution input is what carries over to other guns**: no retraining for the paintballs.
+* **Hearing** is a real advantage over the classic pilots (they only know the last sighting). It is an input
+  with a switch (`net_pilot.gd` `hearing`) and the net was trained with a fifth of its rounds deaf.
+* **The navigator off** (`KNOBS=nav_assist=0`): against the camper sheet and the hider in the manor, 0 of 12
+  matches were won by knockouts by either manor_net or the general net (stuck flags 34-77 per 3 matches); on,
+  23 of 24 in the final matrix.
+* Not measured: the ladder's handicap curve with this net, formats with more than two pilots, an
+  exploitability check on the shipped file itself (every generation so far fell to a fresh specialist).
+
+### For the open world later
+
+The inputs were designed for it: rays, relative vectors, rules. What it would still take: (1) a host other
+than `arena.gd` for `net_pilot.gd` (it reads `arena.ray / sight / rules / pickups / nav / time_left /
+fighters`): a small interface object with those calls over the voxel world; (2) rays against voxel terrain
+(42 physics rays a decision is the main cost; fewer pilots deciding per frame, or a cheaper terrain query);
+(3) no route graph, so hints are flagged absent (trained for: 30 % of rounds) and the fallback navigator has
+nothing to follow, so finding a target rests on hearing and sight; a coarse flight graph over the terrain
+near the player would give both back; (4) rule rows for the other weapons (speed, drop, damage over hit
+points, fire interval, heat) and a check that they fall inside the randomised ranges in `_draw_rules`;
+(5) targets that are not whoops (size, hit points, speed) and several of them: the net was trained one
+against one with a 0.67 m hit radius; (6) spaces larger than 130 m and open sky: the outdoor layouts are
+walled at 60-130 m with a lid at 55 m, and hearing stops at 50 m; (7) a short fine-tune in a simulator
+bank built from exported voxel chunks would be the safe way to do it rather than hoping for zero-shot.
 
 ## The pilot (the gym's first network; history from here on)
 

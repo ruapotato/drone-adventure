@@ -32,7 +32,7 @@ const NET_FILES := {
 		["Low and slow", "res://features/dogfight/nets/the_net_low.json"],
 		["General", GENERAL_NET],
 	],
-	"mansion": [["Manor net", "res://features/dogfight/nets/manor_net.json"], ["General", GENERAL_NET]],
+	"mansion": [["General", GENERAL_NET], ["Manor net", "res://features/dogfight/nets/manor_net.json"]],
 	"neon": [["General", GENERAL_NET]],
 }
 const PlayerFighter = preload("res://features/dogfight/player_fighter.gd")
@@ -220,7 +220,7 @@ func net_files() -> Array:
 
 ## Which of them is picked (remembered per venue).
 func net_ver() -> int:
-	var key = "net_ver" if venue == "gym" else "net_ver_" + venue
+	var key = "net_pick_" + venue
 	return clampi(int(progress.get(key, 0)), 0, net_files().size() - 1)
 
 
@@ -590,7 +590,7 @@ func act(action: String, arg = null) -> void:
 			progress["classic"] = not bool(progress.get("classic", false))
 			open_board()
 		"net_ver":
-			progress["net_ver" if venue == "gym" else "net_ver_" + venue] = posmod(net_ver() + (int(arg) if arg is int else 1), net_files().size())
+			progress["net_pick_" + venue] = posmod(net_ver() + (int(arg) if arg is int else 1), net_files().size())
 			open_board()
 		"venue":
 			var order: Array = Data.VENUE_ORDER

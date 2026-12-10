@@ -1660,25 +1660,25 @@ static func led_bits(parent: Node3D, c: Color) -> Array:
 	m.emission = c
 	m.emission_energy_multiplier = 3.0
 	var ring = TorusMesh.new()
-	ring.inner_radius = 0.0158
-	ring.outer_radius = 0.0178
+	ring.inner_radius = 0.0153
+	ring.outer_radius = 0.0171
 	ring.rings = 24
 	ring.ring_segments = 6
-	for sx in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
-			var r = MeshInstance3D.new()
-			r.mesh = ring
-			r.material_override = m
-			r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			r.position = Vector3(sx * 0.018, 0.0235, sz * 0.026)
-			parent.add_child(r)
+	# On the rim of each duct wall (features/parts/drone_look.gd draws the walls).
+	for hub in preload("res://features/parts/drone_look.gd").HUBS:
+		var r = MeshInstance3D.new()
+		r.mesh = ring
+		r.material_override = m
+		r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		r.position = Vector3(hub.x, 0.0208, hub.z)
+		parent.add_child(r)
 	var bar = MeshInstance3D.new()
 	var bm = BoxMesh.new()
 	bm.size = Vector3(0.026, 0.003, 0.0025)
 	bar.mesh = bm
 	bar.material_override = m
 	bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	bar.position = Vector3(0, 0.024, 0.0455)
+	bar.position = Vector3(0, 0.0195, 0.0375)
 	parent.add_child(bar)
 	return [m]
 

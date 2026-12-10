@@ -31,8 +31,8 @@ static func sync(p_drone: Node3D, on: bool) -> void:
 
 func _ready() -> void:
 	drone = get_parent()
-	rings = UfoFx.thrust_rings(0.022, 0.0165)
-	rings.position = Vector3(0, -0.006, 0)
+	rings = UfoFx.thrust_rings(0.022, 0.0125, preload("res://features/parts/drone_look.gd").HUBS)
+	rings.position = Vector3(0, -0.004, 0)
 	add_child(rings)
 	hum = AudioStreamPlayer.new()
 	hum.stream = HUM

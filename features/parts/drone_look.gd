@@ -65,6 +65,15 @@ var _frame_mesh: MeshInstance3D
 var _body_mat: StandardMaterial3D
 var _glow_mat: StandardMaterial3D
 var current := {}
+## The whoop's own body (below), drawn for every loadout. It is on a render
+## layer the FPV camera does not draw: the pilot's view stays clear, and every
+## other camera (the rear view, the shop, photo mode) sees the whole craft.
+const BODY_LAYER := 1 << 19
+const NAVY := Color(0.1, 0.17, 0.32)
+const ACCENT := Color(1.0, 0.8, 0.25)
+const GUNMETAL := Color(0.16, 0.17, 0.2)
+var _stock: MeshInstance3D
+var _gun: MeshInstance3D
 
 
 static func attach(p_drone: Node3D) -> Node3D:
@@ -95,6 +104,23 @@ func _ready() -> void:
 	_glow_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_body = _mi("look_body", _body_mat)
 	_glow = _mi("look_glow", _glow_mat)
+	_stock = _mi("look_stock", _body_mat)
+	_stock.layers = BODY_LAYER
+	# The gun rides on the camera, so it tilts with the gimbal and always
+	# points where the rounds go. The old model there (a ball with a horn on
+	# it) is switched off.
+	var cam = drone.get_node_or_null("Camera3D") if drone else null
+	if cam is Camera3D:
+		cam.cull_mask &= ~BODY_LAYER
+		var old = cam.get_node_or_null("drone_gun")
+		if old is Node3D:
+			old.visible = false
+		_gun = MeshInstance3D.new()
+		_gun.name = "look_gun"
+		_gun.material_override = _body_mat
+		_gun.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_gun.layers = BODY_LAYER
+		cam.add_child(_gun)
 	if not current.is_empty():
 		refresh(current)
 
@@ -122,6 +148,7 @@ func refresh(loadout: Dictionary) -> void:
 	_build_shield(body, glow, str(loadout.get("shield", "")))
 	_body.mesh = _commit(body)
 	_glow.mesh = _commit(glow)
+	_build_stock(loadout)
 	_body.visible = _body.mesh != null
 	_glow.visible = _glow.mesh != null
 
@@ -203,7 +230,8 @@ func _build_battery(acc: Dictionary, id: String) -> void:
 	if info.is_empty():
 		return
 	var sz: Vector3 = info.size
-	var c = Vector3(0, PLATE_TOP + sz.y * 0.5, 0.004)
+	# Slung under the frame, as on a real whoop (the canopy has the top).
+	var c = Vector3(0, PLATE_TOP - 0.0022 - sz.y * 0.5, 0.003)
 	var b = BoxMesh.new()
 	b.size = sz
 	_add(acc, b, Transform3D(Basis(), c), info.color)
@@ -213,7 +241,7 @@ func _build_battery(acc: Dictionary, id: String) -> void:
 	_add(acc, st, Transform3D(Basis(), c), Color(0.05, 0.05, 0.05))
 	var lead = BoxMesh.new()
 	lead.size = Vector3(0.0022, 0.0018, 0.004)
-	_add(acc, lead, Transform3D(Basis(), Vector3(0.0, PLATE_TOP + 0.001, c.z + sz.z * 0.5 + 0.002)), Color(0.85, 0.1, 0.08))
+	_add(acc, lead, Transform3D(Basis(), Vector3(0.0, c.y, c.z + sz.z * 0.5 + 0.002)), Color(0.85, 0.1, 0.08))
 
 
 func _build_frame(acc: Dictionary, id: String) -> void:
@@ -277,7 +305,7 @@ func _build_shield(acc: Dictionary, glow: Dictionary, id: String) -> void:
 		return
 	var r = 0.0016 + 0.0004 * tier
 	var h = 0.003 + 0.0008 * tier
-	var at = Vector3(0, PLATE_TOP + h * 0.5, -0.014)
+	var at = Vector3(0, PLATE_TOP + h * 0.5, 0.0125)      # behind the canopy
 	_add(acc, _cyl(r * 0.8, r, h), Transform3D(Basis(), at), Color(0.25, 0.27, 0.3))
 	var tip_col = Color(0.3, 0.85, 1.0) if tier <= 2 else Color(0.55, 0.5, 1.0)
 	var tip = SphereMesh.new()
@@ -293,6 +321,91 @@ func _build_shield(acc: Dictionary, glow: Dictionary, id: String) -> void:
 	ring.rings = 32
 	ring.ring_segments = 4
 	_add(glow, ring, Transform3D(Basis(), at + Vector3(0, h * 0.5, 0)), Color(tip_col, 0.35 + 0.08 * tier))
+
+
+# --- The whoop itself ----------------------------------------------------------------
+
+## The body every loadout shares: a wall round each duct, motor pods, a
+## canopy with the FPV camera in its nose, an antenna - and the airsoft gun
+## under the nose, with an orange tip. The frame part tints the ducts and
+## the canopy's stripe. (The model itself is only a flat plate and four props.)
+func _build_stock(loadout: Dictionary) -> void:
+	var acc := {}
+	var finfo = FRAMES.get(str(loadout.get("frame", "")), {})
+	var tint: Color = finfo.get("tint", NAVY)
+	var dark = Color(0.07, 0.07, 0.08)
+	for hub in HUBS:
+		var wall = TorusMesh.new()
+		wall.inner_radius = 0.0151
+		wall.outer_radius = 0.0165
+		wall.rings = 24
+		wall.ring_segments = 6
+		_add(acc, wall, Transform3D(Basis().scaled(Vector3(1.0, 3.4, 1.0)), Vector3(hub.x, PLATE_TOP + 0.0004, hub.z)), tint)
+		# Three thin spokes from the wall to the motor.
+		for s in 3:
+			var spoke = BoxMesh.new()
+			spoke.size = Vector3(0.0009, 0.0007, 0.0152)
+			var b = Basis(Vector3.UP, TAU * s / 3.0 + 0.5)
+			_add(acc, spoke, Transform3D(b, Vector3(hub.x, PLATE_TOP - 0.0022, hub.z) + b.z * 0.0076), dark)
+		if not MOTORS.has(str(loadout.get("motors", ""))):
+			_add(acc, _cyl(0.0031, 0.0034, 0.0046), Transform3D(Basis(), Vector3(hub.x, hub.y - 0.0027, hub.z)), Color(0.2, 0.21, 0.24))
+	# Canopy: a smooth shell over the electronics, with a stripe in the frame's colour.
+	var shell = SphereMesh.new()
+	shell.radius = 0.0092
+	shell.height = 0.0184
+	shell.radial_segments = 18
+	shell.rings = 8
+	shell.is_hemisphere = false
+	_add(acc, shell, Transform3D(Basis().scaled(Vector3(0.98, 0.78, 1.5)), Vector3(0, PLATE_TOP + 0.0026, -0.0005)), ACCENT)
+	var stripe = BoxMesh.new()
+	stripe.size = Vector3(0.0034, 0.0006, 0.022)
+	_add(acc, stripe, Transform3D(Basis(), Vector3(0, PLATE_TOP + 0.0098, 0.001)), tint.darkened(0.15))
+	# The FPV camera in the nose, tilted up as the real one is.
+	var pod = BoxMesh.new()
+	pod.size = Vector3(0.0072, 0.0068, 0.0046)
+	var tilt = Basis(Vector3.RIGHT, deg_to_rad(24.0))
+	var pod_at = Vector3(0, PLATE_TOP + 0.0052, -0.0128)
+	_add(acc, pod, Transform3D(tilt, pod_at), dark)
+	_add(acc, _cyl(0.0027, 0.0027, 0.0022), Transform3D(tilt * Basis(Vector3.RIGHT, PI * 0.5), pod_at - tilt.z * 0.003), Color(0.25, 0.28, 0.34))
+	var lens = SphereMesh.new()
+	lens.radius = 0.002
+	lens.height = 0.004
+	lens.radial_segments = 10
+	lens.rings = 5
+	_add(acc, lens, Transform3D(Basis(), pod_at - tilt.z * 0.0042), Color(0.02, 0.03, 0.06))
+	# Antenna: a whip off the back with a bead on the end.
+	var whip_b = Basis(Vector3.RIGHT, deg_to_rad(-28.0))
+	var whip_at = Vector3(0.0055, PLATE_TOP + 0.004, 0.0125)
+	_add(acc, _cyl(0.00035, 0.00045, 0.016), Transform3D(whip_b, whip_at + whip_b.y * 0.008), dark)
+	var bead = SphereMesh.new()
+	bead.radius = 0.0011
+	bead.height = 0.0022
+	bead.radial_segments = 8
+	bead.rings = 4
+	_add(acc, bead, Transform3D(Basis(), whip_at + whip_b.y * 0.0165), ACCENT)
+	_stock.mesh = _commit(acc)
+	if _gun != null and _gun.mesh == null:
+		_gun.mesh = _gun_mesh()
+
+
+## The airsoft gun, in the camera's own space (-Z is where the rounds go):
+## a barrel in a short shroud under the lens, a magazine box, an orange tip.
+func _gun_mesh() -> ArrayMesh:
+	var acc := {}
+	var along = Basis(Vector3.RIGHT, PI * 0.5)        # a cylinder's axis laid along Z
+	var y = -0.0128
+	_add(acc, _cyl(0.0017, 0.0017, 0.027), Transform3D(along, Vector3(0, y, -0.0115)), GUNMETAL)
+	_add(acc, _cyl(0.003, 0.003, 0.0125), Transform3D(along, Vector3(0, y, -0.0035)), Color(0.24, 0.26, 0.3))
+	_add(acc, _cyl(0.0022, 0.0022, 0.0034), Transform3D(along, Vector3(0, y, -0.0258)), Color(1.0, 0.42, 0.04))
+	var mag = BoxMesh.new()
+	mag.size = Vector3(0.0042, 0.0062, 0.0068)
+	_add(acc, mag, Transform3D(Basis(), Vector3(0, y - 0.0045, -0.001)), GUNMETAL.darkened(0.3))
+	# Two struts up to the frame.
+	for sx in [-1.0, 1.0]:
+		var strut = BoxMesh.new()
+		strut.size = Vector3(0.0009, 0.0085, 0.0016)
+		_add(acc, strut, Transform3D(Basis(), Vector3(sx * 0.0026, y + 0.0048, -0.004)), GUNMETAL)
+	return _commit(acc)
 
 
 # --- Mesh merging -----------------------------------------------------------------

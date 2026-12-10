@@ -9,7 +9,7 @@ static var _mat: StandardMaterial3D = null
 
 ## Four rings in the motor positions: `spread` metres out from the centre,
 ## each of radius `r`. Returns the node that holds them.
-static func thrust_rings(spread: float, r: float) -> Node3D:
+static func thrust_rings(spread: float, r: float, at: Array = []) -> Node3D:
 	var root = Node3D.new()
 	root.name = "thrust_rings"
 	var torus = TorusMesh.new()
@@ -30,19 +30,22 @@ static func thrust_rings(spread: float, r: float) -> Node3D:
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.albedo_color = Color(0.3, 1.0, 0.45, 0.6)
 	root.set_meta("mat", mat)
-	for sx in [-1.0, 1.0]:
-		for sz in [-1.0, 1.0]:
-			var pod = Node3D.new()
-			pod.position = Vector3(sx * spread, 0, sz * spread)
-			root.add_child(pod)
-			for m in [torus, disc]:
-				var mi = MeshInstance3D.new()
-				mi.mesh = m
-				mi.material_override = mat
-				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-				if m == disc:
-					mi.position.y = -r * 0.4
-				pod.add_child(mi)
+	# (`at`: the exact motor positions, where they are not a square.)
+	var spots: Array = at
+	if spots.is_empty():
+		spots = [Vector3(-spread, 0, -spread), Vector3(-spread, 0, spread), Vector3(spread, 0, -spread), Vector3(spread, 0, spread)]
+	for p in spots:
+		var pod = Node3D.new()
+		pod.position = Vector3(p.x, 0, p.z)
+		root.add_child(pod)
+		for m in [torus, disc]:
+			var mi = MeshInstance3D.new()
+			mi.mesh = m
+			mi.material_override = mat
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if m == disc:
+				mi.position.y = -r * 0.4
+			pod.add_child(mi)
 	return root
 
 

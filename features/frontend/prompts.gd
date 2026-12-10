@@ -26,7 +26,7 @@ signal device_changed(pad: bool)
 const NODE_NAME := "InputWatch"
 const SYNTH_DEVICE := 15   # frontend.gd's keyboard-flight joypad events
 ## Keyboard + mouse flying (frontend.gd _mouse_input): what the mouse does.
-const MOUSE_LABELS := {"fire": "Left mouse", "aim": "Right mouse", "pitch": "Mouse forward / back", "roll": "Mouse left / right"}
+const MOUSE_LABELS := {"fire": "Left mouse", "aim": "Right mouse", "pitch": "Mouse forward / back", "yaw": "Mouse left / right"}
 
 static var pad := false
 static var _node: Node = null

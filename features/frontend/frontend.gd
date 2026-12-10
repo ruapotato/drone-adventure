@@ -385,7 +385,8 @@ func _flying() -> bool:
 ##     S, S (held)    motors cut, for dropping fast (a double tap)
 ##     on the ground  motors off until W is pressed
 ##   A / D            roll (strafe)
-##   Arrow keys       up / down pitch, left / right yaw (so the keyboard alone flies)
+##   (Left hand on the keyboard, right hand on the mouse: pitch and yaw have no
+##   keys of their own unless the player binds some in Settings > Controls.)
 ##   Mouse            left / right turns, as far as the mouse moves (yaw);
 ##                    forward / back sets a tilt that stays where it is left
 ##                    (pitch), drawn on the gauge. Right click levels it

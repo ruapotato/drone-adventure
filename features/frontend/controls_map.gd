@@ -140,7 +140,12 @@ static func describe_cell(row: Dictionary, pad: bool) -> String:
 			var ax = joy_axis_of(row.action)
 			return PAD_AXES[ax] if ax >= 0 and ax < PAD_AXES.size() else ("Axis %d" % ax if ax >= 0 else "—")
 		var kb = row.kb
-		return "%s / %s" % [describe(first_event(kb[0], false)), describe(first_event(kb[1], false))]
+		var e0 = first_event(kb[0], false)
+		var e1 = first_event(kb[1], false)
+		if e0 == null and e1 == null:
+			# No keys: the mouse flies these two (frontend.gd), left hand stays on W / S / A / D.
+			return str({"pitch": "Mouse forward / back", "yaw": "Mouse left / right"}.get(str(row.action), "—"))
+		return "%s / %s" % [describe(e0), describe(e1)]
 	var e = first_event(row.action, pad)
 	var s = describe(e)
 	var extra = 0

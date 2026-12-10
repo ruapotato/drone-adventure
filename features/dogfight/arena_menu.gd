@@ -24,11 +24,11 @@ var facing: Label = null      # footer, first line: who you are about to fight
 var foot: Label = null        # footer: what the focused item is
 var _first: Button = null
 var _ex_count := 2
-var _ex_tier := 0
 var _ex_names: Label = null
 var _focus_keys := {}         # page -> key of the item last focused there (so coming back lands where you were)
 var _section := ""            # the page the board reopens on: "" (front page), "challenges" or "arcade"
 var _slim := {}               # the theme's button boxes, with less padding (the board's rows)
+var _mouse_ms := -100000       # when the mouse last really moved
 var _axis := {}               # stick axis -> -1 / 0 / 1 (a push counts once)
 
 ## One line of flavour per venue (its rules are read from arena_data.gd VENUES).
@@ -131,7 +131,10 @@ func _button(text: String, action: String, arg = null, height := 54.0, key := ""
 	if action != "":
 		b.pressed.connect(func(): _press(action, arg.call() if arg is Callable else arg))
 	b.focus_entered.connect(func(): _focus_keys[page] = key)
-	b.mouse_entered.connect(func(): b.grab_focus())
+	b.mouse_entered.connect(func():
+		# (Only a mouse that is being moved picks a row: one left resting where a page opens must not steal the pad's place.)
+		if Time.get_ticks_msec() - _mouse_ms < 400:
+			b.grab_focus())
 	buttons.append(b)
 	return b
 
@@ -247,9 +250,6 @@ func _press(action: String, arg = null) -> void:
 		"ex_count":
 			_ex_step("count", int(arg) if arg is int else 1)
 			return
-		"ex_tier":
-			_ex_step("tier", int(arg) if arg is int else 1)
-			return
 		"challenges":
 			show_challenges()
 			return
@@ -261,7 +261,7 @@ func _press(action: String, arg = null) -> void:
 			return
 		"arcade_go":
 			action = "free" if _ex_count == 0 else "exhibition"
-			arg = [_ex_count, _ex_tier]
+			arg = [_ex_count, -1]
 	if action == "leave":
 		_focus_keys.clear()
 	visible = false
@@ -605,53 +605,37 @@ func show_result(res: Dictionary) -> void:
 
 # --- Arcade ---------------------------------------------------------------------------------
 
-## A tier's name ("The Net" is the learned brain itself).
-func _tier_name(i: int) -> String:
-	return str(Data.TIERS[i][0])
-
-
 func _count_name() -> String:
 	return "None (free flight)" if _ex_count == 0 else str(_ex_count)
 
 
 func _ex_step(what: String, d: int) -> void:
-	if what == "count":
-		_ex_count = posmod(_ex_count + d, 4)
-	else:
-		_ex_tier = posmod(_ex_tier + d, Data.TIERS.size())
+	_ex_count = posmod(_ex_count + d, 4)
 	if page != "arcade":
 		return
 	for b in buttons:
 		if str(b.get_meta("key", "")) == "ex_count":
 			b.get_meta("value").text = "◀   %s   ▶" % _count_name()
-		elif str(b.get_meta("key", "")) == "ex_tier":
-			b.get_meta("value").text = "◀   %s   ▶" % _tier_name(_ex_tier)
 	_ex_refresh()
 
 
 func _ex_text() -> String:
 	if _ex_count == 0:
 		return "Nobody else: %s to yourself" % _place()
-	var names = []
-	for id in Data.TIERS[_ex_tier][1]:
-		var n = str(Data.PILOTS[id]["call"])
-		if not (n in names):
-			names.append(n)
-	return "%d of:  %s" % [_ex_count, ", ".join(names)]
+	return "%s from the club, on %s" % [["One pilot", "Two pilots", "Three pilots"][_ex_count - 1], _diff_name()]
 
 
 func _ex_refresh() -> void:
 	if _ex_names != null:
 		_ex_names.text = _ex_text()
 	var cur = get_viewport().gui_get_focus_owner()
-	if facing != null and cur != null and str(cur.get_meta("key", "")) in ["ex_count", "ex_tier", "arcade_go"]:
+	if facing != null and cur != null and str(cur.get_meta("key", "")) in ["ex_count", "arcade_go"]:
 		facing.text = _ex_text()
 
 
 func show_arcade() -> void:
 	_section = "arcade"
 	_reset("arcade", 1000.0, 760.0, "home")
-	_ex_tier = clampi(_ex_tier, 0, Data.TIERS.size() - 1)
 	var best = int(arena.progress.get("exhibition_best", 0))
 	_page_head("ARCADE", "best: %d" % best if best > 0 else "")
 	var s = UiTheme.label("An endless free-for-all, your way. Three launches; every knockout counts and pays %d crystals." % Data.EXHIBITION_PER_KO, 22, UiTheme.DIM)
@@ -660,9 +644,8 @@ func show_arcade() -> void:
 	_gap(6)
 	var venue = _venue_row()
 	var count = _selector("Opponents", _count_name(), "ex_count", func(d): _press("ex_count", d))
-	var tier = _selector("Who turns up", _tier_name(_ex_tier), "ex_tier", func(d): _press("ex_tier", d))
 	var diff = _diff_row()
-	for b in [venue, count, tier, diff]:
+	for b in [venue, count, diff]:
 		col.add_child(b)
 	_ex_names = UiTheme.label("", 22, UiTheme.FAINT)
 	_ex_names.clip_text = true
@@ -678,7 +661,6 @@ func show_arcade() -> void:
 	_spacer()
 	_footer(col, 2, [["Stick / D-pad / Arrows", "Move"], ["◀ ▶", "Change"], ["A / Enter", "Select"], ["B / Esc", "Back"]])
 	_help(count, _ex_text, "How many others are in the air with you: one, two or three. None: the place to yourself, to learn the cover and where the pickups are.")
-	_help(tier, _ex_text, "Who they are, from the rookies up to the champions. The Net is the learned brain itself, with no handicap.")
 	_help(go, _ex_text, func(): return "Fly into the green EXIT when you are done." if _ex_count == 0 else "Knock out as many as you can before you are grounded three times.")
 	_help(back, "", "")
 	_nav_col(buttons)
@@ -696,6 +678,8 @@ func show_arcade() -> void:
 func _input(event: InputEvent) -> void:
 	if not visible:
 		return
+	if event is InputEventMouseMotion and event.relative.length_squared() > 0.0:
+		_mouse_ms = Time.get_ticks_msec()
 	if event.is_action_pressed("pause") or event.is_action_pressed("ui_cancel") or event.is_action_pressed("menu_close"):
 		get_viewport().set_input_as_handled()
 		if not event.is_echo() and back_action != "":

@@ -624,13 +624,14 @@ func begin_level(i: int) -> void:
 
 
 func begin_exhibition(count: int, tier: int) -> void:
-	var pool: Array = Data.TIERS[clampi(tier, 0, Data.TIERS.size() - 1)][1].duplicate()
+	# (tier < 0, as the Arcade page asks: anyone in the club may turn up; the difficulty setting alone says how good they are.)
+	var pool: Array = Data.ARCADE_POOL.duplicate() if tier < 0 else Data.TIERS[clampi(tier, 0, Data.TIERS.size() - 1)][1].duplicate()
 	var who = []
 	for k in clampi(count, 1, 3):
 		var j = rng.randi() % pool.size()
 		who.append(pool[j])
 		pool.remove_at(j)
-	begin_custom({"id": "exhibition", "title": "Exhibition: " + str(Data.TIERS[tier][0]), "format": "exhibition", "who": who, "target": 0, "time": 0.0,
+	begin_custom({"id": "exhibition", "title": "Arcade" if tier < 0 else "Exhibition: " + str(Data.TIERS[tier][0]), "format": "exhibition", "who": who, "target": 0, "time": 0.0,
 		"lives": Data.EXHIBITION_LIVES, "rule": "Endless. Knock out as many as you can before you are grounded three times.",
 		"pickups": Data.ALL_PICKUPS, "reward": 0, "stars": [], "tier": tier, "count": count}, -1)
 

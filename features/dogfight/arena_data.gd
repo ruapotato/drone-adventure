@@ -293,7 +293,9 @@ const REPEAT_REWARD := 0.1        # of the first-clear reward, at least 10
 const STAR_BONUS := 30            # once per level, for the third star
 const EXHIBITION_PER_KO := 3
 const EXHIBITION_LIVES := 3
-## Exhibition skill tiers: who can turn up.
+## Who may turn up in an Arcade match: every club pilot. How good they are is the difficulty setting.
+const ARCADE_POOL := ["wobbles", "slowroll", "tater", "tot", "whistle", "noodle", "skeeter", "pixel", "fridge", "knitpick", "blackout"]
+## Skill tiers (the test tools still use them; the Arcade page does not).
 const TIERS := [
 	["Rookies", ["wobbles", "slowroll", "tater", "tot"]],
 	["Club night", ["whistle", "noodle", "skeeter", "tater", "tot"]],

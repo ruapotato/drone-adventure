@@ -150,8 +150,20 @@ func _refresh_exclude() -> void:
 	_bolt_ray.exclude = ex
 
 
+## At most this many UFOs look at the world (42 rays each) in one physics frame.
+const LOOKS_PER_FRAME := 2
+var _looks := 0
+
+func take_turn() -> bool:
+	if _looks >= LOOKS_PER_FRAME:
+		return false
+	_looks += 1
+	return true
+
+
 func _physics_process(delta: float) -> void:
 	clock += delta
+	_looks = 0
 	if drone == null or not is_instance_valid(drone):
 		return
 	for f in fighters:

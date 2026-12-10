@@ -406,6 +406,28 @@ func _pick() -> void:
 
 
 func _decide(step: float) -> void:
+	var x: Array[Vector4] = _sense(step)
+	if x.is_empty():
+		return
+	var was := act.duplicate()
+	var row = null
+	if trace != null:
+		row = {"t": arena.clock, "obs": Array(obs), "inp": [], "raw": _raw_state()}
+		for v in x:
+			row.inp.append_array([v.x, v.y, v.z, v.w])
+	x = forward(net.l, x)
+	_act_on(x, was)
+	if row != null:
+		row["out"] = Array(out)
+		row["act"] = Array(act)
+		trace.append(row)
+
+
+## The first half of a decision: look (pick an opponent, build the observation, push it through the
+## reaction delay) and lay the network's input out in blocks of four. Empty when the fallback navigator
+## has the sticks this time. Reads the physics world, so it belongs to the main thread.
+func _sense(step: float) -> Array[Vector4]:
+	var x: Array[Vector4] = []
 	_pick()
 	_observe(step)
 	var n_hist = int(net.obs_delay) + extra_delay + 1
@@ -421,11 +443,9 @@ func _decide(step: float) -> void:
 		_hist.pop_back()
 		_hist.push_front(cur)
 	if _assist(step):
-		return
-	var was := act.duplicate()
+		return x
 	var seen: PackedFloat32Array = _hist[n_hist - 1]
 	# Into blocks of four: the delayed view, then the last action (which the pilot knows exactly).
-	var x: Array[Vector4] = []
 	x.resize(n_in / 4)
 	var k := 0
 	for i in n_in / 4:
@@ -434,12 +454,12 @@ func _decide(step: float) -> void:
 			v[r] = seen[k] if k < n_del else act[k - n_del]
 			k += 1
 		x[i] = v
-	var row = null
-	if trace != null:
-		row = {"t": arena.clock, "obs": Array(obs), "inp": [], "raw": _raw_state()}
-		for v in x:
-			row.inp.append_array([v.x, v.y, v.z, v.w])
-	var layers: Array = net.l
+	return x
+
+
+## The network itself: plain arithmetic on its own input and the (never changed) weights, so it can run
+## on any thread (features/ufo_squad/ufo_pilot.gd runs it on a worker).
+static func forward(layers: Array, x: Array[Vector4]) -> Array[Vector4]:
 	for li in layers.size():
 		var L: Dictionary = layers[li]
 		var w: Array[Projection] = L.w
@@ -459,6 +479,12 @@ func _decide(step: float) -> void:
 				s = Vector4(tanh(s.x), tanh(s.y), tanh(s.z), tanh(s.w))
 			y[o] = s
 		x = y
+	return x
+
+
+## The second half: the network's outputs become stick positions (sampled as in training, or the most
+## likely action). `was`: the sticks before, to ease across from the navigator.
+func _act_on(x: Array[Vector4], was: PackedFloat32Array) -> void:
 	for i in 4:
 		out[i] = x[0][i]
 		out[4 + i] = x[1][i]
@@ -480,10 +506,6 @@ func _decide(step: float) -> void:
 		for i in 4:
 			act[i] = lerpf(was[i], act[i], ease)
 		_nav_blend -= 1
-	if row != null:
-		row["out"] = Array(out)
-		row["act"] = Array(act)
-		trace.append(row)
 
 
 ## Fills obs[0..65] from the arena as it is now, and obs[66..71] with the last action.

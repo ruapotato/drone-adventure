@@ -15,6 +15,9 @@ const CEILING := 16.0           # m above the drone
 
 var host: Node = null           # the mini_ufo.gd node
 var _leashed := false
+var _task := -1                 # the worker task running the network, or -1
+var _task_out: Array = []       # what it wrote: [Array[Vector4]]
+var _task_was := PackedFloat32Array()
 
 
 func setup(p_arena, pilot_id: String, p_rng: RandomNumberGenerator) -> void:
@@ -57,3 +60,55 @@ func _assist(_step: float) -> bool:
 		return false
 	_fly_to(tp + Vector3(0, 3.0, 0) - origin, 9.0)
 	return true
+
+
+# --- Deciding, off the main thread and never all at once ---------------------------
+## An arena pilot looks and thinks in one go on the main thread. Out here
+## there can be seven of them on a Steam Deck, so a UFO splits it:
+##   - LOOKING (rays, lines of sight: needs the physics world) stays on the
+##     main thread, but the sky arena lets only so many UFOs look in one
+##     physics frame (SkyArena.take_turn); the rest look a frame later;
+##   - THINKING (the network) runs on a worker thread, and its sticks are
+##     taken up on the first tick after it has finished (a frame or so later,
+##     well inside the reaction time the net was trained with).
+
+func tick(delta: float) -> void:
+	_collect()
+	super.tick(delta)
+
+
+func _decide(_step: float) -> void:
+	if _task >= 0 or not arena.take_turn():
+		_tick_n -= 1              # not this frame: ask again on the next
+		return
+	# (the real time since the last look, turns and waits included)
+	var step = arena.clock - _looked_at if _looked_at >= 0.0 else _step
+	_looked_at = arena.clock
+	var x: Array[Vector4] = _sense(step)
+	if x.is_empty():
+		return
+	_task_was = act.duplicate()
+	_task_out = [null]
+	var store = _task_out
+	var layers: Array = net.l
+	_task = WorkerThreadPool.add_task(func(): store[0] = forward(layers, x), false, "UFO pilot")
+
+
+var _looked_at := -1.0
+
+
+func _collect() -> void:
+	if _task < 0 or not WorkerThreadPool.is_task_completed(_task):
+		return
+	WorkerThreadPool.wait_for_task_completion(_task)
+	_task = -1
+	if _task_out[0] != null and alive:
+		var x: Array[Vector4] = _task_out[0]
+		_act_on(x, _task_was)
+
+
+func _exit_tree() -> void:
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
+		_task = -1
+	super._exit_tree()

@@ -18,6 +18,14 @@ the game are GPL v3. Third-party work keeps its own licence, listed below.
 | [Jolt Physics](https://github.com/jrouwe/JoltPhysics) (Godot's 3D physics engine here) | Jorrit Rouwe and contributors | MIT |
 | [Godot Simple Portal System](https://github.com/Donitzo/godot-simple-portal-system) (`addons/`) | Donitzo | CC0 1.0 |
 | AMD FidelityFX Super Resolution 2 (inside Godot) | Advanced Micro Devices | MIT |
+| [GodotSteam](https://godotsteam.com) GDExtension 4.24 (`addons/godotsteam/`) | GP Garcia, Chris Ridenour and contributors | MIT |
+| Steamworks SDK libraries (`addons/godotsteam/*/libsteam_api.so`, `steam_api64.dll`) | Valve Corporation | Proprietary: see the note below |
+
+**Steam add-on.** `addons/godotsteam/` is optional at run time: without it, or without Steam
+running, the game plays the same minus Steam achievements, friend invites and quick matches.
+GodotSteam itself is MIT (`addons/godotsteam/license.md`). The two Steamworks libraries beside
+it are Valve's, are **not** covered by this project's GPL, and are redistributed unmodified under
+the Steamworks SDK terms; a fork that does not want them can delete the folder.
 
 Godot bundles further third-party code (FreeType, zlib, zstd, mbed TLS, libogg / libvorbis and
 others). The MIT licence asks that its copyright notice ship with binaries: the complete text

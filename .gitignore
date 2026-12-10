@@ -8,8 +8,7 @@ Windows.exe
 export/
 build/
 
-# Steam: the GodotSteam add-on is fetched by tools/steam/get_godotsteam.sh (it carries Valve's Steamworks libraries); the app id file is for local runs only
-addons/godotsteam/
+# Steam: the app id file is for local runs only
 steam_appid.txt
 
 # Steam upload tooling and anything that can hold an account name, password, token or key

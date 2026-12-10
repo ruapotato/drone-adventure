@@ -116,7 +116,8 @@ Smoke test on the exported build, on Linux and on Windows
 - [ ] First run with no `user://` folder: title screen, New Game, training starts
 - [ ] Load a 2024 save
 - [ ] Gamepad: fly, shoot, pause, rebind a button, restart, binding kept
-- [ ] Keyboard and mouse: W/S/A/D, mouse stick, right click aim, left click fire; prompts say
+- [ ] Keyboard and mouse: hands off hovers, W climbs, S sinks, S twice cuts the motors, A/D strafe,
+      mouse turns and tilts, right click levels (hold: aim), left click fire; prompts say
       `[Space]` on keyboard and `(A)` on a pad and switch when you touch the other device
 - [ ] Alt-tab while flying: the game pauses and the mouse is free
 - [ ] Unplug the gamepad while flying: the game pauses

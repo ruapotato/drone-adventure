@@ -18,7 +18,7 @@ const TIPS := [
 	["Angle or acro", "Angle mode levels the drone when you let go of the right stick. When you're ready, switch to Acro in Settings > Flight and fly like a real FPV pilot."],
 	["Journal", "Press J (or click the right stick) to open the journal: your current objective, progress and the relays you've restored."],
 	["Crystals", "Crystals buy upgrades, parts and relay beacons. Shoot crystal veins and break open caches to find more."],
-	["Keyboard flying", "No gamepad? W and S raise and lower the throttle, A and D yaw, and the mouse is the right stick: move it to tilt, right click to centre it (hold to aim), left click to fire. The arrow keys tilt too. Rebind the keys in Settings > Controls."],
+	["Keyboard flying", "No gamepad? Hold W to climb and let go to hover; S sinks, and tapping S twice cuts the motors. A and D strafe. The mouse turns the drone and tilts it forward or back: right click levels it (hold to aim), left click fires. The arrow keys turn and tilt too. Rebind the keys in Settings > Controls."],
 ]
 const TIP_SECONDS := 7.0
 

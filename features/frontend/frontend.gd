@@ -16,6 +16,7 @@ extends Node
 
 const SaveSlots = preload("res://features/frontend/save_slots.gd")
 const Controls = preload("res://features/frontend/controls_map.gd")
+const Flight = preload("res://features/flight/flight_model.gd")
 const Graphics = preload("res://graphics.gd")
 const AudioLevels = preload("res://features/ui/audio_levels.gd")
 
@@ -374,11 +375,36 @@ func _flying() -> bool:
 	return in_game() and not get_tree().paused and not bool(drone.get("dead"))
 
 
-## Keyboard + mouse flying: W/S throttle, A/D yaw, and the mouse is the
-## right stick (pitch / roll). Moving the mouse pushes a virtual stick that
-## stays where you leave it; right click recentres it; left click fires.
+## Keyboard + mouse flying. Nothing here touches the flight model: the keys
+## and the mouse only move the same four virtual sticks a gamepad does.
+##
+##   Throttle is spring-loaded, like a hand resting on the stick:
+##     nothing held   holds height (hover thrust, a little more when tilted)
+##     W              full throttle
+##     S              sinks at a steady few metres a second, motors never off
+##     S, S (held)    motors cut, for dropping fast (a double tap)
+##     on the ground  motors off until W is pressed
+##   A / D            roll (strafe)
+##   Arrow keys       up / down pitch, left / right yaw (so the keyboard alone flies)
+##   Mouse            left / right turns, as far as the mouse moves (yaw);
+##                    forward / back sets a tilt that stays where it is left
+##                    (pitch), drawn on the gauge. Right click levels it
+##                    (hold: aim mode); left click fires.
 const MOUSE_STICK_PX := 260.0      # mouse travel for full stick deflection
-var _mouse_stick := Vector2.ZERO   # x roll, y pitch (-1..1)
+const MOUSE_YAW_DEG_PER_PX := 0.12
+const KB_SINK_SPEED := 3.5         # S held: sinks at about this many m/s
+const KB_SINK_THRUST := 0.55       # ...on never less than this share of the thrust that hovers
+const KB_STEADY := 0.1             # hands off: thrust eased by this share per m/s of climb or sink (at most 30%)
+const MOUSE_YAW_TAU := 0.09        # seconds: how eagerly the turn the mouse asked for is caught up
+const KB_DOUBLE_TAP := 0.32        # seconds between two presses of S that count as a double tap
+var _mouse_stick := Vector2.ZERO   # y: pitch (-1..1). (x is no longer used: the mouse turns instead of rolling.)
+var _mouse_yaw_px := 0.0           # sideways mouse travel since the last tick
+var _mouse_yaw_left := 0.0         # degrees of turn the mouse has asked for and the drone has not made yet
+var _mouse_yaw_head := 0.0         # the drone's heading at the last tick (degrees)
+var _kb_s_was := false
+var _kb_s_at := -10.0              # when S was last pressed
+var _kb_cut := false               # S double-tapped and still held
+var _kb_hover := 0.75              # the throttle that holds height right now (for the gauge)
 var _mouse_fly := false
 var _mouse_look := Vector2.ZERO    # mouse travel (px) since the last tick, in aim mode
 const MOUSE_LOOK_DEG_PER_PX := 0.12
@@ -392,9 +418,9 @@ func _mouse_input(event: InputEvent) -> bool:
 			_mouse_look += event.screen_relative  # aim mode: look around FPS-style
 			return true
 		var sens = clampf(float(get_setting("flight", "mouse_sensitivity")), 0.2, 3.0)
-		_mouse_stick += event.screen_relative / MOUSE_STICK_PX * sens
-		if _mouse_stick.length() > 1.0:
-			_mouse_stick = _mouse_stick.normalized()
+		_mouse_yaw_px += event.screen_relative.x * sens
+		_mouse_stick.x = 0.0
+		_mouse_stick.y = clampf(_mouse_stick.y + event.screen_relative.y / MOUSE_STICK_PX * sens, -1.0, 1.0)
 		return true
 	if event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_RIGHT:
@@ -402,6 +428,8 @@ func _mouse_input(event: InputEvent) -> bool:
 			# stick is centred, so a short click is just "recentre".
 			_mouse_stick = Vector2.ZERO
 			_mouse_look = Vector2.ZERO
+			_mouse_yaw_px = 0.0
+			_mouse_yaw_left = 0.0
 			var av = InputEventAction.new()
 			av.action = "aim"
 			av.pressed = event.pressed
@@ -449,7 +477,8 @@ func _draw_stick_hud() -> void:
 	_stick_hud.draw_arc(c, r, 0.0, TAU, 40, Color(1, 1, 1, 0.35), 2.0, true)
 	_stick_hud.draw_line(c - Vector2(6, 0), c + Vector2(6, 0), Color(1, 1, 1, 0.3), 1.0)
 	_stick_hud.draw_line(c - Vector2(0, 6), c + Vector2(0, 6), Color(1, 1, 1, 0.3), 1.0)
-	_stick_hud.draw_circle(c + _mouse_stick * r, 6.0, Color(0.4, 1.0, 0.6, 0.9))
+	var my = -_mouse_stick.y if bool(get_setting("flight", "mouse_pull_forward")) else _mouse_stick.y
+	_stick_hud.draw_circle(c + Vector2(_kb_axes["roll"], clampf(_kb_axes["pitch"] + my, -1.0, 1.0)) * r, 6.0, Color(0.4, 1.0, 0.6, 0.9))
 	# Keyboard throttle: a bar left of the stick ring, with the hover point marked.
 	var h = 96.0
 	var x = c.x - r - 34.0
@@ -458,7 +487,7 @@ func _draw_stick_hud() -> void:
 	_stick_hud.draw_rect(Rect2(x, top, 14.0, h), Color(1, 1, 1, 0.35), false, 2.0)
 	var t = clampf(_kb_throttle, 0.0, 1.0)
 	_stick_hud.draw_rect(Rect2(x + 2.0, top + h - 2.0 - (h - 4.0) * t, 10.0, (h - 4.0) * t), Color(0.4, 1.0, 0.6, 0.9))
-	var hover_y = top + h - 2.0 - (h - 4.0) * 0.75
+	var hover_y = top + h - 2.0 - (h - 4.0) * clampf(_kb_hover, 0.0, 1.0)
 	_stick_hud.draw_line(Vector2(x - 4.0, hover_y), Vector2(x + 18.0, hover_y), Color(1.0, 0.85, 0.3, 0.9), 2.0)
 	var font = ThemeDB.fallback_font
 	_stick_hud.draw_string(font, Vector2(x - 12.0, top - 8.0), "THR %d%%" % int(round(t * 100.0)), HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color(1, 1, 1, 0.8))
@@ -503,9 +532,8 @@ func _physics_process(delta: float) -> void:
 	if not _kb_active:
 		return
 	var zero_centre = bool(get_setting("flight", "throttle_zero_centered"))
-	var up = _pressed("kb_throttle_up") - _pressed("kb_throttle_down")
 	if not Input.is_action_pressed("aim"):
-		_kb_throttle = clampf(_kb_throttle + up * delta * (0.55 if up > 0 else 0.8), 0.0, 1.0)
+		_kb_throttle = move_toward(_kb_throttle, _kb_throttle_target(), delta * 6.0)
 	var targets = {
 		"yaw": (_pressed("kb_yaw_right") - _pressed("kb_yaw_left")) * 0.85,
 		"pitch": (_pressed("kb_pitch_back") - _pressed("kb_pitch_forward")) * 0.8,
@@ -519,8 +547,10 @@ func _physics_process(delta: float) -> void:
 	# mouse is a stick (push forward to fly forward).
 	var my = -_mouse_stick.y if bool(get_setting("flight", "mouse_pull_forward")) else _mouse_stick.y
 	var pitch_out = clampf(_kb_axes["pitch"] + my, -1.0, 1.0)
-	var roll_out = clampf(_kb_axes["roll"] + _mouse_stick.x, -1.0, 1.0)
+	var roll_out = _kb_axes["roll"]
 	if Input.is_action_pressed("aim"):
+		_mouse_yaw_px = 0.0
+		_mouse_yaw_left = 0.0
 		# Aim mode: the drone hovers; W/S/A/D strafe, and this tick's mouse
 		# travel becomes a turn rate (roll axis) and a camera pitch rate.
 		_mouse_stick = Vector2.ZERO
@@ -537,14 +567,95 @@ func _physics_process(delta: float) -> void:
 		roll_out = clampf(_kb_axes["roll"] + _past_deadzone(got.x, dz), -1.0, 1.0)
 		pitch_out = clampf(_kb_axes["pitch"] + _past_deadzone(got.y, dz), -1.0, 1.0)
 		_send_axis("throttle", -(_pressed("kb_throttle_up") - _pressed("kb_throttle_down")))
-		_send_axis("yaw", _kb_axes["yaw"])
+		# (Aim mode strafes with the left stick: W / S, and A / D or the yaw keys.)
+		_send_axis("yaw", clampf(_kb_axes["yaw"] + _kb_axes["roll"], -1.0, 1.0))
 		_send_axis("pitch", pitch_out)
-		_send_axis("roll", roll_out)
+		_send_axis("roll", clampf(_past_deadzone(got.x, dz), -1.0, 1.0))
 		return
-	_send_axis("throttle", -_kb_throttle if zero_centre else 1.0 - 2.0 * _kb_throttle)
-	_send_axis("yaw", _kb_axes["yaw"])
+	_send_axis("throttle", _throttle_axis(_kb_throttle, zero_centre))
+	_send_axis("yaw", clampf(_kb_axes["yaw"] + _mouse_yaw_stick(delta), -1.0, 1.0))
 	_send_axis("pitch", pitch_out)
 	_send_axis("roll", roll_out)
+
+
+## Where the keyboard's throttle hand is heading (0..1 of the throttle's travel).
+func _kb_throttle_target() -> float:
+	var w = _pressed("kb_throttle_up") > 0.5
+	var s_down = _pressed("kb_throttle_down") > 0.5
+	var now = Time.get_ticks_msec() / 1000.0
+	if s_down and not _kb_s_was:
+		_kb_cut = now - _kb_s_at < KB_DOUBLE_TAP
+		_kb_s_at = now
+	elif not s_down:
+		_kb_cut = false
+	_kb_s_was = s_down
+	var need = 1.0 / maxf(float(drone.thrust_to_weight), 1.0)      # the share of full thrust that hovers
+	# Tilted, less of the thrust points up: a pilot feeds in a little more to hold height.
+	var up_y = clampf(drone.global_transform.basis.y.normalized().y, 0.5, 1.0)
+	# ...and eases off or on against a climb or a sink, so letting go of the keys stops it
+	# (up to everything the motors have, to catch a fall).
+	var vy = float(drone.linear_velocity.y)
+	_kb_hover = Flight.throttle_for(drone, need / up_y * (1.0 - clampf(vy * KB_STEADY, -1.0, 0.3)))
+	if w:
+		return 1.0
+	if _kb_cut:
+		return 0.0
+	if s_down:
+		# Down at a steady KB_SINK_SPEED: the same easing, about a sink instead of a hover. Never off.
+		return Flight.throttle_for(drone, need / up_y * (1.0 - clampf((vy + KB_SINK_SPEED) * KB_STEADY, -0.5, 1.0 - KB_SINK_THRUST)))
+	if bool(drone.get("landed")):
+		return 0.0                # sitting on the ground: stay there until W
+	return _kb_hover
+
+
+## The throttle axis that reads as this command, whichever way the throttle is set up.
+func _throttle_axis(cmd: float, zero_centre: bool) -> float:
+	cmd = clampf(cmd, 0.0, 1.0)
+	if zero_centre:
+		return -Flight.stick_for(drone, cmd)
+	if bool(drone.get("full_range_centre_is_hover")):
+		var hover = float(Flight.hover_throttle(drone))
+		var up = (cmd - hover) / maxf(1.0 - hover, 0.001) if cmd >= hover else cmd / maxf(hover, 0.001) - 1.0
+		return -Flight.stick_for(drone, up)
+	return 1.0 - 2.0 * cmd
+
+
+## The mouse turns the drone exactly as far as it moved: sideways travel adds
+## to a turn still owed, the turn the drone really made each tick is taken off
+## it, and the yaw stick asks for whatever is left (as fast as the drone's own
+## yaw rate allows; the rest is carried over, not lost).
+func _mouse_yaw_stick(delta: float) -> float:
+	var b: Basis = drone.global_transform.basis
+	var head = rad_to_deg(atan2(b.z.x, b.z.z))
+	var made = wrapf(head - _mouse_yaw_head, -180.0, 180.0)
+	_mouse_yaw_head = head
+	if bool(drone.is_acro()):
+		_mouse_yaw_px = 0.0
+		_mouse_yaw_left = 0.0
+		return 0.0
+	# (Stick right = heading falling, by this measure.)
+	if absf(_mouse_yaw_left) > 0.001:
+		_mouse_yaw_left += made
+	_mouse_yaw_left = clampf(_mouse_yaw_left + _mouse_yaw_px * MOUSE_YAW_DEG_PER_PX, -360.0, 360.0)
+	_mouse_yaw_px = 0.0
+	if absf(_mouse_yaw_left) < 0.15 or bool(drone.get("landed")):
+		_mouse_yaw_left = 0.0
+		return 0.0
+	var k = maxf(float(drone.sensitivity_scale()), 0.01)       # (the player's stick sensitivity scales every rate)
+	var rc = float(drone.yaw_rc_rate)
+	var sr = float(drone.yaw_super_rate)
+	var ex = float(drone.yaw_expo)
+	var top = float(Flight.bf_rate(1.0, rc, sr, ex))
+	var rate = clampf(deg_to_rad(absf(_mouse_yaw_left)) / maxf(MOUSE_YAW_TAU, delta) / k, 0.0, top)
+	var lo = 0.0
+	var hi = 1.0
+	for i in 14:
+		var mid = (lo + hi) * 0.5
+		if float(Flight.bf_rate(mid, rc, sr, ex)) < rate:
+			lo = mid
+		else:
+			hi = mid
+	return Flight.stick_for(drone, signf(_mouse_yaw_left) * (lo + hi) * 0.5)
 
 
 ## Pre-compensates the drone's stick deadzone so slow mouse movement still turns.

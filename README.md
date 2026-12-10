@@ -23,7 +23,7 @@ Enjoy!
 The dogfight arena (the Whoop Club gym) has a **Multiplayer** page: a free-for-all for up to four players, with club pilots to fill empty seats.
  * **Same network:** one player picks *Host a game*, the others pick *Join a game* and see it listed. No setup.
  * **Over the internet without Steam:** the host forwards UDP port 24870 and the others type the host's address on the *Join a game* page.
- * **Steam:** *Play with friends* opens a lobby you can invite Steam friends to; *Quick match* joins anyone who is waiting. This needs the GodotSteam add-on, which is not in the repo: run `tools/steam/get_godotsteam.sh` once (the game runs the same without it, minus the Steam features).
+ * **Steam:** *Play with friends* opens a lobby you can invite Steam friends to; *Quick match* joins anyone who is waiting. This uses the GodotSteam add-on in `addons/godotsteam/` and needs Steam running; without either the game plays the same, minus the Steam features. The add-on's licence note is in [docs/CREDITS.md](docs/CREDITS.md).
 
 Everyone flies their own drone on their own computer; the host's computer keeps the score. How it is put together: the header of `features/dogfight/netplay/session.gd`.
 

@@ -357,7 +357,7 @@ func _build_flight() -> void:
 	_row(P, "Mouse sensitivity", ms[0], "Mouse stick and aim-look speed for keyboard + mouse flying.", ms[1])
 	_row(P, "Mouse: view follows mouse", _check(func(): return bool(_g("flight", "mouse_pull_forward")),
 		func(on): _s("flight", "mouse_pull_forward", on)),
-		"On: mouse up raises the nose, like looking around in a first-person game. Off: the mouse is a stick (push forward to fly forward).")
+		"On: mouse up raises the nose, like looking around in a first-person game. Off: the mouse is a stick (push forward to fly forward). Either way, moving it sideways turns the drone.")
 	_row(P, "Camera shake", _check(func(): return bool(_g("flight", "camera_shake")),
 		func(on): _s("flight", "camera_shake", on)),
 		"Shakes the camera on hits and crashes.")
@@ -402,7 +402,7 @@ func _build_controls() -> void:
 		kb.focus_entered.connect(func(): lit_src.focus_entered.emit())
 		kb.focus_exited.connect(func(): lit_src.focus_exited.emit())
 		_rows_by_page[P].insert(_rows_by_page[P].size() - 1, kb) # kb before pad in the row list
-	var fixed = UiTheme.label("Journal: J / R3      Menus: arrows, WASD, D-pad, left stick      Back: Esc / B\nKeyboard + mouse flying: the mouse is the right stick (move = pitch / roll)      Left click: fire      Right click: centre the stick, hold to aim and look", UiTheme.FONT_SMALL, UiTheme.FAINT)
+	var fixed = UiTheme.label("Journal: J / R3      Menus: arrows, WASD, D-pad, left stick      Back: Esc / B\nKeyboard + mouse flying: let go of W and S to hover; W climbs, S sinks, S twice cuts the motors      Mouse: turn and tilt      Left click: fire      Right click: level out, hold to aim and look", UiTheme.FONT_SMALL, UiTheme.FAINT)
 	var fm = MarginContainer.new()
 	fm.add_theme_constant_override("margin_left", 16)
 	fm.add_theme_constant_override("margin_top", 10)

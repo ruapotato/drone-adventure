@@ -7,7 +7,6 @@ const NAMES := {
 	"A voice from above": "above",
 	"Agent Hush": "dot",
 	"Attaché Zeep": "zeep",
-	"Aunt Marge": "marge",
 	"Brill": "zeep",
 	"Coach": "coach",
 	"Coach Ray": "ray",
@@ -57,6 +56,7 @@ const NAMES := {
 	"The crowd": "crowd",
 	"The intern": "moop",
 	"Umm": "nib",
+	"Uncle Marv": "marge",
 	"Unknown caller": "swarm",
 	"Vex": "wim",
 	"Wim": "wim"

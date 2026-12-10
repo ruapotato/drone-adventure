@@ -581,8 +581,10 @@ func _vault(ch, k, spots, rng) -> void:
 	k.add(Kit.torus(3.0, 3.6, 24), Kit.at(Vector3(c.x + 7.0, fy + 3.0, c.z), Vector3(0, 0, 90)), Kit.GOLD)
 
 
-## Billboard signposts at each tunnel mouth: where the tunnel goes, and its
-## lock if it has one.
+## Billboard signposts at each tunnel mouth: where the tunnel goes, its lock
+## if it has one, and - in gold - which one is the WAY DOWN toward the Queen,
+## or - in white - the way back TO THE SURFACE. Big enough to read from the
+## far side of a hall. The halls under a shaft get an exit sign as well.
 func _signposts(id: String, root: Node3D) -> void:
 	var ch = Layout.CHAMBERS[id]
 	for tk in Layout.TUNNELS:
@@ -600,21 +602,73 @@ func _signposts(id: String, root: Node3D) -> void:
 		if inward.length() > 0.1:
 			p += inward.normalized() * 2.0
 		var txt = "> " + Layout.CHAMBERS[other].name
+		var col = Color(0.75, 1.0, 0.9)
+		if Layout.is_way(id, tk, ["heart"]):
+			txt = "WAY DOWN\n" + txt
+			col = Color(1.0, 0.82, 0.3)
+		elif Layout.is_way(id, tk, Layout.EXITS):
+			txt = "TO THE SURFACE\n" + txt
+			col = Color(1.0, 1.0, 1.0)
 		for g in Layout.GATES:
 			if Layout.GATES[g].tunnel == tk:
 				var lay = Layout.GATES[g].layer
 				txt += "\n(signal lock, layer %d)" % lay
-		var lbl = Label3D.new()
-		lbl.text = txt
-		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		lbl.font_size = 40
-		lbl.pixel_size = 0.006
-		lbl.outline_size = 10
-		lbl.modulate = Color(0.75, 1.0, 0.9)
-		lbl.position = Vector3(p.x, maxf(p.y + 1.6, ch.floor + 2.4), p.z)
-		lbl.visibility_range_end = 30.0
-		lbl.no_depth_test = false
-		root.add_child(lbl)
+		_sign(root, txt, Vector3(p.x, maxf(p.y + 1.6, ch.floor + 2.4), p.z), col)
+	if id in Layout.EXITS:
+		_sign(root, "EXIT\nstraight up the shaft", Vector3(ch.c.x, ch.floor + 4.5, ch.c.z), Color(1.0, 1.0, 1.0))
+
+
+func _sign(root: Node3D, txt: String, at: Vector3, col: Color) -> void:
+	var lbl = Label3D.new()
+	lbl.text = txt
+	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	lbl.font_size = 56
+	lbl.pixel_size = 0.0075
+	lbl.outline_size = 14
+	lbl.modulate = col
+	lbl.position = at
+	lbl.visibility_range_end = 70.0
+	lbl.no_depth_test = false
+	root.add_child(lbl)
+
+
+## Every tunnel gets glowing gold arrows along its floor that point the way
+## DOWN (toward the Queen's Throne Room by the shortest open route): follow
+## them to go deeper, fly against them to get out. The secret vents get none.
+func build_arrows(tk: String, t: Dictionary, root: Node3D) -> void:
+	if t.get("squeeze", false):
+		return
+	var dist = Layout.route_dist(["heart"])
+	var pts: Array = t.pts.duplicate()
+	if dist[t.from] < dist[t.to]:
+		pts.reverse()          # the arrows run from the far end to the near one
+	var k = Kit.new()
+	var r: float = t.r
+	var gold = Color(1.0, 0.8, 0.25, 1.0)
+	var arm = Kit.box(Vector3(0.16, 0.05, 0.95))
+	for i in pts.size() - 1:
+		var a: Vector3 = pts[i]
+		var b: Vector3 = pts[i + 1]
+		var d = b - a
+		var L = d.length()
+		if L < 4.0:
+			continue
+		var fwd = d / L
+		var side = fwd.cross(Vector3.UP).normalized()
+		var up = side.cross(fwd).normalized()
+		var n = maxi(int(L / 11.0), 1)
+		for j in n:
+			var c = a.lerp(b, (j + 0.5) / n) - up * (r - 0.55)
+			for m in 2:        # two chevrons, one behind the other: >>
+				var tip = c + fwd * (0.45 - m * 0.75)
+				for s in [-1.0, 1.0]:
+					var along = (fwd * 0.72 + side * s * 0.69).normalized()
+					k.add(arm, Transform3D(Basis.looking_at(along, up), tip - along * 0.45), gold)
+	if k.is_empty():
+		return
+	var mi = k.instance(70.0)
+	mi.name = "way_arrows"
+	root.add_child(mi)
 
 
 ## A glowing street down a city tunnel (tunnels with "street": true), with

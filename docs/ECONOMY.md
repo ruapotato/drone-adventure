@@ -239,14 +239,14 @@ fly", so there is always something to do. Data: features/quests/quest_data.gd.
 | Golden Hour (June) | Learn to fly | 6 | 50 + 50 + 75 + 100 + 150 = 425 | Golden Hour Pink LED; opens the odd job |
 | Gus's Prototype (Gus) | Learn to fly | 5 | 50 + 50 + 100 + 150 = 350 | Workbench Cyan LED, perk Hummingbird Bearings (-7% motor draw) |
 | Milo's Plane (Milo) | Learn to fly | 6 | 30 + 50 + 70 + 100 = 250 | Milo's Rainbow LED, title "Milo's Hero" |
-| Marge I: Rings in the Alfalfa (Aunt Marge) | Learn to fly | 5 | 60 + 80 + 60 + 150 = 350 | Probe Green LED |
-| Marge II: The Hum Below | Marge I + caves lit | 4 | 100 + 300 = 400 | story |
-| Marge III: Harvest Moon | Marge II + Sky City relay | 5 | 600 (after the Mothership and the Hive Heart) | Tinfoil Chrome LED, title "Defender of the Umpqua", perk Tinfoil-Lined Cell (+6% battery) |
+| Marv I: Rings in the Alfalfa (Uncle Marv) | Learn to fly | 5 | 60 + 80 + 60 + 150 = 350 | Probe Green LED |
+| Marv II: The Hum Below | Marv I + caves lit | 4 | 100 + 300 = 400 | story |
+| Marv III: Harvest Moon | Marv II + Sky City relay | 5 | 600 (after the Mothership and the Hive Heart) | Tinfoil Chrome LED, title "Defender of the Umpqua", perk Tinfoil-Lined Cell (+6% battery) |
 | **Total** | | 55 | **3,875** | 8 LED kits, 3 titles, 3 perks |
 
 About 2,000 of it (the seven early chains, step rewards included) is
 reachable in the first hour or two with the home relay alone (June's last
-photo wants a relay or VTX 1); Marge II and III pay as the campaign gets
+photo wants a relay or VTX 1); Marv II and III pay as the campaign gets
 there.
 
 Repeatable: **June's Shot of the Day** (after Golden Hour), one photo of a

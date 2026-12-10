@@ -577,11 +577,11 @@
  },
  {
   "how": "",
-  "id": "0920b3f75698",
+  "id": "916e80fd14d5",
   "radio": false,
   "speaker": "gus",
   "src": "quests/gus_workbench",
-  "text": "Perfect junk! Now I need magnet wire. Marge has a big spool. Don't ask her what for.",
+  "text": "Perfect junk! Now I need magnet wire. Marv has a big spool. Don't ask him what for.",
   "tier": 1
  },
  {
@@ -1072,11 +1072,11 @@
  },
  {
   "how": "",
-  "id": "1e2f2486fe4c",
+  "id": "615fba16780f",
   "radio": false,
   "speaker": "june",
   "src": "quests/june_daily",
-  "text": "Today's blog shot: Marge's trailer. Any light will do.",
+  "text": "Today's blog shot: Marv's trailer. Any light will do.",
   "tier": 1
  },
  {
@@ -1135,11 +1135,11 @@
  },
  {
   "how": "",
-  "id": "257b73cbebe6",
+  "id": "fbdcf81bd0b7",
   "radio": true,
   "speaker": "june",
   "src": "quests/beats",
-  "text": "I got a photo of the party. Marge is dancing. Nobody tell her I posted it.",
+  "text": "I got a photo of the party. Marv is dancing. Nobody tell him I posted it.",
   "tier": 1
  },
  {
@@ -1513,11 +1513,11 @@
  },
  {
   "how": "",
-  "id": "e5a449c9271a",
+  "id": "04924829887e",
   "radio": true,
   "speaker": "marge",
   "src": "story/first_contact",
-  "text": "They're blaming YOU for MY probe? Go clear your name, pilot. Then we go down.",
+  "text": "They're blaming YOU for MY probe? Don't let them net you, pilot. Outfly that chopper till it runs dry.",
   "tier": 1
  },
  {
@@ -2845,11 +2845,11 @@
  },
  {
   "how": "",
-  "id": "0a824326e8cc",
+  "id": "8b80c05cc38e",
   "radio": false,
   "speaker": "marge",
   "src": "story/post_idle",
-  "text": "Forty years of 'crazy Marge'. Now it's 'Marge was right'. I had a T-shirt made.",
+  "text": "Forty years of 'crazy Marv'. Now it's 'Marv was right'. I had a T-shirt made.",
   "tier": 1
  },
  {

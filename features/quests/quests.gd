@@ -1645,22 +1645,42 @@ func _apply_led() -> void:
 	_led_light.shadow_enabled = false
 	_led_light.position = Vector3(0, -0.03, 0)
 	_led.add_child(_led_light)
-	_led_mats = []
-	for s in [-1.0, 1.0]:
-		var bar = MeshInstance3D.new()
-		var bm = BoxMesh.new()
-		bm.size = Vector3(0.006, 0.004, 0.05)
-		bar.mesh = bm
-		var m = StandardMaterial3D.new()
-		m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		m.albedo_color = c
-		m.emission_enabled = true
-		m.emission = c
-		m.emission_energy_multiplier = 3.0
-		bar.material_override = m
-		bar.position = Vector3(s * 0.022, -0.012, 0)
-		_led.add_child(bar)
-		_led_mats.append(m)
+	_led_mats = led_bits(_led, c)
+
+
+## The LEDs you can see: a thin glowing ring round the rim of each of the four
+## ducts and a light bar across the tail, as on a real whoop. (They were two
+## bars under the frame, which read as landing feet.) `parent` sits 2 cm
+## under the drone's origin. Returns the materials, for the colour-changing kits.
+static func led_bits(parent: Node3D, c: Color) -> Array:
+	var m = StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = c
+	m.emission_enabled = true
+	m.emission = c
+	m.emission_energy_multiplier = 3.0
+	var ring = TorusMesh.new()
+	ring.inner_radius = 0.0158
+	ring.outer_radius = 0.0178
+	ring.rings = 24
+	ring.ring_segments = 6
+	for sx in [-1.0, 1.0]:
+		for sz in [-1.0, 1.0]:
+			var r = MeshInstance3D.new()
+			r.mesh = ring
+			r.material_override = m
+			r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			r.position = Vector3(sx * 0.018, 0.0235, sz * 0.026)
+			parent.add_child(r)
+	var bar = MeshInstance3D.new()
+	var bm = BoxMesh.new()
+	bm.size = Vector3(0.026, 0.003, 0.0025)
+	bar.mesh = bm
+	bar.material_override = m
+	bar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	bar.position = Vector3(0, 0.024, 0.0455)
+	parent.add_child(bar)
+	return [m]
 
 
 func _update_led(_delta: float) -> void:

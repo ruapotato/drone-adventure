@@ -502,7 +502,7 @@ func _tick(dp: Vector3) -> void:
 			t.root.visible = near
 		if near and not t.dressed:
 			dressing.append([_polyline_distance(dp, t.data.pts), t, false])
-		if near and not t.populated and t.data.get("street", false) and not (t in _populate):
+		if near and not t.populated and not (t in _populate):
 			_populate.append(t)
 	# Furniture: one chamber (or street tunnel) per tick, nearest first.
 	if not _populate.is_empty():
@@ -558,7 +558,9 @@ func _item_dist(item: Dictionary, dp: Vector3) -> float:
 func _populate_one(item: Dictionary) -> void:
 	item.populated = true
 	if item.data.has("pts"):
-		city.build_tunnel(item.data, item.root)
+		if item.data.get("street", false):
+			city.build_tunnel(item.data, item.root)
+		city.build_arrows(str(item.get("id", "")), item.data, item.root)
 		return
 	var spots = city.build(item.id, item.root)
 	props.add_spots(item.root, spots)
@@ -1075,7 +1077,7 @@ func goal_candidates() -> Array:
 		var nm = Layout.LAYERS[lock.layer - 1].name
 		if lock.open:
 			out.append({"tier": 24, "key": "hive_down", "head": head, "title": "Descend to %s" % nm,
-				"detail": "The signal lock to layer %d is open." % lock.layer, "target": lock.position, "label": "Way down"})
+				"detail": "The signal lock to layer %d is open. Gold arrows on the tunnel floors point the way down." % lock.layer, "target": lock.position, "label": "Way down"})
 		else:
 			var score = gates.link_score()
 			out.append({"tier": 24, "key": "hive_lock", "head": head, "title": "Signal lock to %s" % nm,

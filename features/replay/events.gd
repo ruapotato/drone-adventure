@@ -348,11 +348,22 @@ func finish(result: String, text := "") -> void:
 	stat_log.append([ev.id, result, crystals])
 	print("[replay] event ", ev.id, " -> ", result, " +", crystals)
 	ev.cleanup()
-	# The props stay a moment (a cheering kid, a popped balloon), then go.
-	var t = get_tree().create_timer(5.0 if result == "success" else 1.5)
-	t.timeout.connect(func():
-		if is_instance_valid(ev):
+	# The props stay (a cheering kid, the tree the kite was in) until the pilot
+	# has flown off, or for two minutes: a tree that vanishes the moment the
+	# job is done looks like a bug. A failed event clears away at once.
+	var keep = 120 if result == "success" else 2
+	var at: Vector3 = ev.marker_pos()
+	var age = [0]
+	var tm = Timer.new()
+	tm.wait_time = 1.0
+	ev.add_child(tm)
+	tm.timeout.connect(func():
+		age[0] += 1
+		var d = replay.drone
+		var far = d != null and is_instance_valid(d) and d.global_position.distance_to(at) > 90.0
+		if age[0] >= keep or (far and age[0] >= 5):
 			ev.queue_free())
+	tm.start()
 	event_finished.emit(ev.id, result, crystals)
 
 

@@ -316,10 +316,14 @@ func _race(delta: float) -> void:
 		countdown -= delta
 		call = "GO!" if countdown <= 0.0 else str(int(ceil(countdown)))
 		time = 0.0
-		if countdown <= 0.0:
+		# Flying through gate 1 is a start too, and that pass counts: nobody
+		# should have to turn round and take the first gate a second time.
+		var through = d < GATE_R
+		if countdown <= 0.0 or through:
 			racing = true
-			my_gate = 0
+			my_gate = 1 if through else 0
 			her_gate = 0
+			call = "GO!"
 			_bark("go")
 			Sfx.play2d(self, "beep", -4.0, 1.5)
 		return

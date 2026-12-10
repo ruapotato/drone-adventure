@@ -707,13 +707,13 @@ func _detail(st: Dictionary) -> String:
 			if q != null and cst.get("started", false) and q.chains.has("marge_truth"):
 				var step = q.current_step("marge_truth")
 				if step != null:
-					return "Marge I: Rings in the Alfalfa - %s." % step.title
+					return "Marv I: Rings in the Alfalfa - %s." % step.title
 		"link_up":
 			# The cheapest upgrade is not pocket money this early: say so,
 			# and where the crystals are.
 			var have = int(_inv().get("crystals", 0)) + int(_inv().get("bank", 0))
 			if have < LINK_PRICE:
-				return "%s  The Video Transmitter is the cheapest: %d crystals (you have %d). Marge's errands pay well." % [st.detail, LINK_PRICE, have]
+				return "%s  The Video Transmitter is the cheapest: %d crystals (you have %d). Marv's errands pay well." % [st.detail, LINK_PRICE, have]
 		"first_node":
 			if dp.y < HiveLayout.CRUST_TOP:
 				var n = int(_inv().get("relay_beacon", 0))
@@ -931,7 +931,7 @@ func raid_chance() -> float:
 	if heart_down():
 		return Data.POST_RAID_CHANCE
 	# Nothing hunts a pilot who has only just taken off: night raids begin
-	# once the story has shown what is landing in Marge's field, and build up
+	# once the story has shown what is landing in Marv's field, and build up
 	# over the acts.
 	var first = _step_index("first_contact")
 	var now = int(S().step)

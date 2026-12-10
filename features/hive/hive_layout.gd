@@ -313,3 +313,57 @@ static func gate_frame(id: String) -> Array:
 static func floor_point(chamber: String, off: Vector3) -> Vector3:
 	var ch = CHAMBERS[chamber]
 	return Vector3(ch.c.x + off.x, ch.floor + off.y, ch.c.z + off.z)
+
+
+## --- Finding the way ------------------------------------------------------------
+## The halls a shaft from the surface comes down into.
+const EXITS := ["mouth", "sinkhole", "rift"]
+static var _routes := {}
+
+## How far every chamber is (metres of tunnel) from the nearest of `goals`,
+## going only by the open tunnels: the secret squeeze vents do not count.
+## Signposts and the floor arrows are drawn from this, so they always agree.
+static func route_dist(goals: Array) -> Dictionary:
+	var key = ",".join(goals)
+	if _routes.has(key):
+		return _routes[key]
+	var dist := {}
+	for id in CHAMBERS:
+		dist[id] = INF
+	for g in goals:
+		dist[g] = 0.0
+	var changed = true
+	while changed:
+		changed = false
+		for tk in TUNNELS:
+			var t = TUNNELS[tk]
+			if t.get("squeeze", false):
+				continue
+			var length = 0.0
+			for i in t.pts.size() - 1:
+				length += (t.pts[i + 1] - t.pts[i]).length()
+			if dist[t.from] + length < dist[t.to] - 0.01:
+				dist[t.to] = dist[t.from] + length
+				changed = true
+			if dist[t.to] + length < dist[t.from] - 0.01:
+				dist[t.from] = dist[t.to] + length
+				changed = true
+	_routes[key] = dist
+	return dist
+
+
+static func tunnel_length(t: Dictionary) -> float:
+	var length = 0.0
+	for i in t.pts.size() - 1:
+		length += (t.pts[i + 1] - t.pts[i]).length()
+	return length
+
+
+## Does tunnel `tk`, taken out of chamber `id`, start the shortest way to `goals`?
+static func is_way(id: String, tk: String, goals: Array) -> bool:
+	var t = TUNNELS[tk]
+	if t.get("squeeze", false) or (t.from != id and t.to != id):
+		return false
+	var dist = route_dist(goals)
+	var other = t.to if t.from == id else t.from
+	return dist[id] > 0.0 and absf(dist[other] + tunnel_length(t) - dist[id]) < 0.5

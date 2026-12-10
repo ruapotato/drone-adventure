@@ -268,7 +268,7 @@ def load_asr(device='auto'):
     print('Whisper on the CPU (cuDNN not found): the check is slower, the result is the same.', flush=True)
     return WhisperModel('small', device='cpu', compute_type='int8', local_files_only=True)
 
-HINT = 'Glonk, Dr. Blip, Prof. Zibbet, Moop, Quarka, Glorp, Zorp, Sutherlin, Umpqua, Moolan, Bessie, Duchess, Marge, Milo, a Tiny Whoop, whoop.'
+HINT = 'Glonk, Dr. Blip, Prof. Zibbet, Moop, Quarka, Glorp, Zorp, Sutherlin, Umpqua, Moolan, Bessie, Duchess, Marv, Milo, a Tiny Whoop, whoop.'
 
 if __name__ == '__main__':
     import argparse

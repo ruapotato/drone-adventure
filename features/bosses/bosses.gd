@@ -815,9 +815,15 @@ func _parked_tick(dp: Vector3) -> void:
 	parked.place(o)
 
 
-## Jinx's pennant: a long hot-pink ribbon streaming off the whoop's tail,
-## five hinged pieces that ripple harder the faster you fly.
+## Jinx's pennant: a long hot-pink ribbon off the whoop's tail. It is a little
+## chain towed through the air: each link is dragged along by the one before
+## it and sinks under its own weight, so it streams out behind whatever way
+## the drone is really moving, hangs at a hover and lies still on the pad.
+## (It used to be a sine wave on five hinges, which flapped the same whether
+## or not anything was moving.)
+const RIBBON_LINK := 0.028
 var _ribbon: Array = []
+var _ribbon_pts: Array = []
 func _pennant_tick() -> void:
 	if not owns("pennant"):
 		return
@@ -828,27 +834,60 @@ func _pennant_tick() -> void:
 		_pennant.position = Vector3(0, 0.02, 0.045)
 		var pink = Base.mat(Color(1.0, 0.2, 0.62), 0.8)
 		pink.cull_mode = BaseMaterial3D.CULL_DISABLED
-		var parent: Node3D = _pennant
 		for i in 5:
 			var seg = Node3D.new()
-			parent.add_child(seg)
-			seg.position = Vector3(0, 0, 0.0 if i == 0 else 0.028)
+			_pennant.add_child(seg)
+			seg.top_level = true
 			# Each piece a touch narrower: it tapers to a point like a pennant.
-			Base.box(seg, Vector3(0.0012, 0.026 - i * 0.0045, 0.028), Vector3(0, 0, 0.014), pink)
+			Base.box(seg, Vector3(0.0012, 0.026 - i * 0.0045, RIBBON_LINK), Vector3(0, 0, RIBBON_LINK * 0.5), pink)
 			_ribbon.append(seg)
-			parent = seg
+		_ribbon_pts.clear()
 
 
-## Every frame (the slow tick is 4 Hz: the ripple stepped), and drooping DOWN
-## at a hover: with the sign the other way it stood up like an antenna.
-func _process(_delta: float) -> void:
-	if _ribbon.is_empty() or drone == null or not is_instance_valid(drone):
+func _process(delta: float) -> void:
+	if _ribbon.is_empty() or drone == null or not is_instance_valid(drone) or _pennant == null:
 		return
+	var root: Vector3 = _pennant.global_position
+	var basis: Basis = drone.global_basis
+	var back: Vector3 = basis.z.normalized()
+	var s: float = basis.x.length()
+	var link = RIBBON_LINK * s
+	if _ribbon_pts.size() != _ribbon.size() + 1 or (_ribbon_pts[0] as Vector3).distance_to(root) > 2.0:
+		# (first frame, or the drone was moved: a respawn, a fast travel)
+		_ribbon_pts.clear()
+		for i in _ribbon.size() + 1:
+			_ribbon_pts.append(root + back * link * i)
+	_ribbon_pts[0] = root
 	var speed = clampf(drone.linear_velocity.length() / 8.0, 0.0, 1.0)
+	var landed = bool(drone.get("landed"))
 	var t = Time.get_ticks_msec() * 0.001
+	# What it can lie on when the drone is down: level with the skids.
+	var floor_y = root.y - 0.03 * s
+	var side: Vector3 = basis.x.normalized()
+	for i in range(1, _ribbon_pts.size()):
+		var p: Vector3 = _ribbon_pts[i]
+		# Its own weight (cloth sinks slowly), and a small flutter that only
+		# exists in moving air and grows toward the free end.
+		p.y -= 0.22 * s * delta
+		p += side * sin(t * 17.0 - i * 1.3) * 0.2 * s * speed * i * delta
+		if landed:
+			p.y = maxf(p.y, floor_y)
+		var prev: Vector3 = _ribbon_pts[i - 1]
+		var d = p - prev
+		if d.length() < 0.00001:
+			d = back
+		# Never folding back through the drone: the first link keeps a little
+		# of the tail's own direction.
+		if i == 1:
+			d = d.normalized() + back * 0.35
+		_ribbon_pts[i] = prev + d.normalized() * link
 	for i in _ribbon.size():
-		var seg: Node3D = _ribbon[i]
-		seg.rotation.y = sin(t * (5.0 + 7.0 * speed) - i * 0.9) * (0.18 + 0.3 * speed)
-		# Hangs limp at a hover, streams out flat at speed; landed, it lies
-		# out behind (a full droop went through the pad).
-		seg.rotation.x = (1.0 - speed) * (0.5 if i == 0 else 0.22) * (0.3 if drone.get("landed") else 1.0)
+		var a: Vector3 = _ribbon_pts[i]
+		var z: Vector3 = (_ribbon_pts[i + 1] - a).normalized()
+		# The ribbon's flat face stays side-on to the drone where it can.
+		var x = side - z * side.dot(z)
+		if x.length() < 0.05:
+			x = back - z * back.dot(z)
+		x = x.normalized()
+		var y = z.cross(x)
+		(_ribbon[i] as Node3D).global_transform = Transform3D(Basis(x, y, z).scaled(Vector3.ONE * s), a)

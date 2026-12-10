@@ -37,7 +37,7 @@ const LUNGE_HIT := 2.0
 const LOW := 8.0               # metres above the ground: "low enough to chase"
 
 const BARKS := {
-	"start": "Harold: HROOOOOOAAAR!   (Marge: That's him! That's HAROLD! Don't shoot, he bruises like a peach!)",
+	"start": "Harold: HROOOOOOAAAR!   (Marv: That's him! That's HAROLD! Don't shoot, he bruises like a peach!)",
 	"shot": "Harold: Hrmph!   (Shooting only annoys him. Lead him to the berry bushes.)",
 	"swat": "Harold: HRAH!   (Swatted! Stay just out of arm's reach.)",
 	"eat": "Harold: Mmmrrrm. Nom.",

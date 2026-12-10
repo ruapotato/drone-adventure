@@ -1,5 +1,5 @@
 extends AnimatableBody3D
-## Something to shoot down for a "defeat" step (Marge's alien probe).
+## Something to shoot down for a "defeat" step (Marv's alien probe).
 ## Bullets find it the usual way: it is on collision layer 1 and has a
 ## `life` field, so features/combat's rounds call world.hurt(body, damage)
 ## and world.hurt subtracts from `life`. The name must not contain "crow",

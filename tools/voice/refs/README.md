@@ -33,7 +33,7 @@ Radio calls are the same files played through the game's `VoiceRadio` bus.
 | `hank` | Hank Henderson, farmer, forty years married: deep, slow, older | `INV109_M117.wav` | warm, 12, 30 | - | 36 |
 | `lorraine` | Lorraine Henderson, Hank's wife: older woman | `INV20_F188.wav` | warm, 12.5, 45 | - | 2 |
 | `milo` | Milo, Hank's grandson, about eight: kid voice (the highest invented voice, not pitch-shifted) | `INV143_F313.wav` | happy, 14, 65 | - | 18 |
-| `marge` | Aunt Marge, truth seeker in a foil hat: older woman, intense | `INV15_F181.wav` | curious, 14, 60 | - | 83 |
+| `marge` | Uncle Marv, truth seeker in a foil hat: older man, intense | `INV15_F181.wav` | curious, 14, 60 | - | 83 |
 | `june` | June Okafor, photographer: calm, dry woman | `INV16_F215.wav` | warm, 14, 45 | - | 31 |
 | `kim` | Kim, parcels: breezy young woman | `INV14_F241.wav` | happy, 14.5, 65 | - | 35 |
 | `pell` | Doc Pell, vet and doctor: calm, level woman | `INV25_F194.wav` | neutral, 13.5, 35 | - | 28 |

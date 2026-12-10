@@ -49,7 +49,13 @@ void vertex() {
 	// Needle normals: point outwards and up from the trunk (already baked);
 	// branch tips flutter slightly.
 	if (v_part < 0.25) {
-		VERTEX.y += sin(TIME * 2.3 + v_rand * 30.0) * 0.04 * v_tip;
+		// Only near the camera: far away the flutter is smaller than a pixel,
+		// and all it did was change which needles passed the alpha cut from
+		// one frame to the next (distant trees twinkled against anything
+		// bright behind them, most of all at night).
+		float cam_dist = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
+		float flutter = 1.0 - smoothstep(18.0, 45.0, cam_dist);
+		VERTEX.y += sin(TIME * 2.3 + v_rand * 30.0) * 0.04 * v_tip * flutter;
 		// Directional shadow maps are rendered with an orthographic
 		// projection (the game camera is always perspective).
 		bool shadow_pass = PROJECTION_MATRIX[3][3] > 0.5;
@@ -94,6 +100,8 @@ void fragment() {
 	}
 	ALBEDO = col;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
-	ROUGHNESS = 0.85;
-	SPECULAR = 0.2;
+	// Needles have no highlight at all: on cards smaller than a pixel a
+	// highlight is a glint that comes and goes with every frame.
+	ROUGHNESS = v_part > 0.75 ? 0.85 : 1.0;
+	SPECULAR = v_part > 0.75 ? 0.2 : 0.0;
 }

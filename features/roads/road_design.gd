@@ -20,7 +20,7 @@ extends RefCounted
 ##     cutting through yards.
 ##   Gravel: Coast Range Road (west from the west-bank road toward the coast
 ##     relay chain), the farm drives (barn, silo, farmhouse), the fairground, Aunt
-##     Marge's trailer, the vineyard, the lumber mill (logging road, going
+##     Marv's trailer, the vineyard, the lumber mill (logging road, going
 ##     on north toward the North Umpqua Canyon), switchbacks up to the
 ##     Illahee Rock lookout, and driveways to cabins near a road.
 

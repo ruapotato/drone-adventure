@@ -260,18 +260,16 @@ func step(delta: float, selected: bool, fire: bool, fire_held := false) -> void:
 			state = "idle"
 		return
 	if state == "hook":
-		# Once it bites, the line reels the drone in by itself. Keeping fire
-		# held at the end hangs there; a fresh press, changing tool, or
-		# arriving without fire held lets go.
-		if not selected or drone.is_paused() or (fire and debounce <= 0.0 and hook_age > 0.25):
+		# The trigger is the line: held, it reels the drone in and then hangs
+		# it at the end; let go (or change tool) and the claw lets go, at
+		# once, wherever the drone is on the way. (It used to reel in by
+		# itself after a tap: a hook on the ground by mistake dragged the
+		# drone all the way down before it could be dropped.)
+		if not selected or drone.is_paused() or not fire_held:
 			_unhook()
 		else:
 			hook_age += delta
 			_hook(delta)
-			if state == "hook" and hook_hanging and not fire_held:
-				_unhook()
-			elif state == "hook" and hook_age > 6.0 and not hook_hanging and not fire_held:
-				_unhook()          # snagged on the way: do not drag for ever
 		return
 	if selected and fire and debounce <= 0.0 and not drone.is_paused():
 		debounce = 0.2
@@ -346,7 +344,7 @@ func _hook_on(hit: Dictionary) -> bool:
 	_play(SND_LATCH, 0.8)
 	if not hook_tip_done:
 		hook_tip_done = true
-		gun.toast("Hooked! The line reels you in. Hold fire to hang at the end: hanging costs no power and recharges.", 5.0)
+		gun.toast("Hooked! Keep fire held to be reeled in and to hang there (hanging recharges). Let go to drop off.", 5.0)
 	return true
 
 

@@ -778,7 +778,6 @@ const LOOSE := {
 
 ## Lines said as a HUD message (boss barks) that belong on the radio: line id -> true.
 const RADIO := {
-	"06f7bd0c51bd": true,
 	"0d6bd9809714": true,
 	"1299ee4fb7a0": true,
 	"19faa539ce32": true,
@@ -787,16 +786,17 @@ const RADIO := {
 	"5be43e3c9096": true,
 	"5cc4539513e5": true,
 	"69250c669ccb": true,
-	"6b3902708cea": true,
+	"6fc3a44d7e2d": true,
 	"7bc459d286b8": true,
+	"8448b86e6b0e": true,
 	"85f1d0959f4f": true,
+	"8a268b8140a0": true,
 	"93a1b5c271a1": true,
+	"b3487cbb71de": true,
 	"b5a43e2938cb": true,
 	"ce417c184793": true,
 	"d84c0af40ad5": true,
 	"e958f366b587": true,
 	"f531795c2804": true,
-	"f60c963bc60f": true,
-	"f7c2cb6fe88c": true,
-	"f93fb76b2fea": true
+	"f79f3cef82b4": true
 }

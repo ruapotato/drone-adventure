@@ -8760,6 +8760,35 @@
   "why": [],
   "wps": 3.02
  },
+ "3d4f0fef5d4e": {
+  "clean": 0.989,
+  "heard": "You got my helicopter back, drobe. Most of it. Keep that glowing thing that fell off my searchlight. I don't want it.",
+  "heard_listen": "You got my helicopter back, Drew. Most of it. He's that glowing thing that fell off my searchlight. I don't want it.",
+  "how": "",
+  "listen": 0.955,
+  "lost": [],
+  "lost_listen": [
+   "keep"
+  ],
+  "low": [
+   "drobe."
+  ],
+  "radio": true,
+  "rate": 10.81,
+  "score": 0.989,
+  "secs": 10.3,
+  "speaker": "sheriff",
+  "spoken": "You got my helicopter back, drone. Most of it. Keep that glowing thing that fell off my searchlight. I don't want it.",
+  "src": "story/chopper",
+  "status": "ok",
+  "syl_s": 2.95,
+  "text": "You got my helicopter back, drone. Most of it. Keep that glowing thing that fell off my searchlight. I don't want it.",
+  "tier": 1,
+  "tries": 4,
+  "tries_total": 4,
+  "why": [],
+  "wps": 2.41
+ },
  "3d8727f74389": {
   "clean": 1.0,
   "heard": "It's right here. Hover over it to hook it on.",
@@ -14511,6 +14540,33 @@
   "why": [],
   "wps": 3.28
  },
+ "6459a8cafe80": {
+  "clean": 0.958,
+  "heard": "Duck-deity skids to the small, loud aircraft over Main Street. That's my helicopter. Nobody's in it. Go get it.",
+  "heard_listen": "Deputy skids to the small loud aircraft over Main Street. That's my helicopter. Nobody's in it. Go get it.",
+  "how": "",
+  "listen": 1.0,
+  "lost": [],
+  "lost_listen": [],
+  "low": [
+   "-deity"
+  ],
+  "radio": true,
+  "rate": 10.5,
+  "score": 0.958,
+  "secs": 8.64,
+  "speaker": "skids",
+  "spoken": "Deputy Skids to the small loud aircraft over Main Street. That's my helicopter. Nobody's in it. Go get it.",
+  "src": "bosses/chopper_boss",
+  "status": "ok",
+  "syl_s": 3.89,
+  "text": "Deputy Skids to the small loud aircraft over Main Street. That's my helicopter. Nobody's in it. Go get it.",
+  "tier": 1,
+  "tries": 2,
+  "tries_total": 8,
+  "why": [],
+  "wps": 2.64
+ },
  "647f1490f83b": {
   "clean": 1.0,
   "heard": "All three sheep penned. They will have forgotten why in a minute.",
@@ -15875,6 +15931,31 @@
   "why": [],
   "wps": 3.68
  },
+ "6fc3a44d7e2d": {
+  "clean": 1.0,
+  "heard": "It has you on the lamp, little buddy. Nothing personal. I'm not even in it.",
+  "heard_listen": "It has you on the lamp, little buddy. Nothing personal. I'm not even in it.",
+  "how": "",
+  "listen": 1.0,
+  "lost": [],
+  "lost_listen": [],
+  "low": [],
+  "radio": true,
+  "rate": 12.5,
+  "score": 1.0,
+  "secs": 5.24,
+  "speaker": "skids",
+  "spoken": "It has you on the lamp, little buddy. Nothing personal. I'm not even in it.",
+  "src": "bosses/chopper_boss",
+  "status": "ok",
+  "syl_s": 4.75,
+  "text": "It has you on the lamp, little buddy. Nothing personal. I'm not even in it.",
+  "tier": 2,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 3.39
+ },
  "6fd04f847865": {
   "clean": 0.948,
   "heard": "Boom. Every singer in the Glonk choir has sung you its note. Nearly a chord in.",
@@ -16734,6 +16815,33 @@
   "tries_total": 1,
   "why": [],
   "wps": 2.59
+ },
+ "7666bcb98dfe": {
+  "clean": 1.0,
+  "heard": "It's put the lamp on you. I'm sorry in advance for whatever my helicopter does next. Shoot it all you like.",
+  "heard_listen": "It's put the lamp on. I'm sorry in advance for whatever my helicopter does next. Shoot at all you like.",
+  "how": "",
+  "listen": 0.969,
+  "lost": [],
+  "lost_listen": [
+   "you"
+  ],
+  "low": [],
+  "radio": true,
+  "rate": 12.5,
+  "score": 1.0,
+  "secs": 7.18,
+  "speaker": "skids",
+  "spoken": "It's put the lamp on you. I'm sorry in advance for whatever my helicopter does next. Shoot it all you like.",
+  "src": "bosses/chopper_boss",
+  "status": "ok",
+  "syl_s": 4.59,
+  "text": "It's put the lamp on you. I'm sorry in advance for whatever my helicopter does next. Shoot it all you like.",
+  "tier": 1,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 3.44
  },
  "76ac4bcae172": {
   "clean": 0.958,
@@ -18850,6 +18958,33 @@
   "why": [],
   "wps": 3.75
  },
+ "8448b86e6b0e": {
+  "clean": 1.0,
+  "heard": "Woah, it just went dark, and now my radio's playing polka.",
+  "heard_listen": "Wow, it just went dark and now my radio's playing polka.",
+  "how": "",
+  "listen": 0.963,
+  "lost": [],
+  "lost_listen": [
+   "woah"
+  ],
+  "low": [],
+  "radio": true,
+  "rate": 12.5,
+  "score": 1.0,
+  "secs": 4.44,
+  "speaker": "skids",
+  "spoken": "Whoa! It just went dark. And now my radio's playing polka.",
+  "src": "bosses/chopper_boss",
+  "status": "ok",
+  "syl_s": 3.33,
+  "text": "Whoa! It just went dark. And now my radio's playing polka.",
+  "tier": 2,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 2.56
+ },
  "84c0bd18b474": {
   "clean": 1.0,
   "heard": "Three candy-floss sheep herded into the pen by a very small sheepdog.",
@@ -19731,6 +19866,31 @@
   "tries_total": 1,
   "why": [],
   "wps": 3.91
+ },
+ "8a268b8140a0": {
+  "clean": 1.0,
+  "heard": "It's leaking fuel. Keep doing that.",
+  "heard_listen": "It's leaking fuel. Keep doing that.",
+  "how": "excited",
+  "listen": 1.0,
+  "lost": [],
+  "lost_listen": [],
+  "low": [],
+  "radio": true,
+  "rate": 12.62,
+  "score": 1.0,
+  "secs": 2.44,
+  "speaker": "skids",
+  "spoken": "It's leaking fuel! Keep doing that!",
+  "src": "bosses/chopper_boss",
+  "status": "ok",
+  "syl_s": 3.89,
+  "text": "It's leaking fuel! Keep doing that!",
+  "tier": 2,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 3.33
  },
  "8a41a7b23f05": {
   "clean": 1.0,
@@ -23632,6 +23792,38 @@
   "why": [],
   "wps": 3.96
  },
+ "a54dd44d5eff": {
+  "clean": 0.946,
+  "heard": "The Sheriff banks, something round and glowing just clamped onto my helicopter. It took off by itself. My deputy is still on the ground, holding his coffin.",
+  "heard_listen": "The sheriff begs, something round and glowing just clapped onto my helicopter. It took off by itself. My deputy is still on the ground, holding his constant.",
+  "how": "",
+  "listen": 0.926,
+  "lost": [
+   "biggs"
+  ],
+  "lost_listen": [
+   "coffee"
+  ],
+  "low": [
+   "Sheriff",
+   "banks,"
+  ],
+  "radio": true,
+  "rate": 11.5,
+  "score": 0.946,
+  "secs": 11.89,
+  "speaker": "sheriff",
+  "spoken": "Sheriff Biggs. Something round and glowing just clamped onto my helicopter. It took off by itself. My deputy is still on the ground, holding his coffee.",
+  "src": "story/first_contact",
+  "status": "ok",
+  "syl_s": 3.28,
+  "text": "Sheriff Biggs. Something round and glowing just clamped onto my helicopter. It took off by itself. My deputy is still on the ground, holding his coffee.",
+  "tier": 1,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 2.1
+ },
  "a590fdabd545": {
   "clean": 0.987,
   "heard": "Boeing, you knew it was coming. You jumped anyway.",
@@ -25346,6 +25538,34 @@
   "tries_total": 1,
   "why": [],
   "wps": 3.71
+ },
+ "b3487cbb71de": {
+  "clean": 1.0,
+  "heard": "Dispatch it is on fumes. Repeat fumes. I have never been so happy.",
+  "heard_listen": "Dispatch it is on views, repeat views. I have never been so happy.",
+  "how": "",
+  "listen": 0.882,
+  "lost": [],
+  "lost_listen": [
+   "fumes",
+   "fumes"
+  ],
+  "low": [],
+  "radio": true,
+  "rate": 12.5,
+  "score": 1.0,
+  "secs": 4.94,
+  "speaker": "skids",
+  "spoken": "Dispatch, it is on fumes. Repeat, fumes. I have never been so happy.",
+  "src": "bosses/chopper_boss",
+  "status": "ok",
+  "syl_s": 4.46,
+  "text": "Dispatch, it is on fumes. Repeat, FUMES. I have never been so happy.",
+  "tier": 2,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 3.05
  },
  "b3abf1757161": {
   "clean": 1.0,
@@ -29406,6 +29626,35 @@
   "why": [],
   "wps": 3.17
  },
+ "d2275ab20b39": {
+  "clean": 0.981,
+  "heard": "Skids here. I am not flying that. I'm in the parking lot. It's circling Ayn Street, and it has armed the net.",
+  "heard_listen": "skids here. I am not flying that. I'm in the parking lot. It's circling Aims Street and it has armed the next.",
+  "how": "",
+  "listen": 0.969,
+  "lost": [
+   "main"
+  ],
+  "lost_listen": [
+   "main"
+  ],
+  "low": [],
+  "radio": true,
+  "rate": 12.5,
+  "score": 0.981,
+  "secs": 7.36,
+  "speaker": "skids",
+  "spoken": "Skids here. I am not flying that. I'm in the parking lot. It's circling Main Street and it has armed the net.",
+  "src": "story/first_contact",
+  "status": "ok",
+  "syl_s": 3.77,
+  "text": "Skids here. I am NOT flying that. I'm in the parking lot. It's circling Main Street and it has armed the net.",
+  "tier": 1,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 3.3
+ },
  "d24a27cd1bbf": {
   "clean": 0.905,
   "heard": "Honey, $5, take change if you must. The bees are watching and so-",
@@ -29645,6 +29894,39 @@
   "tries_total": 2,
   "why": [],
   "wps": 4.36
+ },
+ "d38e1ca1956a": {
+  "clean": 0.951,
+  "heard": "Skyhawk was parked out of fuel on Main Street. Nobody in it, nobody hurt. Sheriff, I'd like to report a very good pilot.",
+  "heard_listen": "Sky Hog was parked out of fuel on Main Street. Nobody in it, nobody heard. Sheriff, I'd like to report a very good pilot.",
+  "how": "wondering",
+  "listen": 0.951,
+  "lost": [
+   "hog",
+   "1",
+   "is"
+  ],
+  "lost_listen": [
+   "1",
+   "is",
+   "hurt"
+  ],
+  "low": [],
+  "radio": true,
+  "rate": 12.1,
+  "score": 0.951,
+  "secs": 9.05,
+  "speaker": "skids",
+  "spoken": "Sky Hog One is... Parked. Out of fuel. On Main Street. Nobody in it, nobody hurt. Sheriff, I'd like to report a very good pilot.",
+  "src": "story/chopper",
+  "status": "ok",
+  "syl_s": 4.6,
+  "text": "Sky Hog One is... parked. Out of fuel. On Main Street. Nobody in it, nobody hurt. Sheriff, I'd like to report a very good pilot.",
+  "tier": 1,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 3.48
  },
  "d3a1201edbc4": {
   "clean": 1.0,
@@ -34926,6 +35208,31 @@
   "tries_total": 1,
   "why": [],
   "wps": 3.23
+ },
+ "f79f3cef82b4": {
+  "clean": 0.988,
+  "heard": "Somebody painted my windscreen. Good. Now I can't see.",
+  "heard_listen": "Somebody painted my windscreen. Good. Now I can't see.",
+  "how": "",
+  "listen": 0.988,
+  "lost": [],
+  "lost_listen": [],
+  "low": [],
+  "radio": true,
+  "rate": 12.5,
+  "score": 0.988,
+  "secs": 3.81,
+  "speaker": "skids",
+  "spoken": "Somebody painted my windscreen! Good. Now it can't see.",
+  "src": "bosses/chopper_boss",
+  "status": "ok",
+  "syl_s": 4.35,
+  "text": "Somebody painted my windscreen! Good. Now it can't see.",
+  "tier": 2,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 2.8
  },
  "f7c2cb6fe88c": {
   "clean": 0.923,

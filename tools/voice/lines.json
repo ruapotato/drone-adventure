@@ -1495,20 +1495,20 @@
  },
  {
   "how": "",
-  "id": "536c12db18d9",
+  "id": "a54dd44d5eff",
   "radio": true,
   "speaker": "sheriff",
   "src": "story/first_contact",
-  "text": "Sheriff Biggs. Something round and glowing just clamped onto my helicopter. It's flying itself. With my deputy in it.",
+  "text": "Sheriff Biggs. Something round and glowing just clamped onto my helicopter. It took off by itself. My deputy is still on the ground, holding his coffee.",
   "tier": 1
  },
  {
   "how": "",
-  "id": "d33dc8eb0924",
+  "id": "d2275ab20b39",
   "radio": true,
   "speaker": "skids",
   "src": "story/first_contact",
-  "text": "Skids here. I am NOT flying this. Hands in my lap. It's circling Main Street and it has armed the net.",
+  "text": "Skids here. I am NOT flying that. I'm in the parking lot. It's circling Main Street and it has armed the net.",
   "tier": 1
  },
  {
@@ -1522,20 +1522,20 @@
  },
  {
   "how": "wondering",
-  "id": "dd8d6572afeb",
+  "id": "d38e1ca1956a",
   "radio": true,
   "speaker": "skids",
   "src": "story/chopper",
-  "text": "Sky Hog One is... parked. Out of fuel. On Main Street. And I have my hands back. Sheriff, I'd like to report a very good pilot.",
+  "text": "Sky Hog One is... parked. Out of fuel. On Main Street. Nobody in it, nobody hurt. Sheriff, I'd like to report a very good pilot.",
   "tier": 1
  },
  {
   "how": "",
-  "id": "6956715deeb8",
+  "id": "3d4f0fef5d4e",
   "radio": true,
   "speaker": "sheriff",
   "src": "story/chopper",
-  "text": "You got my deputy down in one piece, drone. Keep that glowing thing that fell off my searchlight. I don't want it.",
+  "text": "You got my helicopter back, drone. Most of it. Keep that glowing thing that fell off my searchlight. I don't want it.",
   "tier": 1
  },
  {
@@ -6967,29 +6967,29 @@
  },
  {
   "how": "",
-  "id": "639d94207d79",
+  "id": "6459a8cafe80",
   "radio": true,
   "speaker": "skids",
   "src": "bosses/chopper_boss",
-  "text": "Sky Hog One to the small loud aircraft over Main Street. Help. That's the whole message.",
+  "text": "Deputy Skids to the small loud aircraft over Main Street. That's my helicopter. Nobody's in it. Go get it.",
   "tier": 1
  },
  {
   "how": "",
-  "id": "16e0967d3670",
+  "id": "7666bcb98dfe",
   "radio": true,
   "speaker": "skids",
   "src": "bosses/chopper_boss",
-  "text": "It's put the lamp on you. I'm sorry in advance for whatever my helicopter does next.",
+  "text": "It's put the lamp on you. I'm sorry in advance for whatever my helicopter does next. Shoot it all you like.",
   "tier": 1
  },
  {
   "how": "",
-  "id": "f60c963bc60f",
+  "id": "6fc3a44d7e2d",
   "radio": true,
   "speaker": "skids",
   "src": "bosses/chopper_boss",
-  "text": "It has you on the lamp, little buddy. Nothing personal. I'm not even flying.",
+  "text": "It has you on the lamp, little buddy. Nothing personal. I'm not even in it.",
   "tier": 2
  },
  {
@@ -7011,21 +7011,21 @@
   "tier": 2
  },
  {
-  "how": "excited",
-  "id": "6b3902708cea",
+  "how": "",
+  "id": "f79f3cef82b4",
   "radio": true,
   "speaker": "skids",
   "src": "bosses/chopper_boss",
-  "text": "I can't see! Somebody painted my windscreen! Good. Neither can it.",
+  "text": "Somebody painted my windscreen! Good. Now it can't see.",
   "tier": 2
  },
  {
   "how": "",
-  "id": "06f7bd0c51bd",
+  "id": "8448b86e6b0e",
   "radio": true,
   "speaker": "skids",
   "src": "bosses/chopper_boss",
-  "text": "Whoa! Everything just went dark. And my radio's playing polka.",
+  "text": "Whoa! It just went dark. And now my radio's playing polka.",
   "tier": 2
  },
  {
@@ -7039,20 +7039,20 @@
  },
  {
   "how": "excited",
-  "id": "f93fb76b2fea",
+  "id": "8a268b8140a0",
   "radio": true,
   "speaker": "skids",
   "src": "bosses/chopper_boss",
-  "text": "Is that my fuel gauge going DOWN? Keep doing that!",
+  "text": "It's leaking fuel! Keep doing that!",
   "tier": 2
  },
  {
   "how": "",
-  "id": "f7c2cb6fe88c",
+  "id": "b3487cbb71de",
   "radio": true,
   "speaker": "skids",
   "src": "bosses/chopper_boss",
-  "text": "Dispatch, we are on fumes. Repeat, FUMES. I have never been so happy.",
+  "text": "Dispatch, it is on fumes. Repeat, FUMES. I have never been so happy.",
   "tier": 2
  },
  {

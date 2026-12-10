@@ -1,8 +1,9 @@
 extends "res://features/bosses/boss_base.gd"
-## SKY HOG ONE: the sheriff's helicopter, with Deputy "Skids" Malloy aboard
-## and an alien probe clamped to its searchlight doing the flying (the story
-## sends the pilot to investigate a report of exactly that). Skids is on the
-## radio throughout, on the pilot's side.
+## SKY HOG ONE: the sheriff's helicopter, taken off its pad by an alien probe
+## clamped to the searchlight. NOBODY IS ABOARD (owner: no human in a machine
+## the player shoots at): Deputy "Skids" Malloy watches from the ground and is
+## on the radio throughout, on the pilot's side. The story sends the pilot to
+## investigate the report.
 ## Nobody shoots a helicopter down in this valley. You take away the three
 ## things it needs to catch you, one at a time:
 ##   1 SEARCHLIGHT   It hunts you with the beam; hold you in it and the beam
@@ -40,14 +41,14 @@ const SHUT_SHARE := 1.0
 const CELL_EVERY := 16.0           # a power cell drifts in this often, all fight long
 
 const BARKS := {
-	"start": "Skids: It has you on the lamp, little buddy. Nothing personal. I'm not even flying.",
+	"start": "Skids: It has you on the lamp, little buddy. Nothing personal. I'm not even in it.",
 	"net": "Skids: Net away! That wasn't me! Dodge!",
 	"lamp": "Skids: You shot it off my LAMP! Do you know what a bulb costs the county? Worth it!",
-	"paint": "Skids: I can't see! Somebody painted my windscreen! Good. Neither can it.",
-	"shock": "Skids: Whoa! Everything just went dark. And my radio's playing polka.",
+	"paint": "Skids: Somebody painted my windscreen! Good. Now it can't see.",
+	"shock": "Skids: Whoa! It just went dark. And now my radio's playing polka.",
 	"launcher": "Skids: The launcher's jammed. Now it's angry. It's going to try to sit on you!",
-	"cap": "Skids: Is that my fuel gauge going DOWN? Keep doing that!",
-	"low": "Skids: Dispatch, we are on fumes. Repeat, FUMES. I have never been so happy.",
+	"cap": "Skids: It's leaking fuel! Keep doing that!",
+	"low": "Skids: Dispatch, it is on fumes. Repeat, FUMES. I have never been so happy.",
 }
 
 var heli: Node3D
@@ -120,8 +121,8 @@ func begin() -> void:
 	_paint.visible = false
 	aim = dpos()
 	hint = "The probe on its searchlight is doing the flying. Stay out of the beam and shoot it anywhere: the lamp under its nose takes double. A roof is cover."
-	mgr.say([["skids", "(radio) Sky Hog One to the small loud aircraft over Main Street. Help. That's the whole message."],
-		["skids", "(radio) It's put the lamp on you. I'm sorry in advance for whatever my helicopter does next."]], "chopper_start")
+	mgr.say([["skids", "(radio) Deputy Skids to the small loud aircraft over Main Street. That's my helicopter. Nobody's in it. Go get it."],
+		["skids", "(radio) It's put the lamp on you. I'm sorry in advance for whatever my helicopter does next. Shoot it all you like."]], "chopper_start")
 	get_tree().call_group("wanted", "clear_heat", "")
 
 

@@ -171,7 +171,7 @@ func setup(p_arena, pilot_id: String, p_rng: RandomNumberGenerator) -> void:
 	pilot_name = str(P.name)
 	tagline = str(P.tag)
 	color = P.color
-	max_hp = float(P.hp)
+	max_hp = float(P.hp) * Data.HP_SCALE
 	hp = max_hp
 	orbit_dir = 1.0 if rng.randf() < 0.5 else -1.0
 	height_off = rng.randf_range(-1.0, 1.5)

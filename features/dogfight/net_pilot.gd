@@ -120,7 +120,7 @@ var _hist: Array = []             # the last observations (the pilot sees an old
 var _tick_n := 0
 var _fresh := true
 var _hover := 0.75
-var _full_hp := 100.0
+var _full_hp := 100.0 * Data.HP_SCALE
 var _rng := RandomNumberGenerator.new()
 var _wedge_t := 0.0
 var _pop_t := 0.0
@@ -225,8 +225,8 @@ const KNOBS := {
 	"blackout": {"h": 0.0, "temp": 0.5, "stick": 1.0},
 	"junior": {"h": 1.0, "temp": 1.3, "stick": 0.9},
 }
-const H_BASE := [1.5, 0.9, 0.45, 0.0]
-const H_SPAN := [1.3, 0.8, 0.5, 0.0]
+const H_BASE := [2.0, 0.9, 0.45, 0.0]
+const H_SPAN := [1.2, 0.8, 0.5, 0.0]
 
 
 ## pilot_id "net": The Net itself, unhandicapped. Any club pilot's id: that

@@ -3,7 +3,10 @@ extends RefCounted
 ## pickups do. Data only (features/dogfight/arena.gd runs it).
 
 # --- Rules -------------------------------------------------------------------------
-const SEAT_HP := 100.0            # the player's arena hit points
+## Everyone's hit points (and what a repair kit gives back) are the sheets'
+## figures times this: fights last long enough to break off and go for a kit.
+const HP_SCALE := 2.0
+const SEAT_HP := 100.0 * HP_SCALE   # the player's arena hit points
 const PELLET_DAMAGE := 15.0
 const SEAT_RADIUS := 0.4         # a 9 cm whoop, with a generous halo
 const WHOOP_RADIUS := 0.42        # club whoops are flown with big LED hoods on
@@ -216,17 +219,17 @@ const PICKUP_RESPAWN := 15.0
 ##   paint           rounds are paintballs: they leave a glowing splat where they land and mark a whoop they hit
 ##   nets            weights files that were trained for this venue (the board's "Net version")
 const VENUES := {
-	"gym": {"name": "The Gym", "pellet_damage": 15.0, "duel_target": 2, "duel_time": 0.0, "time_scale": 1.0,
+	"gym": {"name": "The Gym", "pellet_damage": 15.0, "duel_target": 2, "duel_time": 0.0, "time_scale": 1.5,
 		"heat_max": 0.0, "heat_cool": 0.0, "heat_delay": 0.0, "heat_resume": 0.0,
 		"rapid_cools": false, "shield_hits": 4, "repair_hp": 35.0, "respawn": 15.0, "all_spots": false,
 		"pellet_speed": 0.0, "pellet_gravity": 0.0, "pellet_life": 1.6, "paint": false,
 		"pickups": ["rapid", "triple", "shield", "turbo", "repair", "seeker", "bouncy", "emp", "mini"]},
-	"mansion": {"name": "Creaky Manor", "pellet_damage": 6.0, "duel_target": 3, "duel_time": 300.0, "time_scale": 2.0,
+	"mansion": {"name": "Creaky Manor", "pellet_damage": 6.0, "duel_target": 3, "duel_time": 480.0, "time_scale": 3.0,
 		"heat_max": 14.0, "heat_cool": 5.0, "heat_delay": 0.35, "heat_resume": 4.0,
 		"rapid_cools": true, "shield_hits": 10, "repair_hp": 50.0, "respawn": 20.0, "all_spots": true,
 		"pellet_speed": 0.0, "pellet_gravity": 0.0, "pellet_life": 1.6, "paint": false,
 		"pickups": ["rapid", "triple", "shield", "turbo", "repair", "emp", "mini"]},
-	"neon": {"name": "The Glow Pit", "pellet_damage": 10.0, "duel_target": 3, "duel_time": 240.0, "time_scale": 1.5,
+	"neon": {"name": "The Glow Pit", "pellet_damage": 10.0, "duel_target": 3, "duel_time": 400.0, "time_scale": 2.5,
 		"heat_max": 0.0, "heat_cool": 0.0, "heat_delay": 0.0, "heat_resume": 0.0,
 		"rapid_cools": false, "shield_hits": 6, "repair_hp": 40.0, "respawn": 20.0, "all_spots": true,
 		"pellet_speed": 45.0, "pellet_gravity": 6.0, "pellet_life": 2.2, "paint": true,

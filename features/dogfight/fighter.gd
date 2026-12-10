@@ -127,7 +127,7 @@ func give(id: String) -> void:
 	var r: Dictionary = _rules()
 	match id:
 		"repair":
-			hp = minf(max_hp, hp + float(r.repair_hp))
+			hp = minf(max_hp, hp + float(r.repair_hp) * Data.HP_SCALE)
 		"shield":
 			shield = int(r.shield_hits)
 			fx[id] = float(info.time)

@@ -223,7 +223,7 @@ func pickup_desc(kind: String) -> String:
 		"shield":
 			return "Soaks up %d hits" % int(rules.shield_hits)
 		"repair":
-			return "+%d hit points" % int(rules.repair_hp)
+			return "+%d hit points" % int(float(rules.repair_hp) * Data.HP_SCALE)
 		"rapid":
 			if float(rules.heat_max) > 0.0 and bool(rules.rapid_cools):
 				return "Double rate of fire, and no heat"

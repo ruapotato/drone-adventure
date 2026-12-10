@@ -87,6 +87,29 @@ func setup(p_arena, positions: Array, p_kinds: Array, p_rng: RandomNumberGenerat
 		var s = {"pos": positions[i], "kind": "", "live": false, "t": 0.0, "node": node, "mesh": mi}
 		spots.append(s)
 		_fill(s, deal[i % deal.size()])
+	# Enough repair kits out that a hurt pilot always has one to go for.
+	var order = range(spots.size())
+	_shuffle(order)
+	for i in order:
+		if _repairs_live() >= _repairs_wanted():
+			break
+		if spots[i].kind != "repair":
+			_fill(spots[i], "repair")
+
+
+## How many repair kits should be out at once: about one spot in four, at least two (where the match has them at all).
+func _repairs_wanted() -> int:
+	if not ("repair" in kinds):
+		return 0
+	return mini(maxi(2, int(round(spots.size() / 4.0))), spots.size())
+
+
+func _repairs_live() -> int:
+	var n = 0
+	for s in spots:
+		if s.live and s.kind == "repair":
+			n += 1
+	return n
 
 
 func _shuffle(a: Array) -> void:
@@ -106,6 +129,8 @@ func _fill(s: Dictionary, kind: String) -> void:
 
 
 func _next_kind(prev: String) -> String:
+	if _repairs_live() < _repairs_wanted():
+		return "repair"
 	# Not what was just here, and not something already out twice.
 	var counts = {}
 	for s in spots:

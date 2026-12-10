@@ -57,6 +57,8 @@ var _ret := {}
 var _fade_layer: CanvasLayer = null
 var _fade: ColorRect = null
 var _relay = null
+var _join_lobby := 0              # a Steam lobby to join (an invite accepted, "Join game" in the friends list, or the launch line)
+var _join_t := 0.0
 
 
 func _ready() -> void:
@@ -66,6 +68,45 @@ func _ready() -> void:
 	world = get_parent()
 	while world != null and world.name != "world":
 		world = world.get_parent()
+	_listen_for_invites()
+
+
+## Steam (if it is there): an invite accepted while the game is running arrives
+## as a signal; one accepted before it was started arrives on the launch line
+## as "+connect_lobby <id>". Either way the player is taken into the arena and
+## joined as soon as they are free to go (_join_pending).
+func _listen_for_invites() -> void:
+	if Engine.has_singleton("Steam"):
+		var st = Engine.get_singleton("Steam")
+		if st.has_signal("join_requested"):
+			st.connect("join_requested", func(lobby, _friend = 0): _want_lobby(int(lobby)))
+	var args = OS.get_cmdline_args() + OS.get_cmdline_user_args()
+	for i in args.size() - 1:
+		if str(args[i]) == "+connect_lobby" and str(args[i + 1]).is_valid_int():
+			_want_lobby(int(args[i + 1]))
+
+
+func _want_lobby(id: int) -> void:
+	if id != 0:
+		_join_lobby = id
+		_join_t = 0.0
+
+
+func _join_pending(delta: float) -> void:
+	_join_t += delta
+	if _join_t > 90.0:
+		_join_lobby = 0           # never got free: let it go
+		return
+	if mode == "outside":
+		if blocked_reason() == "":
+			try_enter(true)
+		elif _msg_cd <= 0.0:
+			_msg_cd = 6.0
+			_toast("Invite waiting: " + blocked_reason())
+	elif mode == "inside" and arena != null and is_instance_valid(arena) and arena.state == "board":
+		var id = _join_lobby
+		_join_lobby = 0
+		arena.online_join_steam(id)
 
 
 func state() -> Dictionary:
@@ -105,6 +146,8 @@ func _physics_process(delta: float) -> void:
 		_install_pause_button()
 		return
 	_msg_cd = maxf(0.0, _msg_cd - delta)
+	if _join_lobby != 0:
+		_join_pending(delta)
 	match mode:
 		"outside":
 			_outside(delta)

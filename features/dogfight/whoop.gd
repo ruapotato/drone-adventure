@@ -194,7 +194,7 @@ func setup(p_arena, pilot_id: String, p_rng: RandomNumberGenerator) -> void:
 	_kp = float(P.sharp) / (tau + 0.13)
 	_kz = float(P.sharp) * 1.4 / (tau + 0.1)
 	# The ladder's difficulty setting sharpens or dulls the pilot (never the airframe).
-	var dk = clampi(int(arena.progress.get("difficulty", 1)), 0, 3) if not is_seat_sheet(pilot_id) else 1
+	var dk = arena.difficulty() if not is_seat_sheet(pilot_id) else 1
 	if legacy:
 		P.err = float(P.err) * [1.6, 1.0, 0.7, 1.0][dk]
 		P.react = float(P.react) * [1.5, 1.0, 0.75, 1.0][dk]

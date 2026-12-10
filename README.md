@@ -19,6 +19,14 @@ Enjoy!
  * Release builds (export templates, Steam, checklist): [docs/RELEASE.md](docs/RELEASE.md). Credits and licences: [docs/CREDITS.md](docs/CREDITS.md).
  * The old Godot 4.2 binaries from the 2024 release (`Linux.x86_64`, `Windows.exe`, `export/`) can't run the current project and are no longer tracked.
 
+## Multiplayer
+The dogfight arena (the Whoop Club gym) has a **Multiplayer** page: a free-for-all for up to four players, with club pilots to fill empty seats.
+ * **Same network:** one player picks *Host a game*, the others pick *Join a game* and see it listed. No setup.
+ * **Over the internet without Steam:** the host forwards UDP port 24870 and the others type the host's address on the *Join a game* page.
+ * **Steam:** *Play with friends* opens a lobby you can invite Steam friends to; *Quick match* joins anyone who is waiting. This needs the GodotSteam add-on, which is not in the repo: run `tools/steam/get_godotsteam.sh` once (the game runs the same without it, minus the Steam features).
+
+Everyone flies their own drone on their own computer; the host's computer keeps the score. How it is put together: the header of `features/dogfight/netplay/session.gd`.
+
 Feel free to use this directly, fork it, or publish on other platforms. Just make sure to note that it's GPL-licensed and link back to this repository.
 
 For development work on assets, you'll need this as well: [Drone Adventure Assets](https://github.com/ruapotato/drone-adventure-assets)

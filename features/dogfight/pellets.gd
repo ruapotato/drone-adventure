@@ -125,7 +125,8 @@ func _fade_splats(delta: float) -> void:
 	_splat_t = 0.0
 
 
-## opts: bounces (int), seek (bool), speed (m/s), dmg.
+## opts: bounces (int), seek (bool), speed (m/s), dmg, g (gravity, else the venue's);
+## online play adds ghost (drawn only: whoever fired it decides what it hit) and pull (a new trigger pull).
 func fire(owner_f, from: Vector3, dir: Vector3, opts := {}) -> void:
 	if live.size() >= MAX:
 		return
@@ -136,9 +137,12 @@ func fire(owner_f, from: Vector3, dir: Vector3, opts := {}) -> void:
 	var r: Dictionary = arena.rules
 	live.append({"p": from, "v": dir.normalized() * speed, "owner": owner_f, "dmg": float(opts.get("dmg", r.pellet_damage)),
 		"life": 2.2 if seek else float(r.pellet_life), "bounces": int(opts.get("bounces", 0)), "seek": seek,
-		"g": 0.0 if seek else float(r.pellet_gravity), "paint": bool(r.paint),
+		"g": 0.0 if seek else float(opts.get("g", r.pellet_gravity)), "paint": bool(r.paint), "ghost": bool(opts.get("ghost", false)),
 		"pad": Data.PELLET_HIT_PAD, "col": owner_f.color if not seek else Color(1.0, 0.3, 0.6)})
 	stat_fired += 1
+	if arena.online != "" and not bool(opts.get("ghost", false)):
+		var b: Dictionary = live[live.size() - 1]
+		arena.net_shot(owner_f, from, dir.normalized(), speed, int(b.bounces), seek, float(b.g), bool(opts.get("pull", false)))
 
 
 func clear() -> void:
@@ -205,7 +209,7 @@ func tick(delta: float) -> void:
 				continue
 		if best_f != null:
 			var at = from + seg * best_t
-			best_f.take_hit(b.dmg, owner_f, at)
+			arena.pellet_landed(b, best_f, at)
 			live.remove_at(i)
 			continue
 		b.p = to

@@ -120,6 +120,8 @@ func relaunch(at: Vector3, yaw: float) -> void:
 	_heat_idle = 0.0
 	_fx_changed()
 	_on_relaunch(at, yaw)
+	if arena != null and arena.online == "host":
+		arena.net.send_event("place", [fid, at - arena.global_position, yaw])
 
 
 func give(id: String) -> void:

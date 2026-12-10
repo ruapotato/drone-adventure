@@ -186,3 +186,38 @@ func tick(delta: float) -> void:
 				f.give(kind)
 				arena.on_pickup(f, kind, at)
 				break
+
+
+# --- Online play: a guest's pickups only show what the host says is out ----------------------
+
+## One byte per spot for the host's snapshot: 0 (taken) or 1 + the kind's place in `kinds`.
+func net_pack() -> PackedByteArray:
+	var out = PackedByteArray()
+	for s in spots:
+		out.append(kinds.find(s.kind) + 1 if s.live else 0)
+	return out
+
+
+func net_apply(data: PackedByteArray) -> void:
+	for i in mini(data.size(), spots.size()):
+		var s: Dictionary = spots[i]
+		var v = int(data[i])
+		if v == 0 or v > kinds.size():
+			if s.live:
+				s.live = false
+				s.node.visible = false
+		elif not s.live or s.kind != str(kinds[v - 1]):
+			_fill(s, str(kinds[v - 1]))
+
+
+## The spin and bob only (nobody is handed anything here).
+func tick_show(delta: float) -> void:
+	_spin += delta
+	for s in spots:
+		if not s.live:
+			continue
+		var n: Node3D = s.node
+		if n.scale.x < 1.0:
+			n.scale = Vector3.ONE * minf(1.0, n.scale.x + delta * 3.0)
+		n.rotation.y = _spin * 1.6
+		n.position.y = s.pos.y + sin(_spin * 2.0 + s.pos.x) * 0.12

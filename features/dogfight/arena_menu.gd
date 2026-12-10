@@ -30,6 +30,9 @@ var _section := ""            # the page the board reopens on: "" (front page), 
 var _slim := {}               # the theme's button boxes, with less padding (the board's rows)
 var _mouse_ms := -100000       # when the mouse last really moved
 var _axis := {}               # stick axis -> -1 / 0 / 1 (a push counts once)
+var _net = null               # netplay/session.gd, once a multiplayer page has been opened
+var _addr: LineEdit = null    # the typed address on the "join" page
+var _last_addr := ""
 
 ## One line of flavour per venue (its rules are read from arena_data.gd VENUES).
 const VENUE_BLURB := {
@@ -247,6 +250,9 @@ func _press(action: String, arg = null) -> void:
 	if fe:
 		fe.sfx("select")
 	match action:
+		"multiplayer", "mp_lan", "mp_host_lan", "mp_join", "mp_join_addr", "mp_leave", "mp_start", "mp_host_steam", "mp_quick", "mp_invite", "mp_cfg":
+			_mp_press(action, arg)
+			return
 		"ex_count":
 			_ex_step("count", int(arg) if arg is int else 1)
 			return
@@ -338,6 +344,9 @@ func _venue_chips(id: String) -> String:
 func show_board() -> void:
 	if page == "result":
 		_focus_keys.erase("challenges")       # a match was just flown: start on the next one to win
+	if _net != null and is_instance_valid(_net) and _net.active:
+		show_lobby()
+		return
 	match _section:
 		"challenges":
 			show_challenges()
@@ -387,7 +396,7 @@ func _diff_row(height := 54.0) -> Button:
 
 func show_home() -> void:
 	_section = ""
-	_reset("home", 900.0, 640.0, "leave")
+	_reset("home", 900.0, 730.0, "leave")
 	var done: bool = arena.ladder_done()
 	_page_head("WHOOP CLUB DOGFIGHTS")
 	var promise = UiTheme.label("Airsoft only: nothing in here costs you a prop or a crystal.", 22, UiTheme.DIM)
@@ -400,6 +409,9 @@ func show_home() -> void:
 	var best = int(arena.progress.get("exhibition_best", 0))
 	_row_label(ar, "best: %d" % best if best > 0 else "your rules", 24, UiTheme.FAINT, 0.0, true)
 	_help(ar, "You pick the place, how many, and how good", "An endless free-for-all set up the way you like, or the place to yourself for a look around.")
+	var mp = _button("Multiplayer", "multiplayer", null, 84.0)
+	_row_label(mp, "up to 4 players", 24, UiTheme.FAINT, 0.0, true)
+	_help(mp, "Dogfights against other people", "A free-for-all with friends on your own network, or through Steam: invite friends or take a quick match against whoever is waiting.")
 	var op = _selector("Match log", "Off" if bool(arena.progress.get("telemetry_off", false)) else "On", "telemetry", func(_d): _press("telemetry"))
 	_help(op, "", "Each match you fly is logged to a file on this computer (what hit what, where and when) so the pilots can be tuned against real play. Nothing leaves the machine.")
 	var leave = _button("Leave", "leave", null, 54.0)
@@ -407,6 +419,7 @@ func show_home() -> void:
 	_help(leave, "", "Back outside, exactly as you came in.")
 	col.add_child(ch)
 	col.add_child(ar)
+	col.add_child(mp)
 	_gap(10)
 	col.add_child(op)
 	col.add_child(leave)
@@ -541,6 +554,9 @@ func show_intro() -> void:
 # --- Result card --------------------------------------------------------------------
 
 func show_result(res: Dictionary) -> void:
+	if str(res.id) == "online":
+		_show_online_result(res)
+		return
 	_reset("result", 980.0, 760.0, "board")
 	var l: Dictionary = arena.level
 	var ex = str(res.format) == "exhibition"
@@ -685,6 +701,8 @@ func _input(event: InputEvent) -> void:
 		if not event.is_echo() and back_action != "":
 			_press(back_action)
 		return
+	if event is InputEventKey and get_viewport().gui_get_focus_owner() is LineEdit:
+		return                # typing an address: the keys are the text box's
 	var step = _dir_step(event)
 	if step != Vector2i.ZERO:
 		get_viewport().set_input_as_handled()
@@ -755,3 +773,292 @@ func _dir_step(event: InputEvent) -> Vector2i:
 		if now != 0 and now != was:
 			return Vector2i(now, 0) if event.axis in [JOY_AXIS_LEFT_X, JOY_AXIS_RIGHT_X] else Vector2i(0, now)
 	return Vector2i.ZERO
+
+
+# --- Multiplayer (netplay/session.gd) --------------------------------------------------------
+
+func close() -> void:
+	visible = false
+	get_tree().paused = false
+
+
+func _session():
+	if _net == null or not is_instance_valid(_net):
+		_net = arena.online_session()
+		_net.lobby_changed.connect(func():
+			if visible and page == "lobby":
+				show_lobby())
+		_net.hosts_changed.connect(func():
+			if visible and page == "lan":
+				show_lan())
+		if _net.steam != null:
+			_net.steam.failed.connect(func(why):
+				if visible and page in ["lobby", "multiplayer", "lan"]:
+					show_multiplayer(why))
+	return _net
+
+
+## The name the others see: the save's own name if it was ever given one.
+func _my_name() -> String:
+	var n = ""
+	if arena.drone != null and arena.drone.inventory is Dictionary:
+		n = str(arena.drone.inventory.get("name", ""))
+	if n == "" or n == "Tiny Drone":
+		n = "Pilot %d" % (10 + randi() % 90)
+	return n
+
+
+func _mp_press(action: String, arg = null) -> void:
+	var net = _session()
+	match action:
+		"multiplayer":
+			show_multiplayer()
+		"mp_lan":
+			show_lan()
+		"mp_host_lan":
+			var err = net.host_lan(_my_name())
+			if err != "":
+				show_multiplayer(err)
+			else:
+				show_lobby()
+		"mp_join":
+			var err = net.join_lan(str(arg[0]), _my_name(), int(arg[1]))
+			if err != "":
+				show_multiplayer(err)
+			else:
+				show_lobby()
+		"mp_join_addr":
+			var text = _addr.text.strip_edges() if _addr != null and is_instance_valid(_addr) else ""
+			if text == "":
+				return
+			_last_addr = text
+			var port = net.PORT
+			if text.count(":") == 1:
+				port = int(text.get_slice(":", 1))
+				text = text.get_slice(":", 0)
+			var err = net.join_lan(text, _my_name(), port)
+			if err != "":
+				show_multiplayer(err)
+			else:
+				show_lobby()
+		"mp_host_steam":
+			net.close()
+			net.status = "Opening a Steam lobby…"
+			net.steam.host(false)
+			show_lobby()
+		"mp_quick":
+			net.close()
+			net.status = "Looking for a match…"
+			net.steam.quick_match()
+			show_lobby()
+		"mp_invite":
+			net.steam.invite()
+		"mp_leave":
+			net.close()
+			show_multiplayer()
+		"mp_cfg":
+			_mp_cfg(str(arg[0]), int(arg[1]))
+		"mp_start":
+			if net.is_host and net.active:
+				close()
+				net.start_match()
+
+
+func _mp_cfg(key: String, d: int) -> void:
+	var net = _session()
+	if not net.is_host:
+		return
+	match key:
+		"venue":
+			var order: Array = Data.VENUE_ORDER
+			net.set_cfg("venue", order[posmod(maxi(order.find(str(net.cfg.venue)), 0) + d, order.size())])
+		"target":
+			var t: Array = net.TARGETS
+			net.set_cfg("target", t[posmod(maxi(t.find(int(net.cfg.target)), 0) + d, t.size())])
+		"fill":
+			var room = net.MAX_PLAYERS - net.players.size()
+			net.set_cfg("fill", posmod(mini(int(net.cfg.fill), room) + d, room + 1))
+		"difficulty":
+			net.set_cfg("difficulty", posmod(int(net.cfg.difficulty) + d, 4))
+
+
+## The session ended from the other side (arena.online_closed decides which page follows).
+func online_closed(_reason: String) -> void:
+	pass
+
+
+func show_multiplayer(msg := "") -> void:
+	var net = _session()
+	net.stop_listening()
+	_reset("multiplayer", 900.0, 640.0, "home")
+	_page_head("MULTIPLAYER")
+	var say = UiTheme.label(msg if msg != "" else "A free-for-all for up to four players. Club pilots can fill the empty seats.", 22, UiTheme.GOLD if msg != "" else UiTheme.DIM)
+	say.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col.add_child(say)
+	_gap(10)
+	var host = _button("Host a game", "mp_host_lan", null, 70.0)
+	_row_label(host, "this network", 22, UiTheme.FAINT, 0.0, true)
+	_help(host, "You run the match on this computer", "Anyone on the same network sees your game under Join a game. Further away, they type this computer's address (port %d must be reachable)." % net.PORT)
+	var join = _button("Join a game", "mp_lan", null, 70.0)
+	_row_label(join, "this network, or an address", 22, UiTheme.FAINT, 0.0, true)
+	_help(join, "", "Lists the games being hosted on your network. You can also type an address.")
+	col.add_child(host)
+	col.add_child(join)
+	if net.steam_ready():
+		var inv = _button("Play with friends", "mp_host_steam", null, 70.0)
+		_row_label(inv, "Steam", 22, UiTheme.FAINT, 0.0, true)
+		_help(inv, "A lobby your Steam friends can join", "Opens a lobby and lets you invite friends from the Steam overlay. Friends can also join from your name in their friends list.")
+		var quick = _button("Quick match", "mp_quick", null, 70.0)
+		_row_label(quick, "Steam", 22, UiTheme.FAINT, 0.0, true)
+		_help(quick, "Against anyone who is waiting", "Joins an open game if there is one. If not, opens one for others to find: add club pilots and fly while you wait.")
+		col.add_child(inv)
+		col.add_child(quick)
+	else:
+		_gap(6)
+		col.add_child(UiTheme.label("Steam is not running here: inviting friends and quick matches need it.", 20, UiTheme.FAINT))
+	_gap(10)
+	var back = _button("Back", "home", null, 54.0)
+	col.add_child(back)
+	_spacer()
+	_footer(col, 2, [["A / Enter", "Select"], ["B / Esc", "Back"]])
+	_nav_col(buttons)
+	_first = host
+	_open()
+
+
+func show_lan() -> void:
+	var net = _session()
+	net.start_listening()
+	_reset("lan", 900.0, 640.0, "multiplayer")
+	_page_head("JOIN A GAME")
+	var list: Array = net.hosts.keys()
+	list.sort()
+	if list.is_empty():
+		col.add_child(UiTheme.label("Looking for games on this network…", 22, UiTheme.DIM))
+	for ip in list:
+		var h: Dictionary = net.hosts[ip]
+		var b = _button("%s's game" % str(h.name), "mp_join", [str(ip), int(h.port)], 64.0, "host:" + str(ip))
+		_row_label(b, "%s   %d / %d%s" % [str(Data.VENUES.get(str(h.venue), {}).get("name", "")), int(h.n), int(h.max), "   in a match" if bool(h.busy) else ""], 22, UiTheme.FAINT, 0.0, true)
+		_help(b, str(ip), "Join this game. If a match is being flown you wait in the lobby for the next one.")
+		col.add_child(b)
+	_gap(10)
+	col.add_child(UiTheme.label("Or type an address (keyboard):", 20, UiTheme.FAINT))
+	var row = HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	col.add_child(row)
+	_addr = LineEdit.new()
+	_addr.placeholder_text = "192.168.1.20"
+	_addr.text = _last_addr
+	_addr.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_addr.custom_minimum_size.y = 50.0
+	_addr.add_theme_font_size_override("font_size", 24)
+	_addr.text_submitted.connect(func(_t): _press("mp_join_addr"))
+	row.add_child(_addr)
+	var go = _button("Join", "mp_join_addr", null, 50.0)
+	go.custom_minimum_size.x = 160.0
+	_help(go, "", "Join the game at the address typed on the left.")
+	row.add_child(go)
+	var back = _button("Back", "multiplayer", null, 54.0)
+	col.add_child(back)
+	_spacer()
+	_footer(col, 2, [["A / Enter", "Select"], ["B / Esc", "Back"]])
+	_nav_col(buttons)
+	_first = buttons[0]
+	_open()
+
+
+func show_lobby() -> void:
+	var net = _session()
+	net.stop_listening()
+	_reset("lobby", 900.0, 760.0, "mp_leave")
+	_page_head("LOBBY", "Steam" if net.transport == "steam" else ("This network" if net.active else ""))
+	var plist: Array = net.player_list()
+	var host_name = ""
+	for p in plist:
+		if p.host:
+			host_name = str(p.name)
+	if not net.active or plist.is_empty():
+		col.add_child(UiTheme.label(str(net.status) if str(net.status) != "" else "Connecting…", 26, UiTheme.DIM))
+	for i in net.MAX_PLAYERS:
+		if i < plist.size():
+			var p: Dictionary = plist[i]
+			var tags = []
+			if p.host:
+				tags.append("host")
+			if p.me:
+				tags.append("you")
+			var l = UiTheme.label("●  %s%s" % [str(p.name), "   (" + ", ".join(tags) + ")" if not tags.is_empty() else ""], 28, net.COLORS[int(p.slot) % net.COLORS.size()], true)
+			col.add_child(l)
+		elif net.active and not plist.is_empty():
+			var fill = i < plist.size() + int(net.cfg.get("fill", 0))
+			col.add_child(UiTheme.label("○  a club pilot" if fill else "○  open seat", 26, UiTheme.FAINT))
+	_gap(8)
+	var place_name = str(Data.VENUES.get(str(net.cfg.get("venue", "gym")), {}).get("name", ""))
+	var diff_name = str(Data.DIFFICULTY[clampi(int(net.cfg.get("difficulty", 1)), 0, 3)])
+	if net.active and net.is_host:
+		var pl = _selector("Place", place_name, "venue", func(d): _press("mp_cfg", ["venue", d]), 50.0)
+		_help(pl, "", str(VENUE_BLURB.get(str(net.cfg.venue), "")))
+		var tg = _selector("Knockouts to win", str(int(net.cfg.target)), "target", func(d): _press("mp_cfg", ["target", d]), 50.0)
+		_help(tg, "", "The first pilot to knock out this many wins. Ten minutes at most.")
+		var fl = _selector("Club pilots", str(mini(int(net.cfg.fill), net.MAX_PLAYERS - plist.size())), "fill", func(d): _press("mp_cfg", ["fill", d]), 50.0)
+		_help(fl, "", "Club pilots to fill the empty seats, flown by this computer.")
+		var df = _selector("Their difficulty", diff_name, "difficulty", func(d): _press("mp_cfg", ["difficulty", d]), 50.0)
+		_help(df, "", "How sharp the club pilots are: Club (gentle), Pro, Ace, or Unfair (no handicap).")
+		for b in [pl, tg, fl, df]:
+			col.add_child(b)
+		_gap(6)
+		var alone = plist.size() + int(net.cfg.fill) < 2
+		var start = _button("Start the match", "" if alone else "mp_start", null, 70.0, "start")
+		if alone:
+			_lock(start)
+			_help(start, "", "Nobody to fly against yet: wait for someone to join, or add a club pilot.")
+		else:
+			_help(start, "", "Launches everyone in the lobby.")
+		col.add_child(start)
+		_first = start
+		if net.transport == "steam":
+			var inv = _button("Invite friends", "mp_invite", null, 54.0)
+			_help(inv, "", "Opens the Steam overlay's invite list.")
+			col.add_child(inv)
+	elif net.active and not plist.is_empty():
+		var line = "%s   ·   first to %d   ·   %d club pilot%s" % [place_name, int(net.cfg.target), int(net.cfg.fill), "" if int(net.cfg.fill) == 1 else "s"]
+		col.add_child(UiTheme.label(line, 24, UiTheme.WHITE))
+		var wait = "A match is being flown. You are in the next one." if net.in_match else "Waiting for %s to start the match…" % host_name
+		col.add_child(UiTheme.label(wait, 24, UiTheme.GOLD))
+	_spacer()
+	var leave = _button("Leave the lobby", "mp_leave", null, 54.0)
+	col.add_child(leave)
+	_footer(col, 2, [["Stick / D-pad", "Move"], ["◀ ▶", "Change"], ["A / Enter", "Select"], ["B / Esc", "Leave"]])
+	_nav_col(buttons)
+	if _first == null:
+		_first = leave
+	_open()
+
+
+func _show_online_result(res: Dictionary) -> void:
+	_reset("result", 900.0, 640.0, "lobby")
+	col.add_child(UiTheme.label("FREE-FOR-ALL", UiTheme.FONT_SMALL, UiTheme.GOLD, true))
+	var title = "YOU WIN!" if res.won else ("%s WINS" % str(res.winner) if str(res.winner) != "" else "NO WINNER")
+	if str(res.reason) == "left":
+		title = "EVERYONE ELSE LEFT"
+	var head = UiTheme.heading(title)
+	head.add_theme_font_size_override("font_size", 56)
+	col.add_child(head)
+	_gap(6)
+	var list: Array = arena.fighters.duplicate()
+	list.sort_custom(func(a, b): return a.kos > b.kos)
+	for f in list:
+		if not is_instance_valid(f):
+			continue
+		col.add_child(UiTheme.label("%-12s   %d knockouts   knocked out %d" % [str(f.display), int(f.kos), int(f.falls)], 26, f.color, f == arena.seat))
+	_gap(6)
+	col.add_child(UiTheme.label("Time %s      On target %d %%" % [Data.fmt_time(float(res.time)), int(round(float(res.acc)))], UiTheme.FONT_SMALL, UiTheme.WHITE))
+	_spacer()
+	var b = _button("Back to the lobby", "lobby", null, 60.0)
+	b.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(b)
+	_nav_col(buttons)
+	_first = b
+	_focus_keys.erase("result")
+	_open()
+

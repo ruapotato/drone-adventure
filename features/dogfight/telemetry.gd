@@ -43,7 +43,7 @@ var _order: Array = []        # pilots in the order they joined
 
 func start(p_arena) -> void:
 	arena = p_arena
-	on = (force or arena.real_seat()) and not bool(arena.progress.get("telemetry_off", false)) and str(arena.format) != "free"
+	on = (force or arena.real_seat()) and not bool(arena.progress.get("telemetry_off", false)) and str(arena.format) != "free" and str(arena.online) == ""
 	rows = []
 	S = {}
 	hits_on_player = []

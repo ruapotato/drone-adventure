@@ -239,7 +239,7 @@ func setup(p_arena, pilot_id: String, p_rng: RandomNumberGenerator) -> void:
 	net = load_net(net_path if net_path != "" else default_path)
 	if own:
 		var k: Dictionary = KNOBS.get(pilot_id, {"h": 0.5, "temp": 0.7, "stick": 1.0})
-		var dk = clampi(int(arena.progress.get("difficulty", 1)), 0, 3)
+		var dk = arena.difficulty()
 		set_handicap(float(H_BASE[dk]) + minf(float(k.h), 1.0) * float(H_SPAN[dk]), minf(float(k.temp), 1.0), maxf(float(k.stick), 0.85))      # (wilder sampling or shorter sticks than this reads as a pilot who cannot fly)
 	else:
 		display = str(net.get("name", "THE NET"))

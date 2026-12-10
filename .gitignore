@@ -8,6 +8,10 @@ Windows.exe
 export/
 build/
 
+# Steam: the GodotSteam add-on is fetched by tools/steam/get_godotsteam.sh (it carries Valve's Steamworks libraries); the app id file is for local runs only
+addons/godotsteam/
+steam_appid.txt
+
 # Voice reference samples (includes the owner's own voice): kept local until cleared for a public repo
 tools/voice/refs/*.wav
 

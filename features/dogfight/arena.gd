@@ -32,6 +32,8 @@ const Pickups = preload("res://features/dogfight/pickups.gd")
 const Hud = preload("res://features/dogfight/arena_hud.gd")
 const Menu = preload("res://features/dogfight/arena_menu.gd")
 const Telemetry = preload("res://features/dogfight/telemetry.gd")
+const Remote = preload("res://features/dogfight/netplay/remote_fighter.gd")
+const Session = preload("res://features/dogfight/netplay/session.gd")
 const Sfx = preload("res://features/wanted/sfx.gd")
 const BulletScript = preload("res://bullet.gd")
 
@@ -124,6 +126,10 @@ var stat_ticks := 0
 var stat_usec := 0
 var stat_usec_max := 0
 var stat_think_max := 0
+# Online play (see the section near the end, and netplay/session.gd).
+var online := ""              # "": on this computer only; "host" or "guest": a match over the network
+var net = null                # netplay/session.gd, while its lobby or a match is up
+var difficulty_override := -1 # an online match flies its club pilots at the host's setting, not the save's
 
 
 func setup(p_manager, p_world: Node, p_drone, p_progress: Dictionary) -> void:
@@ -154,6 +160,11 @@ func setup(p_manager, p_world: Node, p_drone, p_progress: Dictionary) -> void:
 
 
 func _exit_tree() -> void:
+	if net != null and is_instance_valid(net):
+		var s = net
+		net = null
+		s.arena = null
+		s.close()
 	_end_seat()
 	if world != null and is_instance_valid(world) and world.child_entered_tree.is_connected(_on_world_child):
 		world.child_entered_tree.disconnect(_on_world_child)
@@ -351,6 +362,10 @@ func emp(by) -> void:
 	_emp_ring.visible = true
 	_emp_t = 0.45
 	sound("emp", at, -6.0, 1.5)
+	if online == "host":
+		net.send_event("emp", [at - global_position])
+	if online == "guest":
+		return
 	for f in fighters:
 		if f != by and f.alive and by.enemy_of(f) and f.protect <= 0.0 and f.pos().distance_to(at) < Data.EMP_RADIUS:
 			f.set_stunned(Data.EMP_STUN)
@@ -411,11 +426,17 @@ func on_player_round(whoop, point: Vector3) -> void:
 	if seat == null:
 		return
 	_pellet_hit = false
-	whoop.take_hit(float(rules.pellet_damage), seat, point)
+	if online == "guest":
+		_claim(whoop, point)
+	else:
+		whoop.take_hit(float(rules.pellet_damage), seat, point)
 	_pellet_hit = true
 
 
 func on_hit(victim, from, point: Vector3) -> void:
+	if online == "host":
+		# (Whoever fired it has already seen it land on their own screen.)
+		net.send_event("hit", [victim.fid, from.fid if from != null else -1, point - global_position], from.peer if from is Remote else 0)
 	spark(point, victim.color, false, 0.45)
 	sound("shield" if victim.shield > 0 else "hit", point, -8.0 if victim.shield > 0 else -10.0, rng.randf_range(1.6, 2.0))
 	if real_seat():
@@ -435,6 +456,8 @@ func on_hit(victim, from, point: Vector3) -> void:
 
 func on_pickup(f, kind: String, at: Vector3) -> void:
 	telemetry.pickup(f, kind)
+	if online == "host":
+		net.send_event("pickup", [f.fid, kind, at - global_position])
 	var info = Data.POWERUPS[kind]
 	sound("pickup", at, -8.0, 1.3)
 	spark(at, info.color, false, 0.9)
@@ -446,18 +469,9 @@ func on_knockout(victim, by) -> void:
 	telemetry.knockout(victim, by)
 	if by != null and by != victim and is_instance_valid(by):
 		by.kos += 1
-		_feed("%s  knocked out  %s" % [by.display, victim.display], by.color)
-	else:
-		_feed("%s  is down" % victim.display, victim.color)
-	if victim == seat:
-		_big("KNOCKED OUT", 1.8)
-		_say(by, 1)
-		if not (seat is PlayerFighter):
-			pass
-	elif by == seat:
-		_say(victim, 2)
-		if real_seat() and drone.gun != null:
-			drone.gun.hit_marker.show_hit(true, null)
+	if online == "host":
+		net.send_event("ko", [victim.fid, by.fid if by != null and is_instance_valid(by) else -1])
+	_ko_show(victim, by)
 	if victim == shuttle_holder:
 		_drop_shuttle()
 	if not fighting():
@@ -498,6 +512,21 @@ func on_knockout(victim, by) -> void:
 					_finish(true, "exhibition")
 
 
+## What a knockout looks like on this screen (the feed, the big words, the pilots' lines).
+func _ko_show(victim, by) -> void:
+	if by != null and by != victim and is_instance_valid(by):
+		_feed("%s  knocked out  %s" % [by.display, victim.display], by.color)
+	else:
+		_feed("%s  is down" % victim.display, victim.color)
+	if victim == seat:
+		_big("KNOCKED OUT", 1.8)
+		_say(by, 1)
+	elif by == seat:
+		_say(victim, 2)
+		if real_seat() and drone.gun != null:
+			drone.gun.hit_marker.show_hit(true, null)
+
+
 # =============================================================================
 # The player's special ammo (the real gun's rounds, as they are spawned)
 # =============================================================================
@@ -532,10 +561,14 @@ func _on_world_child(n: Node) -> void:
 		if seat.seekers > 0:
 			seat.seekers -= 1
 			opts["seek"] = true
+		opts["pull"] = true
 		pellets.fire(seat, from, dir, opts)
 		n.done = true
 		n.visible = false
 		n.queue_free()
+	elif online != "":
+		# An ordinary round: the others see it fly as a pellet that does nothing (what it hits is decided here).
+		net_shot(seat, from, dir, v.length(), 0, false, float(n.gravity), true)
 
 
 # =============================================================================
@@ -583,7 +616,14 @@ func act(action: String, arg = null) -> void:
 				begin_custom(level, -1)
 		"next":
 			begin_level(mini(level_i + 1, Data.LEVELS.size() - 1))
+		"lobby":
+			# (Back from an online match's result.)
+			if net != null and is_instance_valid(net):
+				net.match_done()
+			open_board()
 		"leave":
+			if net != null and is_instance_valid(net) and net.active:
+				net.close()
 			leave_requested.emit()
 
 
@@ -768,7 +808,9 @@ func shuffle_pads() -> void:
 	for f in fighters:
 		if f is NetPilot:
 			any = true
-	if not any or fighters.size() > geo.pads.size():
+	if online == "guest":
+		return                # (the host deals the pads)
+	if (not any and online == "") or fighters.size() > geo.pads.size():
 		return
 	var order = range(geo.pads.size())
 	for i in range(order.size() - 1, 0, -1):
@@ -785,6 +827,8 @@ func _send_home(f) -> void:
 	f.relaunch(global_position + pd[0], pd[1])
 	f.protect = 0.0
 	f.set_frozen(true)
+	if online == "host":
+		net.send_event("frozen", [f.fid, true])
 
 
 func _park_drone(at: Vector3, yaw: float) -> void:
@@ -841,6 +885,8 @@ func _clear_match() -> void:
 	big_t = 0.0
 	_set_dark(0.0)
 	_clear_activity()
+	online = ""
+	difficulty_override = -1
 
 
 func _end_seat() -> void:
@@ -858,7 +904,11 @@ func _finish(p_won: bool, reason: String, p_winner = null) -> void:
 	end_reason = reason
 	state = "over"
 	state_t = 2.2
-	if format == "exhibition":
+	if online == "host":
+		net.send_event("finish", [winner.fid if winner != null and is_instance_valid(winner) else -1, reason])
+	if online != "" and not p_won and winner != null and is_instance_valid(winner):
+		_big("%s WINS" % winner.display, 2.2)
+	elif format == "exhibition":
 		_big("GROUNDED: %d KNOCKOUTS" % seat.kos, 2.2)
 	elif reason == "time" and not p_won:
 		_big("TIME!", 2.0)
@@ -890,6 +940,9 @@ func _tick(delta: float) -> void:
 		drone.freeze = true
 		drone.global_position = global_position + geo.perch
 		drone.linear_velocity = Vector3.ZERO
+	if online == "guest":
+		_tick_guest(delta)
+		return
 	match state:
 		"countdown":
 			state_t -= delta
@@ -897,20 +950,9 @@ func _tick(delta: float) -> void:
 				f.tick_common(delta)
 				if f is PlayerFighter:
 					f.global_position = drone.global_position
-			var n = int(ceil(state_t))
-			if n != _count_shown and n > 0 and n <= 3:
-				_count_shown = n
-				_big(str(n), 0.9)
-				if seat != null:
-					sound("count", seat.pos(), -6.0, 1.0)
+			_count_show()
 			if state_t <= 0.0:
-				state = "fight"
-				_big("FIGHT!" if format != "free" else "", 0.8)
-				if seat != null:
-					sound("go", seat.pos(), -6.0, 1.2)
-				for f in fighters:
-					f.protect = 0.0
-					f.set_frozen(false)
+				_go()
 		"fight":
 			clock += delta
 			telemetry.tick(delta)
@@ -942,6 +984,27 @@ func _tick(delta: float) -> void:
 	if _ui_t <= 0.0:
 		_ui_t = 0.2
 		_update_boards()
+
+
+## The countdown's numbers, as the seconds tick over.
+func _count_show() -> void:
+	var n = int(ceil(state_t))
+	if n != _count_shown and n > 0 and n <= 3:
+		_count_shown = n
+		_big(str(n), 0.9)
+		if seat != null:
+			sound("count", seat.pos(), -6.0, 1.0)
+
+
+## The countdown is over: everyone is let go.
+func _go() -> void:
+	state = "fight"
+	_big("FIGHT!" if format != "free" else "", 0.8)
+	if seat != null:
+		sound("go", seat.pos(), -6.0, 1.2)
+	for f in fighters:
+		f.protect = 0.0
+		f.set_frozen(false)
 
 
 func _tick_fx(delta: float) -> void:
@@ -1252,6 +1315,8 @@ func _conclude() -> void:
 	if manager != null and bot_seat == "":
 		manager.on_result(res)
 	_end_seat()
+	if online == "host":
+		net.send_event("result", [])
 	state = "result"
 	if real_seat():
 		drone.freeze = true
@@ -1317,3 +1382,405 @@ func _clear_activity() -> void:
 	var ui = get_tree().get_first_node_in_group("ui_hud")
 	if ui != null and ui.has_method("clear_activity"):
 		ui.clear_activity("dogfight")
+
+
+# =============================================================================
+# Online play (netplay/session.gd carries the messages; who decides what is
+# written at the top of that file). Everything sent is arena-local: each
+# player's arena sits somewhere different in their own world.
+# =============================================================================
+
+func difficulty() -> int:
+	return clampi(difficulty_override if difficulty_override >= 0 else int(progress.get("difficulty", 1)), 0, 3)
+
+
+func by_fid(fid: int):
+	for f in fighters:
+		if is_instance_valid(f) and f.fid == fid:
+			return f
+	return null
+
+
+## The lobby (the multiplayer pages of the board) is opened: the session will
+## talk to this arena from now on.
+func online_session():
+	if net == null or not is_instance_valid(net):
+		net = Session.obtain(get_tree())
+		net.arena = self
+	return net
+
+
+## An invite was accepted: straight to that Steam lobby (dogfight.gd calls this once the board is up).
+func online_join_steam(lobby: int) -> void:
+	var s = menu._session()
+	if s.steam == null or not s.steam_ready():
+		menu.show_multiplayer("Steam is not running, so that invite cannot be joined.")
+		return
+	s.close()
+	s.status = "Joining…"
+	s.steam.join(lobby)
+	menu.show_lobby()
+
+
+## The host picked another place while everyone waits in the lobby.
+func online_lobby_venue(id: String) -> void:
+	if state == "board" and Data.VENUES.has(id) and id != venue:
+		set_venue(id)
+		state = "board"
+		_park_drone(geo.pads[0][0], geo.pads[0][1])
+		if menu.visible:
+			Kit.set_lamp(1.0)
+
+
+## A free-for-all between everyone in the lobby (and any club pilots the host
+## added to fill seats). mc: {venue, target, time, difficulty, roster: [{fid,
+## peer, human, name, call, color, pilot}]}. The same call on every computer.
+func begin_online(mc: Dictionary, as_host: bool, my_peer: int) -> void:
+	_clear_match()
+	if str(mc.venue) != venue:
+		_build_venue(str(mc.venue))
+	online = "host" if as_host else "guest"
+	difficulty_override = int(mc.get("difficulty", 1))
+	var kinds = []
+	for k in rules.pickups:
+		kinds.append(str(k))
+	level = {"id": "online", "title": "Free-for-all", "format": "ffa", "who": [], "target": int(mc.target), "time": float(mc.time),
+		"rule": "Everyone for themselves. First to %d knockouts." % int(mc.target), "pickups": kinds, "reward": 0, "stars": [], "_venue": true}
+	level_i = -1
+	format = "ffa"
+	clock = 0.0
+	time_left = float(mc.time)
+	overtime = false
+	round_n = 1
+	seat_rounds = 0
+	foe_rounds = 0
+	lives_left = 0
+	winner = null
+	won = false
+	end_reason = ""
+	dark = 0.0
+	lights_out = false
+	for r in mc.roster:
+		var f
+		if bool(r.human) and int(r.peer) == my_peer:
+			f = PlayerFighter.new()
+			add_child(f)
+			f.setup(self, drone)
+			seat = f
+		elif as_host and not bool(r.human):
+			NetPilot.default_path = net_path()
+			f = NetPilot.new()
+			add_child(f)
+			f.setup(self, str(r.pilot), rng)
+		else:
+			f = Remote.new()
+			add_child(f)
+			f.setup(self, r)
+		f.fid = int(r.fid)
+		f.pad = int(r.fid) % geo.pads.size()
+		f.team = 0
+		fighters.append(f)
+	for kind in kinds:
+		Pickups.mesh_for(kind)
+	pickups = Pickups.new()
+	add_child(pickups)
+	var spots: Array = geo.pickup_spots
+	pickups.setup(self, spots.slice(0, spots.size() if bool(rules.all_spots) else 6), kinds, rng)
+	telemetry.start(self)
+	menu.close()
+	if as_host:
+		shuffle_pads()
+		for f in fighters:
+			_send_home(f)
+	elif seat != null:
+		# (Where the host launches this drone from arrives in a moment.)
+		seat.place(global_position + geo.pads[seat.pad][0], geo.pads[seat.pad][1])
+		seat.set_frozen(true)
+	_start_countdown(4.0)
+
+
+## The session is over (the host left, the link dropped, or this player left).
+func online_closed(reason: String) -> void:
+	if online != "" and state in ["intro", "countdown", "fight", "round_end", "over"]:
+		open_board()
+		menu.show_multiplayer(reason)
+	elif state == "board" and menu.visible and menu.page == "lobby":
+		menu.show_multiplayer(reason)
+
+
+## Host: a player's computer dropped out of the match.
+func online_drop(fid: int) -> void:
+	var f = by_fid(fid)
+	if f == null:
+		return
+	net.send_event("gone", [fid])
+	_drop(f)
+	if online == "host" and state in ["countdown", "fight"] and fighters.size() <= 1:
+		_finish(true, "left", seat)
+
+
+func _drop(f) -> void:
+	_feed("%s  has left" % f.display, f.color)
+	fighters.erase(f)
+	f.queue_free()
+
+
+## Host: the twenty-a-second picture of the match.
+func online_snapshot() -> Array:
+	var fl = []
+	for f in fighters:
+		var at: Vector3 = f.pos()
+		var v: Vector3 = f.vel
+		var q := Quaternion.IDENTITY
+		var held = false
+		if f is PlayerFighter:
+			q = drone.global_transform.basis.get_rotation_quaternion()
+			held = Input.is_action_pressed("aim")
+		elif f is Remote:
+			at = f.net_p
+			v = f.net_v
+			q = f.net_q
+			held = f.body.aim_held
+		else:
+			q = f.body.global_transform.basis.get_rotation_quaternion()
+			held = f.body.aim_held
+		fl.append([f.fid, at - global_position, q, v, f.aim_vector(), held, f.hp, f.shield, f.protect, f.stun, f.kos, f.falls, f.hits,
+			f.shots, f.down_t, f.fx, f.seekers, f.heat, f.overheated])
+	return [state, state_t, clock, time_left, overtime, false, fl, pickups.net_pack() if pickups != null else PackedByteArray()]
+
+
+## Guest: this drone, thirty times a second.
+func online_my_state() -> Array:
+	if seat == null or not (seat is PlayerFighter) or drone == null:
+		return []
+	return [drone.global_position - global_position, drone.global_transform.basis.get_rotation_quaternion(), drone.linear_velocity,
+		seat.aim_vector(), Input.is_action_pressed("aim")]
+
+
+## Host: where a guest's drone is.
+func online_remote_state(fid: int, d: Array) -> void:
+	var f = by_fid(fid)
+	if f == null or not (f is Remote) or d.size() < 5:
+		return
+	if not (d[0] is Vector3 and d[1] is Quaternion and d[2] is Vector3 and d[3] is Vector3):
+		return
+	var p: Vector3 = d[0]
+	if not p.is_finite() or p.length() > 400.0 or not (d[2] as Vector3).is_finite():
+		return
+	f.net_state(global_position + p, d[1], d[2], d[3], bool(d[4]))
+
+
+## Guest: the host's picture of the match. The clock and the score are simply
+## taken; knockouts, launches and the end arrive as events (online_event), so
+## nothing here can undo one of those.
+func online_apply(s: Array) -> void:
+	if online != "guest" or s.size() < 8:
+		return
+	var st = str(s[0])
+	if state == "countdown" and st == "countdown":
+		state_t = float(s[1])
+	elif state == "countdown" and st == "fight":
+		_go()
+	if state in ["countdown", "fight"]:
+		clock = float(s[2])
+		time_left = float(s[3])
+		overtime = bool(s[4])
+	for r in s[6]:
+		var f = by_fid(int(r[0]))
+		if f == null:
+			continue
+		if f is Remote:
+			f.net_state(global_position + r[1], r[2], r[3], r[4], bool(r[5]))
+		f.hp = float(r[6])
+		f.shield = int(r[7])
+		f.protect = float(r[8])
+		f.stun = float(r[9])
+		f.kos = int(r[10])
+		f.falls = int(r[11])
+		f.hits = int(r[12])
+		f.down_t = float(r[14])
+		var nfx: Dictionary = (r[15] as Dictionary).duplicate()
+		if f == seat:
+			# This player's own gun is counted here (pulls of a triple shot, seekers left, heat): the
+			# host is told of every pull and counts the same, a moment later.
+			if f.fx.has("triple"):
+				nfx["triple"] = f.fx["triple"]
+			else:
+				nfx.erase("triple")
+		else:
+			f.shots = int(r[13])
+			f.seekers = int(r[16])
+			f.heat = float(r[17])
+			f.overheated = bool(r[18])
+		var changed = nfx.size() != f.fx.size()
+		if not changed:
+			for k in nfx:
+				if not f.fx.has(k):
+					changed = true
+		f.fx = nfx
+		if changed:
+			f._fx_changed()
+	if pickups != null and s[7] is PackedByteArray:
+		pickups.net_apply(s[7])
+
+
+## Guest: something happened (sent in order, never lost).
+func online_event(kind: String, a: Array) -> void:
+	if online != "guest":
+		return
+	match kind:
+		"place":
+			var f = by_fid(int(a[0]))
+			if f != null:
+				f.relaunch(global_position + a[1], float(a[2]))
+		"frozen":
+			var f = by_fid(int(a[0]))
+			if f != null:
+				f.protect = 0.0
+				f.set_frozen(bool(a[1]))
+		"hit":
+			var victim = by_fid(int(a[0]))
+			if victim != null:
+				var from = by_fid(int(a[1]))
+				on_hit(victim, from, global_position + a[2])
+				if victim == seat:
+					seat._on_hurt(0.0, from, global_position + a[2])
+		"pickup":
+			var f = by_fid(int(a[0]))
+			var k = str(a[1])
+			if f != null and Data.POWERUPS.has(k):
+				on_pickup(f, k, global_position + a[2])
+				if f == seat:
+					if k == "triple":
+						seat.fx["triple"] = float(Data.POWERUPS[k].time)
+						seat._fx_changed()
+					elif k == "seeker":
+						seat.seekers = Data.SEEKER_AMMO
+		"ko":
+			var victim = by_fid(int(a[0]))
+			if victim != null and victim.alive:
+				var by = by_fid(int(a[1]))
+				victim.alive = false
+				victim.falls += 1
+				if by != null and by != victim:
+					by.kos += 1
+				victim.fx.clear()
+				victim.shield = 0
+				victim.seekers = 0
+				victim.stun = 0.0
+				victim.down_t = Data.RELAUNCH_TIME
+				victim._fx_changed()
+				victim._on_knocked_out()
+				_ko_show(victim, by)
+		"emp":
+			_emp_ring.global_position = global_position + a[0]
+			_emp_ring.visible = true
+			_emp_t = 0.45
+			sound("emp", global_position + a[0], -6.0, 1.5)
+		"shot":
+			var f = by_fid(int(a[0]))
+			if f != null and f != seat:
+				pellets.fire(f, global_position + a[1], a[2], {"speed": float(a[3]), "bounces": int(a[4]), "seek": bool(a[5]), "g": float(a[6]), "ghost": true})
+		"finish":
+			var w = by_fid(int(a[0]))
+			_finish(w != null and w == seat, str(a[1]), w)
+		"result":
+			if state != "result":
+				_conclude()
+		"gone":
+			var f = by_fid(int(a[0]))
+			if f != null and f != seat:
+				_drop(f)
+
+
+func _tick_guest(delta: float) -> void:
+	match state:
+		"countdown":
+			state_t -= delta
+			for f in fighters:
+				if f is PlayerFighter:
+					f.tick_common(delta)
+					f.global_position = drone.global_position
+				else:
+					f.tick(delta)
+			_count_show()
+		"fight", "over":
+			if state == "fight":
+				clock += delta
+				time_left = maxf(0.0, time_left - delta)
+			for f in fighters:
+				f.tick(delta)
+			pellets.tick(delta)
+			if pickups != null:
+				pickups.tick_show(delta)
+	_ui_t -= delta
+	if _ui_t <= 0.0:
+		_ui_t = 0.2
+		_update_boards()
+
+
+## A pellet has reached somebody. Offline, that is that. Online, whoever
+## fired it decides: the host for itself and its club pilots, a guest for its
+## own shots (claimed to the host); everybody else's are only drawn.
+func pellet_landed(b: Dictionary, victim, at: Vector3) -> void:
+	if online == "":
+		victim.take_hit(b.dmg, b.owner, at)
+	elif bool(b.get("ghost", false)):
+		pass
+	elif online == "host":
+		victim.take_hit(b.dmg, b.owner, at)
+	elif b.owner == seat:
+		_claim(victim, at)
+
+
+## Guest: one of my rounds landed, here, on my screen.
+func _claim(victim, at: Vector3) -> void:
+	if not fighting() or not victim.alive or victim.protect > 0.0:
+		return
+	on_hit(victim, seat, at)
+	net.send_claim(victim.fid, at - global_position)
+
+
+## Host: a guest says one of their rounds landed. Believed if it could have.
+func online_claim(shooter_fid: int, victim_fid: int, point: Vector3) -> void:
+	var shooter = by_fid(shooter_fid)
+	var victim = by_fid(victim_fid)
+	if shooter == null or victim == null or shooter == victim or not (shooter is Remote) or not shooter.alive:
+		return
+	if not point.is_finite() or (global_position + point).distance_to(victim.pos()) > 4.0:
+		return
+	if shooter.hits >= shooter.shots + 4:
+		return                # more hits than rounds fired
+	var was = _pellet_hit
+	_pellet_hit = false
+	victim.take_hit(float(rules.pellet_damage), shooter, global_position + point)
+	_pellet_hit = was
+
+
+## A round has left a gun on this computer: tell the others so they can see it.
+func net_shot(owner_f, from: Vector3, dir: Vector3, speed: float, bounces: int, seek: bool, g: float, pull: bool) -> void:
+	if net == null:
+		return
+	var a = [from - global_position, dir, speed, bounces, seek, g, pull]
+	if online == "host":
+		net.send_event("shot", [owner_f.fid, a[0], dir, speed, bounces, seek, g])
+	elif online == "guest" and owner_f == seat:
+		net.send_shot(a)
+
+
+## Host: a guest fired. Their gun is counted here as it is on their own
+## computer (heat, triple-shot pulls, seekers), and everyone else is shown the round.
+func online_shot_in(fid: int, a: Array) -> void:
+	var f = by_fid(fid)
+	if f == null or not (f is Remote) or a.size() < 7 or not (a[0] is Vector3 and a[1] is Vector3):
+		return
+	if not fighting() or not f.alive or not (a[0] as Vector3).is_finite() or not (a[1] as Vector3).is_finite():
+		return
+	f.shots += 1
+	if bool(a[6]):
+		f.gun_fired()
+	if bool(a[4]):
+		f.seekers = maxi(0, f.seekers - 1)
+	var speed = clampf(float(a[2]), 1.0, 200.0)
+	pellets.fire(f, global_position + a[0], a[1], {"speed": speed, "bounces": clampi(int(a[3]), 0, 3), "seek": bool(a[4]), "g": float(a[5]), "ghost": true})
+	net.send_event("shot", [fid, a[0], a[1], speed, clampi(int(a[3]), 0, 3), bool(a[4]), float(a[5])], f.peer)

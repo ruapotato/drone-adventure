@@ -121,7 +121,7 @@ const JOBS := {
 		"after": "No more questions. I am out of questions. I have only cows now.",
 		"wrong": ["Incorrect! Bold, though.", "No. Science frowns. Try again.", "That is the answer a hive alien would give."],
 		"questions": [
-			["How do you pass a mini UFO's lunge?", ["Side-step it", "Out-run it forever", "Apologise"], 0],
+			["How do you beat a mini UFO's laser burst?", ["Keep moving sideways", "Hover and hope", "Apologise"], 0],
 			["What carries your video link underground?", ["Wishful thinking", "Relay beacons", "A very long cable"], 1],
 			["What is this research station built from?", ["Regret", "Titanium", "Sweets"], 2],
 			["What does the Sugar-Coat Cloak hide you from?", ["UFOs", "Chihuahuas", "Your battery bill"], 0]]},

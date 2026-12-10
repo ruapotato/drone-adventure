@@ -1,63 +1,57 @@
 extends Node3D
-## Mini UFO. It used to home in at 25 m/s and swat you over and over, which
-## at whoop speeds (~10 m/s) could not be dodged. Now it stalks you at a
-## distance, telegraphs every attack (it stops, glows red and whines), then
-## lunges in a straight line it cannot steer. Dodge sideways and it sails past.
-## Only one mini attacks at a time; the rest circle and wait their turn.
+## Mini UFO: a UFO-shaped drone. It flies with the same flight model as the
+## player's whoop (features/dogfight/airframe.gd) and is flown by the dogfight
+## arena's learned pilot, the general net (features/ufo_squad/: sky_arena.gd
+## makes the open world look like an arena to it, ufo_pilot.gd is the pilot).
+## So it banks, climbs, strafes, takes cover and shoots the way the arena
+## pilots do, and it never rams. (It used to stalk, wind up and smack into the
+## drone at speed.)
+##
+## Its gun is the arena gun turned right down: slow green bolts that each cost
+## a sliver of power (the shield flashes). One mini is a nuisance; several,
+## shooting from different sides, add up quickly.
+##
+## This node is the saucer itself: the model, the body the player's rounds and
+## the shock pulse hit, the four green thrust rings under it (where a whoop
+## has props; they brighten with the throttle), the hum, the kill streak. The
+## body is kinematic and rides on the pilot's airframe.
+
+const SkyArena = preload("res://features/ufo_squad/sky_arena.gd")
+const UfoFx = preload("res://features/ufo_squad/ufo_fx.gd")
 
 @onready var body = $mini_ufo
 var drone
 
-## Cruise speed while circling you (m/s).
-const STALK_SPEED = 7.0
-## How far away it circles before it is allowed to attack (m).
-const STALK_RANGE = 8.0
-## Wind-up before a lunge: long enough to see and react to (s).
-const WINDUP_TIME = 0.8
-## Lunge speed. The drone tops out near 10 m/s, so it can be outrun briefly
-## but not forever - side-step instead (m/s).
-const LUNGE_SPEED = 13.0
-const LUNGE_TIME = 1.1
-## Time spent backing off after a lunge before it can line up again (s).
-const RECOVER_TIME = 2.5
-## A hit is a controlled knock (m/s added to the drone), not a 10 kg body
-## ramming a 0.22 kg one. That used to drive the drone through the ground.
-const HIT_KNOCK = 6.0
-const HIT_RANGE = 0.7
-
-# One attacker at a time across every mini in the world.
-static var attacker: Node = null
 # Kill streak across all minis (see _process).
 const STREAK_WINDOW = 30.0
 static var streak := 0
 static var last_kill_time := -100.0
-# Breathing room between one mini's attack and the next one's (s).
-const ATTACK_GAP = 1.5
-static var next_attack_at := 0.0
 
 var dead_counter = 3.0
 var dead = false
 var life = 1.1
 
-var mode = "stalk"
-var mode_time = 0.0
-var lunge_dir = Vector3.ZERO
-var orbit_angle = randf() * TAU
-var orbit_dir = 1.0 if randf() < 0.5 else -1.0
+var mode = "fly"               # fly, stun, dead (kept for tests and the raid event)
+var arena = null
+var pilot = null               # ufo_pilot.gd
+var rings: Node3D = null
 var warn_light: OmniLight3D
+var _shots_seen := 0
+var _flash := 0.0
 
 func _ready():
 	add_to_group("mini_ufos")
 	drone = get_drone()
 	warn_light = OmniLight3D.new()
-	warn_light.light_color = Color(1.0, 0.15, 0.1)
+	warn_light.light_color = Color(0.3, 1.0, 0.4)
 	warn_light.omni_range = 4.0
 	warn_light.light_energy = 0.0
 	body.add_child(warn_light)
-	body.contact_monitor = true
-	body.max_contacts_reported = 2
-	body.body_entered.connect(_on_body_entered)
-	# No physical contact with the drone at all; hits are scripted below.
+	body.freeze_mode = RigidBody3D.FREEZE_MODE_KINEMATIC
+	body.freeze = true
+	rings = UfoFx.thrust_rings(0.25, 0.12)
+	rings.position = Vector3(0, -0.16, 0)
+	body.add_child(rings)
 	if drone:
 		body.add_collision_exception_with(drone)
 		drone.add_collision_exception_with(body)
@@ -70,78 +64,49 @@ func get_drone():
 
 func set_mode(m):
 	mode = m
-	mode_time = 0.0
-	if m != "windup" and m != "lunge" and attacker == self:
-		attacker = null
-		next_attack_at = Time.get_ticks_msec() / 1000.0 + ATTACK_GAP
 
-func steer(wanted: Vector3, delta: float, response: float):
-	body.linear_velocity = body.linear_velocity.lerp(wanted, 1.0 - exp(-delta * response))
+
+## The pilot and its airframe are made on the first physics frame, once the
+## spawner has put this node where it wants it.
+func _start() -> void:
+	arena = SkyArena.obtain(drone.world if drone.get("world") != null else get_parent(), drone)
+	pilot = arena.add_ufo(self, body.global_position)
+	var frame: RigidBody3D = pilot.body
+	for other in [body, drone]:
+		frame.add_collision_exception_with(other)
+		other.add_collision_exception_with(frame)
+
 
 func _physics_process(delta):
 	if dead or drone == null:
 		return
-	mode_time += delta
-	var to_drone = drone.global_position - body.global_position
-	var dist = to_drone.length()
+	if pilot == null:
+		_start()
+		return
+	if not is_instance_valid(pilot) or not is_instance_valid(pilot.body):
+		return
+	var frame: RigidBody3D = pilot.body
+	# The saucer rides the airframe: same place, same tilt.
+	body.global_transform = Transform3D(frame.global_transform.basis.orthonormalized(), frame.global_position)
+	if mode == "stun" and pilot.stun <= 0.0:
+		set_mode("fly")
+		$mini_ufo/AudioStreamPlayer3D.pitch_scale = 1.0
+	# Thrust rings and hum follow the throttle; a flash each time it fires.
+	var thrust = clampf(float(frame.motor_thrust), 0.0, 1.0) if mode != "stun" else 0.0
+	UfoFx.drive(rings, thrust, delta)
+	if mode != "stun":
+		$mini_ufo/AudioStreamPlayer3D.pitch_scale = lerpf($mini_ufo/AudioStreamPlayer3D.pitch_scale, 0.85 + 0.5 * thrust, delta * 6.0)
+	if int(pilot.shots) != _shots_seen:
+		_shots_seen = int(pilot.shots)
+		_flash = 1.0
+	_flash = maxf(_flash - delta * 5.0, 0.0)
+	warn_light.light_energy = 6.0 * _flash
 
-	match mode:
-		"stalk":
-			# Circle the drone at a distance, a little above it.
-			orbit_angle += orbit_dir * delta * 0.6
-			var ring = Vector3(cos(orbit_angle), 0.0, sin(orbit_angle)) * STALK_RANGE
-			var target = drone.global_position + ring + Vector3(0, 2.0, 0)
-			var wanted = (target - body.global_position).limit_length(STALK_SPEED)
-			steer(wanted, delta, 2.0)
-			if cloaked():
-				# features/candy_city cloak: it cannot find the drone. Drift off.
-				steer(Vector3(cos(orbit_angle), 0.15, sin(orbit_angle)) * STALK_SPEED * 0.5, delta, 1.0)
-				return
-			if mode_time > 1.5 and dist < STALK_RANGE * 1.6 and attacker == null \
-					and Time.get_ticks_msec() / 1000.0 > next_attack_at:
-				attacker = self
-				set_mode("windup")
-		"windup":
-			if cloaked():
-				set_mode("recover")   # lost the lock
-				return
-			# Stop, glow and whine: this is your warning.
-			steer(Vector3.ZERO, delta, 6.0)
-			warn_light.light_energy = 2.0 + 6.0 * abs(sin(mode_time * 18.0))
-			$mini_ufo/AudioStreamPlayer3D.pitch_scale = 1.0 + mode_time
-			if mode_time > WINDUP_TIME:
-				# Aim where the drone is NOW; the lunge cannot turn.
-				lunge_dir = to_drone.normalized()
-				set_mode("lunge")
-		"lunge":
-			warn_light.light_energy = 8.0
-			steer(lunge_dir * LUNGE_SPEED, delta, 10.0)
-			if dist < HIT_RANGE:
-				hit_drone()
-				set_mode("recover")
-				return
-			if mode_time > LUNGE_TIME or to_drone.dot(lunge_dir) < -2.0:
-				set_mode("recover")
-		"stun":
-			# Shock pulse: lights out, tumbling, drifting to a stop.
-			warn_light.light_energy = 0.0
-			steer(Vector3(0, -0.6, 0), delta, 0.9)
-			body.angular_velocity = Vector3(0, 9.0, 3.0) * clampf(1.0 - mode_time / maxf(stun_time, 0.1), 0.0, 1.0)
-			$mini_ufo/AudioStreamPlayer3D.pitch_scale = 0.6
-			if mode_time > stun_time:
-				body.angular_velocity = Vector3.ZERO
-				set_mode("recover")
-		"recover":
-			warn_light.light_energy = lerp(warn_light.light_energy, 0.0, delta * 5.0)
-			$mini_ufo/AudioStreamPlayer3D.pitch_scale = 1.0
-			var away = -to_drone.normalized() * STALK_SPEED * 0.6
-			steer(away, delta, 2.0)
-			if mode_time > RECOVER_TIME:
-				set_mode("stalk")
 
-## The shock pulse (features/combat/shock_pulse.gd): stunned for 2-4 s,
-## knocked away from the drone, and a little damage (a point-blank burst on a
-## mini that a round already winged finishes it).
+## The shock pulse (features/combat/shock_pulse.gd): stunned for 2-4 s (the
+## pilot's gyro is scrambled and its gun jams, as an arena stun does), knocked
+## away from the drone, and a little damage (a point-blank burst on a mini
+## that a round already winged finishes it).
 var stun_time := 0.0
 var stuns := 0                # for tests
 func shock_hit(from_drone, strength: float) -> void:
@@ -149,29 +114,20 @@ func shock_hit(from_drone, strength: float) -> void:
 		return
 	stuns += 1
 	stun_time = 2.0 + 2.0 * strength
-	var away: Vector3 = body.global_position - from_drone.global_position
-	away = away.normalized() if away.length() > 0.05 else Vector3.UP
-	away.y = maxf(away.y, 0.2)
-	body.linear_velocity = away.normalized() * (4.0 + 8.0 * strength)
 	life -= 0.7 + 0.8 * strength      # a near burst pops a mini outright
 	set_mode("stun")
+	$mini_ufo/AudioStreamPlayer3D.pitch_scale = 0.6
+	if pilot != null and is_instance_valid(pilot) and is_instance_valid(pilot.body):
+		var away: Vector3 = body.global_position - from_drone.global_position
+		away = away.normalized() if away.length() > 0.05 else Vector3.UP
+		away.y = maxf(away.y, 0.2)
+		pilot.body.linear_velocity = away.normalized() * (4.0 + 8.0 * strength)
+		pilot.set_stunned(stun_time)
 
 
 ## features/candy_city: true while the drone's Sugar-Coat Cloak is on.
 func cloaked() -> bool:
 	return drone != null and bool(drone.get_meta("ufo_cloak", false))
-
-func hit_drone():
-	# Knock it away and a little upward - never down into the ground.
-	var dir = lunge_dir
-	var min_up = 0.7 if drone.has_method("touching_ground") and drone.touching_ground() else 0.35
-	dir.y = max(dir.y, min_up)
-	drone.linear_velocity += dir.normalized() * HIT_KNOCK  # figure_damage() turns this into power loss
-
-func _on_body_entered(other):
-	# Hit (or got hit): back off rather than grinding against you.
-	if mode == "lunge" and other == drone:
-		set_mode("recover")
 
 func _process(delta):
 	if dead:
@@ -184,6 +140,8 @@ func _process(delta):
 		print("mini down")
 		set_mode("dead")
 		warn_light.light_energy = 0.0
+		rings.visible = false
+		_retire()
 		# Kill streak: 1st kill 1 crystal, 2nd 2, ... (max 10) if each comes
 		# within 30 s of the last; plus a rare 5 or 10 bonus drop.
 		var now = Time.get_ticks_msec() / 1000.0
@@ -203,9 +161,14 @@ func _process(delta):
 		$mini_ufo/expload_effect.emitting = true
 		dead = true
 
+func _retire() -> void:
+	if pilot != null and arena != null and is_instance_valid(arena):
+		arena.remove_ufo(pilot)
+	pilot = null
+
+
 func _exit_tree():
-	if attacker == self:
-		attacker = null
+	_retire()
 
 func _on_audio_stream_player_3d_finished():
 	$mini_ufo/AudioStreamPlayer3D.play()

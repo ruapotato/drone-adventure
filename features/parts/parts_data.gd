@@ -38,8 +38,8 @@ extends RefCounted
 ## Unlocks are tiered by "garage value": the crystals' worth of everything
 ## you own from the shop (upgrades, unlocks and parts). See TIER_GARAGE.
 
-const SLOTS := ["props", "motors", "battery", "frame", "shield", "cloak"]
-const SLOT_NAMES := {"props": "Props", "motors": "Motors", "battery": "Battery", "frame": "Frame", "shield": "Shield generator", "cloak": "Cloak"}
+const SLOTS := ["props", "motors", "battery", "frame", "shield", "cloak", "drive"]
+const SLOT_NAMES := {"props": "Props", "motors": "Motors", "battery": "Battery", "frame": "Frame", "shield": "Shield generator", "cloak": "Cloak", "drive": "Drive"}
 
 ## Garage value needed to buy parts of each tier (index = tier).
 const TIER_GARAGE := [0, 0, 500, 1800, 4500]
@@ -55,7 +55,7 @@ const TILT_MARGIN := 3.0
 ## Prop wear never drops below this (frame x shield stacked).
 const MIN_DAMAGE := 0.2
 
-const STOCK := {"props": "props_stock", "motors": "motors_stock", "battery": "bat_stock", "frame": "frame_stock", "shield": "shield_none", "cloak": "cloak_none"}
+const STOCK := {"props": "props_stock", "motors": "motors_stock", "battery": "bat_stock", "frame": "frame_stock", "shield": "shield_none", "cloak": "cloak_none", "drive": "drive_props"}
 
 const PARTS := {
 	# --- Props ------------------------------------------------------------------
@@ -150,6 +150,14 @@ const PARTS := {
 	"cloak_sugar": {"slot": "cloak", "name": "Sugar-Coat Cloak", "tier": 2, "price": 3200,
 		"mass": 0.02, "draw": 1.08, "cloak": true, "only": "candy",
 		"blurb": "A humming shell of spun sugar that scatters alien sensors: mini UFOs and the Mothership cannot lock on to you. Sips extra battery while it is on. Firing a weapon gives you away for a few seconds."},
+	# --- Drive (features/ufo_squad/ufo_drive.gd) ---------------------------------------
+	# Looks and sound only: no stats. "ufo": true swaps the props for the
+	# saucers' green thrust rings and the motor whine for their hum. Never
+	# sold ("only": "gift"): loadout.gd hands it over when the Queen is beaten.
+	"drive_props": {"slot": "drive", "name": "Propellers", "tier": 0, "price": 0,
+		"blurb": "Four props, spinning. The way a whoop was meant to fly."},
+	"drive_ufo": {"slot": "drive", "name": "UFO Drive", "tier": 0, "price": 0, "ufo": true, "only": "gift",
+		"blurb": "Salvaged from the hive: four rings of green light where the props were, and the saucers' hum instead of the whine. It flies exactly as your whoop always has. It just looks like it shouldn't."},
 }
 
 ## Display order inside each slot.
@@ -160,6 +168,7 @@ const ORDER := [
 	"frame_stock", "frame_light", "frame_tank", "frame_aero", "frame_dart",
 	"shield_none", "shield_s1", "shield_s2", "shield_s3", "shield_s4",
 	"cloak_none", "cloak_sugar",
+	"drive_props", "drive_ufo",
 ]
 
 
@@ -252,6 +261,8 @@ static func tradeoff_text(id: String) -> String:
 		bits.append(pct.call(p.damage) + " crash damage")
 	if p.get("cloak", false):
 		bits.append("hidden from UFOs")
+	if p.get("ufo", false):
+		bits.append("looks and sound only: flies the same")
 	if bits.is_empty():
 		return "Stock part: the baseline the others are measured against"
 	return ", ".join(bits)

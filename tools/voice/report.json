@@ -25539,6 +25539,33 @@
   "why": [],
   "wps": 3.71
  },
+ "b332f56162ca": {
+  "clean": 0.95,
+  "heard": "Question 1. How do you beat a mini UFO's laser birth?",
+  "heard_listen": "Question 1. How do you beat a mini UFO's laser gun?",
+  "how": "curious",
+  "listen": 0.923,
+  "lost": [],
+  "lost_listen": [
+   "burst"
+  ],
+  "low": [],
+  "radio": false,
+  "rate": 13.0,
+  "score": 0.95,
+  "secs": 4.54,
+  "speaker": "zib",
+  "spoken": "Question 1. How do you beat a mini U F O's laser burst?",
+  "src": "candy/job_quiz",
+  "status": "ok",
+  "syl_s": 4.47,
+  "text": "Question 1. How do you beat a mini UFO's laser burst?",
+  "tier": 2,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 3.42
+ },
  "b3487cbb71de": {
   "clean": 1.0,
   "heard": "Dispatch it is on fumes. Repeat fumes. I have never been so happy.",

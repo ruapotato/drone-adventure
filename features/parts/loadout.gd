@@ -62,6 +62,18 @@ func _process(delta: float) -> void:
 	if _damage_check <= 0.0:
 		_damage_check = 1.0
 		_apply_damage(Parts.combine(get_loadout()).damage)
+		_ufo_drive_gift()
+
+
+## The UFO Drive is the Hive Queen's parting gift (also for a save that beat
+## her before the part existed).
+func _ufo_drive_gift() -> void:
+	if owns("drive_ufo") or not bool(drone.inventory.get("hive_heart_defeated", false)):
+		return
+	add_owned("drive_ufo")
+	var ui = get_tree().get_first_node_in_group("ui_hud")
+	if ui != null and ui.has_method("toast"):
+		ui.toast("Salvaged from the Queen: the UFO DRIVE. Fit it at the shop (Loadout, Drive) to fly on green thrust rings instead of props.", 9.0)
 
 
 func _try_start() -> void:
@@ -266,6 +278,8 @@ func apply() -> void:
 		# features/candy_city: the anti-UFO cloak (mini_ufo.gd, ufo.gd and
 		# spawner.gd read drone meta "ufo_cloak").
 		load("res://features/candy_city/cloak_fx.gd").sync(drone, bool(Parts.get_part(str(get_loadout().get("cloak", ""))).get("cloak", false)))
+		# features/ufo_squad: the UFO Drive (green thrust rings and a hum instead of props).
+		load("res://features/ufo_squad/ufo_drive.gd").sync(drone, bool(Parts.get_part(str(get_loadout().get("drive", ""))).get("ufo", false)))
 	loadout_changed.emit()
 
 

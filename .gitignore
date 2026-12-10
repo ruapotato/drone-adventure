@@ -12,6 +12,16 @@ build/
 addons/godotsteam/
 steam_appid.txt
 
+# Steam upload tooling and anything that can hold an account name, password, token or key
+*.vdf
+ssfn*
+steamcmd/
+steam_build/
+.env
+.env.*
+*.pem
+*.key
+
 # Voice reference samples (includes the owner's own voice): kept local until cleared for a public repo
 tools/voice/refs/*.wav
 

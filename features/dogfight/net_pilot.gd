@@ -205,12 +205,13 @@ static func ray_dirs() -> PackedVector3Array:
 ##   H_BASE[setting] + h * H_SPAN[setting]
 ## for the board's Club / Pro / Ace / Unfair setting: the setting is the main
 ## dial (Unfair = the network as trained for everyone; Club = a real easy mode)
-## and the ladder still climbs inside each setting. Measured against the test
-## pilots with each venue's best net (tools/dogfight_rl, all three venues
-## agree): the "expert" sheet never wins at 0.3, wins about half at 0.6 and
-## always at 1.0; the "human" sheet never wins at 1.0 and always at 1.5. So
-## Club sits wholly past the human sheet's edge, Pro straddles it, Ace ends
-## just short of it, and Unfair is the network as trained.
+## and the ladder still climbs inside each setting. The handicap is mostly
+## aim error and a slow trigger (reaction delay is capped: see set_handicap),
+## so a held-back pilot still flies properly and simply shoots worse. Measured
+## with each venue's net against the test pilots (tools/dogfight_rl): rounds on
+## target fall from 30-60 % at 0 to 11-17 % at 1.0, 5-10 % at 2.0 and 4-9 % at
+## 3.0; the "expert" sheet wins about half its matches at 1.0 and nearly all
+## from 2.0; the "human" sheet only starts winning at 2.5-3.0.
 const KNOBS := {
 	"wobbles": {"h": 1.0, "temp": 1.1, "stick": 0.75},
 	"slowroll": {"h": 0.85, "temp": 0.5, "stick": 0.7},
@@ -225,8 +226,8 @@ const KNOBS := {
 	"blackout": {"h": 0.0, "temp": 0.5, "stick": 1.0},
 	"junior": {"h": 1.0, "temp": 1.3, "stick": 0.9},
 }
-const H_BASE := [2.0, 0.9, 0.45, 0.0]
-const H_SPAN := [1.2, 0.8, 0.5, 0.0]
+const H_BASE := [2.0, 1.0, 0.4, 0.0]
+const H_SPAN := [1.0, 0.8, 0.5, 0.0]
 
 
 ## pilot_id "net": The Net itself, unhandicapped. Any club pilot's id: that
@@ -239,7 +240,7 @@ func setup(p_arena, pilot_id: String, p_rng: RandomNumberGenerator) -> void:
 	if own:
 		var k: Dictionary = KNOBS.get(pilot_id, {"h": 0.5, "temp": 0.7, "stick": 1.0})
 		var dk = clampi(int(arena.progress.get("difficulty", 1)), 0, 3)
-		set_handicap(float(H_BASE[dk]) + minf(float(k.h), 1.0) * float(H_SPAN[dk]), float(k.temp), float(k.stick))
+		set_handicap(float(H_BASE[dk]) + minf(float(k.h), 1.0) * float(H_SPAN[dk]), minf(float(k.temp), 1.0), maxf(float(k.stick), 0.85))      # (wilder sampling or shorter sticks than this reads as a pilot who cannot fly)
 	else:
 		display = str(net.get("name", "THE NET"))
 		pilot_name = "The Net"
@@ -264,7 +265,9 @@ func setup(p_arena, pilot_id: String, p_rng: RandomNumberGenerator) -> void:
 ## One number for "how held back" (0 = as trained), spread over the knobs.
 func set_handicap(h: float, temp := -1.0, stick := 1.0) -> void:
 	_handicap = maxf(h, 0.0)
-	extra_delay = mini(int(round(3.0 * h)), 8)    # +50 ms of reaction per step
+	# (Reaction time is capped low: the delay is on everything the pilot senses, its own attitude too, and
+	# past 100 ms it can no longer fly, which reads as broken rather than as a weaker opponent.)
+	extra_delay = mini(int(round(2.0 * h)), 2)    # +50 ms of reaction per step
 	aim_noise_deg = minf(5.0 * h, 15.0)
 	slow_decisions = 0                            # (slower decisions break its timing outright: not a graceful knob)
 	trigger_lag = 0.25 * h

@@ -5,7 +5,7 @@ extends RefCounted
 # --- Rules -------------------------------------------------------------------------
 ## Everyone's hit points (and what a repair kit gives back) are the sheets'
 ## figures times this: fights last long enough to break off and go for a kit.
-const HP_SCALE := 2.0
+const HP_SCALE := 1.5
 const SEAT_HP := 100.0 * HP_SCALE   # the player's arena hit points
 const PELLET_DAMAGE := 15.0
 const SEAT_RADIUS := 0.4         # a 9 cm whoop, with a generous halo
@@ -224,8 +224,8 @@ const VENUES := {
 		"rapid_cools": false, "shield_hits": 4, "repair_hp": 35.0, "respawn": 15.0, "all_spots": false,
 		"pellet_speed": 0.0, "pellet_gravity": 0.0, "pellet_life": 1.6, "paint": false,
 		"pickups": ["rapid", "triple", "shield", "turbo", "repair", "seeker", "bouncy", "emp", "mini"]},
-	"mansion": {"name": "Creaky Manor", "pellet_damage": 6.0, "duel_target": 3, "duel_time": 480.0, "time_scale": 3.0,
-		"heat_max": 14.0, "heat_cool": 5.0, "heat_delay": 0.35, "heat_resume": 4.0,
+	"mansion": {"name": "Creaky Manor", "pellet_damage": 8.0, "duel_target": 3, "duel_time": 480.0, "time_scale": 3.0,
+		"heat_max": 26.0, "heat_cool": 5.0, "heat_delay": 0.35, "heat_resume": 7.0,
 		"rapid_cools": true, "shield_hits": 10, "repair_hp": 50.0, "respawn": 20.0, "all_spots": true,
 		"pellet_speed": 0.0, "pellet_gravity": 0.0, "pellet_life": 1.6, "paint": false,
 		"pickups": ["rapid", "triple", "shield", "turbo", "repair", "emp", "mini"]},

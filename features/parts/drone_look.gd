@@ -389,22 +389,35 @@ func _build_stock(loadout: Dictionary) -> void:
 
 
 ## The airsoft gun, in the camera's own space (-Z is where the rounds go):
-## a barrel in a short shroud under the lens, a magazine box, an orange tip.
+## a flat, boxy twin-barrel blaster tucked under the nose. Wide and short on
+## purpose (a single long barrel with a box at its root read as something
+## else entirely): two stubby barrels side by side with orange tips, a
+## receiver with a hopper window, a sight rail.
 func _gun_mesh() -> ArrayMesh:
 	var acc := {}
 	var along = Basis(Vector3.RIGHT, PI * 0.5)        # a cylinder's axis laid along Z
-	var y = -0.0128
-	_add(acc, _cyl(0.0017, 0.0017, 0.027), Transform3D(along, Vector3(0, y, -0.0115)), GUNMETAL)
-	_add(acc, _cyl(0.003, 0.003, 0.0125), Transform3D(along, Vector3(0, y, -0.0035)), Color(0.24, 0.26, 0.3))
-	_add(acc, _cyl(0.0022, 0.0022, 0.0034), Transform3D(along, Vector3(0, y, -0.0258)), Color(1.0, 0.42, 0.04))
-	var mag = BoxMesh.new()
-	mag.size = Vector3(0.0042, 0.0062, 0.0068)
-	_add(acc, mag, Transform3D(Basis(), Vector3(0, y - 0.0045, -0.001)), GUNMETAL.darkened(0.3))
+	var y = -0.0118
+	var body = BoxMesh.new()
+	body.size = Vector3(0.0105, 0.0042, 0.013)
+	_add(acc, body, Transform3D(Basis(), Vector3(0, y, -0.0045)), Color(0.24, 0.26, 0.3))
+	var nose = BoxMesh.new()
+	nose.size = Vector3(0.0092, 0.0034, 0.003)
+	_add(acc, nose, Transform3D(Basis(), Vector3(0, y, -0.0122)), GUNMETAL)
+	for sx in [-1.0, 1.0]:
+		_add(acc, _cyl(0.00135, 0.00135, 0.0062), Transform3D(along, Vector3(sx * 0.0026, y, -0.0162)), GUNMETAL)
+		_add(acc, _cyl(0.0017, 0.0017, 0.002), Transform3D(along, Vector3(sx * 0.0026, y, -0.0198)), Color(1.0, 0.42, 0.04))
+	# Hopper window (the pellets) and a sight rail on top.
+	var window = BoxMesh.new()
+	window.size = Vector3(0.0062, 0.0008, 0.005)
+	_add(acc, window, Transform3D(Basis(), Vector3(0, y + 0.0022, -0.003)), Color(0.95, 0.95, 0.85))
+	var rail = BoxMesh.new()
+	rail.size = Vector3(0.0012, 0.0012, 0.008)
+	_add(acc, rail, Transform3D(Basis(), Vector3(0, y + 0.0028, -0.009)), GUNMETAL.darkened(0.3))
 	# Two struts up to the frame.
 	for sx in [-1.0, 1.0]:
 		var strut = BoxMesh.new()
-		strut.size = Vector3(0.0009, 0.0085, 0.0016)
-		_add(acc, strut, Transform3D(Basis(), Vector3(sx * 0.0026, y + 0.0048, -0.004)), GUNMETAL)
+		strut.size = Vector3(0.0009, 0.007, 0.0016)
+		_add(acc, strut, Transform3D(Basis(), Vector3(sx * 0.0042, y + 0.0045, -0.002)), GUNMETAL)
 	return _commit(acc)
 
 

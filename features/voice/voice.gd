@@ -40,7 +40,8 @@ const VL = preload("res://features/voice/voice_lines.gd")
 const Index = preload("res://features/voice/voice_index.gd")
 
 const DIR := "res://voice/"
-const GAP := 0.6               # pause after a line before the next one
+const GAP := 1.0               # silence after a line before the next one starts (owner: at least a second;
+                               # quick messages one on top of the other were a mess)
 const BUS := &"Voice"
 const BUS_RADIO := &"VoiceRadio"
 const MIN_SUBSTRING := 20      # shortest line looked for inside a longer message
@@ -50,6 +51,7 @@ var current_id := ""
 var current_priority := -1
 var said := 0                  # lines played (tests)
 var _queue: Array = []
+var _hold: Array = []           # [path, prio, radio]: a line waiting out the silence after the one before
 var _paths := {}
 var _name_re := RegEx.new()
 var _ended_at := -10.0
@@ -140,18 +142,25 @@ func length_of(speaker: String, text: String) -> float:
 func line_time(p: AudioStreamPlayer) -> float:
 	if p == null or p.stream == null:
 		return 0.0
-	return p.stream.get_length() + GAP
+	return p.stream.get_length() + GAP + _hold_left()
+
+
+## Seconds until a held line starts (0 when nothing is waiting).
+func _hold_left() -> float:
+	return maxf(0.0, GAP - (_t - _ended_at)) if not _hold.is_empty() else 0.0
 
 
 ## Seconds of the current line still to play.
 func remaining() -> float:
 	if player == null or player.stream == null or not is_speaking():
 		return 0.0
+	if not _hold.is_empty():
+		return _hold_left() + player.stream.get_length()
 	return maxf(0.0, player.stream.get_length() - player.get_playback_position())
 
 
 func is_speaking() -> bool:
-	return player != null and (player.playing or player.stream_paused)
+	return player != null and (player.playing or player.stream_paused or not _hold.is_empty())
 
 
 # --- Speaking -------------------------------------------------------------------
@@ -174,29 +183,50 @@ func say(speaker: String, text: String, opts := {}) -> AudioStreamPlayer:
 			return player
 		if prio < current_priority:
 			return null
+		if prio <= 1 and prio == current_priority:
+			# Two barks or HUD lines at once: the second waits its turn
+			# instead of cutting the first off (a third is dropped: by the
+			# time it could play it would be about something long gone).
+			if _queue.size() >= 1:
+				return null
+			_queue.append([path, prio, radio])
+			return player
 	elif prio <= 1 and current_id == path and _t - _ended_at < 1.0:
 		return null                 # ...or a HUD message repeating it just after it ended
 	_queue.clear()
 	return _start(path, prio, radio)
 
 
+## Starts a line - after the silence the last one is owed. A line that cuts
+## another off, or follows it closely, is held until GAP has passed; callers
+## see it as already speaking (is_speaking, remaining and line_time all count
+## the wait), so their own timing stays in step.
 func _start(path: String, prio: int, radio: bool) -> AudioStreamPlayer:
 	var stream = load(path)
 	if not (stream is AudioStream):
 		return null
-	player.stop()
+	if player.playing or player.stream_paused:
+		player.stop()
+		_ended_at = _t
+	elif current_priority >= 0 and _hold.is_empty():
+		_ended_at = _t          # it ended this very frame, before _process saw it
 	player.stream = stream
 	player.bus = BUS_RADIO if radio else BUS
-	player.play()
 	current_id = path
 	current_priority = prio
 	said += 1
+	if _t - _ended_at < GAP:
+		_hold = [path, prio, radio]
+	else:
+		_hold = []
+		player.play()
 	return player
 
 
 func stop() -> void:
 	_queue.clear()
-	if player != null and is_speaking():
+	_hold = []
+	if player != null and (player.playing or player.stream_paused):
 		player.stop()
 		_ended_at = _t
 	current_priority = -1
@@ -248,12 +278,19 @@ func _update_duck(delta: float) -> void:
 func _process(delta: float) -> void:
 	_t += delta
 	_update_duck(delta)
-	if player == null or is_speaking():
+	if player == null:
+		return
+	if not _hold.is_empty():
+		if _t - _ended_at >= GAP:
+			_hold = []
+			player.play()
+		return
+	if is_speaking():
 		return
 	if current_priority >= 0:
 		current_priority = -1
 		_ended_at = _t
-	if not _queue.is_empty() and _t - _ended_at >= GAP * 0.5:
+	if not _queue.is_empty() and _t - _ended_at >= GAP:
 		var q = _queue.pop_front()
 		_start(q[0], q[1], q[2])
 

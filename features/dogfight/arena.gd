@@ -18,22 +18,13 @@ const Nav = preload("res://features/dogfight/nav.gd")
 const Kit = preload("res://features/dogfight/mesh_kit.gd")
 const Whoop = preload("res://features/dogfight/whoop.gd")
 const NetPilot = preload("res://features/dogfight/net_pilot.gd")
-## Which trained weights the net pilots fly with (board: "Net version"), per
-## venue: [label, path] rows; the first row is the venue's default: its own
-## specialist where one was trained, otherwise "General", the one network for
-## any space and any gun (tools/dogfight_rl). A venue with no rows flies General.
-## (A row with no path would mean the classic pilots; none has one now. They
-## are on the board's Brains toggle.)
+## The one trained network each venue's pilots fly with: whichever measured
+## best there (tools/dogfight_rl). A venue not listed flies the general net,
+## the one network for any space and any gun. How hard it is to beat is the
+## difficulty setting's handicap (net_pilot.gd), never a different brain.
 const GENERAL_NET := "res://features/dogfight/nets/general_net.json"
-const NET_FILES := {
-	"gym": [
-		["Original", "res://features/dogfight/nets/the_net.json"],
-		["Mk II", "res://features/dogfight/nets/the_net_v2.json"],
-		["Low and slow", "res://features/dogfight/nets/the_net_low.json"],
-		["General", GENERAL_NET],
-	],
-	"mansion": [["General", GENERAL_NET], ["Manor net", "res://features/dogfight/nets/manor_net.json"]],
-	"neon": [["General", GENERAL_NET]],
+const BEST_NET := {
+	"gym": "res://features/dogfight/nets/the_net_v2.json",
 }
 const PlayerFighter = preload("res://features/dogfight/player_fighter.gd")
 const Pellets = preload("res://features/dogfight/pellets.gd")
@@ -212,26 +203,9 @@ func _build_venue(id: String) -> void:
 	Kit.set_lamp(1.0)
 
 
-## The weights the net pilots may fly with here: [label, path] rows.
-func net_files() -> Array:
-	var list: Array = NET_FILES.get(venue, [])
-	return list if not list.is_empty() else [["General", GENERAL_NET]]
-
-
-## Which of them is picked (remembered per venue).
-func net_ver() -> int:
-	var key = "net_pick_" + venue
-	return clampi(int(progress.get(key, 0)), 0, net_files().size() - 1)
-
-
-## The weights file picked. (Where "classic pilots" is picked, The Net itself, on the duel button, still needs one.)
+## The weights the net pilots fly with here.
 func net_path() -> String:
-	var p = str(net_files()[net_ver()][1])
-	if p == "":
-		for row in net_files():
-			if str(row[1]) != "":
-				return str(row[1])
-	return p
+	return str(BEST_NET.get(venue, GENERAL_NET))
 
 
 ## The venue a level is flown in: the one picked on the board, except that the
@@ -586,12 +560,6 @@ func act(action: String, arg = null) -> void:
 			# (arg: -1 steps back, for left on the board's selector; nothing: on to the next.)
 			progress["difficulty"] = posmod(clampi(int(progress.get("difficulty", 1)), 0, 3) + (int(arg) if arg is int else 1), 4)
 			open_board()
-		"brains":
-			progress["classic"] = not bool(progress.get("classic", false))
-			open_board()
-		"net_ver":
-			progress["net_pick_" + venue] = posmod(net_ver() + (int(arg) if arg is int else 1), net_files().size())
-			open_board()
 		"venue":
 			var order: Array = Data.VENUE_ORDER
 			# (arg: a venue id picks that one, -1 steps back; nothing: on to the next.)
@@ -783,17 +751,11 @@ func _add_whoop(id: String, pad: int, team: int):
 	return w
 
 
-## Who flies the club whoops: the learned pilot (net_pilot.gd, the default) or
-## the hand-written one (whoop.gd: "Classic" on the board). The net only knows
-## how to fight, so the two formats with an objective to hold or carry (the
-## hoop, the shuttle) keep the classic brain, which plays them properly.
-func net_brains(fmt = null) -> bool:
-	# (A venue with no network trained for it yet is flown by the classic pilots: a net that learned
-	# another building is lost in this one.)
-	if str(net_files()[net_ver()][1]) == "":
-		return false
-	# (fmt: ask about a format other than the one being flown; the board does, to say who you will face.)
-	return not bool(progress.get("classic", false)) and not ((format if fmt == null else str(fmt)) in ["king", "tag"])
+## The club whoops always fly with the learned pilot (net_pilot.gd). (The hoop
+## and the shuttle formats, which needed the hand-written pilot in whoop.gd,
+## are no longer on the ladder; their code is left dormant.)
+func net_brains(_fmt = null) -> bool:
+	return true
 
 
 ## Matches with The Net in them launch everyone from a random pad each round

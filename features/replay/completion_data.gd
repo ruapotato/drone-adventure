@@ -286,7 +286,7 @@ static func items(inv: Dictionary, totals: Dictionary = {}) -> Array:
 			["candy", "rival_duel", _dict(rival.get("duel"))], ["candy", "confection", _dict(inv.get("boss_confection"))],
 			["wilds", "bigfoot", _dict(inv.get("boss_bigfoot"))], ["meadow", "rival_final", _dict(rival.get("final"))]]:
 		out.append(_item(b[0], "showdown", "boss_" + b[1], bool(b[2].get("beaten", false))))
-	# --- Friday Night Dogfights (features/dogfight): the ten ladder matches.
+	# --- Friday Night Dogfights (features/dogfight): the ladder matches.
 	var dog = _dict(_dict(inv.get("dogfight")).get("levels"))
 	for l in DogfightData.LEVELS:
 		out.append(_item("town", "dogfight", "dogfight_" + str(l.id), int(float(_dict(dog.get(l.id)).get("wins", 0))) > 0))

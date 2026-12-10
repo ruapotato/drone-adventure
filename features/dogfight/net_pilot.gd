@@ -206,9 +206,11 @@ static func ray_dirs() -> PackedVector3Array:
 ## for the board's Club / Pro / Ace / Unfair setting: the setting is the main
 ## dial (Unfair = the network as trained for everyone; Club = a real easy mode)
 ## and the ladder still climbs inside each setting. Measured against the test
-## pilots (tools/dogfight_rl): a handicap of 0.25 beats the "expert" sheet every
-## time, 0.75 loses to it more often than not, 1.0 always; the "human" sheet
-## starts winning between 1 and 3.
+## pilots with each venue's best net (tools/dogfight_rl, all three venues
+## agree): the "expert" sheet never wins at 0.3, wins about half at 0.6 and
+## always at 1.0; the "human" sheet never wins at 1.0 and always at 1.5. So
+## Club sits wholly past the human sheet's edge, Pro straddles it, Ace ends
+## just short of it, and Unfair is the network as trained.
 const KNOBS := {
 	"wobbles": {"h": 1.0, "temp": 1.1, "stick": 0.75},
 	"slowroll": {"h": 0.85, "temp": 0.5, "stick": 0.7},
@@ -223,8 +225,8 @@ const KNOBS := {
 	"blackout": {"h": 0.0, "temp": 0.5, "stick": 1.0},
 	"junior": {"h": 1.0, "temp": 1.3, "stick": 0.9},
 }
-const H_BASE := [1.6, 0.8, 0.2, 0.0]
-const H_SPAN := [1.4, 1.0, 0.6, 0.0]
+const H_BASE := [1.5, 0.9, 0.45, 0.0]
+const H_SPAN := [1.3, 0.8, 0.5, 0.0]
 
 
 ## pilot_id "net": The Net itself, unhandicapped. Any club pilot's id: that

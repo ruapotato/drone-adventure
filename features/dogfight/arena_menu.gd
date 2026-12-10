@@ -27,7 +27,6 @@ var _ex_count := 2
 var _ex_tier := 0
 var _ex_names: Label = null
 var _focus_keys := {}         # page -> key of the item last focused there (so coming back lands where you were)
-var _stay := ""               # the sub-panel to come back to when the arena reopens the board after a setting changed
 var _section := ""            # the page the board reopens on: "" (front page), "challenges" or "arcade"
 var _slim := {}               # the theme's button boxes, with less padding (the board's rows)
 var _axis := {}               # stick axis -> -1 / 0 / 1 (a push counts once)
@@ -38,15 +37,6 @@ const VENUE_BLURB := {
 	"mansion": "A big old house on four floors, with secret ways.",
 	"neon": "A laser-tag maze under blacklight. Paint glows.",
 }
-## What is known about a net version, by its label on arena.gd NET_FILES (any other label: no extra words).
-const NET_BLURB := {
-	"Original": "The first one.",
-	"Mk II": "A later one that hunts faster and shoots straighter.",
-	"Low and slow": "An odd specialist that creeps along the floor and aims carefully.",
-	"General": "One brain trained for any building and any gun, not for this venue. It also hears roughly where you are through walls.",
-	"Manor net": "The earlier one, trained only in this house.",
-}
-
 
 func _ready() -> void:
 	layer = 45
@@ -272,16 +262,6 @@ func _press(action: String, arg = null) -> void:
 		"arcade_go":
 			action = "free" if _ex_count == 0 else "exhibition"
 			arg = [_ex_count, _ex_tier]
-		"options":
-			_focus_keys.erase("options")
-			show_options()
-			return
-		"board_back":         # out of the options: nothing changed in the arena
-			_stay = ""
-			show_home()
-			return
-	# A setting changed on the options panel: the arena reopens the board, and the board hands back to the panel.
-	_stay = page if page == "options" and action in ["brains", "net_ver", "telemetry"] else ""
 	if action == "leave":
 		_focus_keys.clear()
 	visible = false
@@ -316,18 +296,7 @@ func _who(l: Dictionary) -> String:
 
 # --- Who you are about to fight --------------------------------------------------------
 
-## The label of the weights The Net itself flies with in the venue that is up.
-func net_label() -> String:
-	var path = str(arena.net_path())
-	for row in arena.net_files():
-		if str(row[1]) == path:
-			return str(row[0])
-	return "?"
-
-
-## Who flies the other whoops in a match of this format, here, as things are
-## set: the kind of brain and, for a net, which one. (`who` all "net": The Net
-## itself, which always flies as a net.)
+## What the intro card says about who you face: how held back they are.
 func pilots_text(fmt: String, who: Array = []) -> String:
 	if fmt == "free":
 		return "Nobody else flies"
@@ -336,14 +305,8 @@ func pilots_text(fmt: String, who: Array = []) -> String:
 		if str(id) != "net":
 			only_net = false
 	if only_net:
-		return "Pilots: The Net itself (this venue's: %s)" % net_label()
-	if arena.net_brains(fmt):
-		return "Pilots: Net (%s)" % str(arena.net_files()[arena.net_ver()][0])
-	if str(arena.net_files()[arena.net_ver()][1]) == "":
-		return "Pilots: Classic (no net here)"
-	if not bool(arena.progress.get("classic", false)):
-		return "Pilots: Classic (the hoop and the shuttle always are)"
-	return "Pilots: Classic"
+		return "The Net itself: no handicap"
+	return "Difficulty: " + _diff_name()
 
 
 func _diff_name() -> String:
@@ -365,33 +328,14 @@ func _venue_chips(id: String) -> String:
 	return " · ".join(bits)
 
 
-func _venue_help(id: String) -> String:
-	var r: Dictionary = Data.rules(id)
-	var gun = "the gun is the usual one"
-	if float(r.heat_max) > 0.0:
-		gun = "the gun overheats after %d rounds in a row, so the pickups matter" % int(r.heat_max)
-	elif float(r.pellet_gravity) > 0.0:
-		gun = "the gun fires paintballs that fly slow and drop"
-	var s = "%s: a duel is first to %d, a round takes off %d hit points, and %s." % [str(r.name), int(r.duel_target), int(r.pellet_damage), gun]
-	if id != "gym":
-		s += " The hoop and the shuttle matches stay in the gym."
-	if id == str(arena.venue):
-		return s + " You are here."
-	return s + " Select to fly here."
-
-
 # --- The board -----------------------------------------------------------------------
-# Three small pages instead of one crowded one. The front page asks one
-# question: CHALLENGES (the ten set matches and the duel with The Net) or
+# Three small pages. The front page asks one
+# question: CHALLENGES (the set matches and the duel with The Net) or
 # ARCADE (you pick the place, how many, how good). Each page keeps to one
 # column; the footer says what the focused row is.
 
 ## The arena reopens "the board" after a match or a changed setting: back to the page that was up.
 func show_board() -> void:
-	if _stay == "options":
-		_stay = ""
-		show_options()
-		return
 	if page == "result":
 		_focus_keys.erase("challenges")       # a match was just flown: start on the next one to win
 	match _section:
@@ -431,7 +375,7 @@ func _page_head(title: String, right := "") -> void:
 func _venue_row(height := 54.0) -> Button:
 	var b = _selector("Place", str(arena.rules.name), "venue", func(d): _press("venue", d), height)
 	_help(b, func(): return "%s  ·  %s" % [str(arena.rules.name), _venue_chips(str(arena.venue))],
-		str(VENUE_BLURB.get(str(arena.venue), "")) + ("" if str(arena.venue) == "gym" else " The hoop and the shuttle matches stay in the gym."))
+		str(VENUE_BLURB.get(str(arena.venue), "")))
 	return b
 
 
@@ -451,13 +395,13 @@ func show_home() -> void:
 	_gap(10)
 	var ch = _button("Challenges", "challenges", null, 84.0)
 	_row_label(ch, ("CHAMPION   " if done else "") + "★ %d / %d" % [_stars_total(), Data.LEVELS.size() * 3], 24, UiTheme.GOLD, 0.0, true)
-	_help(ch, "Ten set matches, and a duel with The Net", "The club ladder: each match is laid out for you, and winning one opens the next. Stars and crystals for winning well.")
+	_help(ch, "%d set matches, and a duel with The Net" % Data.LEVELS.size(), "The club ladder: each match is laid out for you, and winning one opens the next. Stars and crystals for winning well.")
 	var ar = _button("Arcade", "arcade", null, 84.0)
 	var best = int(arena.progress.get("exhibition_best", 0))
 	_row_label(ar, "best: %d" % best if best > 0 else "your rules", 24, UiTheme.FAINT, 0.0, true)
 	_help(ar, "You pick the place, how many, and how good", "An endless free-for-all set up the way you like, or the place to yourself for a look around.")
-	var op = _button("Options", "options", null, 54.0)
-	_help(op, "", "Rarely needed: who flies the other whoops, and the match log.")
+	var op = _selector("Match log", "Off" if bool(arena.progress.get("telemetry_off", false)) else "On", "telemetry", func(_d): _press("telemetry"))
+	_help(op, "", "Each match you fly is logged to a file on this computer (what hit what, where and when) so the pilots can be tuned against real play. Nothing leaves the machine.")
 	var leave = _button("Leave", "leave", null, 54.0)
 	_row_label(leave, "B / Esc", 20, UiTheme.FAINT, 0.0, true)
 	_help(leave, "", "Back outside, exactly as you came in.")
@@ -530,46 +474,6 @@ func show_challenges() -> void:
 	_open()
 
 
-# --- Options (a sub-panel of the front page) ---------------------------------------------
-
-func show_options() -> void:
-	_reset("options", 1100.0, 740.0, "board_back")
-	var head = UiTheme.heading("OPTIONS")
-	head.add_theme_font_size_override("font_size", 44)
-	col.add_child(head)
-	var sub = UiTheme.label("Who flies the other whoops. You are at %s; each venue remembers its own net." % str(arena.rules.name), 22, UiTheme.DIM)
-	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	col.add_child(sub)
-	_gap(8)
-	var files: Array = arena.net_files()
-	var ver: int = arena.net_ver()
-	var none_here = str(files[ver][1]) == ""
-	var classic = bool(arena.progress.get("classic", false))
-	var brains = _selector("Brains", "Classic" if classic else "Net", "brains", func(_d): _press("brains"))
-	var brains_help = "Net (the default): every club pilot flies with the learned brain, each held back a little in their own way. Classic: the old hand-written pilots. The hoop and the shuttle matches are always flown the classic way."
-	if none_here:
-		brains_help = "This venue's net version is set to none, so the classic pilots fly here whatever this says. " + brains_help
-	var ver_b = _selector("Net version here", str(files[ver][0]), "net_ver", func(d): _press("net_ver", d), 54.0, files.size() > 1)
-	var ver_help = "Which trained brain the net pilots (and The Net itself) fly with at %s: %s. " % [str(arena.rules.name), "%d of %d" % [ver + 1, files.size()] if files.size() > 1 else "the only one here"]
-	ver_help += "No net: the hand-written classic pilots fly here." if none_here else str(NET_BLURB.get(str(files[ver][0]), ""))
-	var log_b = _selector("Match log", "Off" if bool(arena.progress.get("telemetry_off", false)) else "On", "telemetry", func(_d): _press("telemetry"))
-	var back = _button("Back", "board_back")
-	var now = func(): return "%s   ·   The Net itself: %s" % [pilots_text("duel"), net_label()]
-	_help(brains, now, brains_help)
-	_help(ver_b, now, ver_help)
-	_help(log_b, now, "Each match you fly is logged to a file on this computer (what hit what, where and when) so the club pilots can be tuned against real play. Nothing leaves the machine.")
-	_help(back, now, "")
-	for b in [brains, ver_b, log_b]:
-		col.add_child(b)
-	_gap(8)
-	col.add_child(back)
-	_spacer()
-	_footer(col, 3, [["Stick / D-pad / Arrows", "Move"], ["◀ ▶", "Change"], ["A / Enter", "Select"], ["B / Esc", "Back"]])
-	_nav_col(buttons)
-	_first = brains
-	_open()
-
-
 # --- Intro card ---------------------------------------------------------------------
 
 func show_intro() -> void:
@@ -584,7 +488,7 @@ func show_intro() -> void:
 	var rule = UiTheme.label(str(l.rule), UiTheme.FONT_BODY, UiTheme.WHITE)
 	rule.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(rule)
-	col.add_child(UiTheme.label("%s, on %s" % [pilots_text(str(l.format), l.who), _diff_name()] if str(l.format) != "free" else pilots_text("free"), 22, UiTheme.GOLD, true))
+	col.add_child(UiTheme.label(pilots_text(str(l.format), l.who), 22, UiTheme.GOLD, true))
 	_gap(8)
 	var shown = {}
 	for id in l.who:

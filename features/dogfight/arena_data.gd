@@ -1,5 +1,5 @@
 extends RefCounted
-## Whoop Club Dogfights: who flies, what the ten matches are, what the
+## Whoop Club Dogfights: who flies, what the ladder matches are, what the
 ## pickups do. Data only (features/dogfight/arena.gd runs it).
 
 # --- Rules -------------------------------------------------------------------------
@@ -233,8 +233,9 @@ const VENUES := {
 		"pickups": ["rapid", "triple", "shield", "turbo", "repair", "emp", "mini"]},
 }
 const VENUE_ORDER := ["gym", "mansion", "neon"]
-## The formats that are only ever played in the gym (its hoop, its shuttle).
-const GYM_FORMATS := ["king", "tag"]
+## Formats that are only ever played in the gym. None now: the hoop and the
+## shuttle matches left the ladder (the trained pilots only know how to fight).
+const GYM_FORMATS := []
 
 
 static func rules(venue: String) -> Dictionary:
@@ -263,10 +264,6 @@ const LEVELS := [
 		"rule": "Free-for-all. First to three knockouts; the twins fight each other too.",
 		"pickups": ["repair", "rapid", "triple", "shield", "turbo", "bouncy"], "reward": 100,
 		"stars": [["falls", 1], ["time", 90]]},
-	{"id": "king_of_the_hoop", "title": "King of the Hoop", "format": "king", "who": ["whistle"], "target": 30, "time": 180.0,
-		"rule": "Hold the big hoop alone for 30 seconds in all. Nobody scores while it is contested.",
-		"pickups": ["repair", "shield", "emp", "rapid", "mini"], "reward": 120,
-		"stars": [["falls", 1], ["time", 100]]},
 	{"id": "noodle_duel", "title": "Hide and Seek", "format": "duel", "who": ["noodle"], "target": 2, "time": 180.0,
 		"rule": "Duel. First to two knockouts. Noodle uses every bit of cover.",
 		"pickups": ["repair", "seeker", "bouncy", "shield", "turbo"], "reward": 140,
@@ -279,10 +276,6 @@ const LEVELS := [
 		"rule": "Free-for-all, four whoops. First to three knockouts.",
 		"pickups": ALL_PICKUPS, "reward": 200,
 		"stars": [["falls", 2], ["time", 120]]},
-	{"id": "hot_shuttle", "title": "Hot Shuttle", "format": "tag", "who": ["skeeter", "pixel"], "target": 30, "time": 200.0,
-		"rule": "Grab the golden shuttlecock and carry it for 30 seconds in all. Two hits and you drop it.",
-		"pickups": ["turbo", "shield", "mini", "repair", "emp"], "reward": 240,
-		"stars": [["falls", 1], ["time", 120]]},
 	{"id": "tag_team", "title": "Tag Team", "format": "team", "who": ["knitpick", "fridge"], "target": 3, "time": 180.0, "lives": 4,
 		"rule": "Two against one. Three knockouts before they ground you four times.",
 		"pickups": ALL_PICKUPS, "reward": 300,

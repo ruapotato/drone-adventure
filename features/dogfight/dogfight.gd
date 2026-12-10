@@ -2,7 +2,7 @@ extends Node3D
 ## WHOOP CLUB DOGFIGHTS (group "dogfight"): the ways in, and the keeper of
 ## the player's state while they are inside.
 ##
-## The Sutherlin Whoop Club keeps a gym dressed as a whoop arena: ten matches
+## The Sutherlin Whoop Club keeps a gym dressed as a whoop arena: eight matches
 ## against club pilots, pickups, an exhibition mode and a trophy. It is open
 ## all day, every day, to anyone who can fly to a door: no story step, tool,
 ## crystal or video-link requirement. There are two roll-up doors with a neon

@@ -160,6 +160,9 @@ The runs (RTX 3090, 16,384 duels, 5.5-6 s an iteration; about 6.5 GPU hours in a
    frozen best is the best trainer here.
 3. **g3, 2.4 h, a league seeded from that pilot** (the step-1 net a permanent league member, the Original in
    the gym bank): the shipped `general_net.json` (iteration 1700 of it).
+   Another 200 iterations (to 1897) changed nothing against the specialists (manor_net 12:0, Original 10:2,
+   Mk II 4:8) and split against iteration 1700 itself (gym 9:5, manor 6:8, Glow Pit 12:2), and the simulator's
+   win rate against the Original had sat at 0.57-0.58 for 200 iterations: training was stopped there.
 
 The shipped net in the real game (pickups on, random pads, fallback navigator on, as the game plays it):
 

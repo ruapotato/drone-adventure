@@ -18,14 +18,14 @@ const Nav = preload("res://features/dogfight/nav.gd")
 const Kit = preload("res://features/dogfight/mesh_kit.gd")
 const Whoop = preload("res://features/dogfight/whoop.gd")
 const NetPilot = preload("res://features/dogfight/net_pilot.gd")
-## The one trained network each venue's pilots fly with: whichever measured
-## best there (tools/dogfight_rl). A venue not listed flies the general net,
-## the one network for any space and any gun. How hard it is to beat is the
-## difficulty setting's handicap (net_pilot.gd), never a different brain.
+## The one trained network every pilot flies with, in every venue: the general
+## net, trained for any space and any gun (tools/dogfight_rl). How hard it is to
+## beat is the difficulty setting's handicap (net_pilot.gd), never a different
+## brain. (BEST_NET can name another weights file for one venue; none does. In
+## the gym the older Mk II beat it 34 matches to 26: too close to be worth a
+## second net.)
 const GENERAL_NET := "res://features/dogfight/nets/general_net.json"
-const BEST_NET := {
-	"gym": "res://features/dogfight/nets/the_net_v2.json",
-}
+const BEST_NET := {}
 const PlayerFighter = preload("res://features/dogfight/player_fighter.gd")
 const Pellets = preload("res://features/dogfight/pellets.gd")
 const Pickups = preload("res://features/dogfight/pickups.gd")

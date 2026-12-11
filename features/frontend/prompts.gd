@@ -31,6 +31,7 @@ const MOUSE_LABELS := {"fire": "Left mouse", "aim": "Right mouse", "pitch": "Mou
 
 static var pad := false
 static var _node: Node = null
+static var _snap: Node = null
 static var _rx: RegEx = null
 static var _rx_word: RegEx = null
 
@@ -54,10 +55,13 @@ static func ensure(tree: SceneTree = null) -> Node:
 		_node.name = NODE_NAME
 		pad = _real_pads() > 0
 		tree.root.add_child.call_deferred(_node)
-		# The debug snapshot key (Backspace) lives beside it.
-		var snap = Snapshot.new()
-		snap.name = "Snapshot"
-		tree.root.add_child.call_deferred(snap)
+	# The debug snapshot key (Backspace) lives beside it.
+	if _snap == null or not is_instance_valid(_snap):
+		_snap = tree.root.get_node_or_null("Snapshot")
+		if _snap == null:
+			_snap = Snapshot.new()
+			_snap.name = "Snapshot"
+			tree.root.add_child.call_deferred(_snap)
 	return _node
 
 

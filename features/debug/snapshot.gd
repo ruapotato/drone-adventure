@@ -25,7 +25,9 @@ func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
 
 
-func _unhandled_key_input(event: InputEvent) -> void:
+## _input, not _unhandled_key_input: keyboard flying (frontend.gd) and the
+## menus mark key events handled, and the press never arrived.
+func _input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_BACKSPACE:
 		take()
 
@@ -40,7 +42,11 @@ static func _quat(b: Basis) -> Array:
 
 
 static func _world(tree: SceneTree) -> Node:
+	# In the game proper the world hangs under the loading screen's node, not
+	# under the root (the first version looked only there and never fired).
 	var w = tree.root.get_node_or_null("world")
+	if w == null:
+		w = tree.root.find_child("world", true, false)
 	return w if w != null and is_instance_valid(w.get("drone")) else null
 
 
@@ -106,11 +112,50 @@ func take() -> void:
 	if f != null:
 		f.store_string(JSON.stringify(data, "\t"))
 		f.close()
-	var text = "Snapshot saved: %s (.png and .json)" % base.get_file() if ok and f != null else "Snapshot could not be saved."
-	print("[snapshot] ", ProjectSettings.globalize_path(base), ok)
-	if is_instance_valid(w) and w.has_method("message"):
-		w.message(text)
+	var saved = ok and f != null
+	print("[snapshot] ", ProjectSettings.globalize_path(base), " saved=", saved)
+	_flash("SNAPSHOT SAVED   %s" % base.get_file() if saved else "SNAPSHOT COULD NOT BE SAVED", saved)
 	_busy = false
+
+
+## A camera flash and a caption, over everything (the pause menu too), drawn
+## after the frame was grabbed so neither is in the picture.
+func _flash(text: String, good: bool) -> void:
+	var layer = CanvasLayer.new()
+	layer.layer = 120
+	layer.process_mode = Node.PROCESS_MODE_ALWAYS
+	add_child(layer)
+	var white = ColorRect.new()
+	white.color = Color(1, 1, 1, 0.55)
+	white.set_anchors_preset(Control.PRESET_FULL_RECT)
+	white.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(white)
+	var frame = ReferenceRect.new()
+	frame.border_color = Color(1.0, 0.85, 0.3) if good else Color(1.0, 0.3, 0.25)
+	frame.border_width = 6.0
+	frame.editor_only = false
+	frame.set_anchors_preset(Control.PRESET_FULL_RECT)
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(frame)
+	var label = Label.new()
+	label.text = text
+	label.add_theme_font_size_override("font_size", 26)
+	label.add_theme_color_override("font_color", frame.border_color)
+	label.add_theme_color_override("font_outline_color", Color(0, 0, 0))
+	label.add_theme_constant_override("outline_size", 8)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	label.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	label.position.y = 90.0
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(label)
+	var tw = layer.create_tween()
+	tw.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tw.tween_property(white, "color:a", 0.0, 0.35)
+	tw.tween_interval(2.2)
+	tw.tween_property(label, "modulate:a", 0.0, 0.5)
+	tw.parallel().tween_property(frame, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(layer.queue_free)
 
 
 ## Puts a running game back where a snapshot was taken: the drone is frozen

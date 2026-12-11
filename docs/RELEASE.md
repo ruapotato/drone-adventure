@@ -148,5 +148,8 @@ Store
 * `features/frontend/prompts.gd` (node `/root/InputWatch`) pauses the game when the window loses
   focus or the gamepad in use disconnects, and releases the captured mouse. To turn the focus
   pause off, set `pause_on_focus_loss=false` under `[display]` in `user://settings.cfg`.
+* Backspace saves a debug snapshot (`features/debug/snapshot.gd`): the frame as a PNG and a JSON
+  with the drone's position and angle, the hour, the weather and the graphics preset, in
+  `user://snapshots/`. For reporting things that look wrong at a particular place and time.
 * Background builders (town, townlife, roads, POIs, cabins, hoops) are joined in `_exit_tree`.
   The town builder also stops early when the game quits mid-build.

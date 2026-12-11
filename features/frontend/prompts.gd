@@ -24,6 +24,7 @@ const Controls = preload("res://features/frontend/controls_map.gd")
 signal device_changed(pad: bool)
 
 const NODE_NAME := "InputWatch"
+const Snapshot = preload("res://features/debug/snapshot.gd")
 const SYNTH_DEVICE := 15   # frontend.gd's keyboard-flight joypad events
 ## Keyboard + mouse flying (frontend.gd _mouse_input): what the mouse does.
 const MOUSE_LABELS := {"fire": "Left mouse", "aim": "Right mouse", "pitch": "Mouse forward / back", "yaw": "Mouse left / right"}
@@ -53,6 +54,10 @@ static func ensure(tree: SceneTree = null) -> Node:
 		_node.name = NODE_NAME
 		pad = _real_pads() > 0
 		tree.root.add_child.call_deferred(_node)
+		# The debug snapshot key (Backspace) lives beside it.
+		var snap = Snapshot.new()
+		snap.name = "Snapshot"
+		tree.root.add_child.call_deferred(snap)
 	return _node
 
 

@@ -402,6 +402,9 @@ func _worker(job: Dictionary) -> void:
 	_ms_mutex.unlock()
 	var X = L.xform(site)
 	var oy = float(site.origin.y)
+	# No yard fence across the radio tower's pad and mast (features/campaign
+	# TOWERS "sutherlin_tower": pad at world (-79, 270), mast 8 m north of it).
+	Yard.keep_out = [[X.affine_inverse() * Vector3(-79.0, oy, 266.0), 15.0]]
 	# Ground grid over the town's world rectangle.
 	var bnd = L.bounds().grow(12.0)
 	var r = Rect2(L.w2(site, bnd.position.x, bnd.position.y), Vector2.ZERO)

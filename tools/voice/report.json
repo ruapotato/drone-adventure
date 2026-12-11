@@ -10795,6 +10795,33 @@
   "why": [],
   "wps": 1.85
  },
+ "4e170ea194e5": {
+  "clean": 1.0,
+  "heard": "Sheriff Biggs, an alien probe has hijacked my helicopter. Nobody is aboard. It is circling Main Street. Pilot, please go and investigate.",
+  "heard_listen": "Sheriff Big, an alien probe has hijacked my helicopter. Nobody is a bull, it is circling mainstream. Pilot, please go and investigate.",
+  "how": "",
+  "listen": 0.938,
+  "lost": [],
+  "lost_listen": [
+   "aboard"
+  ],
+  "low": [],
+  "radio": true,
+  "rate": 9.2,
+  "score": 1.0,
+  "secs": 14.34,
+  "speaker": "sheriff",
+  "spoken": "Sheriff Biggs. An alien probe has hijacked my helicopter. Nobody is aboard. It is circling Main Street. Pilot, please go and investigate.",
+  "src": "story/first_contact",
+  "status": "ok",
+  "syl_s": 2.64,
+  "text": "Sheriff Biggs. An alien probe has hijacked my helicopter. Nobody is aboard. It is circling Main Street. Pilot, please go and investigate.",
+  "tier": 1,
+  "tries": 4,
+  "tries_total": 10,
+  "why": [],
+  "wps": 1.54
+ },
  "4e1943adbbe1": {
   "clean": 0.961,
   "heard": "Now she's stuck with her antenna. One call in ten, more come, go pull the pluck Milo's hero.",
@@ -15367,6 +15394,36 @@
   "tries_total": 1,
   "why": [],
   "wps": 2.94
+ },
+ "6b27983944d5": {
+  "clean": 1.0,
+  "heard": "You got my helicopter back. Pilot. Keep that glowing thing that fell out of it. I don't want it.",
+  "heard_listen": "You got my helicopter back, pilot. Keep that glowing thing that's around. I don't want it.",
+  "how": "",
+  "listen": 0.901,
+  "lost": [],
+  "lost_listen": [
+   "fell",
+   "out",
+   "of",
+   "it"
+  ],
+  "low": [],
+  "radio": true,
+  "rate": 11.5,
+  "score": 1.0,
+  "secs": 8.15,
+  "speaker": "sheriff",
+  "spoken": "You got my helicopter back, pilot. Keep that glowing thing that fell out of it. I don't want it.",
+  "src": "story/chopper",
+  "status": "ok",
+  "syl_s": 3.35,
+  "text": "You got my helicopter back, pilot. Keep that glowing thing that fell out of it. I don't want it.",
+  "tier": 1,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 2.65
  },
  "6b2cda45c272": {
   "clean": 1.0,
@@ -33457,6 +33514,33 @@
   "tries_total": 4,
   "why": [],
   "wps": 3.05
+ },
+ "ec8100558d9a": {
+  "clean": 0.957,
+  "heard": "Something green just fell out of my helicopter. Find his keeper as pilot.",
+  "heard_listen": "Something green just fell out of my helicopter. Find his keepers, Hylas.",
+  "how": "",
+  "listen": 0.897,
+  "lost": [],
+  "lost_listen": [
+   "pilot"
+  ],
+  "low": [],
+  "radio": true,
+  "rate": 12.5,
+  "score": 0.957,
+  "secs": 4.79,
+  "speaker": "skids",
+  "spoken": "Something green just fell out of my helicopter. Finders keepers, pilot.",
+  "src": "bosses/chopper_boss",
+  "status": "ok",
+  "syl_s": 4.5,
+  "text": "Something green just fell out of my helicopter. Finders keepers, pilot.",
+  "tier": 2,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 2.61
  },
  "ec924d6e51e3": {
   "clean": 0.99,

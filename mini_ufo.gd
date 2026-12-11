@@ -103,10 +103,9 @@ func _physics_process(delta):
 	warn_light.light_energy = 6.0 * _flash
 
 
-## The shock pulse (features/combat/shock_pulse.gd): stunned for 2-4 s (the
-## pilot's gyro is scrambled and its gun jams, as an arena stun does), knocked
-## away from the drone, and a little damage (a point-blank burst on a mini
-## that a round already winged finishes it).
+## The shock pulse (features/combat/shock_pulse.gd) destroys a mini anywhere
+## inside its sphere (owner: "the shock pulse still doesn't destroy UFOs and it
+## should"). It is knocked away from the drone as it pops.
 var stun_time := 0.0
 var stuns := 0                # for tests
 func shock_hit(from_drone, strength: float) -> void:
@@ -114,7 +113,7 @@ func shock_hit(from_drone, strength: float) -> void:
 		return
 	stuns += 1
 	stun_time = 2.0 + 2.0 * strength
-	life -= 0.7 + 0.8 * strength      # a near burst pops a mini outright
+	life = 0.0                        # the pulse fries a mini outright, anywhere inside the sphere
 	set_mode("stun")
 	$mini_ufo/AudioStreamPlayer3D.pitch_scale = 0.6
 	if pilot != null and is_instance_valid(pilot) and is_instance_valid(pilot.body):

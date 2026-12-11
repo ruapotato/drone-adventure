@@ -46,13 +46,17 @@ const RAIN_RAMP := 0.6       # in-game hours for the rain to reach full strength
 ## cover, peak precipitation (0..1), number of rain windows and their length
 ## in hours. Roseburg, Oregon: mostly mild, rain is common, snow is rare.
 const DAY_TYPES := {
-	"calm":    {"weight": 24, "wind": [0.3, 1.5], "gust": 0.25, "cover": 0.1,  "precip": 0.0},
-	"breezy":  {"weight": 28, "wind": [2.0, 4.0], "gust": 0.35, "cover": 0.3,  "precip": 0.0},
-	"windy":   {"weight": 14, "wind": [4.5, 6.5], "gust": 0.4,  "cover": 0.45, "precip": 0.0},
-	"showers": {"weight": 15, "wind": [1.5, 3.5], "gust": 0.35, "cover": 0.65, "precip": 0.4, "windows": [1, 3], "len": [1.5, 3.0]},
-	"rainy":   {"weight": 13, "wind": [2.0, 4.5], "gust": 0.35, "cover": 0.9,  "precip": 0.7, "windows": [1, 1], "len": [5.0, 10.0]},
-	"storm":   {"weight": 4,  "wind": [6.0, 7.5], "gust": 0.5,  "cover": 1.0,  "precip": 1.0, "windows": [1, 1], "len": [4.0, 7.0]},
-	"snow":    {"weight": 2,  "wind": [1.0, 3.0], "gust": 0.3,  "cover": 0.85, "precip": 0.6, "windows": [1, 1], "len": [6.0, 12.0], "snow": true},
+	# Playtest: "it rains too much and it's too windy too often": the hoop
+	# courses and errands could not be finished before the shield ran out. Three
+	# days in four are now fair flying weather, about one in six is wet, and the
+	# rain comes in shorter spells.
+	"calm":    {"weight": 40, "wind": [0.3, 1.5], "gust": 0.25, "cover": 0.1,  "precip": 0.0},
+	"breezy":  {"weight": 35, "wind": [1.5, 3.2], "gust": 0.3,  "cover": 0.3,  "precip": 0.0},
+	"windy":   {"weight": 7,  "wind": [4.0, 5.5], "gust": 0.4,  "cover": 0.45, "precip": 0.0},
+	"showers": {"weight": 8,  "wind": [1.0, 3.0], "gust": 0.3,  "cover": 0.65, "precip": 0.4, "windows": [1, 2], "len": [1.0, 2.0]},
+	"rainy":   {"weight": 6,  "wind": [1.5, 3.5], "gust": 0.35, "cover": 0.9,  "precip": 0.7, "windows": [1, 1], "len": [3.0, 5.0]},
+	"storm":   {"weight": 2,  "wind": [5.5, 7.0], "gust": 0.5,  "cover": 1.0,  "precip": 1.0, "windows": [1, 1], "len": [2.5, 4.0]},
+	"snow":    {"weight": 2,  "wind": [1.0, 3.0], "gust": 0.3,  "cover": 0.85, "precip": 0.6, "windows": [1, 1], "len": [4.0, 8.0], "snow": true},
 }
 
 @export_group("Wind")
@@ -72,7 +76,7 @@ const DAY_TYPES := {
 @export_group("Rain")
 ## Power per second drained at full intensity (storm) while airborne in the
 ## open. Hovering costs ~1.6/s and recharges 1/s in the air, 25/s landed.
-@export var rain_drain := 1.4
+@export var rain_drain := 1.0
 @export var snow_scale := 0.6
 ## Warn below this fraction of the shield while it drains.
 @export var warn_fraction := 0.35

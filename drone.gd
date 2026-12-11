@@ -427,17 +427,19 @@ func cooldowns(delta):
 		tp_cooldown -= delta
 	
 func update_shield():
-	# Rain on the shield: show it faintly (the full flash is for hits).
+	# Rain on the shield: the faintest shimmer (the flash is for hits). Rain,
+	# fog and a bright shield together hid the picture, so in the rain the
+	# shimmer is nearly clear and a hit flashes at half strength.
 	var wx = get_tree().get_first_node_in_group("weather")
 	var raining = wx != null and wx.get("draining") == true
 	if raining and not shield_sound.playing:
 		shield.visible = true
 		shield_cam.visible = true
-		shield.transparency = 0.8
-		shield_cam.modulate.a = 0.25
+		shield.transparency = 0.94
+		shield_cam.modulate.a = 0.07
 		return
-	shield.transparency = 0.0
-	shield_cam.modulate.a = 1.0
+	shield.transparency = 0.5 if raining else 0.0
+	shield_cam.modulate.a = 0.45 if raining else 1.0
 	if shield_sound.playing:
 		shield.visible = true
 		shield_cam.visible = true

@@ -15,8 +15,10 @@ extends "res://features/bosses/boss_base.gd"
 ##   3 FUEL          No light, no nets: it tries to sit on you with its
 ##                   downwash. Keep moving (a chopper at full throttle drinks
 ##                   fuel) and shoot the fuel cap on the tail to make it leak.
-## Out of fuel it lands in a huff by the sheriff's office and stays there
-## (chopper/parked.gd). The model is features/wanted/helicopter.gd's, with
+## Out of fuel it flies itself back to the sheriff's office, sets down and
+## stays there (chopper/parked.gd), and the probe's core drops out of it: a
+## glowing green pickup on the ground. Flying into it is what wins the fight
+## and unlocks the Shock Pulse (owner: "it should be a pickup"). The model is features/wanted/helicopter.gd's, with
 ## its own brain switched off.
 
 const WantedHeli = preload("res://features/wanted/helicopter.gd")
@@ -49,6 +51,7 @@ const BARKS := {
 	"launcher": "Skids: The launcher's jammed. Now it's angry. It's going to try to sit on you!",
 	"cap": "Skids: It's leaking fuel! Keep doing that!",
 	"low": "Skids: Dispatch, it is on fumes. Repeat, FUMES. I have never been so happy.",
+	"core": "Skids: Something green just fell out of my helicopter. Finders keepers, pilot.",
 }
 
 var heli: Node3D
@@ -76,6 +79,12 @@ var nets_fired := 0
 var _cell_t := 10.0
 var _armour_said := 0.0
 var _from_hull := false
+var _core: Node3D = null           # the probe core pickup (after the fuel runs out)
+var _core_rest := 0.0
+var _core_t := 0.0
+var _park := Vector3.ZERO
+const CORE_REACH := 2.6
+const PARK_YAW := 0.6              # as chopper/parked.gd stands it
 
 
 func begin() -> void:
@@ -121,14 +130,14 @@ func begin() -> void:
 	_paint.visible = false
 	aim = dpos()
 	hint = "The probe on its searchlight is doing the flying. Stay out of the beam and shoot it anywhere: the lamp under its nose takes double. A roof is cover."
-	mgr.say([["skids", "(radio) Deputy Skids to the small loud aircraft over Main Street. That's my helicopter. Nobody's in it. Go get it."],
-		["skids", "(radio) It's put the lamp on you. I'm sorry in advance for whatever my helicopter does next. Shoot it all you like."]], "chopper_start")
 	get_tree().call_group("wanted", "clear_heat", "")
 
 
 func target() -> Vector3:
 	if not is_instance_valid(heli):
 		return origin
+	if _core != null and is_instance_valid(_core):
+		return _core.global_position
 	match phase:
 		1:
 			return lamp.global_position
@@ -143,6 +152,9 @@ func _src() -> Vector3:
 
 func tick(delta: float) -> void:
 	var dp = dpos()
+	if _core != null:
+		_core_tick(delta, dp)
+		return
 	_cell_t -= delta
 	if _cell_t <= 0.0:
 		_cell_t = CELL_EVERY
@@ -278,23 +290,115 @@ func _fuel(delta: float, dp: Vector3) -> void:
 		_land()
 
 
+## Out of fuel. The helicopter takes itself home and the probe's core drops
+## out of it; the fight is won when the pilot flies into the core.
 func _land() -> void:
-	_land_y = _ground + 1.4
+	_park = Vector3(origin.x + 8.0, 0.0, origin.z + 10.0)
+	_land_y = ground_y(_park.x, _park.z, _ground) + 1.4
 	heli.get("spot").visible = false
 	heli.get("cone").visible = false
+	for part in [lamp, launcher, cap, screen]:
+		if is_instance_valid(part):
+			part.set_on(false)
+	call = ""
+	progress = 0.0
+	leash = 400.0
+	_drop_core()
+
+
+func _drop_core() -> void:
+	var from: Vector3 = heli.global_position + Vector3(0, -2.5, 0)
+	# Where it comes to rest: whatever is under the helicopter (a roof counts).
+	_core_rest = ground_y(from.x, from.z, _ground) + 0.9
+	var q = PhysicsRayQueryParameters3D.create(from, from + Vector3(0, -120.0, 0), 1)
+	q.exclude = [drone.get_rid()]
+	var hit = get_world_3d().direct_space_state.intersect_ray(q)
+	if not hit.is_empty():
+		_core_rest = maxf(_core_rest, hit.position.y + 0.9)
+	_core = Node3D.new()
+	add_child(_core)
+	_core.top_level = true
+	_core.global_position = from
+	var glow = mat(Color(0.3, 1.0, 0.45), 5.0)
+	ball(_core, 0.34, Vector3.ZERO, glow)
+	torus(_core, 0.42, 0.56, Vector3.ZERO, glow)
+	# A thin column of light over it, so it is found from across the street.
+	var beam = mat(Color(0.3, 1.0, 0.45), 2.0, 0.0, 0.3)
+	beam.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	beam.cull_mode = BaseMaterial3D.CULL_DISABLED
+	cyl(_core, 0.07, 0.16, 26.0, Vector3(0, 13.4, 0), beam)
+	var l = OmniLight3D.new()
+	l.light_color = Color(0.3, 1.0, 0.45)
+	l.light_energy = 3.0
+	l.omni_range = 9.0
+	_core.add_child(l)
+	sign3d(_core, "PROBE CORE", Vector3(0, 1.0, 0), 0.006, Color(0.6, 1.0, 0.7), true)
+	hint = "The probe's core fell out of the helicopter: it is glowing green just below. Fly into it to take it."
+	mgr.banner("SKY HOG ONE IS OUT OF FUEL", "The probe's core dropped out. Fly into the green glow to take it.")
+	mgr.toast(BARKS.core, 3.5)
+	Sfx.play3d(self, "beep", from, 0.0, 1.4, 120.0)
+
+
+func _core_tick(delta: float, dp: Vector3) -> void:
+	_core_t += delta
+	var p = _core.global_position
+	p.y = maxf(p.y - 9.0 * delta, _core_rest + sin(_core_t * 2.2) * 0.12)
+	_core.global_position = p
+	_core.rotation.y += delta * 2.4
+	call = "GRAB THE PROBE CORE"
+	progress = 0.0
+	# Only once it has come to rest: the helicopter is right over the pilot
+	# when it runs dry, and a core that fell through the drone on its way
+	# down was taken before anybody saw it.
+	if p.y <= _core_rest + 0.3 and dp.distance_to(p) < CORE_REACH:
+		_take_core()
+
+
+func _take_core() -> void:
+	burst(_core.global_position, Color(0.4, 1.0, 0.5), 14, 5.0)
+	_core.queue_free()
+	_core = null
+	# Stay around until the helicopter is down, so it is never seen to vanish
+	# out of the air and reappear parked.
+	var hp = heli.global_position
+	outro = clampf(Vector2(hp.x - _park.x, hp.z - _park.z).length() / 14.0 + absf(hp.y - _land_y) / 4.0 + 3.0, 6.0, 30.0)
 	win()
 
 
-## After the win: it settles onto the street in a huff.
+## Shot down or flown off with the core still lying there: the helicopter is
+## beaten all the same, and the core is handed over (no second fight for it).
+func fail(reason: String) -> void:
+	if _core != null:
+		_core.queue_free()
+		_core = null
+		outro = 0.5
+		win()
+		return
+	super.fail(reason)
+
+
+## Once the fuel is gone it flies level back to the office, turns the way it
+## will stand, and comes straight down: no sliding through the roofs.
 func _process(delta: float) -> void:
-	if not over or not is_instance_valid(heli) or _land_y == 0.0:
+	if not is_instance_valid(heli) or _land_y == 0.0:
 		return
 	var p = heli.global_position
-	p.y = move_toward(p.y, _land_y, 3.5 * delta)
-	p.x = move_toward(p.x, origin.x + 8.0, 3.0 * delta)
-	p.z = move_toward(p.z, origin.z + 10.0, 3.0 * delta)
+	var flat = Vector2(_park.x - p.x, _park.z - p.z)
+	if flat.length() > 0.3:
+		var step = flat.limit_length(14.0 * delta)
+		p.x += step.x
+		p.z += step.y
+		p.y = move_toward(p.y, maxf(p.y, _land_y + 16.0), 5.0 * delta)
+		if flat.length() > 6.0:
+			var b = Basis.looking_at(Vector3(flat.x, 0, flat.y).normalized(), Vector3.UP)
+			heli.global_basis = heli.global_basis.slerp(b, 1.0 - exp(-delta * 3.0)).orthonormalized()
+	else:
+		p.x = _park.x
+		p.z = _park.z
+		p.y = move_toward(p.y, _land_y, 4.0 * delta)
+		heli.global_basis = heli.global_basis.orthonormalized().slerp(Basis(Vector3.UP, PARK_YAW), 1.0 - exp(-delta * 2.0)).orthonormalized()
 	heli.global_position = p
-	if absf(p.y - _land_y) < 0.05:
+	if absf(p.y - _land_y) < 0.05 and flat.length() <= 0.3:
 		heli.set_process(false)       # rotors stop
 		var a = heli.get("audio")
 		if a:

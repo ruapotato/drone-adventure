@@ -93,12 +93,22 @@ const VTX_TIERS = [
 	{"name": "800 mW", "mult": 2.1},
 ]
 ## Underground, range /= 1 + depth / depth (so it halves "depth" metres down).
+## "rock": metres of rock (below SURFACE_Y) at which a relay on the surface is
+## gone altogether, however near and however strong; the picture starts to
+## snow at ROCK_FADE of that. Without it the tall Sutherlin tower (650 m) and
+## a ring of restored relays reached the whole hive, the video never snowed
+## underground and nobody had a reason to drop a beacon. Now: the stock dipole
+## is snowy in the entrance halls and dead in the tunnels, the Pagoda is snowy
+## in the Entrance Warren and dead in Hive City, the triple-feed reaches Hive
+## City in heavy snow. Past that it is relay beacons (which rock does not
+## touch: they are down there with you).
+const ROCK_FADE = 0.45
 const ANTENNA_TIERS = [
 	# "occluded": range multiplier when hills/buildings block the line to the
 	# relay. The VTX adds raw distance; the antenna is what punches through.
-	{"name": "Stock dipole", "mult": 1.0, "depth": 20.0, "occluded": 0.7},
-	{"name": "Pagoda", "mult": 1.3, "depth": 30.0, "occluded": 0.85},
-	{"name": "Triple-feed patch", "mult": 1.6, "depth": 42.0, "occluded": 0.95},
+	{"name": "Stock dipole", "mult": 1.0, "depth": 20.0, "occluded": 0.7, "rock": 80.0},
+	{"name": "Pagoda", "mult": 1.3, "depth": 30.0, "occluded": 0.85, "rock": 110.0},
+	{"name": "Triple-feed patch", "mult": 1.6, "depth": 42.0, "occluded": 0.95, "rock": 150.0},
 ]
 
 const HOME_RANGE = 400.0
@@ -546,7 +556,16 @@ func link_quality(r, p: Vector3, mult: float, dscale: float) -> float:
 	var rng = relay_range(r, p, mult, dscale)
 	if r == occl_relay:
 		rng *= occl_factor
-	return 1.0 - smoothstep(rng * FULL_SIGNAL_FRACTION, rng, dist)
+	var q = 1.0 - smoothstep(rng * FULL_SIGNAL_FRACTION, rng, dist)
+	if r.depth and p.y < SURFACE_Y:
+		q *= rock_factor(SURFACE_Y - p.y)
+	return q
+
+
+## How much of a surface relay's signal is left under `depth` metres of rock.
+func rock_factor(depth: float) -> float:
+	var rock = float(ANTENNA_TIERS[clampi(int(drone.inventory.get("antenna_tier", 0)), 0, ANTENNA_TIERS.size() - 1)].rock)
+	return 1.0 - smoothstep(rock * ROCK_FADE, rock, depth)
 
 
 func compute_signal() -> float:

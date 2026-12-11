@@ -14,6 +14,7 @@ var shatter_range = 1
 ## Random ambient crystals (no value given): see _ready().
 const AMBIENT_MAX = 150  # only clips the absurd rolls (was up to 640 deep down)
 const AMBIENT_DEPTH_MAX = 3.0
+const FAR_HIDE = 110.0   # metres: beyond this the crystal's mesh is not drawn
 
 
 static var material_cache := {}
@@ -123,7 +124,13 @@ func _ready():
 	# Shared, opaque materials (one per colour/glow step) so hundreds of
 	# crystals batch instead of each costing two transparent draw calls.
 	var color_material = get_shared_material(color, clamp(int(value / 25), 0, 8))
-	find_child("Upright_crystal").set_surface_override_material(0, color_material)
+	var mesh = find_child("Upright_crystal")
+	mesh.set_surface_override_material(0, color_material)
+	# Not drawn from far off. Some 400 of these glow in the woods around the
+	# pad; past this range each is a pixel or two, glimpsed between swaying
+	# needles, and the distant trees sparkled at night (even on the pause menu).
+	mesh.visibility_range_end = FAR_HIDE
+	mesh.visibility_range_end_margin = 12.0
 	
 	#print(color)
 	#Hid unneded meshes

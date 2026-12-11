@@ -39,7 +39,7 @@ const Sfx = preload("res://features/wanted/sfx.gd")
 ## Owning one is its key being in drone.inventory (as features/shop sets it).
 const TOOLS := {
 	"pennant": ["rival_pennant", "Jinx's Race Pennant", "A long hot-pink ribbon that streams off your tail and ripples when you fly fast. Purely for showing off.", 40, ""],
-	"shock": ["shock_pulse", "Shock Pulse", "Fire: a burst that stuns everything within 14 m.", 250, "shock_pulse"],
+	"shock": ["shock_pulse", "Shock Pulse", "Fire: a burst that stuns everything within 14 m and pops mini UFOs.", 250, "shock_pulse"],
 	"paint": ["paintball", "Paintball Launcher", "Hold fire: lobbed paintballs. Harmless, messy.", 250, "paintball"],
 	"grapple": ["antigrav_grapple", "Anti-Grav Grapple", "Your claw now lifts heavy things: cows, cars, gumball machines.", 400, "claw"],
 	"whistle": ["squatch_whistle", "Squatch Whistle", "Land outdoors and hold Interact: Harold comes and throws you sky-high.", 150, ""],

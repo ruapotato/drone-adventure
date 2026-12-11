@@ -1459,83 +1459,20 @@
  },
  {
   "how": "",
-  "id": "93c09b79cce7",
-  "radio": true,
-  "speaker": "hank",
-  "src": "story/first_contact",
-  "text": "Pilot? Hank. Bessie and Moolan are gone. Gate's shut. Just a ring in the grass.",
-  "tier": 1
- },
- {
-  "how": "",
-  "id": "22f376209e07",
-  "radio": true,
-  "speaker": "kim",
-  "src": "story/first_contact",
-  "text": "Bea never came back from her route. And Mayor Hobbs has been gone since Tuesday.",
-  "tier": 1
- },
- {
-  "how": "",
-  "id": "ed054e52d00a",
-  "radio": true,
-  "speaker": "kim",
-  "src": "story/first_contact",
-  "text": "It took us till Thursday to notice.",
-  "tier": 1
- },
- {
-  "how": "",
-  "id": "1d3c61d5d263",
-  "radio": true,
-  "speaker": "marge",
-  "src": "story/first_contact",
-  "text": "They're not gone UP, people. They're gone DOWN. Pilot: find a way under the valley.",
-  "tier": 1
- },
- {
-  "how": "",
-  "id": "a54dd44d5eff",
+  "id": "4e170ea194e5",
   "radio": true,
   "speaker": "sheriff",
   "src": "story/first_contact",
-  "text": "Sheriff Biggs. Something round and glowing just clamped onto my helicopter. It took off by itself. My deputy is still on the ground, holding his coffee.",
+  "text": "Sheriff Biggs. An alien probe has hijacked my helicopter. Nobody is aboard. It is circling Main Street. Pilot, please go and investigate.",
   "tier": 1
  },
  {
   "how": "",
-  "id": "d2275ab20b39",
-  "radio": true,
-  "speaker": "skids",
-  "src": "story/first_contact",
-  "text": "Skids here. I am NOT flying that. I'm in the parking lot. It's circling Main Street and it has armed the net.",
-  "tier": 1
- },
- {
-  "how": "",
-  "id": "a4eb4c313a67",
-  "radio": true,
-  "speaker": "marge",
-  "src": "story/first_contact",
-  "text": "That's a probe riding it, like a tick on a dog! Pilot: get over Main Street and take a look.",
-  "tier": 1
- },
- {
-  "how": "wondering",
-  "id": "d38e1ca1956a",
-  "radio": true,
-  "speaker": "skids",
-  "src": "story/chopper",
-  "text": "Sky Hog One is... parked. Out of fuel. On Main Street. Nobody in it, nobody hurt. Sheriff, I'd like to report a very good pilot.",
-  "tier": 1
- },
- {
-  "how": "",
-  "id": "3d4f0fef5d4e",
+  "id": "6b27983944d5",
   "radio": true,
   "speaker": "sheriff",
   "src": "story/chopper",
-  "text": "You got my helicopter back, drone. Most of it. Keep that glowing thing that fell off my searchlight. I don't want it.",
+  "text": "You got my helicopter back, pilot. Keep that glowing thing that fell out of it. I don't want it.",
   "tier": 1
  },
  {
@@ -6967,24 +6904,6 @@
  },
  {
   "how": "",
-  "id": "6459a8cafe80",
-  "radio": true,
-  "speaker": "skids",
-  "src": "bosses/chopper_boss",
-  "text": "Deputy Skids to the small loud aircraft over Main Street. That's my helicopter. Nobody's in it. Go get it.",
-  "tier": 1
- },
- {
-  "how": "",
-  "id": "7666bcb98dfe",
-  "radio": true,
-  "speaker": "skids",
-  "src": "bosses/chopper_boss",
-  "text": "It's put the lamp on you. I'm sorry in advance for whatever my helicopter does next. Shoot it all you like.",
-  "tier": 1
- },
- {
-  "how": "",
   "id": "6fc3a44d7e2d",
   "radio": true,
   "speaker": "skids",
@@ -7053,6 +6972,15 @@
   "speaker": "skids",
   "src": "bosses/chopper_boss",
   "text": "Dispatch, it is on fumes. Repeat, FUMES. I have never been so happy.",
+  "tier": 2
+ },
+ {
+  "how": "",
+  "id": "ec8100558d9a",
+  "radio": true,
+  "speaker": "skids",
+  "src": "bosses/chopper_boss",
+  "text": "Something green just fell out of my helicopter. Finders keepers, pilot.",
   "tier": 2
  },
  {

@@ -218,8 +218,23 @@ static func new_props() -> Dictionary:
 		"col": [], "spheres": [], "labels": []}
 
 
+## Places no fence may cross: [point (town frame), radius]. Set by town.gd
+## before the build (the radio tower's pad and mast stand in what the lot
+## plan takes for a back yard, and a chain-link fence ran straight through).
+static var keep_out: Array = []
+
+
+static func _fence_blocked(p: Vector3) -> bool:
+	for k in keep_out:
+		var c: Vector3 = k[0]
+		if Vector2(p.x - c.x, p.z - c.z).length() < float(k[1]):
+			return true
+	return false
+
+
 ## A fence run from a to b (town frame, y on the ground), split into
-## panels of about 2.4 m that follow the ground.
+## panels of about 2.4 m that follow the ground. Panels inside a keep_out
+## circle are left out, and the run's collision stops and starts with them.
 static func fence(props: Dictionary, kind: String, a: Vector3, b: Vector3, ground: Callable) -> void:
 	var flat = Vector3(b.x - a.x, 0, b.z - a.z)
 	var len = flat.length()
@@ -228,18 +243,36 @@ static func fence(props: Dictionary, kind: String, a: Vector3, b: Vector3, groun
 	var n = maxi(1, roundi(len / 2.4))
 	var post = {"picket": "post_white", "chain": "post_steel", "privacy": "post_wood"}[kind]
 	var hgt = {"picket": 1.0, "chain": 1.2, "privacy": 1.8}[kind]
+	var yaw = atan2(-(b.z - a.z), b.x - a.x)
 	var prev = Vector3(a.x, ground.call(a), a.z)
-	props[post].append(Transform3D(Basis(), prev))
+	var run_from = prev          # start of the unbroken stretch being built
+	var run_on = false
 	for k in n:
 		var q = a.lerp(b, float(k + 1) / n)
 		var cur = Vector3(q.x, ground.call(q), q.z)
-		var d = cur - prev
-		var side = Vector3(d.x, 0, d.z).normalized().cross(Vector3.UP)
-		props[kind].append(Transform3D(Basis(d / 2.4, Vector3.UP, side), prev))
-		props[post].append(Transform3D(Basis(), cur))
+		if _fence_blocked((prev + cur) * 0.5):
+			if run_on:
+				_fence_col(props, run_from, prev, hgt, yaw)
+			run_on = false
+		else:
+			if not run_on:
+				run_on = true
+				run_from = prev
+				props[post].append(Transform3D(Basis(), prev))
+			var d = cur - prev
+			var side = Vector3(d.x, 0, d.z).normalized().cross(Vector3.UP)
+			props[kind].append(Transform3D(Basis(d / 2.4, Vector3.UP, side), prev))
+			props[post].append(Transform3D(Basis(), cur))
 		prev = cur
-	var mid = (Vector3(a.x, ground.call(a), a.z) + Vector3(b.x, ground.call(b), b.z)) * 0.5
-	props.col.append([Transform3D(Basis(Vector3.UP, atan2(-(b.z - a.z), b.x - a.x)), mid + Vector3(0, hgt * 0.5, 0)), Vector3(len, hgt, 0.06)])
+	if run_on:
+		_fence_col(props, run_from, prev, hgt, yaw)
+
+
+static func _fence_col(props: Dictionary, a: Vector3, b: Vector3, hgt: float, yaw: float) -> void:
+	var len = Vector2(b.x - a.x, b.z - a.z).length()
+	if len < 0.1:
+		return
+	props.col.append([Transform3D(Basis(Vector3.UP, yaw), (a + b) * 0.5 + Vector3(0, hgt * 0.5, 0)), Vector3(len, hgt, 0.06)])
 
 
 static func tree(props: Dictionary, kind: String, p: Vector3, rng: RandomNumberGenerator) -> void:

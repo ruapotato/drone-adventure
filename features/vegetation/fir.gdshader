@@ -43,7 +43,12 @@ void vertex() {
 	v_rand = fract(COLOR.g + inst);
 	// Sway grows with height^2 so the base stays put.
 	float hy = max(VERTEX.y, 0.0) / 32.0;
-	float s = sin(TIME * sway_speed + inst * 6.28 + origin.x * 0.05) * sway * hy * hy;
+	// The sway stops with distance (gone by 110 m). Far off it moves a crown
+	// by less than a pixel, and all that did was change, frame after frame,
+	// which pixels along the edges of the needle cards were tree and which
+	// were the bright fog behind: the far woods sparkled, paused or not.
+	float sway_dist = length((MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz);
+	float s = sin(TIME * sway_speed + inst * 6.28 + origin.x * 0.05) * sway * hy * hy * (1.0 - smoothstep(50.0, 110.0, sway_dist));
 	VERTEX.x += s;
 	VERTEX.z += s * 0.4;
 	// Needle normals: point outwards and up from the trunk (already baked);
@@ -67,19 +72,25 @@ void vertex() {
 
 void fragment() {
 	vec4 tex = texture(atlas, UV);
+	// Clamped: at the very edge of a card the interpolated values run past
+	// their ends, and a needle there came out far brighter than any needle
+	// should (single white, yellow or blue pixels on the leaf edges).
+	float tip = clamp(v_tip, 0.0, 1.0);
+	float rnd = clamp(v_rand, 0.0, 1.0);
+	float hf = clamp(v_hfrac, 0.0, 1.0);
 	float lum = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
 	vec3 col;
 	if (v_part > 0.75) {
 		col = bark_color.rgb * (lum / BARK_LUM_AVG);
 		// Darker towards the base and in the furrows.
-		col *= 0.75 + 0.25 * smoothstep(0.0, 0.3, v_hfrac);
+		col *= 0.75 + 0.25 * smoothstep(0.0, 0.3, hf);
 		ALPHA = 1.0;
 	} else {
-		vec3 base = mix(needle_color.rgb, needle_tip_color.rgb, v_tip * v_tip);
+		vec3 base = mix(needle_color.rgb, needle_tip_color.rgb, tip * tip);
 		col = base * clamp(lum / NEEDLE_LUM_AVG, 0.4, 1.8);
-		col *= 1.0 + (v_rand - 0.5) * color_variation * 2.0;
+		col *= 1.0 + (rnd - 0.5) * color_variation * 2.0;
 		// Self-shadowing: inner needles and the core are darker.
-		float ao = v_part > 0.25 ? 0.55 : mix(0.6, 1.0, v_tip);
+		float ao = v_part > 0.25 ? 0.55 : mix(0.6, 1.0, tip);
 		col *= ao;
 		if (v_part > 0.25) {
 			ALPHA = 1.0;
@@ -98,6 +109,7 @@ void fragment() {
 		}
 		BACKLIGHT = col * translucency;
 	}
+	col = clamp(col, vec3(0.0), vec3(0.75));
 	ALBEDO = col;
 	ALPHA_SCISSOR_THRESHOLD = alpha_cut;
 	// Needles have no highlight at all: on cards smaller than a pixel a

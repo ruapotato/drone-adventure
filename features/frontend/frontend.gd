@@ -352,7 +352,8 @@ func _process(delta: float) -> void:
 	if not in_game():
 		return
 	var tutorial = bool(drone.get("tutorial_mode"))
-	if get_tree().paused or tutorial:
+	# Play time is time spent flying: not the pause screen, not training.
+	if get_tree().paused or tutorial or (drone.has_method("is_paused") and drone.is_paused()):
 		return
 	var slot = current_slot()
 	if slot >= 0:

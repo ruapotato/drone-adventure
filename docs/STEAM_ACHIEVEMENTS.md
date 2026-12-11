@@ -98,11 +98,13 @@ Achievements**.
    then delete `user://achievements.cfg` (and the save's `"achievements"`
    block, or use a new save) so the game does not push them straight back.
 
-`docs/steam_achievements.csv` has the same rows for a spreadsheet or a
-script. No VDF is generated: as far as we know the partner site's VDF upload
-is for localised names only and uses tokens that Steamworks assigns when each
-achievement is created, so the definitions are typed in (or scripted from the
-CSV). Check the current Steamworks documentation before typing them all in by hand.
+**Do not type them in by hand.** The Stats & Achievements page has a
+**Bulk Import/Export** tab that takes the achievements as a CSV file and the
+icons as a bulk upload (it can grey out the unachieved icons itself). Its
+column layout is Steam's own: export the CSV from that tab first (one
+achievement made by hand is enough to see the columns), then reshape
+`docs/steam_achievements.csv`, which has every row, to match and import it.
+SteamCMD does not do achievements: it only uploads builds.
 
 ## How the sync behaves
 

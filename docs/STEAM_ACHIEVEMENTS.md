@@ -4,7 +4,7 @@
 `features/achievements/achievements_data.gd`. Edit the table there and run the
 script again; do not edit the tables below by hand.*
 
-Drone Adventure has 95 achievements. They work with or without Steam:
+Drone Adventure has 106 achievements. They work with or without Steam:
 
 - `features/achievements/achievements.gd` (group `achievements`) tracks stats
   and unlocks. Per save: `drone.inventory["achievements"]`. Per account:
@@ -82,8 +82,8 @@ from the Steam client (the editor, a build run from a folder):
 App Admin -> Technical Tools -> Edit Steamworks Settings -> **Stats &
 Achievements**.
 
-1. **Stats**: add the 10 stats from section 5 (type INT, default 0).
-2. **Achievements**: add the 95 achievements from section 4. The **API Name**
+1. **Stats**: add the 11 stats from section 5 (type INT, default 0).
+2. **Achievements**: add the 106 achievements from section 4. The **API Name**
    must be typed exactly as in the table (it is the `id` in the data file and
    must never change after release). Tick **Hidden?** for the ones marked
    hidden. Each needs two 256 x 256 icons (achieved, and a grey unachieved
@@ -117,7 +117,7 @@ CSV). Check the current Steamworks documentation before typing them all in by ha
 - The in-game unlocked set is per account (`user://achievements.cfg`), like
   Steam's; a second save slot does not re-toast them.
 
-## 4. Achievements (95)
+## 4. Achievements (106)
 
 | # | API Name | Display Name | Description | Hidden | Unlocks when | Icon idea | Progress stat (optional) |
 |---|---|---|---|---|---|---|---|
@@ -224,16 +224,28 @@ CSV). Check the current Steamworks documentation before typing them all in by ha
 | | **Parts** | | | | | | |
 | 90 | `TIER4_PART` | Top Shelf | Buy your first tier-4 part. |  | event `tier4_part` | motor_gold |  |
 | 91 | `TIER4_BUILD` | Endgame Build | Fly with tier-4 props, motors, battery, frame and shield at once. |  | event `tier4_build` | drone_gold |  |
+| | **Dogfight Arena** | | | | | | |
+| 92 | `ARENA_WIN` | Gloves Off | Win a dogfight in the arena. |  | event `arena_win` | whoops_crossed_gold |  |
+| 93 | `ARENA_FLAWLESS` | Never Touched the Floor | Win a ladder match without being knocked out once. |  | event `arena_flawless` | whoop_halo |  |
+| 94 | `ARENA_3STAR` | Three-Star General | Earn all three stars in a ladder match. |  | event `arena_3star` | three_stars |  |
+| 95 | `ARENA_SHARP` | Every Pellet Counts | Win a match with at least 40% of your rounds on target (20 rounds or more). |  | event `arena_sharp` | pellet_bullseye |  |
+| 96 | `ARENA_KOS_100` | A Hundred Bedtimes | Knock out 100 whoops in the arena. |  | stat `ARENA_KOS` >= 100 | whoop_asleep | `ARENA_KOS` 0 - 100 |
+| 97 | `ARENA_VENUES` | Away Games | Win a match in the Gym, in Creaky Manor and in the Glow Pit. |  | stat `ARENA_VENUES` >= 3 | three_doors |  |
+| 98 | `ARENA_CHAMPION` | Name on the Trophy | Win all eight ladder matches and become club champion. |  | event `arena_champion` | trophy |  |
+| 99 | `ARENA_ALL_STARS` | Full Sky | Earn every star on the ladder. |  | stat `ARENA_STARS` >= 24 | star_field |  |
+| 100 | `ARENA_UNFAIR` | Life Isn't | Win a ladder match on Unfair. |  | event `arena_unfair` | scales_tipped |  |
+| 101 | `ARENA_ONLINE` | Plus One | Finish an online dogfight with at least one other pilot. |  | event `arena_online` | two_whoops |  |
+| 102 | `ARENA_ONLINE_WIN` | Lobby Legend | Win an online free-for-all against at least one other pilot. |  | event `arena_online_win` | crown_wifi |  |
 | | **Training** | | | | | | |
-| 92 | `TRAINING_DONE` | Wings | Complete flight training, or test out of it. |  | event `training_done` | wings |  |
+| 103 | `TRAINING_DONE` | Wings | Complete flight training, or test out of it. |  | event `training_done` | wings |  |
 | | **Silly** | | | | | | |
-| 93 | `CRYSTAL_TONGUE` | Rude Rock | Miss a crystal so often that it sticks its tongue out at you. | yes | event `crystal_tongue` | crystal_tongue |  |
-| 94 | `DROWN_10` | Not Waterproof | Drown in the river 10 times. |  | stat `DROWNINGS` >= 10 | snorkel | `DROWNINGS` 0 - 10 |
-| 95 | `WINDOWS_25` | The Glazier's Best Customer | Break 25 windows. |  | stat `WINDOWS_BROKEN` >= 25 | broken_window | `WINDOWS_BROKEN` 0 - 25 |
+| 104 | `CRYSTAL_TONGUE` | Rude Rock | Miss a crystal so often that it sticks its tongue out at you. | yes | event `crystal_tongue` | crystal_tongue |  |
+| 105 | `DROWN_10` | Not Waterproof | Drown in the river 10 times. |  | stat `DROWNINGS` >= 10 | snorkel | `DROWNINGS` 0 - 10 |
+| 106 | `WINDOWS_25` | The Glazier's Best Customer | Break 25 windows. |  | stat `WINDOWS_BROKEN` >= 25 | broken_window | `WINDOWS_BROKEN` 0 - 25 |
 
 **Hidden (16):** `CLAW_COW`, `LAND_MOTHERSHIP`, `QUEEN_DOWN`, `THE_END`, `HAROLD_GENTLE`, `GUMBERT_BUBBLE`, `JAWBREAKER`, `MET_SLEEPWALKER`, `MET_HAT_MAN`, `TURKEY_MOB`, `BEAR_SWAT`, `WHITE_STAG`, `DUCHESS_LICK`, `TURKEY_FRIEND`, `BALLOONS_POPPED`, `CRYSTAL_TONGUE`
 
-## 5. Stats to define (10)
+## 5. Stats to define (11)
 
 All INT, default 0. Leave "increment only" off (the game sets absolute values).
 
@@ -249,5 +261,6 @@ All INT, default 0. Leave "increment only" off (the game sets absolute values).
 | `WINDOWS_BROKEN` | INT | Windows broken | running total |
 | `CANDY_BROKEN` | INT | Candy props broken | running total |
 | `PAINTED` | INT | Different things painted | running total |
+| `ARENA_KOS` | INT | Arena knockouts | running total |
 
-Not Steam stats (the game derives them from the save; do not define them): `RELAYS`, `POST_DONE`, `RESCUED`, `HIVE_FINDS`, `SIGNAL_LOCKS`, `GLONK_JOBS`, `WANTED_STARS`, `HOOP_TRAILS`, `DELIVERIES`, `WILDS_FINDS`, `TOWN_ODDITIES`, `CANDY_FINDS`, `JINX_RACE_LOSSES`.
+Not Steam stats (the game derives them from the save; do not define them): `RELAYS`, `POST_DONE`, `RESCUED`, `HIVE_FINDS`, `SIGNAL_LOCKS`, `GLONK_JOBS`, `WANTED_STARS`, `HOOP_TRAILS`, `DELIVERIES`, `WILDS_FINDS`, `TOWN_ODDITIES`, `CANDY_FINDS`, `JINX_RACE_LOSSES`, `ARENA_STARS`, `ARENA_VENUES`.

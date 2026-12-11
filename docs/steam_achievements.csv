@@ -90,6 +90,17 @@ HOOP_TRAIL_1,"Hoop Dreams","Finish a hoop trail.",0,"Hoops & Missions",stat,HOOP
 DELIVERIES_10,"Special Delivery","Make 10 deliveries.",0,"Hoops & Missions",stat,DELIVERIES,10,parcel
 TIER4_PART,"Top Shelf","Buy your first tier-4 part.",0,"Parts",event:tier4_part,,,motor_gold
 TIER4_BUILD,"Endgame Build","Fly with tier-4 props, motors, battery, frame and shield at once.",0,"Parts",event:tier4_build,,,drone_gold
+ARENA_WIN,"Gloves Off","Win a dogfight in the arena.",0,"Dogfight Arena",event:arena_win,,,whoops_crossed_gold
+ARENA_FLAWLESS,"Never Touched the Floor","Win a ladder match without being knocked out once.",0,"Dogfight Arena",event:arena_flawless,,,whoop_halo
+ARENA_3STAR,"Three-Star General","Earn all three stars in a ladder match.",0,"Dogfight Arena",event:arena_3star,,,three_stars
+ARENA_SHARP,"Every Pellet Counts","Win a match with at least 40% of your rounds on target (20 rounds or more).",0,"Dogfight Arena",event:arena_sharp,,,pellet_bullseye
+ARENA_KOS_100,"A Hundred Bedtimes","Knock out 100 whoops in the arena.",0,"Dogfight Arena",stat,ARENA_KOS,100,whoop_asleep
+ARENA_VENUES,"Away Games","Win a match in the Gym, in Creaky Manor and in the Glow Pit.",0,"Dogfight Arena",stat,ARENA_VENUES,3,three_doors
+ARENA_CHAMPION,"Name on the Trophy","Win all eight ladder matches and become club champion.",0,"Dogfight Arena",event:arena_champion,,,trophy
+ARENA_ALL_STARS,"Full Sky","Earn every star on the ladder.",0,"Dogfight Arena",stat,ARENA_STARS,24,star_field
+ARENA_UNFAIR,"Life Isn't","Win a ladder match on Unfair.",0,"Dogfight Arena",event:arena_unfair,,,scales_tipped
+ARENA_ONLINE,"Plus One","Finish an online dogfight with at least one other pilot.",0,"Dogfight Arena",event:arena_online,,,two_whoops
+ARENA_ONLINE_WIN,"Lobby Legend","Win an online free-for-all against at least one other pilot.",0,"Dogfight Arena",event:arena_online_win,,,crown_wifi
 TRAINING_DONE,"Wings","Complete flight training, or test out of it.",0,"Training",event:training_done,,,wings
 CRYSTAL_TONGUE,"Rude Rock","Miss a crystal so often that it sticks its tongue out at you.",1,"Silly",event:crystal_tongue,,,crystal_tongue
 DROWN_10,"Not Waterproof","Drown in the river 10 times.",0,"Silly",stat,DROWNINGS,10,snorkel

@@ -29,6 +29,7 @@ const CATEGORIES := {
 	"animals": ["Animals", "AN", Color("#c9a26b")],
 	"wilds": ["Back Country", "BC", Color("#8fbf5a")],
 	"jobs": ["Hoops & Missions", "HM", Color("#ffb347")],
+	"arena": ["Dogfight Arena", "DF", Color("#ffcf5a")],
 	"parts": ["Parts", "PT", Color("#9fd0e8")],
 	"training": ["Training", "TR", Color("#e0e0e0")],
 	"silly": ["Silly", ":P", Color("#f5f07a")],
@@ -63,6 +64,9 @@ const STATS := {
 	"TOWN_ODDITIES": {"name": "Sutherlin oddities found"},
 	"CANDY_FINDS": {"name": "Candy City finds"},
 	"JINX_RACE_LOSSES": {"name": "Relay Dash attempts lost since the last win"},
+	"ARENA_KOS": {"name": "Arena knockouts", "steam": true},
+	"ARENA_STARS": {"name": "Ladder stars earned", "max": true},
+	"ARENA_VENUES": {"name": "Arena venues won in", "max": true},
 }
 
 const LIST := [
@@ -272,6 +276,30 @@ const LIST := [
 		"desc": "Buy your first tier-4 part.", "event": "tier4_part"},
 	{"id": "TIER4_BUILD", "cat": "parts", "title": "Endgame Build", "icon": "drone_gold",
 		"desc": "Fly with tier-4 props, motors, battery, frame and shield at once.", "event": "tier4_build"},
+
+	# --- Dogfight arena (features/dogfight; achievements.gd on_dogfight_result) -----------
+	{"id": "ARENA_WIN", "cat": "arena", "title": "Gloves Off", "icon": "whoops_crossed_gold",
+		"desc": "Win a dogfight in the arena.", "event": "arena_win"},
+	{"id": "ARENA_FLAWLESS", "cat": "arena", "title": "Never Touched the Floor", "icon": "whoop_halo",
+		"desc": "Win a ladder match without being knocked out once.", "event": "arena_flawless"},
+	{"id": "ARENA_3STAR", "cat": "arena", "title": "Three-Star General", "icon": "three_stars",
+		"desc": "Earn all three stars in a ladder match.", "event": "arena_3star"},
+	{"id": "ARENA_SHARP", "cat": "arena", "title": "Every Pellet Counts", "icon": "pellet_bullseye",
+		"desc": "Win a match with at least 40% of your rounds on target (20 rounds or more).", "event": "arena_sharp"},
+	{"id": "ARENA_KOS_100", "cat": "arena", "title": "A Hundred Bedtimes", "icon": "whoop_asleep",
+		"desc": "Knock out 100 whoops in the arena.", "stat": "ARENA_KOS", "goal": 100},
+	{"id": "ARENA_VENUES", "cat": "arena", "title": "Away Games", "icon": "three_doors",
+		"desc": "Win a match in the Gym, in Creaky Manor and in the Glow Pit.", "stat": "ARENA_VENUES", "goal": 3},
+	{"id": "ARENA_CHAMPION", "cat": "arena", "title": "Name on the Trophy", "icon": "trophy",
+		"desc": "Win all eight ladder matches and become club champion.", "event": "arena_champion"},
+	{"id": "ARENA_ALL_STARS", "cat": "arena", "title": "Full Sky", "icon": "star_field",
+		"desc": "Earn every star on the ladder.", "stat": "ARENA_STARS", "goal": 24},
+	{"id": "ARENA_UNFAIR", "cat": "arena", "title": "Life Isn't", "icon": "scales_tipped",
+		"desc": "Win a ladder match on Unfair.", "event": "arena_unfair"},
+	{"id": "ARENA_ONLINE", "cat": "arena", "title": "Plus One", "icon": "two_whoops",
+		"desc": "Finish an online dogfight with at least one other pilot.", "event": "arena_online"},
+	{"id": "ARENA_ONLINE_WIN", "cat": "arena", "title": "Lobby Legend", "icon": "crown_wifi",
+		"desc": "Win an online free-for-all against at least one other pilot.", "event": "arena_online_win"},
 
 	# --- Training ------------------------------------------------------------------------
 	{"id": "TRAINING_DONE", "cat": "training", "title": "Wings", "icon": "wings",

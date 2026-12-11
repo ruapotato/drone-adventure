@@ -105,7 +105,7 @@ editor binary. It proves the pack is complete; it does not prove the release tem
    on `alpha` only. Testers open the game's Properties > Betas in Steam, type the password and pick
    `alpha`; nobody else sees the branch and the default branch is untouched. Keep the login and the
    `.vdf` build scripts outside the repo (they are git-ignored here in any case).
-3. Achievements: `docs/STEAM_ACHIEVEMENTS.md` lists the 95 achievements to create in Steamworks.
+3. Achievements: `docs/STEAM_ACHIEVEMENTS.md` lists the 106 achievements to create in Steamworks.
    The Steam bridge (`features/achievements/steam_bridge.gd`) is optional at run time; without a
    Steam API extension in the build, achievements are tracked locally only.
 4. Old saves: `user://savegame_N.json` from the 2024 release still load. Settings are migrated

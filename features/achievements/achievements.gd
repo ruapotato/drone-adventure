@@ -625,6 +625,7 @@ func _poll() -> void:
 	var inv: Dictionary = drone.inventory
 	var dp: Vector3 = drone.global_position
 	# --- Story and campaign.
+	_poll_arena()
 	var relays = inv.get("relays_restored")
 	set_stat("RELAYS", _count(relays))
 	if relays is Array and "cloud_mast" in relays:
@@ -831,3 +832,56 @@ func _jingle_stream() -> AudioStreamWAV:
 	w.mix_rate = rate
 	w.data = bytes
 	return w
+
+
+# --- Dogfight arena -----------------------------------------------------------------
+
+## features/dogfight (dogfight.gd on_result -> call_group): one finished match.
+## res: won, level (>= 0 on the ladder), stars, falls, kos, acc, shots, champion,
+## venue, difficulty (0 Club .. 3 Unfair), online, humans.
+func on_dogfight_result(res: Dictionary) -> void:
+	if not started:
+		return
+	add_stat("ARENA_KOS", int(res.get("kos", 0)))
+	var online = bool(res.get("online", false))
+	var humans = int(res.get("humans", 1))
+	if online and humans >= 2:
+		event("arena_online")
+		if bool(res.get("won", false)):
+			event("arena_online_win")
+	if bool(res.get("won", false)):
+		event("arena_win")
+		if int(res.get("shots", 0)) >= 20 and float(res.get("acc", 0.0)) >= 40.0:
+			event("arena_sharp")
+		var s = _state()
+		if not (s.get("arena_venues") is Array):
+			s["arena_venues"] = []
+		var v = str(res.get("venue", ""))
+		if v != "" and not (v in s["arena_venues"]):
+			s["arena_venues"].append(v)
+		set_stat("ARENA_VENUES", (s["arena_venues"] as Array).size())
+		if int(res.get("level", -1)) >= 0:
+			if int(res.get("falls", 1)) == 0:
+				event("arena_flawless")
+			if int(res.get("stars", 0)) >= 3:
+				event("arena_3star")
+			if int(res.get("difficulty", 1)) >= 3:
+				event("arena_unfair")
+	_poll_arena()
+
+
+## The ladder's saved progress (also for a save that was champion before
+## these achievements existed).
+func _poll_arena() -> void:
+	var df = drone.inventory.get("dogfight")
+	if not (df is Dictionary):
+		return
+	if bool(df.get("trophy", false)):
+		event("arena_champion")
+	var levels = df.get("levels")
+	if levels is Dictionary:
+		var stars = 0
+		for k in levels:
+			if levels[k] is Dictionary:
+				stars += int(levels[k].get("stars", 0))
+		set_stat("ARENA_STARS", stars)

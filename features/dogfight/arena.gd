@@ -1263,12 +1263,22 @@ func _set_dark(v: float) -> void:
 # Results
 # =============================================================================
 
+## People in this match: the seat, and online every other player's whoop.
+func _human_count() -> int:
+	var n = 1
+	for f in fighters:
+		if is_instance_valid(f) and f is Remote:
+			n += 1
+	return n
+
+
 func _conclude() -> void:
 	var acc = seat.accuracy()
 	var res = {"id": str(level.id), "level": level_i, "format": format, "won": won, "reason": end_reason, "time": clock,
 		"falls": seat.falls, "kos": seat.kos, "acc": acc, "shots": seat.shots, "hits": seat.hits, "stars": 0, "reward": 0,
 		"first": false, "star_bonus": false, "checks": [], "champion": false, "best": false,
-		"winner": winner.display if winner != null and is_instance_valid(winner) else ""}
+		"winner": winner.display if winner != null and is_instance_valid(winner) else "",
+		"venue": venue, "difficulty": difficulty(), "online": online != "", "humans": _human_count()}
 	if won and level_i >= 0:
 		var stars = 1
 		for c in level.get("stars", []):

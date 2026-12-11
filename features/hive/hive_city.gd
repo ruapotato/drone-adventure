@@ -520,8 +520,12 @@ func _antechamber(ch, k, spots, rng) -> void:
 	var fy: float = ch.floor
 	# A royal carpet from the halls/prison side to the throne tunnel (north).
 	k.add(Kit.box(Vector3(3.0, 1.0, 20.0)), Kit.at(Vector3(c.x, fy - 0.38, c.z - 2.0)), Color(0.6, 0.05, 0.15, 0.1))
-	k.add(Kit.box(Vector3(0.2, 1.0, 20.0)), Kit.at(Vector3(c.x - 1.4, fy - 0.36, c.z - 2.0)), Kit.GOLD)
-	k.add(Kit.box(Vector3(0.2, 1.0, 20.0)), Kit.at(Vector3(c.x + 1.4, fy - 0.36, c.z - 2.0)), Kit.GOLD)
+	# The gold edging wraps the carpet's edge (it used to end flush with it:
+	# two faces in one plane down both sides and across both ends, flickering),
+	# and the whole strip is solid, like the floor it lies on.
+	k.add(Kit.box(Vector3(0.26, 1.0, 20.1)), Kit.at(Vector3(c.x - 1.42, fy - 0.36, c.z - 2.0)), Kit.GOLD)
+	k.add(Kit.box(Vector3(0.26, 1.0, 20.1)), Kit.at(Vector3(c.x + 1.42, fy - 0.36, c.z - 2.0)), Kit.GOLD)
+	k.box_shape(Vector3(3.1, 1.0, 20.1), Kit.at(Vector3(c.x, fy - 0.37, c.z - 2.0)))
 	for side in [-1.0, 1.0]:
 		for i in 3:
 			var p = Vector3(c.x + side * 5.5, fy, c.z - 8.0 + i * 6.0)

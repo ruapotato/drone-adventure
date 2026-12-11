@@ -21,7 +21,7 @@ const DODGE_HEAT := 5.0            # "damage" for a burst that misses completely
 
 const STAGES := {
 	"race": {"modes": ["race", "race"], "gates": 6, "radius": 30.0, "pace": 5.0, "hp": 0.0, "shoots": false},
-	"duel": {"modes": ["orbit", "tail", "joust"], "gates": 0, "radius": 0.0, "pace": 7.0, "hp": 80.0, "shoots": true},
+	"duel": {"modes": ["orbit", "tail", "joust"], "gates": 0, "radius": 0.0, "pace": 5.6, "hp": 60.0, "shoots": true},
 	"final": {"modes": ["race", "orbit", "joust"], "gates": 8, "radius": 42.0, "pace": 6.6, "hp": 70.0, "shoots": true},
 }
 

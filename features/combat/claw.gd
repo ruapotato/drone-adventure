@@ -7,7 +7,9 @@ extends Node
 ## What it grabs, in this order:
 ##   1. a PhysicsBody3D in group "grabbable" (collider on world layer 1 or the
 ##      airsoft layer). Optional meta "claw_mass" (kg, default DEFAULT_MASS;
-##      the drone is 0.22) and "claw_name"; optional methods
+##      the drone is 0.22), "claw_name" and "claw_top" (metres from its origin
+##      up to its top, for a thing whose origin is at its feet: it then hangs
+##      wholly under the drone); optional methods
 ##      claw_grabbed(drone) and claw_released(drone, velocity: Vector3).
 ##      While held its global_position is set every physics tick (a
 ##      RigidBody3D is frozen while held and unfrozen with the release
@@ -29,6 +31,10 @@ extends Node
 ## takes most of it, so the pilot feels mass * FEEL (0.6 kg leaves about a
 ## fifth of the spare thrust), and mass * ANTIGRAV_FEEL in the bubble.
 ##
+## Walls: a held thing is not a physics body, so a probe its size is swept
+## along with it; where that overlaps the world the load is shown outside the
+## wall and the drone is pushed back, as if the load had bumped (_bump()).
+##
 ## No jitter: a held thing is not simulated. It sits at a fixed offset under
 ## the drone, placed every physics tick and again every rendered frame from
 ## the drone's interpolated transform.
@@ -44,7 +50,10 @@ const DEFAULT_MASS := 0.05
 const CARRY_LIMIT := 0.6
 const ANTIGRAV_LIMIT := 10.0
 const FEEL := 0.15
-const ANTIGRAV_FEEL := 0.01
+const ANTIGRAV_FEEL := 0.003   # (0.01 took a third of the spare thrust for 4 kg: on a tired cell it would not leave the ground)
+const BUMP_STIFF := 70.0       # N per metre the load is inside a wall
+const BUMP_BOUNCE := 1.15      # speed into the wall taken off (over 1: a small bounce)
+const BUMP_MAX := 9.0
 const HANG := 0.26             # drone to the top of what it carries
 const LEASH := 5.0             # line length to a leashed animal
 const LEASH_SNAP := 18.0       # the line slips off beyond this (more than RANGE: at 13 a catch made at full reach slipped straight off)
@@ -75,6 +84,7 @@ var held := {}
 var carried_mass := 0.0        # what the drone feels (kg), for tests and the HUD
 var grabs := 0                 # for tests
 var refused := 0
+var bumps := 0                 # physics ticks the load spent against a wall (for tests)
 var _leash_t := 0.0
 var hook_body: Node3D = null   # what the hook is in (null: the terrain)
 var hook_local := Vector3.ZERO # the hook point in that body's space (it may move: a truck)
@@ -516,7 +526,10 @@ func _take_node(n: PhysicsBody3D, mass: float) -> bool:
 	if mass > limit():
 		_too_heavy(label, mass)
 		return true
-	held = {"kind": "node", "node": n, "mass": mass, "name": label, "hang": HANG + _half_height(n),
+	var half = _half_height(n)
+	var top = float(n.get_meta("claw_top", -1.0))
+	held = {"kind": "node", "node": n, "mass": mass, "name": label, "hang": HANG + (top if top > 0.0 else half),
+		"mid": top * 0.5 if top > 0.0 else 0.0, "rad": top * 0.5 if top > 0.0 else half,
 		"bubble": mass > CARRY_LIMIT, "interp": n.physics_interpolation_mode}
 	if n is RigidBody3D:
 		held["frozen"] = n.freeze
@@ -537,6 +550,7 @@ func _take_animal(owner: Node, index: int) -> bool:
 	var lifted = mass <= limit()
 	held = {"kind": "animal", "node": owner, "owner": owner, "index": index, "mass": mass,
 		"name": str(info.get("name", "Animal")), "hang": float(info.get("hang", 0.5)),
+		"mid": float(info.get("hang", 0.5)) * 0.5, "rad": float(info.get("hang", 0.5)) * 0.5,
 		"bubble": lifted and mass > CARRY_LIMIT, "lifted": lifted,
 		"breaks_free": float(info.get("breaks_free", 0.0)), "feet": owner.claw_pos(index)}
 	# The feet are below the grab point by this much (kept while reeling).
@@ -657,7 +671,7 @@ func _hold(_delta: float) -> void:
 	if not _valid():
 		_clear()
 		return
-	var want = _hang_point(drone.global_position)
+	var want = _bump(_hang_point(drone.global_position))
 	if held.kind == "animal":
 		held.feet = want
 		held.owner.claw_hold(held.index, want, 0.0)
@@ -665,6 +679,49 @@ func _hold(_delta: float) -> void:
 		held.node.global_position = want
 	head_pos = want
 	_weigh(1.0)
+
+
+## The load against the world. `want` is where it would hang; returns where
+## it is shown. Floors are _hang_point()'s business (the load rests on them),
+## so the probe is a little smaller than the load and only walls count.
+func _bump(want: Vector3) -> Vector3:
+	var r = clampf(float(held.get("rad", 0.0)), 0.0, 1.5) * 0.85
+	if r < 0.12:
+		return want
+	var centre = want + Vector3(0, float(held.get("mid", 0.0)), 0)
+	_probe.radius = r
+	var q = PhysicsShapeQueryParameters3D.new()
+	q.shape = _probe
+	q.transform = Transform3D(Basis(), centre)
+	q.collision_mask = 1
+	q.collide_with_areas = false
+	var ex: Array[RID] = gun.exclude.duplicate()
+	var hn = held.get("node")
+	if hn is CollisionObject3D and is_instance_valid(hn):
+		ex.append(hn.get_rid())
+	q.exclude = ex
+	var hit = drone.get_world_3d().direct_space_state.get_rest_info(q)
+	_probe.radius = 0.3
+	if hit.is_empty():
+		return want
+	var n: Vector3 = hit.normal
+	if n.y > 0.7:
+		return want
+	var depth = r - (centre - Vector3(hit.point)).dot(n)
+	if depth <= 0.0:
+		return want
+	bumps += 1
+	# A bump: the drone loses its speed into the wall at once (a spring alone
+	# let a load at 5 m/s sail through), with a little bounce, and a spring
+	# pushes out what is left. It is the load that hit, not the whoop: no
+	# crash damage (drone.gd reads a sudden change of speed as an impact).
+	var into = drone.linear_velocity.dot(n)
+	if into < 0.0:
+		drone.linear_velocity -= n * into * BUMP_BOUNCE
+		if drone.get("last_velocity") is Vector3:
+			drone.set("last_velocity", drone.linear_velocity)
+	drone.apply_central_force(n * minf(depth * BUMP_STIFF, BUMP_MAX))
+	return want + n * depth
 
 
 ## The carried weight, as a steady pull straight down on the drone.

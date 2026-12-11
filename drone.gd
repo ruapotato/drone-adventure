@@ -373,13 +373,20 @@ func check_water():
 	# Only the band just under the river surface: hive tunnels deeper down
 	# cross this height only inside the shafts, which have holes cut.
 	if y < water.WATER_Y - 0.02 and y > water.WATER_Y - 6.0 and not water.in_hole(global_position.x, global_position.z):
-		if world and world.has_method("message"):
-			world.message("Splash! Your whoop drowned in the river.")
-		power_cell = -1.0
-		expload_sound.play()
-		expload_effect.emitting = true
-		dead_reset_counter = 2
-		dead = true
+		drown("Splash! Your whoop drowned in the river.")
+
+
+## Gone under: an instant kill (the river, Cocoa Falls in the candy city).
+func drown(text: String) -> void:
+	if dead or tutorial_mode:
+		return
+	if world and world.has_method("message"):
+		world.message(text)
+	power_cell = -1.0
+	expload_sound.play()
+	expload_effect.emitting = true
+	dead_reset_counter = 2
+	dead = true
 
 func figure_damage():
 	if spawn_grace > 0.0:

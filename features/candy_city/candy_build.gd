@@ -715,6 +715,7 @@ func _river() -> void:
 		var t = i / 8.0
 		fall.append(lip + out * (0.4 + 5.5 * sqrt(t)) + Vector3(0, 0.06 - 46.0 * t * t, 0))
 	city.flow_ribbon(isl.root, fall, 3.2, true)
+	_choc_hazard(isl, pts, fall, 3.2)
 	for i in pts.size() - 1:
 		var a: Vector3 = pts[i]
 		var b: Vector3 = pts[i + 1]
@@ -759,6 +760,30 @@ func _river() -> void:
 	_gumballs(isl, Vector3(-4, 0, 4), 10)
 	_label(isl, "COCOA FALLS\nno swimming (interns)", Vector3(16, 2.2, -14), 0.6, 0.008, Color(1, 0.9, 0.75), 60.0, true)
 	_end(isl)
+
+
+## Chocolate drowns a whoop like the river does: sitting down in the stream,
+## or flying through the sheet of the falls. (The fountain's curtains are
+## thin enough to fly behind.)
+func _choc_hazard(isl: Dictionary, river: Array, fall: Array, width: float) -> void:
+	var o: Vector3 = isl.c
+	var half = width * 0.5 - 0.15
+	var mid: Vector3 = o + (river[0] + fall[fall.size() - 1]) * 0.5
+	toys.phys(mid, 70.0, func(_p0: Vector3, p1: Vector3, _delta: float):
+		var p = p1 - o
+		for i in river.size() - 1:
+			var q = Geometry3D.get_closest_point_to_segment(p, river[i], river[i + 1])
+			if p.y < q.y + 0.14 and p.y > q.y - 0.5 and Vector2(p.x - q.x, p.z - q.z).length() < half:
+				city.drone.drown("Glorp. Your whoop drowned in the chocolate.")
+				return
+		var side = Vector3(fall[fall.size() - 1].x - fall[0].x, 0, fall[fall.size() - 1].z - fall[0].z).normalized().cross(Vector3.UP)
+		for i in fall.size() - 1:
+			var q = Geometry3D.get_closest_point_to_segment(p, fall[i], fall[i + 1])
+			var d: Vector3 = p - q
+			var across = d.dot(side)
+			if absf(across) < half and (d - side * across).length() < 0.45:
+				city.drone.drown("Glorp. Your whoop went over Cocoa Falls the wrong way.")
+				return)
 
 
 func _market() -> void:

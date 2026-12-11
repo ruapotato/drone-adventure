@@ -41,6 +41,7 @@ var _nag := 0.0
 var _done_t := -1.0
 var _finished := false             # reported to the manager: nothing more to do
 var _beacon: Node3D = null
+var _sign: Label3D = null
 var _tired := false                # darts_gate safety valve: any weapon counts
 var _stall := 0.0
 
@@ -97,8 +98,13 @@ func build() -> void:
 			item.top_level = true
 			item.global_position = at
 			item.grabbable(4.0)
+			# His feet are his origin: he hangs wholly under the drone (he used
+			# to hang by his middle, with the pilot's lens inside his globe).
+			item.set_meta("claw_top", 1.4)
+			item.set_meta("claw_name", "Gumbert")
+			item.get_child(0).position.y = 0.65
 			little_gumbert(item)
-			Base.sign3d(item, "GUMBERT\n(4 kg of regret)", Vector3(0, 1.5, 0), 0.007, Color(1.0, 0.7, 0.85), true)
+			_sign = Base.sign3d(item, "GUMBERT\n(4 kg of regret)", Vector3(0, 1.5, 0), 0.007, Color(1.0, 0.7, 0.85), true)
 			_light(item, Color(1.0, 0.5, 0.7))
 			_ring(dest, Color(1.0, 0.6, 0.8))
 		"shock_gate":
@@ -206,6 +212,8 @@ func _physics_process(delta: float) -> void:
 		mgr.toast(preload("res://features/frontend/prompts.gd").fmt(
 			"Change tool with [weapon_next] until it says Grabber Claw. Then aim at it and press [fire]."), 5.0)
 	# The carried thing: the claw moves it while it is held; let go, it falls.
+	if _sign != null:
+		_sign.visible = not _held()      # (held, it would hang right in front of the lens)
 	if _held():
 		_resting = false
 		_vel = Vector3.ZERO
@@ -213,8 +221,9 @@ func _physics_process(delta: float) -> void:
 		_vel.y -= 9.8 * delta
 		item.global_position += _vel * delta
 		var floor_y = _floor_under(item.global_position)
-		if item.global_position.y <= floor_y + 0.35:
-			item.global_position.y = floor_y + 0.35
+		var rest = 0.35 if kind == "claw_fuse" else 0.02       # (Gumbert's origin is his feet)
+		if item.global_position.y <= floor_y + rest:
+			item.global_position.y = floor_y + rest
 			_vel = Vector3.ZERO
 			_resting = true
 		elif item.global_position.y < dest.y - 60.0:

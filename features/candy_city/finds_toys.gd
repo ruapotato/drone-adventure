@@ -508,7 +508,7 @@ func limbo(isl: Dictionary, at: Vector3, yaw: float) -> void:
 		k.cane(at + bs.x * (s * 1.5), at + bs.x * (s * 1.5) + Vector3(0, 1.9, 0), 0.08, 0.3)
 		k.col_cyl(at + bs.x * (s * 1.5), 0.08, 1.9)
 	var bar = T.dyn("cyl", o + at + Vector3(0, heights[0], 0), Vector3(0.07, 3.0, 0.07), C.LICORICE, "candy", 60.0)
-	bar.basis = Kit.up_basis(bs.x).scaled(Vector3(0.07, 3.0, 0.07))
+	bar.basis = Kit.up_basis(bs.x) * Basis.from_scale(Vector3(0.07, 3.0, 0.07))
 	var st = {"lv": 0, "rest": 0.0, "cd": 0.0}
 	var c0: Vector3 = o + at
 	T.phys(c0, 12.0, func(p0: Vector3, p1: Vector3, delta: float):

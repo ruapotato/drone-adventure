@@ -14,7 +14,7 @@ extends "res://features/bosses/boss_base.gd"
 ##                  the glass for a big hit.
 ##   3 THE CRANK    Glass gone, it spins on the spot with two sprinkle jets.
 ##                  The big golden wind-up crank on its back is the weak point:
-##                  the body hides it from the front, so fly round with it.
+##                  it spins, so the crank swings past a pilot who stays put.
 ## Everything else on it is armour: a round there clinks, throws a grey spark
 ## and does nothing. The weak spots are big and it lets you fly right up to
 ## them; a fight is won by aiming, not by spraying the machine.
@@ -288,7 +288,7 @@ func tick(delta: float) -> void:
 			2:
 				call = "CLINK! Armour. The glass only cracks while the lid is up and the globe glows."
 			3:
-				call = "CLINK! Armour. Hit the big golden crank on its back."
+				call = "CLINK! Armour. Wait for the big golden crank to swing round."
 
 
 # --- Hops and the sprinkle wave ---------------------------------------------------------
@@ -474,8 +474,8 @@ func _hurt_globe(amount: float) -> void:
 	mgr.toast(BARKS.glass, 3.5)
 	crank.set_on(true)
 	jets.visible = true
-	set_phase(3, "It spins with two sprinkle jets. Get behind it and shoot the crank on its back.")
-	hint = "Fly over or under the pink jets. The big golden crank on its back is the weak spot: the rest is armour."
+	set_phase(3, "It spins on the spot with two sprinkle jets. Stay put: the golden crank on its back swings round to you.")
+	hint = "Hold your ground above or below the pink jets and shoot the big golden crank each time it swings past. The rest is armour."
 
 
 # --- Phase 3: jets --------------------------------------------------------------------------
@@ -489,7 +489,7 @@ func _jets(delta: float, dp: Vector3) -> void:
 			jet_cd = 0.7
 			hurt_drone(JET_COST, Vector3.ZERO, "")
 	elif local.z < 1.0:
-		call = "The crank is on its BACK. Fly round behind it."
+		call = "Hold still: the crank is swinging round to you."
 
 
 # --- Getting hit ------------------------------------------------------------------------

@@ -324,8 +324,14 @@ func _build_audio() -> void:
 			func(v): _s("audio", key, v), pct)
 		_row(P, it[1], sl[0], it[2], sl[1])
 	_section(P, "Dialogue")
+	_row(P, "Spoken voices", _check(func(): return bool(_g("audio", "voices_on")), func(on):
+			_s("audio", "voices_on", on)
+			var v = get_node_or_null("/root/Voice")
+			if not on and v != null:
+				v.stop()),
+		"Characters speak their lines aloud. Off: nobody talks and every line is shown as text.")
 	_row(P, "Subtitles", _check(func(): return bool(_g("audio", "subtitles")), func(on): _s("audio", "subtitles", on)),
-		"Show the words of spoken lines. Lines without a recording are always shown.")
+		"Show the words of spoken lines. Lines without a recording are always shown, and so is everything while Spoken voices is off.")
 
 
 # --- Flight -------------------------------------------------------------------

@@ -103,14 +103,20 @@ func _setting(key: String, fallback):
 	return fallback
 
 
-## False when the Voices slider is at zero: nothing is said, text only.
+## False when "Spoken voices" is switched off in the audio settings, or the
+## Voices slider is at zero: nothing is said, and every line is shown as text
+## with its text-only timing.
 func enabled() -> bool:
+	if not bool(_setting("voices_on", true)):
+		return false
 	var i = AudioServer.get_bus_index(BUS)
 	return i >= 0 and not AudioServer.is_bus_mute(i)
 
 
+## Whether the text of a voiced line is shown. Always, with the voices off:
+## there would be nothing left of the line otherwise.
 func subtitles() -> bool:
-	return bool(_setting("subtitles", true))
+	return bool(_setting("subtitles", true)) or not bool(_setting("voices_on", true))
 
 
 # --- Looking up -----------------------------------------------------------------

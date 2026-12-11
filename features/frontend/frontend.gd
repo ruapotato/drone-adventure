@@ -31,7 +31,7 @@ const DEFAULTS := {
 	"graphics": {"preset": 2, "render_scale": 0.0, "shadows": -1, "grass": -1,
 		"view_distance": -1, "fov": 75.0},
 	"audio": {"master": 1.0, "music": 0.8, "sfx": 0.9, "ambience": 1.0, "ui": 0.9,
-		"voice": 1.0, "subtitles": true},   # spoken dialogue: features/voice
+		"voice": 1.0, "voices_on": true, "subtitles": true},   # spoken dialogue: features/voice
 	"flight": {"acro": false, "throttle_zero_centered": true, "sensitivity": 0.0,
 		"rates": 1, "deadzone": 0.05, "invert_throttle": false, "invert_yaw": false,
 		"invert_pitch": false, "invert_roll": false, "mouse_sensitivity": 1.0, "camera_shake": true, "mouse_pull_forward": true},

@@ -3891,6 +3891,34 @@
   "why": [],
   "wps": 4.85
  },
+ "1c14e44cf5b1": {
+  "clean": 1.0,
+  "heard": "Pilot, that hum has a name? Come by my trailer, leave the skepticism at home.",
+  "heard_listen": "That hum has a name. Come by my trailer. Use the skepticism at home.",
+  "how": "",
+  "listen": 0.901,
+  "lost": [],
+  "lost_listen": [
+   "pilot",
+   "leave"
+  ],
+  "low": [],
+  "radio": true,
+  "rate": 14.0,
+  "score": 1.0,
+  "secs": 4.94,
+  "speaker": "marge",
+  "spoken": "Pilot! That hum has a name. Come by my trailer. Leave the scepticism at home.",
+  "src": "story/rival_race",
+  "status": "ok",
+  "syl_s": 4.66,
+  "text": "Pilot! That hum has a NAME. Come by my trailer. Leave the scepticism at home.",
+  "tier": 1,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 3.68
+ },
  "1c204e442413": {
   "clean": 1.0,
   "heard": "Salmon 14, Rapids 3, Fourth Quarter. The Rapids are not coming back from this.",
@@ -4416,6 +4444,37 @@
   "tries_total": 1,
   "why": [],
   "wps": 3.46
+ },
+ "1ecd3819b484": {
+  "clean": 0.994,
+  "heard": "Pilots, the Queen's Ride circles above 750 meters. Too high to climb, you need a throw, and bigfoot can throw.",
+  "heard_listen": "High lift, the Queen's ride circles about 750 meters. Too high decline, you need a throw and a fish foot can throw.",
+  "how": "",
+  "listen": 0.85,
+  "lost": [],
+  "lost_listen": [
+   "pilot",
+   "to",
+   "climb"
+  ],
+  "low": [
+   "Ride"
+  ],
+  "radio": true,
+  "rate": 13.16,
+  "score": 0.994,
+  "secs": 8.3,
+  "speaker": "marge",
+  "spoken": "Pilot! The Queen's ride circles above 750 metres. Too high to climb. You need a throw, and bigfoot can throw.",
+  "src": "story/grapple_gate",
+  "status": "ok",
+  "syl_s": 4.33,
+  "text": "Pilot! The Queen's ride circles above 750 metres. Too high to climb. You need a throw, and BIGFOOT can throw.",
+  "tier": 1,
+  "tries": 4,
+  "tries_total": 4,
+  "why": [],
+  "wps": 3.25
  },
  "1f3ce26d6265": {
   "clean": 1.0,
@@ -5309,6 +5368,36 @@
   "tries_total": 1,
   "why": [],
   "wps": 3.47
+ },
+ "23a3ba490920": {
+  "clean": 0.957,
+  "heard": "I'll pilot. That is not a weather balloon. It shoots. Keep moving and shoot back.",
+  "heard_listen": "A pilot! That is not a weather balloon. It's shoot. Keep moving and shoot fast.",
+  "how": "",
+  "listen": 0.904,
+  "lost": [
+   "uh"
+  ],
+  "lost_listen": [
+   "uh",
+   "back"
+  ],
+  "low": [],
+  "radio": true,
+  "rate": 13.5,
+  "score": 0.957,
+  "secs": 4.79,
+  "speaker": "gus",
+  "spoken": "Uh, pilot? That is not a weather balloon. It shoots. Keep moving and shoot back.",
+  "src": "story/first_ufo",
+  "status": "ok",
+  "syl_s": 5.37,
+  "text": "Uh, pilot? That is NOT a weather balloon. It shoots. Keep moving and shoot back.",
+  "tier": 1,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 3.95
  },
  "23baeaab0b88": {
   "clean": 1.0,
@@ -9504,6 +9593,35 @@
   "why": [],
   "wps": 3.66
  },
+ "4426a694636c": {
+  "clean": 1.0,
+  "heard": "The transmitter is the jewel in her chest. Everything else is done. Go and finish it.",
+  "heard_listen": "The transmitter is the jewel in a chance. Everything else is done. Go and finish it.",
+  "how": "",
+  "listen": 0.929,
+  "lost": [],
+  "lost_listen": [
+   "her",
+   "chest"
+  ],
+  "low": [],
+  "radio": true,
+  "rate": 13.5,
+  "score": 1.0,
+  "secs": 5.29,
+  "speaker": "blip",
+  "spoken": "The transmitter is the jewel in her chest. Everything else is done. Go and finish it.",
+  "src": "story/catchup",
+  "status": "ok",
+  "stretched": 0.878,
+  "syl_s": 5.16,
+  "text": "The transmitter is the jewel in her chest. Everything else is done. Go and finish it.",
+  "tier": 1,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 3.36
+ },
  "442902e5bd02": {
   "clean": 0.978,
   "heard": "You tip forward a little and fly to the gold beacon. Small stick moves, a whoop is light and quick.",
@@ -9616,6 +9734,33 @@
   "tries_total": 1,
   "why": [],
   "wps": 3.16
+ },
+ "45436aac087b": {
+  "clean": 0.958,
+  "heard": "Bailsafe, Bailsafe, uh, fine, forfeits my paint launcher, the mast is yours.",
+  "heard_listen": "Fail safe, fail safe, oh fine, forfeit my paint launcher, the mask is yours.",
+  "how": "",
+  "listen": 0.949,
+  "lost": [],
+  "lost_listen": [],
+  "low": [
+   "uh,"
+  ],
+  "radio": true,
+  "rate": 14.5,
+  "score": 0.958,
+  "secs": 4.78,
+  "speaker": "jinx",
+  "spoken": "Failsafe. Failsafe! Ugh. Fine. Forfeit's my paint launcher. The mast is yours.",
+  "src": "story/rival_duel",
+  "status": "ok",
+  "syl_s": 4.6,
+  "text": "Failsafe. FAILSAFE! Ugh. Fine. Forfeit's my paint launcher. The mast is yours.",
+  "tier": 1,
+  "tries": 2,
+  "tries_total": 2,
+  "why": [],
+  "wps": 3.45
  },
  "45b506511044": {
   "clean": 1.0,
@@ -10508,6 +10653,33 @@
   "tries_total": 1,
   "why": [],
   "wps": 4.39
+ },
+ "4a878f949974": {
+  "clean": 0.989,
+  "heard": "Everyone you freed says something above the valley is watching. To see that high you need the Cloud Mask Relay.",
+  "heard_listen": "Everyone you freeze says something above the valley is watching. To see that high you need the Cloudmass Relay.",
+  "how": "",
+  "listen": 0.972,
+  "lost": [],
+  "lost_listen": [],
+  "low": [
+   "Mask"
+  ],
+  "radio": true,
+  "rate": 13.5,
+  "score": 0.989,
+  "secs": 6.39,
+  "speaker": "gus",
+  "spoken": "Everyone you freed says something above the valley is watching. To see that high you need the Cloud Mast relay.",
+  "src": "story/rescues",
+  "status": "ok",
+  "syl_s": 4.58,
+  "text": "Everyone you freed says something above the valley is watching. To see that high you need the Cloud Mast relay.",
+  "tier": 1,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 3.27
  },
  "4a9c572bd22b": {
   "clean": 1.0,
@@ -11712,6 +11884,33 @@
   "why": [],
   "wps": 4.15
  },
+ "535943bfc250": {
+  "clean": 0.971,
+  "heard": "Jinx has claimed a mast. She wants a duel for it. Airsoft. She flashes before she shoots.",
+  "heard_listen": "Jinx has claimed the mask. She wants a duel for it. Airsoft. She flashes before she shoots.",
+  "how": "",
+  "listen": 0.986,
+  "lost": [
+   "the"
+  ],
+  "lost_listen": [],
+  "low": [],
+  "radio": true,
+  "rate": 13.5,
+  "score": 0.971,
+  "secs": 5.84,
+  "speaker": "gus",
+  "spoken": "Jinx has claimed the mast. She wants a duel for it. Airsoft. She flashes before she shoots.",
+  "src": "story/rescues",
+  "status": "ok",
+  "syl_s": 4.55,
+  "text": "Jinx has claimed the mast. She wants a duel for it. Airsoft. She flashes before she shoots.",
+  "tier": 1,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 3.86
+ },
  "536c12db18d9": {
   "clean": 0.967,
   "heard": "The Sheriff begs, something round and glowing just clamped on to my helicopter. It's flying itself with my deputy in it.",
@@ -12825,6 +13024,34 @@
   "tries_total": 1,
   "why": [],
   "wps": 3.15
+ },
+ "5a657b5801a4": {
+  "clean": 0.978,
+  "heard": "One more thing, Experiment 9 Gumbeard is loose in Sprinkle Square and he is big. Stop him, he is only armored in peppermint.",
+  "heard_listen": "One more thing, Experiment 9 Gumbeard is loose in Sprinkle Square in his day. Stop him. He is only armored in peppermint.",
+  "how": "",
+  "listen": 0.93,
+  "lost": [],
+  "lost_listen": [
+   "he",
+   "big"
+  ],
+  "low": [],
+  "radio": true,
+  "rate": 13.5,
+  "score": 0.978,
+  "secs": 7.54,
+  "speaker": "blip",
+  "spoken": "One more thing. Experiment 9, Gumbert, is loose in Sprinkle Square, and he is big. Stop him. He is only armoured in peppermint.",
+  "src": "story/research",
+  "status": "ok",
+  "syl_s": 5.27,
+  "text": "One more thing. Experiment 9, Gumbert, is loose in Sprinkle Square, and he is big. Stop him. He is only armoured in peppermint.",
+  "tier": 1,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 3.51
  },
  "5aa3005e0b8d": {
   "clean": 1.0,
@@ -22781,6 +23008,31 @@
   "why": [],
   "wps": 2.73
  },
+ "9dfd572a7bb2": {
+  "clean": 1.0,
+  "heard": "The researchers up there, the Glonk, know why the hive is here. Go and ask nicely.",
+  "heard_listen": "The researchers up there that gloss know why the hive is here. Go and ask nicely.",
+  "how": "",
+  "listen": 0.942,
+  "lost": [],
+  "lost_listen": [],
+  "low": [],
+  "radio": true,
+  "rate": 13.5,
+  "score": 1.0,
+  "secs": 4.59,
+  "speaker": "gus",
+  "spoken": "The researchers up there, the Glonk, know why the hive is here. Go and ask nicely.",
+  "src": "story/catchup",
+  "status": "ok",
+  "syl_s": 4.98,
+  "text": "The researchers up there, the Glonk, know why the hive is here. Go and ask nicely.",
+  "tier": 1,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 3.73
+ },
  "9e143d040a9e": {
   "clean": 1.0,
   "heard": "The vultures are circling a picnic cooler. They are waiting for the potato salad. It has been days.",
@@ -29680,6 +29932,31 @@
   "why": [],
   "wps": 3.17
  },
+ "d21bef0435f0": {
+  "clean": 1.0,
+  "heard": "Forty years married and not one cake by drone, until now.",
+  "heard_listen": "40 years married and not one cake by drunk. Until now.",
+  "how": "",
+  "listen": 0.946,
+  "lost": [],
+  "lost_listen": [],
+  "low": [],
+  "radio": true,
+  "rate": 12.0,
+  "score": 1.0,
+  "secs": 4.86,
+  "speaker": "hank",
+  "spoken": "Forty years married, and not one cake by drone. Until now.",
+  "src": "quests/kim_special",
+  "status": "ok",
+  "syl_s": 3.42,
+  "text": "Forty years married, and not one cake by drone. Until now.",
+  "tier": 1,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 2.89
+ },
  "d2275ab20b39": {
   "clean": 0.981,
   "heard": "Skids here. I am not flying that. I'm in the parking lot. It's circling Ayn Street, and it has armed the net.",
@@ -29919,6 +30196,31 @@
   "tries_total": 1,
   "why": [],
   "wps": 3.39
+ },
+ "d3512cc3fb08": {
+  "clean": 1.0,
+  "heard": "His name is Harold and he's West of West Hollow. Don't you shoot him. Make friends.",
+  "heard_listen": "His name is Harold and he's West of West Hollow. Don't you shoot him. Make friends.",
+  "how": "",
+  "listen": 1.0,
+  "lost": [],
+  "lost_listen": [],
+  "low": [],
+  "radio": true,
+  "rate": 14.0,
+  "score": 1.0,
+  "secs": 5.26,
+  "speaker": "marge",
+  "spoken": "His name is Harold and he's west of West Hollow. Don't you shoot him. Make friends.",
+  "src": "story/grapple_gate",
+  "status": "ok",
+  "syl_s": 4.43,
+  "text": "His name is Harold and he's west of West Hollow. Don't you shoot him. Make friends.",
+  "tier": 1,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 3.69
  },
  "d364e4843eba": {
   "clean": 1.0,
@@ -34331,6 +34633,35 @@
   "why": [],
   "wps": 3.14
  },
+ "f0adbf534b66": {
+  "clean": 0.984,
+  "heard": "Bessie, Moolan, Dale, the Mayor, all done there. Your card knows where to go next.",
+  "heard_listen": "Cassie, Moorland dales the mayor. Hold on there. Your card knows where to go next.",
+  "how": "",
+  "listen": 0.905,
+  "lost": [],
+  "lost_listen": [
+   "all"
+  ],
+  "low": [
+   "Mayor,"
+  ],
+  "radio": true,
+  "rate": 13.16,
+  "score": 0.984,
+  "secs": 5.21,
+  "speaker": "marge",
+  "spoken": "Bessie, Moolan, Dale, the mayor: all down there. Your card knows where to go next.",
+  "src": "story/catchup",
+  "status": "ok",
+  "syl_s": 3.85,
+  "text": "Bessie, Moolan, Dale, the mayor: all down there. Your card knows where to go next.",
+  "tier": 1,
+  "tries": 3,
+  "tries_total": 3,
+  "why": [],
+  "wps": 3.39
+ },
  "f0bc6e9bb850": {
   "clean": 1.0,
   "heard": "Two teddy bears in a hot tub with a rubber duck. They do not look up.",
@@ -35232,6 +35563,31 @@
   "tries_total": 5,
   "why": [],
   "wps": 3.27
+ },
+ "f72c02f6c128": {
+  "clean": 1.0,
+  "heard": "The Glonk have an embassy there now. It's a folding table. See your journal for more.",
+  "heard_listen": "The Glunk have an embassy there now. It's a folding table. See your journal for more.",
+  "how": "",
+  "listen": 0.985,
+  "lost": [],
+  "lost_listen": [],
+  "low": [],
+  "radio": true,
+  "rate": 14.0,
+  "score": 1.0,
+  "secs": 4.99,
+  "speaker": "marge",
+  "spoken": "The Glonk have an embassy there now. It's a folding table. See your journal for more.",
+  "src": "story/catchup",
+  "status": "ok",
+  "syl_s": 5.07,
+  "text": "The Glonk have an embassy there now. It's a folding table. See your journal for more.",
+  "tier": 1,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 3.86
  },
  "f75521b804c2": {
   "clean": 1.0,

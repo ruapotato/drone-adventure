@@ -1696,32 +1696,33 @@
   "wps": 3.33
  },
  "0bde85fb1389": {
-  "clean": 0.848,
-  "heard": "Bessie's CT, One Moment, Rebooting Generosity.",
+  "clean": 0.951,
+  "heard": "VZZT, One Moment, Rebooting Generosity.",
+  "heard_listen": "EasyZT, one moment, rebooting generosity.",
   "how": "shouting",
-  "lost": [
+  "listen": 0.889,
+  "lost": [],
+  "lost_listen": [
    "bzzzt"
   ],
-  "low": [],
+  "low": [
+   "One"
+  ],
   "radio": true,
   "rate": 10.5,
-  "score": 0.848,
-  "secs": 0.0,
+  "score": 0.951,
+  "secs": 3.56,
   "speaker": "gumbert",
   "spoken": "Bzzzt. One moment. Rebooting generosity.",
   "src": "bosses/confection_boss",
-  "status": "weak",
-  "syl_s": 3.53,
+  "status": "ok",
+  "syl_s": 4.03,
   "text": "BZZZT. ONE MOMENT. REBOOTING GENEROSITY.",
   "tier": 2,
-  "tries": 6,
-  "tries_total": 30,
-  "why": [
-   "words lost: bzzzt",
-   "first word missing",
-   "clean 0.85"
-  ],
-  "wps": 1.47
+  "tries": 7,
+  "tries_total": 37,
+  "why": [],
+  "wps": 1.68
  },
  "0bff577531dc": {
   "clean": 1.0,
@@ -2926,30 +2927,29 @@
   "wps": 3.4
  },
  "166e5763235a": {
-  "clean": 0.937,
-  "heard": "Five Wax on the gummy worm. It is filing a grievance.",
+  "clean": 1.0,
+  "heard": "5 Smacks on the Gummy Worm. It is filing a grievance.",
+  "heard_listen": "5 smacks on the gummy worm. It is filing a grievance.",
   "how": "",
-  "lost": [
-   "whacks"
-  ],
+  "listen": 1.0,
+  "lost": [],
+  "lost_listen": [],
   "low": [],
   "radio": false,
   "rate": 11.2,
-  "score": 0.937,
-  "secs": 0.0,
+  "score": 1.0,
+  "secs": 3.76,
   "speaker": "narrator",
-  "spoken": "Five whacks on the gummy worm. It is filing a grievance.",
+  "spoken": "Five smacks on the gummy worm. It is filing a grievance.",
   "src": "candy/eggs",
-  "status": "weak",
-  "syl_s": 5.26,
+  "status": "ok",
+  "syl_s": 4.24,
   "text": "Five whacks on the gummy worm. It is filing a grievance.",
   "tier": 2,
-  "tries": 6,
-  "tries_total": 30,
-  "why": [
-   "words lost: whacks"
-  ],
-  "wps": 4.14
+  "tries": 2,
+  "tries_total": 40,
+  "why": [],
+  "wps": 3.33
  },
  "1679a1827945": {
   "clean": 1.0,
@@ -3350,35 +3350,29 @@
   "wps": 2.78
  },
  "18b12ef635a7": {
-  "clean": 0.939,
-  "heard": "Under a spotlight, behind a rope, the one thing in the shop that costs $2.",
-  "heard_listen": "Under a spotlight behind a rope, the one thing in the shop that cost $2.",
+  "clean": 0.992,
+  "heard": "Under a spotlight, behind a rope, the one thing in the shop that cost two dollars.",
+  "heard_listen": "Under a spotlight behind a rope the one thing in the shop that cost two dollars",
   "how": "",
-  "listen": 0.93,
-  "lost": [
-   "dollars"
-  ],
-  "lost_listen": [
-   "dollars"
-  ],
+  "listen": 0.992,
+  "lost": [],
+  "lost_listen": [],
   "low": [],
   "radio": false,
   "rate": 11.2,
-  "score": 0.939,
-  "secs": 0.0,
+  "score": 0.992,
+  "secs": 4.55,
   "speaker": "narrator",
   "spoken": "Under a spotlight, behind a rope: the one thing in the shop that costs two dollars.",
   "src": "town/oneoffs",
-  "status": "weak",
-  "syl_s": 5.18,
+  "status": "ok",
+  "syl_s": 5.32,
   "text": "Under a spotlight, behind a rope: the one thing in the shop that costs two dollars.",
   "tier": 2,
-  "tries": 6,
-  "tries_total": 23,
-  "why": [
-   "last word missing"
-  ],
-  "wps": 4.15
+  "tries": 5,
+  "tries_total": 28,
+  "why": [],
+  "wps": 4.26
  },
  "1905376f249e": {
   "clean": 1.0,
@@ -5525,33 +5519,29 @@
   "wps": 3.83
  },
  "25842929e5f5": {
-  "clean": 1.0,
-  "heard": "FSSSS, the fuse is lit.",
-  "heard_listen": "The fuses lit.",
+  "clean": 0.938,
+  "heard": "Piss. The fuse is lit.",
+  "heard_listen": "This. The fuse is lit.",
   "how": "",
-  "listen": 0.786,
+  "listen": 0.938,
   "lost": [],
-  "lost_listen": [
-   "fssss"
-  ],
+  "lost_listen": [],
   "low": [],
   "radio": false,
   "rate": 11.2,
-  "score": 1.0,
-  "secs": 0.0,
+  "score": 0.938,
+  "secs": 1.63,
   "speaker": "narrator",
-  "spoken": "Fssss. The fuse is lit.",
+  "spoken": "Hiss. The fuse is lit.",
   "src": "candy/toys",
-  "status": "weak",
-  "syl_s": 2.91,
+  "status": "ok",
+  "syl_s": 3.79,
   "text": "Fssss. The fuse is lit.",
   "tier": 2,
-  "tries": 6,
-  "tries_total": 30,
-  "why": [
-   "listener 0.786"
-  ],
-  "wps": 2.91
+  "tries": 5,
+  "tries_total": 35,
+  "why": [],
+  "wps": 3.79
  },
  "258b6e5632e0": {
   "clean": 0.993,
@@ -6059,31 +6049,33 @@
   "wps": 3.66
  },
  "2a80ce3bc29a": {
-  "clean": 0.933,
-  "heard": "The humskip the beat, come see me, bring snacks.",
+  "clean": 0.921,
+  "heard": "The Hums skip the beat. Come see me, bring snacks.",
+  "heard_listen": "The hum skipped a beat. Come see me, bring snacks.",
   "how": "",
+  "listen": 1.0,
   "lost": [
-   "skipped",
    "a"
   ],
-  "low": [],
+  "lost_listen": [],
+  "low": [
+   "Hums"
+  ],
   "radio": true,
   "rate": 11.2,
-  "score": 0.933,
-  "secs": 0.0,
+  "score": 0.921,
+  "secs": 3.73,
   "speaker": "marge",
   "spoken": "The hum skipped a beat! Come see me. Bring snacks.",
   "src": "quests/marge_hive",
-  "status": "weak",
-  "syl_s": 3.21,
+  "status": "ok",
+  "syl_s": 3.29,
   "text": "The hum skipped a beat! Come see me. Bring snacks.",
   "tier": 1,
-  "tries": 6,
-  "tries_total": 36,
-  "why": [
-   "words lost: skipped a"
-  ],
-  "wps": 3.21
+  "tries": 3,
+  "tries_total": 39,
+  "why": [],
+  "wps": 3.29
  },
  "2a912a758457": {
   "clean": 1.0,
@@ -10165,35 +10157,29 @@
   "wps": 3.28
  },
  "481ec9973101": {
-  "clean": 0.994,
-  "heard": "A boat that has not seen water since 2011 and has tomatoes growing in it. Nobody mentions unsinkable.",
-  "heard_listen": "A boat that has not seen water since 2011 and has tomatoes growing in it. Nobody mentions unsinkable...",
+  "clean": 1.0,
+  "heard": "A boat that has not seen water since 2011 and has tomatoes growing in it. Nobody mentions the name on it, Unsinkable the First.",
+  "heard_listen": "A boat that has not seen water since 2011 and has tomatoes growing in it. Nobody mentions the name on it. Unsinkable the first.",
   "how": "",
-  "listen": 0.994,
-  "lost": [
-   "i"
-  ],
-  "lost_listen": [
-   "i"
-  ],
+  "listen": 1.0,
+  "lost": [],
+  "lost_listen": [],
   "low": [],
   "radio": false,
   "rate": 11.2,
-  "score": 0.994,
-  "secs": 0.0,
+  "score": 1.0,
+  "secs": 8.82,
   "speaker": "narrator",
-  "spoken": "A boat that has not seen water since 2011 and has tomatoes growing in it. Nobody mentions Unsinkable I.",
+  "spoken": "A boat that has not seen water since 2011 and has tomatoes growing in it. Nobody mentions the name on it: Unsinkable the First.",
   "src": "town/oneoffs",
-  "status": "weak",
-  "syl_s": 4.95,
+  "status": "ok",
+  "syl_s": 4.99,
   "text": "A boat that has not seen water since 2011 and has tomatoes growing in it. Nobody mentions Unsinkable I.",
   "tier": 2,
-  "tries": 6,
-  "tries_total": 30,
-  "why": [
-   "last word missing"
-  ],
-  "wps": 3.15
+  "tries": 1,
+  "tries_total": 39,
+  "why": [],
+  "wps": 3.41
  },
  "4848545e1d41": {
   "clean": 1.0,
@@ -11785,35 +11771,31 @@
   "wps": 2.94
  },
  "537a35445b51": {
-  "clean": 0.782,
-  "heard": "It's Shed, next rehearsal, when Dale's mom says,",
+  "clean": 0.958,
+  "heard": "A symbol crash. The world tour is this shed. The next rehearsal is whenever Dale's mom says...",
+  "heard_listen": "A simple crash. The world tour is this shed. The next rehearsal is whenever Dale's mom says.",
   "how": "",
-  "lost": [
-   "tsssh",
-   "world",
-   "tour",
-   "this"
+  "listen": 0.931,
+  "lost": [],
+  "lost_listen": [
+   "cymbal"
   ],
   "low": [],
   "radio": false,
   "rate": 11.2,
-  "score": 0.782,
-  "secs": 0.0,
+  "score": 0.958,
+  "secs": 6.14,
   "speaker": "narrator",
-  "spoken": "Tsssh! World tour: this shed. Next rehearsal: when Dale's mum says.",
+  "spoken": "A cymbal crash! The world tour is this shed. The next rehearsal is whenever Dale's mum says.",
   "src": "town/oneoffs",
-  "status": "weak",
-  "syl_s": 5.34,
+  "status": "ok",
+  "syl_s": 4.15,
   "text": "TSSSH! World tour: this shed. Next rehearsal: when Dale's mum says.",
   "tier": 2,
-  "tries": 6,
-  "tries_total": 30,
-  "why": [
-   "words lost: tsssh world tour this",
-   "first word missing",
-   "clean 0.78"
-  ],
-  "wps": 4.2
+  "tries": 1,
+  "tries_total": 47,
+  "why": [],
+  "wps": 3.07
  },
  "538afb2fc798": {
   "clean": 0.983,
@@ -13860,34 +13842,36 @@
   "wps": 3.6
  },
  "613aa613a765": {
-  "clean": 0.846,
-  "heard": "Glonk, the safe is open. One check uncashed for...",
+  "clean": 0.904,
+  "heard": "Glonk, The Safe is Open, Inside is one check for $7. Nobody ever cashed it.",
+  "heard_listen": "clunk. The safe is open. Inside is one check for $7. Nobody ever cashed it.",
   "how": "",
+  "listen": 0.939,
   "lost": [
-   "7",
    "dollars"
   ],
-  "low": [],
+  "lost_listen": [
+   "dollars"
+  ],
+  "low": [
+   "The",
+   "Safe"
+  ],
   "radio": false,
   "rate": 11.2,
-  "score": 0.846,
-  "secs": 0.0,
+  "score": 0.904,
+  "secs": 5.31,
   "speaker": "narrator",
-  "spoken": "Clunk. The safe is open: one cheque, uncashed, for seven dollars.",
+  "spoken": "Clunk. The safe is open. Inside is one cheque for seven dollars. Nobody ever cashed it.",
   "src": "town/oneoffs",
-  "status": "weak",
-  "syl_s": 5.77,
+  "status": "ok",
+  "syl_s": 5.35,
   "text": "CLUNK. The safe is open: one cheque, uncashed, for seven dollars.",
   "tier": 2,
-  "tries": 6,
-  "tries_total": 30,
-  "why": [
-   "words lost: 7 dollars",
-   "clean 0.85",
-   "too fast: 5.8 syllables/s",
-   "last word missing"
-  ],
-  "wps": 4.23
+  "tries": 1,
+  "tries_total": 47,
+  "why": [],
+  "wps": 3.72
  },
  "6154482bcc3b": {
   "clean": 0.94,
@@ -14057,30 +14041,32 @@
   "wps": 2.49
  },
  "62551fdd05b9": {
-  "clean": 0.962,
-  "heard": "Pond to somewhere? It has been your move since August, and now it isn't.",
+  "clean": 1.0,
+  "heard": "A Pawn Moves to Somewhere. It has been your move since August, and now it isn't.",
+  "heard_listen": "Pond moves to somewhere. It has been your move since August, and now it isn't.",
   "how": "",
-  "lost": [
+  "listen": 0.957,
+  "lost": [],
+  "lost_listen": [
+   "a",
    "pawn"
   ],
   "low": [],
   "radio": false,
-  "rate": 11.76,
-  "score": 0.962,
-  "secs": 0.0,
+  "rate": 11.2,
+  "score": 1.0,
+  "secs": 4.6,
   "speaker": "narrator",
-  "spoken": "Pawn to somewhere. It has been your move since August, and now it isn't.",
+  "spoken": "A pawn moves to somewhere. It has been your move since August, and now it isn't.",
   "src": "wilds/finds",
-  "status": "weak",
-  "syl_s": 4.83,
+  "status": "ok",
+  "syl_s": 4.98,
   "text": "Pawn to somewhere. It has been your move since August, and now it isn't.",
   "tier": 2,
-  "tries": 6,
-  "tries_total": 12,
-  "why": [
-   "first word missing"
-  ],
-  "wps": 3.69
+  "tries": 1,
+  "tries_total": 21,
+  "why": [],
+  "wps": 3.73
  },
  "6259d2357cd1": {
   "clean": 0.99,
@@ -16071,33 +16057,35 @@
   "wps": 3.77
  },
  "7084357eb554": {
-  "clean": 0.86,
-  "heard": "Be-Zee? Be-Zee! Be-Zee! I am told that means hello. Your invoice is overdue.",
+  "clean": 0.964,
+  "heard": "Buzz! Buzz, buzz! I am told that means, hello, your invoice is overdue.",
+  "heard_listen": "Buzz! Buzz! Buzz! I am told that means hello your invoice is overdue.",
   "how": "shouting",
+  "listen": 0.964,
   "lost": [
-   "bzz",
-   "bzzzt"
+   "buzz"
+  ],
+  "lost_listen": [
+   "buzz"
   ],
   "low": [
-   "-Zee?"
+   "hello,"
   ],
   "radio": false,
   "rate": 11.3,
-  "score": 0.86,
-  "secs": 0.0,
+  "score": 0.964,
+  "secs": 5.12,
   "speaker": "wim",
-  "spoken": "Bzz. Bzzzt. Bz. I am told that means hello, your invoice is overdue.",
+  "spoken": "Buzz. Buzz, buzz. Buzz. I am told that means: hello, your invoice is overdue.",
   "src": "candy/bit_parts",
-  "status": "weak",
-  "syl_s": 3.42,
+  "status": "ok",
+  "syl_s": 4.23,
   "text": "BZZ. BZZZT. BZ. (I am told that means 'hello, your invoice is overdue'.)",
   "tier": 2,
-  "tries": 6,
-  "tries_total": 24,
-  "why": [
-   "clean 0.86"
-  ],
-  "wps": 2.78
+  "tries": 3,
+  "tries_total": 27,
+  "why": [],
+  "wps": 3.48
  },
  "7123b7183d93": {
   "clean": 1.0,
@@ -16125,31 +16113,31 @@
   "wps": 3.23
  },
  "71647921fab0": {
-  "clean": 0.915,
-  "heard": "Grisel is filing a noise complaint. It is about you. It is the 41st today.",
+  "clean": 0.963,
+  "heard": "Grisel is filing a noise complaint. It is about you. It is complaint number 41 today.",
+  "heard_listen": "Brazil is filing a noise complaint. It is about you. It is complaint number 41 today.",
   "how": "",
-  "lost": [
-   "0",
-   "first"
+  "listen": 0.948,
+  "lost": [],
+  "lost_listen": [
+   "grizzle"
   ],
   "low": [],
   "radio": false,
   "rate": 11.2,
-  "score": 0.915,
-  "secs": 0.0,
+  "score": 0.963,
+  "secs": 6.15,
   "speaker": "narrator",
-  "spoken": "Grizzle is filing a noise complaint. It is about you. It is the forty-first today.",
+  "spoken": "Grizzle is filing a noise complaint. It is about you. It is complaint number forty-one today.",
   "src": "candy/eggs",
-  "status": "weak",
-  "syl_s": 4.49,
+  "status": "ok",
+  "syl_s": 4.73,
   "text": "Grizzle is filing a noise complaint. It is about you. It is the forty-first today.",
   "tier": 2,
-  "tries": 6,
-  "tries_total": 22,
-  "why": [
-   "words lost: 0 first"
-  ],
-  "wps": 3.47
+  "tries": 1,
+  "tries_total": 31,
+  "why": [],
+  "wps": 3.22
  },
  "71818aad1976": {
   "clean": 1.0,
@@ -18040,31 +18028,29 @@
   "wps": 3.79
  },
  "7e43029d975e": {
-  "clean": 0.923,
-  "heard": "Sh-tk-tk-tk-tk. It got you. It gets everyone.",
+  "clean": 0.974,
+  "heard": "Piss, tick, tick, tick, it got you, it gets everyone.",
+  "heard_listen": "Kiss, tick, tick, tick, it got you, it gets everyone.",
   "how": "",
-  "lost": [
-   "fsssh"
-  ],
+  "listen": 0.974,
+  "lost": [],
+  "lost_listen": [],
   "low": [],
   "radio": false,
   "rate": 11.2,
-  "score": 0.923,
-  "secs": 0.0,
+  "score": 0.974,
+  "secs": 3.82,
   "speaker": "narrator",
-  "spoken": "Fsssh-tk-tk-tk! It got you. It gets everyone.",
+  "spoken": "Hiss, tick, tick, tick! It got you. It gets everyone.",
   "src": "town/oneoffs",
-  "status": "weak",
-  "syl_s": 4.44,
+  "status": "ok",
+  "syl_s": 4.96,
   "text": "Fsssh-tk-tk-tk! It got you. It gets everyone.",
   "tier": 2,
-  "tries": 6,
-  "tries_total": 30,
-  "why": [
-   "words lost: fsssh",
-   "first word missing"
-  ],
-  "wps": 3.7
+  "tries": 1,
+  "tries_total": 39,
+  "why": [],
+  "wps": 4.13
  },
  "7e86c81902a2": {
   "clean": 1.0,
@@ -19224,34 +19210,31 @@
   "wps": 3.12
  },
  "863c9c757354": {
-  "clean": 0.92,
-  "heard": "Okay, officially weighed, 031 Glonk tons. It is on your file now.",
+  "clean": 1.0,
+  "heard": "Officially weighed 31 millionths of a Glonk ton. It is on your file now.",
+  "heard_listen": "officially weighed 31 millionths of a glonton. It is on your file now.",
   "how": "",
-  "lost": [
-   "0",
-   "0",
-   "0",
-   "0"
+  "listen": 0.991,
+  "lost": [],
+  "lost_listen": [],
+  "low": [
+   "ton."
   ],
-  "low": [],
   "radio": false,
   "rate": 11.2,
-  "score": 0.92,
-  "secs": 0.0,
+  "score": 1.0,
+  "secs": 4.51,
   "speaker": "narrator",
-  "spoken": "Officially weighed: 0.000031 Glonk-tonnes. It is on your file now.",
+  "spoken": "Officially weighed: thirty-one millionths of a Glonk tonne. It is on your file now.",
   "src": "candy/eggs",
-  "status": "weak",
-  "syl_s": 5.43,
+  "status": "ok",
+  "syl_s": 5.36,
   "text": "Officially weighed: 0.000031 Glonk-tonnes. It is on your file now.",
   "tier": 2,
-  "tries": 6,
-  "tries_total": 30,
-  "why": [
-   "words lost: 0 0 0 0",
-   "lead-in left in"
-  ],
-  "wps": 3.85
+  "tries": 1,
+  "tries_total": 39,
+  "why": [],
+  "wps": 3.83
  },
  "8652c639cef3": {
   "clean": 1.0,
@@ -23225,35 +23208,36 @@
   "wps": 3.74
  },
  "a234b7f4ad5b": {
-  "clean": 0.885,
-  "heard": "You, Rissme, ha, the whole city every whoop, trying not to cry on the frost.",
+  "clean": 0.914,
+  "heard": "Pssst! You! Race me! Ha! The whole city every who! Try not to cry in the frosting.",
+  "heard_listen": "You, grace me! Ha! The whole city every move! Try not to cry in the frosting.",
   "how": "",
+  "listen": 0.92,
   "lost": [
-   "race",
-   "me"
+   "hoop"
+  ],
+  "lost_listen": [
+   "hoop"
   ],
   "low": [
-   "Rissme,",
-   "whoop,"
+   "Race",
+   "who!"
   ],
   "radio": false,
   "rate": 11.2,
-  "score": 0.885,
-  "secs": 0.0,
+  "score": 0.914,
+  "secs": 5.58,
   "speaker": "rival_sour",
   "spoken": "You? Race me? Ha! The whole city, every hoop. Try not to cry on the frosting.",
   "src": "candy/races",
-  "status": "weak",
-  "syl_s": 6.07,
+  "status": "ok",
+  "syl_s": 5.41,
   "text": "You? Race ME? Ha! The whole city, every hoop. Try not to cry on the frosting.",
   "tier": 2,
-  "tries": 6,
-  "tries_total": 24,
-  "why": [
-   "clean 0.89",
-   "too fast: 6.1 syllables/s"
-  ],
-  "wps": 4.62
+  "tries": 5,
+  "tries_total": 29,
+  "why": [],
+  "wps": 4.12
  },
  "a24157e841c6": {
   "clean": 0.948,
@@ -23514,36 +23498,32 @@
   "wps": 3.99
  },
  "a40646f8bdcc": {
-  "clean": 0.843,
-  "heard": "Quarka, the Canyon Answers, BWAP, Test Result, yes.",
+  "clean": 1.0,
+  "heard": "A loud honk, the canyon honks back. The test result is yes.",
+  "heard_listen": "allowed honk, the canyon honks back. The test result is yes.",
   "how": "",
-  "lost": [
-   "bwaaaaaap"
+  "listen": 0.957,
+  "lost": [],
+  "lost_listen": [
+   "a",
+   "loud"
   ],
-  "low": [
-   "Canyon",
-   "Test"
-  ],
+  "low": [],
   "radio": false,
   "rate": 11.2,
-  "score": 0.843,
-  "secs": 0.0,
+  "score": 1.0,
+  "secs": 4.21,
   "speaker": "narrator",
-  "spoken": "Bwaaaaaap. The canyon answers: bwaaap. Test result: yes.",
+  "spoken": "A loud honk! The canyon honks back. The test result is: yes.",
   "src": "wilds/finds",
-  "status": "weak",
-  "syl_s": 3.16,
+  "status": "ok",
+  "syl_s": 4.07,
   "text": "BWAAAAAAP. The canyon answers: bwaaap. Test result: yes.",
   "tier": 2,
-  "tries": 6,
-  "tries_total": 30,
-  "why": [
-   "words lost: bwaaaaaap",
-   "first word missing",
-   "clean 0.84",
-   "doubtful: Canyon Test"
-  ],
-  "wps": 2.3
+  "tries": 1,
+  "tries_total": 47,
+  "why": [],
+  "wps": 3.49
  },
  "a427a4d65971": {
   "clean": 1.0,
@@ -25092,33 +25072,34 @@
   "wps": 3.06
  },
  "ae73563974cb": {
-  "clean": 0.95,
-  "heard": "K, the County Fair Champion, Defender of the Umpqua-",
+  "clean": 0.956,
+  "heard": "A Toaster County Fair Champion, Defender of the Umpqua.",
+  "heard_listen": "A Toaster County Fair Champion, Defender of the Umpire.",
   "how": "excited",
+  "listen": 0.889,
   "lost": [
    "to"
   ],
-  "low": [
-   "County"
+  "lost_listen": [
+   "to",
+   "umpqua"
   ],
+  "low": [],
   "radio": true,
   "rate": 11.39,
-  "score": 0.95,
-  "secs": 0.0,
+  "score": 0.956,
+  "secs": 4.28,
   "speaker": "marge",
-  "spoken": "To County Fair Champion! Defender of the Umpqua!",
+  "spoken": "A toast to County Fair Champion! Defender of the Umpqua!",
   "src": "quests/marge_harvest",
-  "status": "weak",
-  "syl_s": 3.89,
+  "status": "ok",
+  "syl_s": 5.03,
   "text": "To County Fair Champion! Defender of the Umpqua!",
   "tier": 3,
-  "tries": 6,
-  "tries_total": 15,
-  "why": [
-   "first word missing",
-   "cut off at the end"
-  ],
-  "wps": 2.4
+  "tries": 1,
+  "tries_total": 16,
+  "why": [],
+  "wps": 3.36
  },
  "aed84e850262": {
   "clean": 1.0,
@@ -25647,30 +25628,35 @@
   "wps": 2.85
  },
  "b45756c68ee0": {
-  "clean": 0.909,
-  "heard": "Glonk, Glonk, the Glonk are on the handbands tonight.",
+  "clean": 0.976,
+  "heard": "They're a static on the radio, and then a voice says Glonk three times. The Glonk are on the ham radio bands tonight.",
+  "heard_listen": "They're a static on the radio, and then a voice says, Blanc, three times. The Blanc are on the ham radio bands tonight.",
   "how": "wondering",
+  "listen": 0.905,
   "lost": [
+   "is"
+  ],
+  "lost_listen": [
+   "is",
+   "glonk",
    "glonk"
   ],
   "low": [],
   "radio": false,
   "rate": 10.92,
-  "score": 0.909,
-  "secs": 0.0,
+  "score": 0.976,
+  "secs": 6.46,
   "speaker": "narrator",
-  "spoken": "Glonk. Glonk? Glonk. The Glonk are on the ham bands tonight.",
+  "spoken": "There is static on the radio, and then a voice says glonk, three times. The Glonk are on the ham radio bands tonight.",
   "src": "town/oneoffs",
-  "status": "weak",
-  "syl_s": 4.58,
+  "status": "ok",
+  "syl_s": 5.17,
   "text": "kzzt... 'glonk. glonk? GLONK.' The Glonk are on the ham bands tonight.",
   "tier": 2,
-  "tries": 6,
-  "tries_total": 30,
-  "why": [
-   "words lost: glonk"
-  ],
-  "wps": 4.2
+  "tries": 1,
+  "tries_total": 47,
+  "why": [],
+  "wps": 4.06
  },
  "b45c5e3a2cce": {
   "clean": 1.0,
@@ -26124,36 +26110,29 @@
   "wps": 2.56
  },
  "b662b3d0b668": {
-  "clean": 0.727,
-  "heard": "Zero point KG, the needle barely bops.",
+  "clean": 0.938,
+  "heard": "With 30 grams, the needle barely bothered.",
+  "heard_listen": "30 grams. The needle barely bothered.",
   "how": "",
-  "lost": [
-   "0",
-   "3",
-   "bothered"
-  ],
+  "listen": 1.0,
+  "lost": [],
+  "lost_listen": [],
   "low": [],
   "radio": false,
   "rate": 11.2,
-  "score": 0.727,
-  "secs": 0.0,
+  "score": 0.938,
+  "secs": 2.8,
   "speaker": "narrator",
-  "spoken": "0.03 kg. The needle barely bothered.",
+  "spoken": "Thirty grams. The needle barely bothered.",
   "src": "town/oneoffs",
-  "status": "weak",
-  "syl_s": 6.93,
+  "status": "ok",
+  "syl_s": 4.4,
   "text": "0.03 kg. The needle barely bothered.",
   "tier": 2,
-  "tries": 6,
-  "tries_total": 20,
-  "why": [
-   "words lost: 0 3 bothered",
-   "clean 0.73",
-   "too fast: 6.9 syllables/s",
-   "last word missing",
-   "cut off at the end"
-  ],
-  "wps": 3.96
+  "tries": 1,
+  "tries_total": 29,
+  "why": [],
+  "wps": 2.8
  },
  "b68789a482e3": {
   "clean": 0.98,
@@ -26336,35 +26315,29 @@
   "wps": 4.17
  },
  "b7c66676760c": {
-  "clean": 0.969,
-  "heard": "Okay, a lawn chair tied to a great many balloons. You take the seat, and the seat takes off. Landed it again any time for another ride.",
-  "heard_listen": "Okay, a lawn chair tied to a great many balloons. You take the seat and the seat takes off. Landed it again any time for another ride.",
+  "clean": 1.0,
+  "heard": "A lawn chair tied to a great many balloons. You take the seat, and the seat takes off. Land in it again any time for another ride.",
+  "heard_listen": "A lawn chair tied to a great many balloons. You take the seat and the seat takes off. Land in it again any time for another ride.",
   "how": "",
-  "listen": 0.969,
-  "lost": [
-   "in"
-  ],
-  "lost_listen": [
-   "in"
-  ],
+  "listen": 1.0,
+  "lost": [],
+  "lost_listen": [],
   "low": [],
   "radio": false,
   "rate": 11.2,
-  "score": 0.969,
-  "secs": 0.0,
+  "score": 1.0,
+  "secs": 7.87,
   "speaker": "narrator",
   "spoken": "A lawn chair tied to a great many balloons. You take the seat, and the seat takes off. Land in it again any time for another ride.",
   "src": "wilds/finds",
-  "status": "weak",
-  "syl_s": 4.71,
+  "status": "ok",
+  "syl_s": 4.83,
   "text": "A lawn chair tied to a great many balloons. You take the seat, and the seat takes off. Land in it again any time for another ride.",
   "tier": 2,
-  "tries": 6,
-  "tries_total": 12,
-  "why": [
-   "lead-in left in"
-  ],
-  "wps": 3.6
+  "tries": 2,
+  "tries_total": 14,
+  "why": [],
+  "wps": 3.69
  },
  "b7c7ad63313f": {
   "clean": 0.966,
@@ -28121,32 +28094,29 @@
   "wps": 3.96
  },
  "c6c8cf3222da": {
-  "clean": 0.973,
-  "heard": "Hole 1 goat, or exact change. Two yellow eyes in the booth look you over and wave you through. No goat.",
+  "clean": 0.98,
+  "heard": "The Toll. One Goat, or Exact Change. Two Yellow Eyes in the Booth look you over and wave you through. No Goat.",
+  "heard_listen": "told. One goat or exact change, two yellow eyes in the booth look you over and wave you through. No goat.",
   "how": "shouting",
-  "lost": [
-   "toll"
-  ],
+  "listen": 0.986,
+  "lost": [],
+  "lost_listen": [],
   "low": [],
   "radio": false,
   "rate": 11.31,
-  "score": 0.973,
-  "secs": 0.0,
+  "score": 0.98,
+  "secs": 7.23,
   "speaker": "narrator",
   "spoken": "Toll: 1 goat or exact change. Two yellow eyes in the booth look you over and wave you through. No goat.",
   "src": "wilds/finds",
-  "status": "weak",
-  "syl_s": 5.68,
+  "status": "ok",
+  "syl_s": 4.11,
   "text": "TOLL: 1 GOAT OR EXACT CHANGE. Two yellow eyes in the booth look you over and wave you through. No goat.",
   "tier": 2,
-  "tries": 6,
-  "tries_total": 12,
-  "why": [
-   "first word missing",
-   "too fast: 5.7 syllables/s",
-   "cut off at the end"
-  ],
-  "wps": 4.55
+  "tries": 7,
+  "tries_total": 19,
+  "why": [],
+  "wps": 3.29
  },
  "c6d64fd68e24": {
   "clean": 0.941,
@@ -30224,36 +30194,35 @@
   "wps": 3.54
  },
  "d54084bc22d3": {
-  "clean": 0.779,
-  "heard": "Do you checks it over, then checks you over? You pass.",
+  "clean": 0.943,
+  "heard": "Alam returned. The U checks it over, then checks you over, you pass.",
+  "heard_listen": "Lam returned. The U checks it over, then checks you over, you pass.",
   "how": "",
+  "listen": 0.952,
   "lost": [
-   "lamb",
-   "returned",
-   "the",
    "ewe"
   ],
-  "low": [],
+  "lost_listen": [
+   "ewe"
+  ],
+  "low": [
+   "U"
+  ],
   "radio": false,
   "rate": 11.2,
-  "score": 0.779,
-  "secs": 0.0,
+  "score": 0.943,
+  "secs": 4.12,
   "speaker": "narrator",
   "spoken": "Lamb returned. The ewe checks it over, then checks you over. You pass.",
   "src": "wilds/finds",
-  "status": "weak",
-  "syl_s": 6.96,
+  "status": "ok",
+  "syl_s": 4.32,
   "text": "Lamb returned. The ewe checks it over, then checks YOU over. You pass.",
   "tier": 2,
-  "tries": 6,
-  "tries_total": 30,
-  "why": [
-   "words lost: lamb returned the ewe",
-   "first word missing",
-   "clean 0.78",
-   "too fast: 7.0 syllables/s"
-  ],
-  "wps": 5.65
+  "tries": 4,
+  "tries_total": 34,
+  "why": [],
+  "wps": 3.51
  },
  "d583b3dc2980": {
   "clean": 0.973,
@@ -31739,35 +31708,32 @@
   "wps": 4.05
  },
  "de26923e3cdb": {
-  "clean": 1.0,
-  "heard": "To Defender of the Umpqua, Defender of the Umpqua.",
-  "heard_listen": "The defender of the Amp-kwa. Defender of the Amp-kwa.",
+  "clean": 0.988,
+  "heard": "To Defender of the Umpquia, Defender of the Umpqua.",
+  "heard_listen": "to Defender of the Amp-Kya. Defender of the Amp-Kwa.",
   "how": "excited",
-  "listen": 0.815,
+  "listen": 0.85,
   "lost": [],
   "lost_listen": [
-   "to",
    "umpqua",
    "umpqua"
   ],
   "low": [],
   "radio": true,
   "rate": 11.39,
-  "score": 1.0,
-  "secs": 0.0,
+  "score": 0.988,
+  "secs": 4.14,
   "speaker": "marge",
   "spoken": "To Defender of the Umpqua! Defender of the Umpqua!",
   "src": "quests/marge_harvest",
-  "status": "weak",
-  "syl_s": 4.46,
+  "status": "ok",
+  "syl_s": 4.31,
   "text": "To Defender of the Umpqua! Defender of the Umpqua!",
   "tier": 3,
-  "tries": 6,
-  "tries_total": 30,
-  "why": [
-   "listener 0.815"
-  ],
-  "wps": 2.68
+  "tries": 4,
+  "tries_total": 34,
+  "why": [],
+  "wps": 2.59
  },
  "de4e0f22f955": {
   "clean": 1.0,
@@ -33652,34 +33618,31 @@
   "wps": 3.95
  },
  "ed6e4f8deca1": {
-  "clean": 0.974,
-  "heard": "K, incorrect, bold though?",
-  "heard_listen": "Okay, incorrect. Hold the...",
+  "clean": 1.0,
+  "heard": "Incorrect. Bold, though.",
+  "heard_listen": "Incorrect. Both though.",
   "how": "",
-  "listen": 0.757,
+  "listen": 0.895,
   "lost": [],
   "lost_listen": [
-   "though"
+   "bold"
   ],
   "low": [],
   "radio": false,
   "rate": 10.4,
-  "score": 0.974,
-  "secs": 0.0,
+  "score": 1.0,
+  "secs": 2.2,
   "speaker": "zib",
   "spoken": "Incorrect! Bold, though.",
   "src": "candy/job_quiz",
-  "status": "weak",
-  "syl_s": 2.27,
+  "status": "ok",
+  "syl_s": 3.12,
   "text": "Incorrect! Bold, though.",
   "tier": 2,
-  "tries": 6,
-  "tries_total": 24,
-  "why": [
-   "listener 0.757",
-   "cut off at the end"
-  ],
-  "wps": 1.36
+  "tries": 2,
+  "tries_total": 26,
+  "why": [],
+  "wps": 1.88
  },
  "ed99e4387602": {
   "clean": 0.991,
@@ -35892,30 +35855,29 @@
   "wps": 3.24
  },
  "fc48bfec312a": {
-  "clean": 0.945,
-  "heard": "Chewed gum under Sprinkle Square. Somebody signed it. Blip was there.",
+  "clean": 1.0,
+  "heard": "Chewed gum under Sprinkle Square, somebody signed it, Blip was here.",
+  "heard_listen": "Chewed gum under sprinkle square. Somebody signed it. Blip was here.",
   "how": "",
-  "lost": [
-   "woz"
-  ],
+  "listen": 1.0,
+  "lost": [],
+  "lost_listen": [],
   "low": [],
   "radio": false,
   "rate": 11.2,
-  "score": 0.945,
-  "secs": 0.0,
+  "score": 1.0,
+  "secs": 4.87,
   "speaker": "narrator",
-  "spoken": "Chewed gum under Sprinkle Square. Somebody signed it: Blip woz ere.",
+  "spoken": "Chewed gum under Sprinkle Square. Somebody signed it: Blip was here.",
   "src": "candy/eggs",
-  "status": "weak",
-  "syl_s": 4.08,
+  "status": "ok",
+  "syl_s": 4.12,
   "text": "Chewed gum under Sprinkle Square. Somebody signed it: 'Blip woz ere'.",
   "tier": 2,
-  "tries": 6,
-  "tries_total": 30,
-  "why": [
-   "words lost: woz"
-  ],
-  "wps": 2.81
+  "tries": 2,
+  "tries_total": 40,
+  "why": [],
+  "wps": 2.84
  },
  "fce34218ddac": {
   "clean": 1.0,
@@ -36114,31 +36076,32 @@
   "wps": 2.5
  },
  "ff7f32a27ed4": {
-  "clean": 0.87,
-  "heard": "Ah, cool. I mean, statues enjoy paint. This is fine. Tell them when I move.",
+  "clean": 1.0,
+  "heard": "Oh, that is cold, I mean. Statues enjoy paint. This is fine. Tell no one that I moved.",
+  "heard_listen": "Oh, that is cold and you statues enjoy pain. This is fine. Tell no one that I move.",
   "how": "excited",
-  "lost": [
-   "no",
-   "1"
+  "listen": 0.915,
+  "lost": [],
+  "lost_listen": [
+   "i",
+   "mean"
   ],
   "low": [],
   "radio": false,
   "rate": 8.85,
-  "score": 0.87,
-  "secs": 0.0,
+  "score": 1.0,
+  "secs": 8.4,
   "speaker": "fudd",
-  "spoken": "Aagh! Cold! ... I mean. Statues enjoy paint. This is fine. Tell no one I moved.",
+  "spoken": "Oh! That is cold! I mean... Statues enjoy paint. This is fine. Tell no one that I moved.",
   "src": "candy/bit_parts",
-  "status": "weak",
-  "syl_s": 3.92,
+  "status": "ok",
+  "syl_s": 3.72,
   "text": "AAGH! Cold! ...I mean. Statues enjoy paint. This is fine. Tell no one I moved.",
   "tier": 2,
-  "tries": 6,
-  "tries_total": 30,
-  "why": [
-   "clean 0.87"
-  ],
-  "wps": 3.46
+  "tries": 7,
+  "tries_total": 45,
+  "why": [],
+  "wps": 3.35
  },
  "ff9e137e2667": {
   "clean": 1.0,

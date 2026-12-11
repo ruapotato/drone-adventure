@@ -9,7 +9,22 @@
     14,
     45
    ],
-   "range": 0.35
+   "range": 0.35,
+   "resay": {
+    "Chewed gum under Sprinkle Square. Somebody signed it: 'Blip woz ere'.": "Chewed gum under Sprinkle Square. Somebody signed it: Blip was here.",
+    "Five whacks on the gummy worm. It is filing a grievance.": "Five smacks on the gummy worm. It is filing a grievance.",
+    "Officially weighed: 0.000031 Glonk-tonnes. It is on your file now.": "Officially weighed: thirty-one millionths of a Glonk tonne. It is on your file now.",
+    "Grizzle is filing a noise complaint. It is about you. It is the forty-first today.": "Grizzle is filing a noise complaint. It is about you. It is complaint number forty-one today.",
+    "kzzt... 'glonk. glonk? GLONK.' The Glonk are on the ham bands tonight.": "There is static on the radio, and then a voice says glonk, three times. The Glonk are on the ham radio bands tonight.",
+    "TSSSH! World tour: this shed. Next rehearsal: when Dale's mum says.": "A cymbal crash! The world tour is this shed. The next rehearsal is whenever Dale's mum says.",
+    "A boat that has not seen water since 2011 and has tomatoes growing in it. Nobody mentions Unsinkable I.": "A boat that has not seen water since 2011 and has tomatoes growing in it. Nobody mentions the name on it: Unsinkable the First.",
+    "0.03 kg. The needle barely bothered.": "Thirty grams. The needle barely bothered.",
+    "Fsssh-tk-tk-tk! It got you. It gets everyone.": "Hiss, tick, tick, tick! It got you. It gets everyone.",
+    "CLUNK. The safe is open: one cheque, uncashed, for seven dollars.": "Clunk. The safe is open. Inside is one cheque for seven dollars. Nobody ever cashed it.",
+    "BWAAAAAAP. The canyon answers: bwaaap. Test result: yes.": "A loud honk! The canyon honks back. The test result is: yes.",
+    "Pawn to somewhere. It has been your move since August, and now it isn't.": "A pawn moves to somewhere. It has been your move since August, and now it isn't.",
+    "Fssss. The fuse is lit.": "Hiss. The fuse is lit."
+   }
   },
   "coach": {
    "who": "Flight training coach",
@@ -72,7 +87,10 @@
     14,
     60
    ],
-   "range": 0.8
+   "range": 0.8,
+   "resay": {
+    "To County Fair Champion! Defender of the Umpqua!": "A toast to County Fair Champion! Defender of the Umpqua!"
+   }
   },
   "june": {
    "who": "June Okafor, photographer: calm, dry woman",
@@ -288,7 +306,10 @@
     25
    ],
    "range": 0.2,
-   "fx": "rubberband=pitch=1.18,aecho=0.9:0.6:13:0.3,highpass=f=160,vibrato=f=6.5:d=0.1"
+   "fx": "rubberband=pitch=1.18,aecho=0.9:0.6:13:0.3,highpass=f=160,vibrato=f=6.5:d=0.1",
+   "resay": {
+    "AAGH! Cold! ...I mean. Statues enjoy paint. This is fine. Tell no one I moved.": "Oh! That is cold! I mean... Statues enjoy paint. This is fine. Tell no one that I moved."
+   }
   },
   "pip": {
    "who": "Pip, Race Marshal: chirpy",
@@ -321,7 +342,10 @@
     35
    ],
    "range": 0.3,
-   "fx": "rubberband=pitch=1.22,aecho=0.9:0.6:13:0.3,highpass=f=160,vibrato=f=6.5:d=0.1"
+   "fx": "rubberband=pitch=1.22,aecho=0.9:0.6:13:0.3,highpass=f=160,vibrato=f=6.5:d=0.1",
+   "resay": {
+    "BZZ. BZZZT. BZ. (I am told that means 'hello, your invoice is overdue'.)": "Buzz. Buzz, buzz. Buzz. I am told that means: hello, your invoice is overdue."
+   }
   },
   "zeep": {
    "who": "Attache Zeep, Glonk Embassy: diplomatic",

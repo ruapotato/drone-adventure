@@ -10,7 +10,8 @@ Adapted from Kernel of Truth's production/tools/voice_episode.py (same engine, s
 - The voice comes from tools/voice/refs/<ref>.wav, the casting from tools/voice/cast.json: per speaker
   a reference, a default delivery (emotion, speaking rate, pitch range), how far a line's mood may move
   it ("range"), and an optional ffmpeg effect chain baked into the file ("fx": the Glonk, the racers).
-  Optional per speaker: "say" {line as written: how to spell it for the engine} (Harold's grunts; "Okay... | Testing." gives
+  Optional per speaker: "resay" {line as written: the words to speak and check instead} (sound effects, odd
+  numbers: the game still shows the line as written), "say" {line as written: how to spell it for the engine} (Harold's grunts; "Okay... | Testing." gives
   a line whose first word the engine fluffs a one-word lead-in, which is cut off the take),
   "check": false (wordless voices: no clarity check, only "something was said, and not for too long").
 - Every take is FINISHED first (effect chain, trim, loudness, Ogg) and then judged as the player will
@@ -470,6 +471,9 @@ try:
             print('time is up (%.0f min): %d lines left. Run the same command again to carry on.' % (args.minutes, len(todo) - i + 1)); break
         cast = cast_all[l['speaker']]
         spoken = speak_text(l['text'])
+        # "resay": a line the engine cannot say as written (a sound effect, an odd number) is spoken, and
+        # checked, in these words instead. The game still shows the line as written.
+        if cast.get('resay', {}).get(l['text']): spoken = speak_text(cast['resay'][l['text']])
         engine = cast.get('say', {}).get(l['text']) or engine_text(spoken)   # "say": this line, spelled for the engine
         if args.lead_in and cast.get('check', True) and ' | ' not in engine and len(spoken.split()) > 2: engine = 'Okay... | ' + engine
         first_try = report.get(l['id'], {}).get('tries_total', 0) if args.retry_weak else 0

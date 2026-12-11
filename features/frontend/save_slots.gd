@@ -155,7 +155,9 @@ static func touch(slot: int) -> void:
 
 static func add_play_time(slot: int, seconds: float) -> void:
 	var t = float(_m().get_value(_sec(slot), "play_time", 0.0)) + seconds
-	_m().set_value(_sec(slot), "play_time", snappedf(t, 0.1))
+	# (Not rounded: rounding to 0.1 s every frame threw away any frame shorter
+	# than 0.05 s, which is all of them, and the clock barely moved.)
+	_m().set_value(_sec(slot), "play_time", t)
 
 
 static func flush_meta() -> void:

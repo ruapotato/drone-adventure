@@ -650,6 +650,26 @@ func _update_death_marker() -> void:
 			death_marker.queue_free()
 			death_marker = null
 
+## The dropped relay beacon nearest to `p`, or null if there is none within
+## BEACON_RESPAWN_RANGE or the home pad is nearer.
+const BEACON_RESPAWN_RANGE := 400.0
+func nearest_beacon(p: Vector3):
+	var placed = inventory.get("relay_beacons_placed") if inventory is Dictionary else null
+	if not (placed is Array):
+		return null
+	var best = null
+	var bd = minf(BEACON_RESPAWN_RANGE, p.distance_to(world.spawn.global_position))
+	for q in placed:
+		if not (q is Array) or q.size() < 3:
+			continue
+		var at = Vector3(float(q[0]), float(q[1]), float(q[2]))
+		var dist = at.distance_to(p)
+		if dist < bd:
+			bd = dist
+			best = at
+	return best
+
+
 func dead_logic(delta):
 	if dead_reset_counter < 0:
 		if inventory["crystals"] > 0:
@@ -661,14 +681,26 @@ func dead_logic(delta):
 				drop.y = water.WATER_Y + 1.8
 			world.add_crystal_to_world(inventory["crystals"], drop)
 			_place_death_marker(drop, int(inventory["crystals"]))
+		var fell_at: Vector3 = global_position
 		global_position = world.spawn.global_position
 		# A feature may put the pilot back somewhere closer (features/bosses:
 		# next to the fight that just shot them down).
+		var placed = false
 		for rp in get_tree().get_nodes_in_group("respawn_point"):
 			var at = rp.respawn_point() if rp.has_method("respawn_point") else null
 			if at is Vector3:
 				global_position = at
+				placed = true
 				break
+		# Otherwise, anywhere in the world: the nearest relay beacon the pilot
+		# has dropped, if it is closer to where they went down than home is.
+		# (Owner: "drop a beacon before a fight and have a small death run".)
+		if not placed:
+			var beacon = nearest_beacon(fell_at)
+			if beacon != null:
+				global_position = (beacon as Vector3) + Vector3(0, 0.7, 0)
+				if world.has_method("message"):
+					world.message("Back at your nearest relay beacon." + (" Your crystals are where you fell." if inventory["crystals"] > 0 else ""))
 		# Come back level and still (you can die mid-flip in acro)
 		rotation = Vector3(0.0, rotation.y, 0.0)
 		reset_physics_interpolation()

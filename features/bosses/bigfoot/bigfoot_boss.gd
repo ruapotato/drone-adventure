@@ -69,6 +69,8 @@ var _said := {}
 var _shot_cd := 0.0
 var _dg_t := 0.0
 var _dgy := 0.0
+var lane: MeshInstance3D        # where the next lunge will go
+var _lane_mat: StandardMaterial3D
 
 
 func begin() -> void:
@@ -102,8 +104,44 @@ func begin() -> void:
 		l.no_depth_test = true
 		cyl(n, 0.12, 0.12, 30.0, Vector3(0, 17.0, 0), mat(Color(1.0, 0.6, 0.35), 2.0, 0.0, 0.35), Vector3.ZERO, 6)
 		bushes.append({"pos": p, "node": n, "done": false})
+	# Playtest: "I don't really know what got him through stage 2": the
+	# lunge was a crouch and a line of text. Now the lane he will jump down
+	# is painted on the ground while he crouches (amber while he still turns
+	# with you, red once he has committed), and the count stays on screen.
+	lane = MeshInstance3D.new()
+	var bm = BoxMesh.new()
+	bm.size = Vector3(LUNGE_HIT * 2.0, 0.12, LUNGE_SPEED * LUNGE_TIME + LUNGE_HIT)
+	lane.mesh = bm
+	_lane_mat = StandardMaterial3D.new()
+	_lane_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_lane_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_lane_mat.no_depth_test = true
+	_lane_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	lane.material_override = _lane_mat
+	lane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lane.visible = false
+	add_child(lane)
+	lane.top_level = true
 	hint = "Don't shoot him. Stay low, just out of his reach, and lead him to a salmonberry bush."
 	mgr.toast(BARKS.start, 4.5)
+
+
+func _show_lane(hp: Vector3, locked: bool) -> void:
+	if lunge_dir == Vector3.ZERO:
+		lane.visible = false
+		return
+	var half = (LUNGE_SPEED * LUNGE_TIME + LUNGE_HIT) * 0.5
+	var mid = hp + lunge_dir * half
+	var far = hp + lunge_dir * half * 2.0
+	# Lies along the slope between his feet and the far end.
+	var y1 = ground_y(far.x, far.z, hp.y)
+	var along = Vector3(far.x - hp.x, y1 - hp.y, far.z - hp.z).normalized()
+	var side = along.cross(Vector3.UP).normalized()
+	var up = side.cross(along).normalized()
+	lane.global_transform = Transform3D(Basis(side, up, -along), Vector3(mid.x, (hp.y + y1) * 0.5 + 0.25, mid.z))
+	var pulse = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.03)
+	_lane_mat.albedo_color = Color(1.0, 0.15, 0.1, 0.45 + 0.2 * pulse) if locked else Color(1.0, 0.7, 0.15, 0.3)
+	lane.visible = true
 
 
 func _bark(k: String, once := true) -> void:
@@ -158,6 +196,8 @@ func tick(delta: float) -> void:
 	var flat = Vector2(dp.x - hp.x, dp.z - hp.z).length()
 	var height = dp.y - hp.y
 	hitbox.global_transform = Transform3D(Basis(Vector3.UP, harold.rotation.y), hp + Vector3(0, 2.2 if state != "sit" else 1.2, 0))
+	if state != "tell" and state != "lunge":
+		lane.visible = false
 	match state:
 		"chase":
 			# "Low" is low over the ground you are flying over, too: the
@@ -175,6 +215,8 @@ func tick(delta: float) -> void:
 				harold.arm_l = harold.arm_r
 				if flat < 7.0:
 					call = "He is reaching for you: stay ahead of him!"
+				elif phase == 2:
+					call = "Tag: dodged %d of %d. Stay low and near him; when he crouches, leave the red lane." % [dodged, LUNGES]
 				cone_tell = 0.0
 			else:
 				harold.speed = 0.0
@@ -219,21 +261,22 @@ func tick(delta: float) -> void:
 				st = 0.0
 				if fed >= BUSHES:
 					_bark("play")
-					set_phase(2, "Fed and frisky: now he wants to play tag. He crouches before he lunges. Cut sideways!")
-					hint = "Stay low and near him. When he crouches, he lunges in a straight line: dodge sideways. %d lunges to tire him out." % LUNGES
+					set_phase(2, "Fed and frisky: now he wants to play tag. When he crouches, a red lane shows his jump. Get out of it! %d dodges tire him out." % LUNGES)
+					hint = "Stay low and near him. When he crouches, a lane on the ground shows where he will jump: fly sideways out of it. Dodge %d jumps to tire him out." % LUNGES
 				else:
 					mgr.toast("Bushes: %d/%d. Lead him to the next one." % [fed, BUSHES], 3.0)
 		"tell":
 			harold.crouch = 1.0
 			harold.arm_l = 40.0
 			harold.arm_r = 40.0
-			call = "He is crouching: LUNGE! Cut sideways!"
+			call = "He is crouching: get out of the lane!" if st < TELL_LOCK else "JUMP! Out of the red lane, sideways!"
 			if st < TELL_LOCK or lunge_dir == Vector3.ZERO:
 				# He lines up on you, then commits: the last moment of the
 				# crouch is yours to get off the line.
 				harold.rotation.y = lerp_angle(harold.rotation.y, atan2(-(dp.x - hp.x), -(dp.z - hp.z)), 1.0 - exp(-delta * 6.0))
 				var to_d = Vector3(dp.x - hp.x, 0, dp.z - hp.z)
 				lunge_dir = to_d.normalized() if to_d.length() > 0.3 else Vector3(-sin(harold.rotation.y), 0, -cos(harold.rotation.y))
+			_show_lane(hp, st >= TELL_LOCK)
 			if st > TELL:
 				lunge_hit = false
 				state = "lunge"
@@ -248,7 +291,7 @@ func tick(delta: float) -> void:
 			harold.global_position = hp
 			if not lunge_hit and Vector2(dp.x - hp.x, dp.z - hp.z).length() < LUNGE_HIT and height < 6.0:
 				lunge_hit = true
-				hurt_drone(TAG_COST, lunge_dir * 8.0 + Vector3(0, 5.0, 0), "Tagged! You're 'it'. (He is delighted.) Dodge sideways next time.")
+				hurt_drone(TAG_COST, lunge_dir * 8.0 + Vector3(0, 5.0, 0), "Tagged! That one does not count. Leave the red lane before he jumps.")
 			if st > LUNGE_TIME:
 				harold.crouch = 0.0
 				harold.speed = 0.0
@@ -258,7 +301,7 @@ func tick(delta: float) -> void:
 				if not lunge_hit:
 					dodged += 1
 					_bark("miss", false)
-					mgr.toast("Dodged: %d/%d." % [dodged, LUNGES], 2.0)
+					mgr.toast("Dodged! %d of %d." % [dodged, LUNGES], 2.5)
 		"pant":
 			harold.arm_l = 0.0
 			harold.arm_r = 0.0

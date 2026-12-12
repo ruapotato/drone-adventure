@@ -42,7 +42,7 @@ const TOOLS := {
 	"shock": ["shock_pulse", "Shock Pulse", "Fire: a burst that stuns everything within 14 m and pops mini UFOs.", 250, "shock_pulse"],
 	"paint": ["paintball", "Paintball Launcher", "Hold fire: lobbed paintballs. Harmless, messy.", 250, "paintball"],
 	"grapple": ["antigrav_grapple", "Anti-Grav Grapple", "Your claw now lifts heavy things: cows, cars, gumball machines.", 400, "claw"],
-	"whistle": ["squatch_whistle", "Squatch Whistle", "Land outdoors and hold Interact: Harold comes and throws you sky-high.", 150, ""],
+	"whistle": ["squatch_whistle", "Squatch Whistle", "Land outdoors and hold Interact: Harold throws you 340 m up. From the cloud city that reaches the mothership.", 150, ""],
 	"darts": ["homing_darts", "Homing Darts", "Just fire: each dart hunts its own target, up to five at once. Unfair on purpose.", 500, "homing_darts"],
 }
 

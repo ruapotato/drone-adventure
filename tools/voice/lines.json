@@ -1666,11 +1666,20 @@
  },
  {
   "how": "",
-  "id": "ea6f5e5d4a9e",
+  "id": "883636e7ce50",
+  "radio": true,
+  "speaker": "marge",
+  "src": "story/bigfoot",
+  "text": "From the ground he throws you as high as the cloud city. From the cloud city, right up to the Queen's ride.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "26d4fd625a54",
   "radio": true,
   "speaker": "dot",
   "src": "story/toss_gate",
-  "text": "The harvester flies at night, above 750 m. Get thrown, then climb. Ground it.",
+  "text": "The harvester flies at night, above 750 m. Land in the cloud city after dark and whistle. Harold throws you right up to it.",
   "tier": 1
  },
  {

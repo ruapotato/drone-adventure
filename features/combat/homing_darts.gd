@@ -1,17 +1,16 @@
 extends Node
-## Homing darts, fire-and-forget (owner: "you just shoot and they track out
-## the nearest thing they can smash"): no aiming needed. Everything
-## smashable ahead is ringed while the darts are selected; hold fire and each
-## dart takes one, and a dart with nothing to chase finds its own target in
-## flight. (Older note follows.) Hold AIM to lock: a ring closes on each
-## hostile near the crosshair over LOCK_TIME seconds (up to MAX_LOCKS at
-## once). Fire launches one dart per lock; each steers to its target on a
-## bright trail. With no lock a dart flies dead straight.
+## Homing darts, fire-and-forget: hold fire and darts leave one after another,
+## straight out along the crosshair. Nothing is marked beforehand. After
+## STRAIGHT seconds each dart looks around for itself, picks something
+## smashable and veers onto it on a bright trail; darts in the air prefer
+## targets no other dart is already chasing, so a stream spreads over a
+## group. A dart that finds nothing flies dead straight.
+## (Playtest: the old version ringed every target, showed LOCK and fired the
+## whole volley at once. The owner wanted the choice made in flight.)
 ##
-## This is the end-game reward and it is meant to be overpowered: locks in a
-## third of a second, a volley of up to five, each dart worth ten gun rounds.
-## It still costs power per dart and has a short reload, a dart turns at most
-## TURN_DEG a second, and terrain in the way eats it.
+## This is the end-game reward and it is meant to be overpowered: five darts
+## a second, each worth ten gun rounds. It still costs power per dart, a dart
+## turns at most TURN_DEG a second, and terrain in the way eats it.
 ##
 ## WHAT A DART PICKS (rank()): hostile and intended things first (boss parts,
 ## story-gate targets, UFOs, the hive, quest probes, training targets, an
@@ -39,20 +38,15 @@ const ImpactFx = preload("res://features/combat/impact_fx.gd")
 
 const KEY := "homing_darts"
 const DAMAGE := 12.0           # a gun round is 1.2: this is the end-game reward, and it shows
-const POWER := 8.0             # per dart (a gun round is 1.5)
-const INTERVAL := 0.6          # seconds between launches, + SALVO_EXTRA per extra dart
-const SALVO_EXTRA := 0.1
+const POWER := 5.0             # per dart (a gun round is 1.5)
+const INTERVAL := 0.2          # seconds between darts while fire is held
+const STRAIGHT := 0.22         # seconds a dart flies straight before it looks for a target
 const SPEED := 55.0
 const TURN_DEG := 260.0
 const RANGE := 220.0
 const LIFE := 5.0
-const LOCK_TIME := 0.1
-const LOCK_RANGE := 140.0
-const LOCK_CONE_DEG := 35.0
-const LOCK_KEEP := 1.5         # seconds a lock survives off the crosshair / after letting go of aim
-const MAX_LOCKS := 5
 const MAX_DARTS := 10
-const SEEK_RADIUS := 45.0      # a dart with nothing to chase looks this far around itself
+const SEEK_RADIUS := 70.0      # a dart with nothing to chase looks this far around itself
 ## Gun-only hitboxes (features/wanted/airsoft_body.gd `kind`) a dart will go
 ## for. People and windows are left alone: darts hunt, they do not vandalise.
 const AIRSOFT_KINDS := ["animal", "vehicle", "helicopter", "interceptor", "jammer_dish", "training_target"]
@@ -65,15 +59,11 @@ const DIG_RADIUS := 1.6
 const MUZZLE := Vector3(0.0, -0.05, -0.1)
 const SND_LAUNCH = preload("res://import/Audio/laserLarge_000.ogg")
 const SND_BOOM = [preload("res://import/Audio/explosionCrunch_000.ogg"), preload("res://import/Audio/explosionCrunch_002.ogg")]
-const SND_LOCK = preload("res://import/Audio/computerNoise_002.ogg")
 
 var gun
 var drone: RigidBody3D
 var camera: Camera3D
 var cooldown := 0.0
-## [{body, t, lost}]: t counts up to LOCK_TIME; lost = seconds off the cone.
-var locks: Array = []
-var _scan_t := 0.0
 var _seek_t := 0.0
 var d_pos: Array[Vector3] = []
 var d_dir: Array[Vector3] = []
@@ -86,13 +76,10 @@ var live := 0
 var launched := 0              # for tests
 var dart_hits := 0
 var last_hit: Object = null
-var overlay: Control
 var launch_snd: AudioStreamPlayer
-var lock_snd: AudioStreamPlayer
 var boom: AudioStreamPlayer3D
 var boom_light: OmniLight3D
 var _boom_t := 0.0
-var _capsule := CapsuleShape3D.new()
 var _sphere := SphereShape3D.new()
 var _sphere_seek := SphereShape3D.new()
 
@@ -101,8 +88,6 @@ func setup(g, d) -> void:
 	gun = g
 	drone = d
 	camera = d.camera
-	_capsule.radius = 24.0
-	_capsule.height = LOCK_RANGE
 	_sphere.radius = HIT_RADIUS
 	var body_mesh = CylinderMesh.new()
 	body_mesh.top_radius = 0.0
@@ -173,27 +158,12 @@ func setup(g, d) -> void:
 		d_target.append(null)
 		d_rank.append(-1)
 
-	var layer = CanvasLayer.new()
-	layer.layer = 19
-	add_child(layer)
-	overlay = Control.new()
-	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	overlay.draw.connect(_draw_locks)
-	layer.add_child(overlay)
-
 	launch_snd = AudioStreamPlayer.new()
 	launch_snd.stream = SND_LAUNCH
 	launch_snd.bus = &"SFX"
 	launch_snd.volume_db = -6.0
 	launch_snd.max_polyphony = 3
 	add_child(launch_snd)
-	lock_snd = AudioStreamPlayer.new()
-	lock_snd.stream = SND_LOCK
-	lock_snd.bus = &"SFX"
-	lock_snd.volume_db = -12.0
-	lock_snd.pitch_scale = 2.4
-	add_child(lock_snd)
 	boom = AudioStreamPlayer3D.new()
 	boom.bus = &"SFX"
 	boom.unit_size = 18.0
@@ -250,21 +220,10 @@ static func rank(body) -> int:
 	return RANK_HOSTILE
 
 
-func locked_count() -> int:
-	var c := 0
-	for l in locks:
-		if l.t >= LOCK_TIME:
-			c += 1
-	return c
-
-
 func status() -> String:
-	var c = locked_count()
-	if c > 0:
-		return "LOCKED x%d" % c
-	if cooldown > 0.05:
-		return "Reloading %.1f s" % cooldown
-	return "Fire: darts hunt"
+	if live > 0:
+		return "%d hunting" % live
+	return "Hold fire: darts hunt"
 
 
 ## Called by gun.gd every physics tick. `selected`: darts are the weapon in
@@ -274,146 +233,28 @@ func step(delta: float, selected: bool, aiming: bool, fire: bool) -> void:
 	_boom_t = maxf(_boom_t - delta, 0.0)
 	boom_light.light_energy = 10.0 * _boom_t / 0.25
 	var ok = selected and KEY in drone.inventory and not drone.dead and not drone.is_paused()
-	# No aiming needed: with the darts out, everything smashable ahead is
-	# marked, and each dart picks one. `aiming` only keeps old callers working.
-	_update_locks(delta, ok)
+	# No aiming and no lock: a dart every INTERVAL while fire is held.
 	if ok and fire and cooldown <= 0.0:
-		_salvo()
+		_shoot()
 	if live > 0:
 		_fly(delta)
 
 
-# --- Locking ------------------------------------------------------------------
-
-func _update_locks(delta: float, seeking: bool) -> void:
-	if not seeking and locks.is_empty():
-		return
-	var from = camera.global_position
-	var fwd = -camera.global_transform.basis.orthonormalized().z
-	var cone = cos(deg_to_rad(LOCK_CONE_DEG))
-	if seeking:
-		_scan_t -= delta
-		if _scan_t <= 0.0:
-			_scan_t = 0.1
-			_scan(from, fwd, cone)
-	for i in range(locks.size() - 1, -1, -1):
-		var l = locks[i]
-		var b = l.body
-		if not lockable(b):
-			locks.remove_at(i)
-			continue
-		var to: Vector3 = b.global_position - from
-		var on = seeking and to.length() < LOCK_RANGE and to.normalized().dot(fwd) > cone
-		if on:
-			l.lost = 0.0
-			var was = l.t
-			l.t = minf(l.t + delta, LOCK_TIME)
-			if was < LOCK_TIME and l.t >= LOCK_TIME:
-				lock_snd.play()
-		else:
-			l.lost += delta
-			if l.lost > LOCK_KEEP:
-				locks.remove_at(i)
-
-
-func _scan(from: Vector3, fwd: Vector3, cone: float) -> void:
-	# The best class held so far. A full set of hostile locks needs no scan;
-	# a full set of cows still has to give way if something hostile shows up.
-	var top := -1
-	for l in locks:
-		if lockable(l.body):
-			top = maxi(top, rank(l.body))
-	if locks.size() >= MAX_LOCKS and top >= RANK_HOSTILE:
-		return
-	var space = drone.get_world_3d().direct_space_state
-	var q = PhysicsShapeQueryParameters3D.new()
-	q.shape = _capsule
-	q.collision_mask = Bullet.RAY_MASK
-	q.collide_with_areas = false
-	q.exclude = gun.exclude
-	# The capsule's long axis (Y) lies along the view.
-	var x = fwd.cross(Vector3.UP)
-	if x.length() < 0.05:
-		x = fwd.cross(Vector3.RIGHT)
-	x = x.normalized()
-	q.transform = Transform3D(Basis(x, fwd, x.cross(fwd)), from + fwd * (LOCK_RANGE * 0.5))
-	var found = []
-	# Two passes: gun-only hitboxes on their own first (boss parts, wildlife,
-	# vehicles), then the world layer. One mixed query fills up with scenery.
-	var hits = []
-	q.collision_mask = AirsoftLayer.LAYER
-	hits.append_array(space.intersect_shape(q, 128))
-	q.collision_mask = 1
-	hits.append_array(space.intersect_shape(q, 192))
-	for r in hits:
-		var b = r.collider
-		if not lockable(b) or _has_lock(b):
-			continue
-		var to: Vector3 = b.global_position - from
-		var d = to.length()
-		if d > LOCK_RANGE or d < 1.0:
-			continue
-		var dot = to.normalized().dot(fwd)
-		if dot < cone:
-			continue
-		# Line of sight: terrain between us blocks a lock.
-		var rq = PhysicsRayQueryParameters3D.create(from, b.global_position, 1, gun.exclude)
-		rq.collide_with_areas = false
-		var hit = space.intersect_ray(rq)
-		if not hit.is_empty() and hit.collider != b and not b.is_ancestor_of(hit.collider) \
-				and hit.position.distance_to(b.global_position) > 2.5:
-			continue
-		var rk = rank(b)
-		top = maxi(top, rk)
-		found.append([dot, b, rk])
-	# Only the best class in view is locked: hostile things before the
-	# sheriff's machines before wildlife and cars. Locks of a lower class
-	# are dropped the moment something better is in view.
-	for i in range(locks.size() - 1, -1, -1):
-		if lockable(locks[i].body) and rank(locks[i].body) < top:
-			locks.remove_at(i)
-	found.sort_custom(func(a, c): return a[0] > c[0])
-	for f in found:
-		if locks.size() >= MAX_LOCKS:
-			break
-		if f[2] == top and not _has_lock(f[1]):
-			locks.append({"body": f[1], "t": 0.0, "lost": 0.0})
-
-
-func _has_lock(b) -> bool:
-	for l in locks:
-		if l.body == b:
-			return true
-	return false
-
-
 # --- Launching ----------------------------------------------------------------
 
-func _salvo() -> void:
-	var targets = []
-	for l in locks:
-		if l.t >= LOCK_TIME and lockable(l.body):
-			targets.append(l.body)
-	if targets.is_empty():
-		targets.append(null)
-	var sent := 0
-	for t in targets:
-		if not gun.has_power(POWER):
-			break
-		if not _launch(t, sent, targets.size()):
-			break
-		sent += 1
-	if sent == 0:
+func _shoot() -> void:
+	if not gun.has_power(POWER) or not _launch():
 		gun._dry()
+		cooldown = INTERVAL
 		return
-	cooldown = INTERVAL + SALVO_EXTRA * (sent - 1)
-	launch_snd.pitch_scale = randf_range(0.75, 0.85)
+	cooldown = INTERVAL
+	launch_snd.pitch_scale = randf_range(0.95, 1.1)
 	launch_snd.play()
-	gun._kick(-camera.global_transform.basis.z * (2.0 + sent))
+	gun._kick(-camera.global_transform.basis.z * 2.0)
 	gun._flash()
 
 
-func _launch(target, k: int, of: int) -> bool:
+func _launch() -> bool:
 	var slot := -1
 	for i in MAX_DARTS:
 		if d_life[i] <= 0.0:
@@ -424,15 +265,11 @@ func _launch(target, k: int, of: int) -> bool:
 	drone.draw_power(POWER)
 	var basis = camera.global_transform.basis.orthonormalized()
 	var dir = -basis.z
-	if of > 1:
-		# A salvo fans out a little before each dart turns in.
-		var a = (float(k) / float(of - 1) - 0.5) * 0.7
-		dir = (dir + basis.x * a + basis.y * 0.12).normalized()
 	d_pos[slot] = camera.global_position + basis * MUZZLE
 	d_dir[slot] = dir
 	d_life[slot] = LIFE
-	d_target[slot] = target
-	d_rank[slot] = rank(target) if target != null and lockable(target) else -1
+	d_target[slot] = null
+	d_rank[slot] = -1
 	var n = d_node[slot]
 	n.global_position = d_pos[slot]
 	n.visible = false
@@ -457,7 +294,9 @@ func _fly(delta: float) -> void:
 		d_life[i] -= delta
 		var dir = d_dir[i]
 		var t = d_target[i]
-		if t != null:
+		if LIFE - d_life[i] < STRAIGHT:
+			pass                    # straight out of the muzzle first
+		elif t != null:
 			if lockable(t):
 				var want: Vector3 = (t.global_position - d_pos[i]).normalized()
 				var ang = dir.angle_to(want)
@@ -468,7 +307,7 @@ func _fly(delta: float) -> void:
 				# Chasing something neutral: trade up if a hostile thing
 				# has come into reach (never the other way).
 				if seek_now and d_rank[i] < RANK_HOSTILE:
-					var better = _nearest(space, d_pos[i], dir, d_rank[i] + 1)
+					var better = _nearest(space, d_pos[i], dir, d_rank[i] + 1, i)
 					if better != null:
 						d_target[i] = better
 						d_rank[i] = rank(better)
@@ -477,7 +316,7 @@ func _fly(delta: float) -> void:
 		elif seek_now:
 			# Within the class it was launched at, or upward: a dart whose
 			# gnat was popped by another dart does not turn on a cow.
-			var nt = _nearest(space, d_pos[i], dir, d_rank[i])
+			var nt = _nearest(space, d_pos[i], dir, d_rank[i], i)
 			if nt != null:
 				d_target[i] = nt
 				d_rank[i] = maxi(d_rank[i], rank(nt))
@@ -502,8 +341,13 @@ func _fly(delta: float) -> void:
 
 ## The nearest smashable thing ahead of a dart that has nothing to chase.
 ## The best class in reach wins; within it, the nearest. Nothing below
-## `min_rank` is considered.
-func _nearest(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3, min_rank := -1):
+## `min_rank` is considered. Something another dart (not `me`) is already
+## chasing counts as three times as far away, so darts share a group out.
+func _nearest(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3, min_rank := -1, me := -1):
+	var taken = []
+	for i in MAX_DARTS:
+		if i != me and d_life[i] > 0.0 and d_target[i] != null:
+			taken.append(d_target[i])
 	_sphere_seek.radius = SEEK_RADIUS
 	var q = PhysicsShapeQueryParameters3D.new()
 	q.shape = _sphere_seek
@@ -530,6 +374,8 @@ func _nearest(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3, min
 		var rk = rank(b)
 		if rk < min_rank or rk < best_rank:
 			continue
+		if b in taken:
+			d *= 3.0
 		if rk > best_rank or d < best_score:
 			best_rank = rk
 			best_score = d
@@ -603,37 +449,3 @@ func _impact(hit: Dictionary, dir: Vector3) -> void:
 	gun._on_round_hit(body, point, target, killed)
 	if target:
 		get_tree().call_group("achievements", "event", "dart_hit")
-
-
-# --- Lock rings -------------------------------------------------------------------
-
-func _process(_delta: float) -> void:
-	if overlay.visible != (not locks.is_empty()):
-		overlay.visible = not locks.is_empty()
-	if not locks.is_empty():
-		overlay.queue_redraw()
-
-
-func _draw_locks() -> void:
-	if not is_instance_valid(camera):
-		return
-	var k = overlay.get_viewport_rect().size.y / 1080.0
-	var font = ThemeDB.fallback_font
-	for l in locks:
-		var b = l.body
-		if not is_instance_valid(b) or camera.is_position_behind(b.global_position):
-			continue
-		var sp = camera.unproject_position(b.global_position)
-		var f = clampf(l.t / LOCK_TIME, 0.0, 1.0)
-		var done = f >= 1.0
-		var r = lerpf(70.0, 22.0, f) * k
-		var col = Color(1.0, 0.85, 0.2, 0.95) if done else Color(1.0, 1.0, 1.0, 0.75)
-		var w = maxf(2.0, (4.0 if done else 2.5) * k)
-		overlay.draw_arc(sp, r + 1.5, 0.0, TAU, 40, Color(0, 0, 0, 0.4), w + 2.0, true)
-		overlay.draw_arc(sp, r, 0.0, TAU * (1.0 if done else f), 40, col, w, true)
-		# Four ticks that close in with the ring.
-		for a in 4:
-			var d = Vector2.RIGHT.rotated(a * PI / 2.0 + PI / 4.0)
-			overlay.draw_line(sp + d * r * 1.15, sp + d * r * 1.5, col, w, true)
-		if done:
-			overlay.draw_string(font, sp + Vector2(-26.0 * k, -r - 10.0 * k), "LOCK", HORIZONTAL_ALIGNMENT_LEFT, -1, int(20 * k), col)

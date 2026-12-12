@@ -1,7 +1,7 @@
 extends CanvasLayer
 ## Which weapon is selected, bottom left: a coloured chip, the name, how to
 ## change it on the device in use ("D-pad < >" or "Q / R"), and the weapon's
-## own status line (claw: what it holds; shock pulse: charge; darts: locks).
+## own status line (claw: what it holds; shock pulse: charge; darts: how many are hunting).
 ##
 ## On every switch (and when a weapon is granted) the whole list of owned
 ## weapons is shown above it for STRIP_TIME seconds, the selected one

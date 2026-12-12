@@ -17,7 +17,7 @@ const INFO := {
 	"laser_gun": ["Laser", Color(1.0, 0.25, 0.35), "Hold fire: a steady, dead-straight beam.", true],
 	"land_making_gun": ["Land Gun", Color(0.35, 1.0, 0.4), "Fire: lobs a blob that becomes terrain.", true],
 	"weckingball": ["Wrecking Ball", Color(0.6, 0.6, 0.65), "Hold fire: become a heavy ball and smash through.", false],
-	"homing_darts": ["Homing Darts", Color(1.0, 0.85, 0.2), "Just fire: each dart hunts down the nearest thing it can smash (up to 5 at once).", true],
+	"homing_darts": ["Homing Darts", Color(1.0, 0.85, 0.2), "Hold fire: each dart flies out straight, then hunts down something it can smash.", true],
 }
 
 

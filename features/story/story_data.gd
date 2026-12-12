@@ -223,7 +223,7 @@ const STEPS := [
 			["jinx", "(radio) They're not finished. They're just unfair. Point at trouble and fire: each dart picks its own target."],
 			["jinx", "(radio) Sentry gnats just boiled up out of the Sinkhole. Fast little things. Too fast for a gun. Perfect."]]},
 	{"id": "darts_gate", "act": 4, "title": "Clear the Queen's sentry gnats",
-		"detail": "Six sentry gnats circle the Sinkhole, too quick for the gun. Select the Homing Darts (change tool with [weapon_next]), face them and press [fire]: each dart hunts its own gnat, up to five at once.",
+		"detail": "Six sentry gnats circle the Sinkhole, too quick for the gun. Select the Homing Darts (change tool with [weapon_next]), face them and hold [fire]: each dart flies out straight, then turns on a gnat of its own.",
 		"past": "Six sentry gnats met the Homing Darts. It was not a fair fight, and it was not meant to be.",
 		"cond": {"gate": "darts_gate"},
 		"beat": [["marge", "(radio) Now she's stuck with her antenna. One call and ten more come. Go pull the plug, {title}."]]},

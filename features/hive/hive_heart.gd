@@ -104,6 +104,15 @@ var orbs := []             # {node, vel, ttl}
 var guard_angle := 0.0
 var _hurt := 0.0
 var queen: Node3D
+var q_rig: Node3D                 # waist: everything above the throne turns and leans on it
+var q_head: Node3D
+var q_abd: Node3D
+var q_arms: Array = []
+var q_fore: Array = []
+var q_ant: Array = []
+var q_pose := {}
+var _cast_t := 0.0                # the follow-through after a cast
+var _flinch_side := 1.0
 var queen_eyes: Array = []
 var lane: MeshInstance3D
 var lane_mat: StandardMaterial3D
@@ -206,64 +215,95 @@ func _ready() -> void:
 
 ## The Queen herself, built around the core (her chest jewel), so she bobs
 ## and lunges with it: a crowned head, arms, and an abdomen trailing back to
-## the throne. One batched mesh (hive_kit.gd) plus glowing eyes.
+## the throne.
+## Playtest: "she was stiff". She was one rigid mesh that only slid about.
+## She is jointed now (a waist, a neck, two shoulders, two elbows, the
+## abdomen), and _animate() poses her: she watches the pilot, breathes,
+## raises her arms to cast, spreads them for the ring, rears and strikes on
+## a lunge, flinches when the jewel is hit, sags while her shield is down,
+## thrashes as she dies and slumps on the throne after.
+func _part(k, parent: Node3D, pivot: Vector3) -> Node3D:
+	var n = Node3D.new()
+	n.position = pivot
+	parent.add_child(n)
+	if not k.is_empty():
+		var mi = MeshInstance3D.new()
+		mi.mesh = k.mesh()
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_end = 170.0
+		n.add_child(mi)
+	return n
+
+
 func _build_queen() -> void:
 	var Kit = load("res://features/hive/hive_kit.gd")
-	var k = Kit.new()
 	var shell = Color(0.22, 0.1, 0.24, 0.0)
 	var shell_lt = Color(0.4, 0.2, 0.42, 0.0)
 	var gold = Color(1.0, 0.8, 0.25, 0.45)
 	var back = Vector3(0, 0, -1)
-	# thorax around the jewel (open at the front so the jewel shows)
-	for i in 7:
-		var a = PI * 0.15 + i * PI * 0.7 / 6.0
-		var p = Vector3(cos(a + PI * 0.5) * 3.3, 0.0, -sin(a + PI * 0.5) * 3.3 - 0.4)
-		k.add(Kit.sphere(1.3, 10, 5, 3.6), Kit.at(p + Vector3(0, 0.3, 0)), shell)
-	# abdomen: a chain of swelling segments back and down to the throne
+	# --- what stays on the throne: the legs gripping it
+	var k = Kit.new()
+	for sx in [-1.0, 1.0]:
+		k.strut(Vector3(sx * 2.4, -2.0, -2.5), Vector3(sx * 5.0, -6.5, -0.5), 0.45, shell, 0.3, 6)
+		k.strut(Vector3(sx * 5.0, -6.5, -0.5), Vector3(sx * 5.5, -12.0, -2.0), 0.3, shell_lt, 0.15, 6)
+	queen = _part(k, core, Vector3.ZERO)
+	# --- abdomen: a chain of swelling segments back and down to the throne
+	var ap = Vector3(0, -1.0, -3.0)
+	k = Kit.new()
 	for i in 5:
 		var t = float(i) / 4.0
-		var p = back * (4.5 + t * 7.0) + Vector3(0, -2.0 - t * 5.0, 0)
+		var p = back * (4.5 + t * 7.0) + Vector3(0, -2.0 - t * 5.0, 0) - ap
 		var r = lerp(2.4, 3.8, sin(t * PI * 0.8))
 		k.add(Kit.sphere(r, 14, 7, r * 1.6), Kit.at(p), shell if i % 2 == 0 else shell_lt)
 		k.add(Kit.torus(r * 0.95, r * 1.08, 18), Kit.at(p, Vector3(90, 0, 0)), Color(1.0, 0.25, 0.6, 0.8))
-	# neck and head
-	k.strut(Vector3(0, 2.2, -0.8), Vector3(0, 4.6, 0.2), 1.0, shell, 0.7, 8)
+	q_abd = _part(k, core, ap)
+	# --- the waist: thorax around the jewel (open at the front so it shows)
+	k = Kit.new()
+	for i in 7:
+		var a = PI * 0.15 + i * PI * 0.7 / 6.0
+		# round her back from one side to the other (it used to sit all on one side)
+		var p = Vector3(cos(a) * 3.3, 0.0, -sin(a) * 3.3 - 0.4)
+		k.add(Kit.sphere(1.3, 10, 5, 3.6), Kit.at(p + Vector3(0, 0.3, 0)), shell)
+	q_rig = _part(k, core, Vector3.ZERO)
+	# --- neck and head
+	var np = Vector3(0, 2.2, -0.8)
 	var head = Vector3(0, 5.4, 0.6)
-	k.add(Kit.sphere(1.7, 14, 7, 2.6), Kit.at(head, Vector3(20, 0, 0)), shell_lt)
-	k.add(Kit.sphere(1.1, 12, 5, 1.2), Kit.at(head + Vector3(0, -0.9, 1.0)), shell)
-	# crown
-	k.add(Kit.torus(1.15, 1.45, 18), Kit.at(head + Vector3(0, 1.2, -0.1)), gold)
+	k = Kit.new()
+	k.strut(Vector3.ZERO, Vector3(0, 4.6, 0.2) - np, 1.0, shell, 0.7, 8)
+	k.add(Kit.sphere(1.7, 14, 7, 2.6), Kit.at(head - np, Vector3(20, 0, 0)), shell_lt)
+	k.add(Kit.sphere(1.1, 12, 5, 1.2), Kit.at(head - np + Vector3(0, -0.9, 1.0)), shell)
+	k.add(Kit.torus(1.15, 1.45, 18), Kit.at(head - np + Vector3(0, 1.2, -0.1)), gold)
 	for i in 7:
 		var a = TAU * i / 7.0
-		k.add(Kit.cyl(0.0, 0.22, 1.0 + (0.5 if i == 0 else 0.0), 5), Kit.at(head + Vector3(cos(a) * 1.3, 1.75, sin(a) * 1.3 - 0.1)), gold)
-	# antennae
+		k.add(Kit.cyl(0.0, 0.22, 1.0 + (0.5 if i == 0 else 0.0), 5), Kit.at(head - np + Vector3(cos(a) * 1.3, 1.75, sin(a) * 1.3 - 0.1)), gold)
+	q_head = _part(k, q_rig, np)
 	for sx in [-1.0, 1.0]:
-		k.strut(head + Vector3(sx * 0.6, 1.0, 0.6), head + Vector3(sx * 2.2, 3.2, 1.4), 0.12, shell, 0.06, 5)
-		k.add(Kit.sphere(0.25, 8, 4), Kit.at(head + Vector3(sx * 2.2, 3.2, 1.4)), Color(1.0, 0.3, 0.7, 1.0))
+		# antennae, each on its own root so it can twitch
+		k = Kit.new()
+		var root = head - np + Vector3(sx * 0.6, 1.0, 0.6)
+		k.strut(Vector3.ZERO, Vector3(sx * 1.6, 2.2, 0.8), 0.12, shell, 0.06, 5)
+		k.add(Kit.sphere(0.25, 8, 4), Kit.at(Vector3(sx * 1.6, 2.2, 0.8)), Color(1.0, 0.3, 0.7, 1.0))
+		q_ant.append(_part(k, q_head, root))
+		var eye = MeshInstance3D.new()
+		eye.mesh = Fx.sphere(0.38, 10, 5)
+		eye.material_override = Fx.glow_mat(Color(1.0, 0.85, 0.2), 4.0).duplicate()
+		eye.position = head - np + Vector3(sx * 0.65, 0.2, 1.35)
+		eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		q_head.add_child(eye)
+		queen_eyes.append(eye)
 		# arms: shoulder, elbow, claw
 		var sh = Vector3(sx * 3.4, 1.4, 0.0)
 		var el = Vector3(sx * 5.6, -0.6, 2.0)
 		var cl = Vector3(sx * 4.2, -1.8, 4.0)
-		k.strut(sh, el, 0.55, shell_lt, 0.4, 7)
-		k.strut(el, cl, 0.4, shell, 0.15, 7)
-		k.strut(cl, cl + Vector3(sx * -0.8, 0.6, 0.8), 0.15, shell_lt, 0.02, 5)
-		k.strut(cl, cl + Vector3(sx * 0.2, -0.5, 1.0), 0.15, shell_lt, 0.02, 5)
-		# lower legs gripping the throne
-		k.strut(Vector3(sx * 2.4, -2.0, -2.5), Vector3(sx * 5.0, -6.5, -0.5), 0.45, shell, 0.3, 6)
-		k.strut(Vector3(sx * 5.0, -6.5, -0.5), Vector3(sx * 5.5, -12.0, -2.0), 0.3, shell_lt, 0.15, 6)
-	queen = MeshInstance3D.new()
-	queen.mesh = k.mesh()
-	queen.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	queen.visibility_range_end = 170.0
-	core.add_child(queen)
-	for sx in [-1.0, 1.0]:
-		var eye = MeshInstance3D.new()
-		eye.mesh = Fx.sphere(0.38, 10, 5)
-		eye.material_override = Fx.glow_mat(Color(1.0, 0.85, 0.2), 4.0).duplicate()
-		eye.position = head + Vector3(sx * 0.65, 0.2, 1.35)
-		eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		core.add_child(eye)
-		queen_eyes.append(eye)
+		k = Kit.new()
+		k.strut(Vector3.ZERO, el - sh, 0.55, shell_lt, 0.4, 7)
+		var arm = _part(k, q_rig, sh)
+		k = Kit.new()
+		k.strut(Vector3.ZERO, cl - el, 0.4, shell, 0.15, 7)
+		k.strut(cl - el, cl - el + Vector3(sx * -0.8, 0.6, 0.8), 0.15, shell_lt, 0.02, 5)
+		k.strut(cl - el, cl - el + Vector3(sx * 0.2, -0.5, 1.0), 0.15, shell_lt, 0.02, 5)
+		q_arms.append(arm)
+		q_fore.append(_part(k, arm, el - sh))
 	# Her collision (the jewel keeps its own shootable body): the head and
 	# abdomen block the drone but are armour.
 	var armour = StaticBody3D.new()
@@ -276,6 +316,149 @@ func _build_queen() -> void:
 		cs.position = spec[0]
 		armour.add_child(cs)
 	core.add_child(armour)
+
+
+## Her pose, every frame. `p` holds the joint angles (degrees) she is easing
+## towards; `snap` puts her there at once (a save loaded after she fell).
+func _animate(delta: float, snap := false) -> void:
+	var t = Time.get_ticks_msec() / 1000.0
+	var want = {"lean": 0.0, "roll": 0.0, "yaw": 0.0, "hp": 0.0, "hy": 0.0, "hr": 0.0,
+		"ap": 0.0, "as": 0.0, "fore": 0.0, "abd": 1.0, "ant": 0.0}
+	var rate := 7.0
+	# where the pilot is, from her neck
+	var look_y := 0.0
+	var look_p := 0.0
+	if drone != null and is_instance_valid(drone) and q_head != null:
+		var to: Vector3 = drone.global_position - (core.global_position + Vector3(0, 5.0, 0))
+		look_y = clampf(rad_to_deg(atan2(to.x, to.z)), -75.0, 75.0)
+		look_p = clampf(-rad_to_deg(atan2(to.y, Vector2(to.x, to.z).length())), -35.0, 40.0)
+	match state:
+		"dormant":
+			# asleep on the throne: head bowed, arms folded in, slow breath
+			want.hp = 32.0 + sin(t * 0.8) * 3.0
+			want.ap = 22.0
+			want["as"] = -14.0
+			want.fore = 25.0
+			want.lean = 8.0 + sin(t * 0.8) * 1.5
+			want.abd = 1.0 + sin(t * 0.8) * 0.03
+		"fight":
+			want.hy = look_y * 0.7
+			want.yaw = look_y * 0.3
+			want.hp = look_p
+			want.lean = sin(t * 0.9) * 2.5
+			want.roll = sin(t * 0.6) * 2.0
+			want.ap = sin(t * 1.1) * 7.0
+			want["as"] = 6.0 + sin(t * 0.7) * 5.0
+			want.fore = sin(t * 1.3) * 8.0
+			want.abd = 1.0 + sin(t * 1.6) * 0.04
+			want.ant = sin(t * 3.0) * 10.0
+			if not shield_up:
+				# shield down: she sags and sways, dazed
+				want.lean = 12.0 + sin(t * 1.4) * 4.0
+				want.roll = sin(t * 1.1) * 9.0
+				want.hp = 18.0 + sin(t * 2.0) * 6.0
+				want.hy = sin(t * 0.9) * 25.0
+				want.ap = 30.0
+				want["as"] = 14.0
+				want.fore = 30.0
+				want.ant = sin(t * 9.0) * 25.0
+			var k := 0.0
+			match attack:
+				"volley":
+					k = clampf(attack_t / VOLLEY_WINDUP, 0.0, 1.0)
+					want.ap = -75.0 * k                     # arms up over her head
+					want["as"] = 22.0 * k
+					want.fore = -30.0 * k
+					want.lean = -9.0 * k
+					want.hp = look_p - 12.0 * k
+					rate = 10.0
+				"ring":
+					k = clampf(attack_t / RING_WINDUP, 0.0, 1.0)
+					want.ap = -18.0 * k                     # arms swept wide
+					want["as"] = 62.0 * k
+					want.fore = -35.0 * k
+					want.lean = -6.0 * k
+					want.abd = 1.0 + 0.08 * k
+				"brood":
+					k = clampf(attack_t / BROOD_WINDUP, 0.0, 1.0)
+					want.ap = 38.0 * k                      # hunched over her abdomen
+					want.lean = 16.0 * k
+					want.hp = 30.0 * k
+					want.hy = 0.0
+					want.abd = 1.0 + (0.1 + 0.08 * sin(t * 16.0)) * k
+				"lunge":
+					match lunge_phase:
+						"windup":
+							k = clampf(lunge_t / LUNGE_WINDUP, 0.0, 1.0)
+							want.ap = -60.0 * k             # claws cocked back
+							want["as"] = 35.0 * k
+							want.fore = 40.0 * k
+							want.lean = -20.0 * k
+							want.ant = -30.0 * k
+						"go":
+							want.ap = 28.0                  # the strike
+							want["as"] = -12.0
+							want.fore = -45.0
+							want.lean = 24.0
+							want.hp = look_p + 10.0
+							rate = 22.0
+						"back":
+							want.lean = 8.0
+							want.ap = 15.0
+			if _cast_t > 0.0:
+				# the throw at the end of a volley / the ring going off
+				want.ap = 30.0
+				want.fore = -40.0
+				want.lean = 12.0
+				rate = 24.0
+			# hit on the jewel: she recoils
+			want.lean -= 16.0 * _hurt
+			want.hp -= 22.0 * _hurt
+			want.roll += 10.0 * _hurt * _flinch_side
+			if _hurt > 0.3:
+				want.ap = -35.0
+				want["as"] = 40.0
+				rate = 20.0
+		"dying":
+			want.lean = sin(dying_t * 13.0) * 14.0
+			want.roll = sin(dying_t * 17.0) * 16.0
+			want.hy = sin(dying_t * 15.0) * 50.0
+			want.hp = -20.0 + sin(dying_t * 21.0) * 20.0
+			want.ap = -50.0 + sin(dying_t * 19.0) * 45.0
+			want["as"] = 45.0
+			want.fore = sin(dying_t * 23.0) * 40.0
+			want.abd = 1.0 + sin(dying_t * 30.0) * 0.1
+			want.ant = sin(dying_t * 40.0) * 40.0
+			rate = 18.0
+		"dead":
+			# slumped on her throne
+			want.lean = 26.0
+			want.roll = 9.0
+			want.hp = 48.0
+			want.hy = -18.0
+			want.ap = 42.0
+			want["as"] = -4.0
+			want.fore = 20.0
+			want.abd = 0.92
+			want.ant = 55.0
+			rate = 2.5
+	_cast_t = maxf(_cast_t - delta, 0.0)
+	var f = 1.0 if snap else 1.0 - exp(-delta * rate)
+	for key in want:
+		q_pose[key] = lerpf(float(q_pose.get(key, want[key])), float(want[key]), f)
+	if q_rig == null:
+		return
+	q_rig.rotation_degrees = Vector3(q_pose.lean, q_pose.yaw, q_pose.roll)
+	q_head.rotation_degrees = Vector3(q_pose.hp - q_pose.lean * 0.6, q_pose.hy, q_pose.hr - q_pose.roll * 0.5)
+	for i in 2:
+		var sx = -1.0 if i == 0 else 1.0
+		# the arms are never quite in step with each other
+		var off = sin(t * 1.7 + i * 2.1) * 4.0 if state == "fight" else 0.0
+		q_arms[i].rotation_degrees = Vector3(q_pose.ap + off, sx * q_pose["as"], 0.0)
+		q_fore[i].rotation_degrees = Vector3(q_pose.fore - off, 0.0, 0.0)
+		q_ant[i].rotation_degrees = Vector3(q_pose.ant + (sin(t * 5.0 + i * 1.3) * 6.0 if state != "dead" else 0.0), 0.0, sx * q_pose.ant * 0.3)
+	q_abd.scale = Vector3.ONE * q_pose.abd
+	q_abd.rotation_degrees = Vector3(0.0, (sin(t * 0.6) * 4.0 if state != "dead" else 0.0) - q_pose.yaw * 0.3, q_pose.roll * 0.3)
 
 
 ## Ribs arching over the chamber, floor pods and glow - all one mesh + a few lights.
@@ -398,6 +581,7 @@ func on_hit(amount: float, from) -> void:
 			return
 		core_hp -= amount
 		_hurt = 1.0
+		_flinch_side = -_flinch_side
 		Fx.sfx(self, FIRE_SFX, core.global_position, -2.0, 0.6, 80.0)
 		var old_phase = phase
 		phase = 1 if core_hp > CORE_HP * 0.66 else (2 if core_hp > CORE_HP * 0.33 else 3)
@@ -474,8 +658,7 @@ func _set_dead_look() -> void:
 	core_mat.set_shader_parameter("alive", 0.0)
 	core_mat.set_shader_parameter("hurt", 0.0)
 	core.scale = Vector3.ONE * 0.7
-	if queen:
-		queen.rotation_degrees = Vector3(28, 0, 8)    # slumped on her throne
+	_animate(0.0, dying_t <= 0.0)       # slumped on her throne (eased into, unless loaded that way)
 	for e in queen_eyes:
 		e.visible = false
 	shield.visible = false
@@ -517,6 +700,7 @@ func set_active(on: bool) -> void:
 
 
 func _process(delta: float) -> void:
+	_animate(delta)
 	guard_angle += delta * GUARD_SPIN
 	var t = Time.get_ticks_msec() / 1000.0
 	core.position = Vector3(0, sin(t * 0.7) * 0.6, 0) + lunge_off
@@ -582,6 +766,7 @@ func _physics_process(delta: float) -> void:
 		"volley":
 			_telegraph(attack_t / VOLLEY_WINDUP, Color(1.0, 0.3, 0.5))
 			if attack_t >= VOLLEY_WINDUP:
+				_cast_t = 0.45
 				_fire_volley(dp)
 				_end_attack()
 		"ring":
@@ -596,6 +781,7 @@ func _physics_process(delta: float) -> void:
 				ring_live = true
 				ring_hit = false
 				ring_r = 3.4
+				_cast_t = 0.35
 				_end_attack()
 		"lunge":
 			_update_lunge(delta, dp)

@@ -6399,12 +6399,12 @@
   "tier": 2
  },
  {
-  "how": "wondering",
-  "id": "dfe376a45ec1",
+  "how": "excited",
+  "id": "d2d464fc5675",
   "radio": false,
   "speaker": "harold",
   "src": "bosses/bigfoot_boss",
-  "text": "Hrf... hrf...",
+  "text": "HOO!",
   "tier": 2
  },
  {

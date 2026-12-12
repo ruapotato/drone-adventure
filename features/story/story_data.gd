@@ -198,8 +198,8 @@ const STEPS := [
 			["marge", "(radio) His name is Harold and he's west of West Hollow. Don't you shoot him. Make friends."]]},
 	# ------------------------------------------------------------------ Act 4: The Queen
 	{"id": "bigfoot", "act": 4, "title": "Make friends with Harold",
-		"detail": "A Bigfoot lives in the woods west of the West Hollow relay, and the hum gives him a headache. Do not shoot him. Lead him to berries, dodge his game of tag, and find out what is bothering him.",
-		"past": "You fed a Bigfoot, out-flew him at tag and pulled a hive shard out of his back. He has been waving ever since.",
+		"detail": "A Bigfoot lives in the woods west of the West Hollow relay, and the hum gives him a headache. Do not shoot him. Lead him to berries, play fetch with him, and find out what is bothering him.",
+		"past": "You fed a Bigfoot, played fetch with him and pulled a hive shard out of his back. He has been waving ever since.",
 		"cond": {"beaten": "bigfoot"},
 		"beat": [["marge", "(radio) He's WAVING! Harold is WAVING at you! Forty years I've waited to see that."],
 			["marge", "(radio) He gave you a whistle! Land anywhere outdoors, hold Interact, and he'll come and throw you at the sky. Try it!"],

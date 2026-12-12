@@ -5,35 +5,32 @@ extends "res://features/bosses/boss_base.gd"
 ##   1 LURE     He lumbers after the whoop. Stay low and just out of reach
 ##              and lead him to the four salmonberry bushes; he stops to eat.
 ##              Too far or too high and he throws pinecones (he roars first).
-##   2 TAG      Fed, he wants to play. He crouches, then lunges in a straight
-##              line: cut sideways. Six lunges dodged and he is winded.
+##   2 FETCH    Fed, he wants to play. He throws a big glowing stick; fly to
+##              it (touching it picks it up) and bring it back to him. Three
+##              fetches and he is happily worn out. Nothing hurts you here.
 ##   3 THE THORN  He sits down, and you can see what has been bothering him:
 ##              a shard of hive crystal stuck in his back, humming. Grab it
 ##              with the claw and pull (a gun round shatters it too).
 ## It ends with a friend, and the Squatch Whistle.
 
 const Harold = preload("res://features/bosses/bigfoot/harold.gd")
+const TQ = preload("res://features/terrain/terrain_query.gd")
 
 const BUSHES := 4
-const LUNGES := 6
+const FETCHES := 3
+const FETCH_FIRST := 26.0        # metres he throws the first stick
+const FETCH_MORE := 9.0          # ...and further each time
+const PICK := 3.0                # how near the stick the whoop picks it up
+const GIVE := 6.5                # how near Harold counts as bringing it back
 const THORN_HP := 8.0
-## Playtest (a sloppy pilot at 5 m/s, 0.4 s late on every tell): he out-walked
-## the whoop, swatted it on the way to every lunge, and the lunge followed
-## the pilot until the instant it left, so side-stepping did nothing. Seven
-## whoops lost without once getting past the tag game. Now he is slower than
-## a whoop at a cruise, he commits to his line before he goes, and a tag
-## stings instead of taking a quarter of the cell.
+## Playtest: he out-walked the whoop and swatted it constantly. He is slower
+## than a whoop at a cruise, and a swat stings instead of taking a quarter
+## of the cell.
 const WALK := 4.6
 const RUN := 5.5
 const REACH := 2.7
 const SWAT_COST := 12.0
-const TAG_COST := 14.0
 const CONE_COST := 9.0
-const TELL := 1.2              # crouch before a lunge
-const TELL_LOCK := 1.0         # ...and from here on he no longer turns with you
-const LUNGE_SPEED := 22.0
-const LUNGE_TIME := 0.6
-const LUNGE_HIT := 2.0
 const LOW := 8.0               # metres above the ground: "low enough to chase"
 
 const BARKS := {
@@ -41,8 +38,8 @@ const BARKS := {
 	"shot": "Harold: Hrmph!   (Shooting only annoys him. Lead him to the berry bushes.)",
 	"swat": "Harold: HRAH!   (Swatted! Stay just out of arm's reach.)",
 	"eat": "Harold: Mmmrrrm. Nom.",
-	"play": "Harold: Hoo! Hoo hoo!   (He wants to play tag. He's 'it'.)",
-	"miss": "Harold: Hrf... hrf...",
+	"play": "Harold: Hoo! Hoo hoo!   (He wants to play fetch.)",
+	"fetch": "Harold: HOO!   (He claps. It sounds like two sofas.)",
 	"sit": "Harold: Hrrrrnnn.   (He sits down, rubbing his back. Something is stuck in his fur.)",
 	"thorn": "Harold: ...hoo?   (The hum in his head just stopped.)",
 }
@@ -52,15 +49,17 @@ var hitbox: StaticBody3D
 var thorn: StaticBody3D
 var bushes: Array = []          # {pos, node, done}
 var fed := 0
-var dodged := 0
-var state := "chase"            # chase / eat / tell / lunge / pant / sit
+var fetched := 0
+var state := "chase"            # chase / eat / wind / fly / fetch / carry / cheer / pant / sit
 var st := 0.0
 var cone_t := 4.0
 var cone_tell := 0.0
 var annoyed := 0.0
 var pelted := 0                 # rounds that hit Harold himself (features/achievements)
-var lunge_dir := Vector3.ZERO
-var lunge_hit := false
+var stick: Node3D                # the fetch stick
+var _beam: MeshInstance3D
+var _s_from := Vector3.ZERO
+var _s_to := Vector3.ZERO
 var swat_cd := 0.0
 var outro := 9.0
 var _gy := 0.0
@@ -69,8 +68,6 @@ var _said := {}
 var _shot_cd := 0.0
 var _dg_t := 0.0
 var _dgy := 0.0
-var lane: MeshInstance3D        # where the next lunge will go
-var _lane_mat: StandardMaterial3D
 
 
 func begin() -> void:
@@ -104,44 +101,8 @@ func begin() -> void:
 		l.no_depth_test = true
 		cyl(n, 0.12, 0.12, 30.0, Vector3(0, 17.0, 0), mat(Color(1.0, 0.6, 0.35), 2.0, 0.0, 0.35), Vector3.ZERO, 6)
 		bushes.append({"pos": p, "node": n, "done": false})
-	# Playtest: "I don't really know what got him through stage 2": the
-	# lunge was a crouch and a line of text. Now the lane he will jump down
-	# is painted on the ground while he crouches (amber while he still turns
-	# with you, red once he has committed), and the count stays on screen.
-	lane = MeshInstance3D.new()
-	var bm = BoxMesh.new()
-	bm.size = Vector3(LUNGE_HIT * 2.0, 0.12, LUNGE_SPEED * LUNGE_TIME + LUNGE_HIT)
-	lane.mesh = bm
-	_lane_mat = StandardMaterial3D.new()
-	_lane_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_lane_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_lane_mat.no_depth_test = true
-	_lane_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	lane.material_override = _lane_mat
-	lane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	lane.visible = false
-	add_child(lane)
-	lane.top_level = true
 	hint = "Don't shoot him. Stay low, just out of his reach, and lead him to a salmonberry bush."
 	mgr.toast(BARKS.start, 4.5)
-
-
-func _show_lane(hp: Vector3, locked: bool) -> void:
-	if lunge_dir == Vector3.ZERO:
-		lane.visible = false
-		return
-	var half = (LUNGE_SPEED * LUNGE_TIME + LUNGE_HIT) * 0.5
-	var mid = hp + lunge_dir * half
-	var far = hp + lunge_dir * half * 2.0
-	# Lies along the slope between his feet and the far end.
-	var y1 = ground_y(far.x, far.z, hp.y)
-	var along = Vector3(far.x - hp.x, y1 - hp.y, far.z - hp.z).normalized()
-	var side = along.cross(Vector3.UP).normalized()
-	var up = side.cross(along).normalized()
-	lane.global_transform = Transform3D(Basis(side, up, -along), Vector3(mid.x, (hp.y + y1) * 0.5 + 0.25, mid.z))
-	var pulse = 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.03)
-	_lane_mat.albedo_color = Color(1.0, 0.15, 0.1, 0.45 + 0.2 * pulse) if locked else Color(1.0, 0.7, 0.15, 0.3)
-	lane.visible = true
 
 
 func _bark(k: String, once := true) -> void:
@@ -162,6 +123,8 @@ func target() -> Vector3:
 		return best
 	if phase == 3 and is_instance_valid(thorn):
 		return thorn.global_position
+	if phase == 2 and is_instance_valid(stick) and (state == "fly" or state == "fetch"):
+		return stick.global_position + Vector3(0, 1.0, 0)
 	return harold.global_position + Vector3(0, 3.0, 0) if is_instance_valid(harold) else origin
 
 
@@ -196,8 +159,6 @@ func tick(delta: float) -> void:
 	var flat = Vector2(dp.x - hp.x, dp.z - hp.z).length()
 	var height = dp.y - hp.y
 	hitbox.global_transform = Transform3D(Basis(Vector3.UP, harold.rotation.y), hp + Vector3(0, 2.2 if state != "sit" else 1.2, 0))
-	if state != "tell" and state != "lunge":
-		lane.visible = false
 	match state:
 		"chase":
 			# "Low" is low over the ground you are flying over, too: the
@@ -215,8 +176,6 @@ func tick(delta: float) -> void:
 				harold.arm_l = harold.arm_r
 				if flat < 7.0:
 					call = "He is reaching for you: stay ahead of him!"
-				elif phase == 2:
-					call = "Tag: dodged %d of %d. Stay low and near him; when he crouches, leave the red lane." % [dodged, LUNGES]
 				cone_tell = 0.0
 			else:
 				harold.speed = 0.0
@@ -242,11 +201,6 @@ func tick(delta: float) -> void:
 						_bark("eat", false)
 						Sfx.play3d(self, "pop", b.pos, 0.0, 0.5, 80.0)
 						break
-			elif phase == 2 and low and flat < 11.0 and st > 1.0:
-				state = "tell"
-				st = 0.0
-				harold.speed = 0.0
-				Sfx.play3d(self, "beep", hp, 0.0, 0.5, 100.0)
 		"eat":
 			call = "He is eating. Breathe."
 			if st > 3.5:
@@ -261,67 +215,152 @@ func tick(delta: float) -> void:
 				st = 0.0
 				if fed >= BUSHES:
 					_bark("play")
-					set_phase(2, "Fed and frisky: now he wants to play tag. When he crouches, a red lane shows his jump. Get out of it! %d dodges tire him out." % LUNGES)
-					hint = "Stay low and near him. When he crouches, a lane on the ground shows where he will jump: fly sideways out of it. Dodge %d jumps to tire him out." % LUNGES
+					set_phase(2, "Fed and frisky: now he wants to play fetch. He throws a glowing stick. Fly to it and bring it back, %d times." % FETCHES)
+					hint = "Harold throws a big glowing stick. Fly into it to pick it up, then fly it back to him. %d fetches and he is worn out. Nothing here hurts you." % FETCHES
+					state = "wind"
 				else:
 					mgr.toast("Bushes: %d/%d. Lead him to the next one." % [fed, BUSHES], 3.0)
-		"tell":
-			harold.crouch = 1.0
-			harold.arm_l = 40.0
-			harold.arm_r = 40.0
-			call = "He is crouching: get out of the lane!" if st < TELL_LOCK else "JUMP! Out of the red lane, sideways!"
-			if st < TELL_LOCK or lunge_dir == Vector3.ZERO:
-				# He lines up on you, then commits: the last moment of the
-				# crouch is yours to get off the line.
-				harold.rotation.y = lerp_angle(harold.rotation.y, atan2(-(dp.x - hp.x), -(dp.z - hp.z)), 1.0 - exp(-delta * 6.0))
-				var to_d = Vector3(dp.x - hp.x, 0, dp.z - hp.z)
-				lunge_dir = to_d.normalized() if to_d.length() > 0.3 else Vector3(-sin(harold.rotation.y), 0, -cos(harold.rotation.y))
-			_show_lane(hp, st >= TELL_LOCK)
-			if st > TELL:
-				lunge_hit = false
-				state = "lunge"
+		"wind":
+			# Playtest: the old stage 2 was a game of tag whose lunges were
+			# "just about impossible to dodge". It is fetch now: no dodging,
+			# no damage, a thing to fly to and a thing to bring back.
+			call = "He is winding up to throw the stick. Watch where it goes."
+			harold.speed = 0.0
+			harold.arm_r = 175.0
+			harold.arm_l = 0.0
+			harold.crouch = 0.5
+			if not is_instance_valid(stick):
+				_make_stick()
+			stick.visible = true
+			_beam.visible = false
+			stick.global_position = harold.hand()
+			if st > 1.2:
+				_throw_stick(hp, dp)
+		"fly":
+			call = "Fetch! Follow the stick."
+			harold.arm_r = 60.0
+			harold.crouch = 0.0
+			var k = clampf(st / 1.6, 0.0, 1.0)
+			var p = _s_from.lerp(_s_to, k)
+			p.y += sin(k * PI) * 11.0
+			stick.global_position = p
+			stick.rotation.x = st * 9.0
+			if k >= 1.0:
+				stick.rotation = Vector3(0, st, 0)
+				_beam.visible = true
+				state = "fetch"
 				st = 0.0
-		"lunge":
-			harold.crouch = 0.3
-			harold.arm_l = 100.0
-			harold.arm_r = 100.0
-			harold.speed = 12.0
-			hp += lunge_dir * LUNGE_SPEED * delta
-			hp.y = ground_y(hp.x, hp.z, hp.y)
-			harold.global_position = hp
-			if not lunge_hit and Vector2(dp.x - hp.x, dp.z - hp.z).length() < LUNGE_HIT and height < 6.0:
-				lunge_hit = true
-				hurt_drone(TAG_COST, lunge_dir * 8.0 + Vector3(0, 5.0, 0), "Tagged! That one does not count. Leave the red lane before he jumps.")
-			if st > LUNGE_TIME:
-				harold.crouch = 0.0
+				Sfx.play3d(self, "tonk", _s_to, 0.0, 0.7, 120.0)
+		"fetch":
+			call = "Fetch %d of %d: fly into the glowing stick to pick it up." % [fetched + 1, FETCHES]
+			harold.speed = 0.0
+			# He bounces on the spot, pointing at it.
+			harold.crouch = 0.25 + sin(st * 6.0) * 0.25
+			harold.arm_r = 95.0
+			var to_s = stick.global_position - hp
+			harold.rotation.y = lerp_angle(harold.rotation.y, atan2(-to_s.x, -to_s.z), 1.0 - exp(-delta * 4.0))
+			var sp = stick.global_position
+			if Vector2(dp.x - sp.x, dp.z - sp.z).length() < PICK and absf(dp.y - sp.y) < 7.0:
+				state = "carry"
+				st = 0.0
+				_beam.visible = false
+				Sfx.play2d(self, "pop", -4.0, 1.3)
+				mgr.toast("Got the stick! Fly it back to Harold.", 2.5)
+		"carry":
+			call = "You have the stick: bring it back to Harold."
+			stick.global_position = dp + Vector3(0, -0.45, 0)
+			stick.rotation = Vector3(0, drone.rotation.y + PI * 0.5, 0)
+			harold.crouch = 0.0
+			harold.arm_r = 120.0
+			harold.arm_l = 120.0
+			_walk(dp, WALK, delta)           # he comes to meet you
+			if flat < GIVE and height < 9.0:
+				fetched += 1
+				state = "cheer"
+				st = 0.0
 				harold.speed = 0.0
-				lunge_dir = Vector3.ZERO
-				state = "pant"
+				_bark("fetch", false)
+				drop_cell(dp + Vector3(0, 1.5, 0), 15.0)
+				mgr.toast("Fetched %d of %d." % [fetched, FETCHES], 2.5)
+		"cheer":
+			call = "He is delighted."
+			stick.global_position = harold.hand()
+			harold.arm_r = 170.0
+			harold.arm_l = 150.0 + sin(st * 14.0) * 25.0
+			harold.crouch = 0.2 + absf(sin(st * 7.0)) * 0.3
+			if st > 1.8:
+				harold.crouch = 0.0
+				harold.arm_l = 0.0
 				st = 0.0
-				if not lunge_hit:
-					dodged += 1
-					_bark("miss", false)
-					mgr.toast("Dodged! %d of %d." % [dodged, LUNGES], 2.5)
+				if fetched >= FETCHES:
+					stick.visible = false
+					state = "pant"
+				else:
+					state = "wind"
 		"pant":
 			harold.arm_l = 0.0
 			harold.arm_r = 0.0
+			harold.speed = 0.0
 			harold.crouch = 0.4 + sin(st * 9.0) * 0.1
 			call = "He is catching his breath."
 			if st > 2.2:
 				harold.crouch = 0.0
-				state = "chase"
 				st = 0.0
-				if dodged >= LUNGES:
+				if phase == 1:
+					state = "chase"
+				elif fetched >= FETCHES:
 					_sit_down()
+				else:
+					state = "wind"
 		"sit":
 			harold.speed = 0.0
 			harold.arm_r = 150.0 if fmod(st, 5.0) < 1.2 else 0.0      # scratching at it
 			thorn.global_position = harold.back() if not thorn.held else thorn.global_position
 			if thorn.held and thorn.global_position.distance_to(harold.back()) > 3.2:
 				_thorn_out("pulled")
-	progress = 1.0 - (0.3 * fed / BUSHES + 0.4 * dodged / LUNGES)
+	progress = 1.0 - (0.3 * fed / BUSHES + 0.4 * fetched / FETCHES)
 	if phase == 3:
 		progress = 0.3
+
+
+func _make_stick() -> void:
+	stick = Node3D.new()
+	add_child(stick)
+	stick.top_level = true
+	var wood = mat(Color(0.5, 0.33, 0.16), 0.6)
+	cyl(stick, 0.11, 0.14, 2.2, Vector3.ZERO, wood, Vector3(0, 0, 90), 8)
+	cyl(stick, 0.06, 0.08, 0.6, Vector3(0.5, 0.25, 0), wood, Vector3(0, 0, 35), 6)
+	ball(stick, 0.22, Vector3(-1.1, 0, 0), mat(Color(1.0, 0.85, 0.3), 3.0), Vector3.ONE, 8)
+	ball(stick, 0.22, Vector3(1.1, 0, 0), mat(Color(1.0, 0.85, 0.3), 3.0), Vector3.ONE, 8)
+	_beam = cyl(stick, 0.14, 0.14, 34.0, Vector3(0, 17.0, 0), mat(Color(1.0, 0.85, 0.3), 2.5, 0.0, 0.4), Vector3.ZERO, 6)
+	var l = sign3d(stick, "THE STICK\nfly into it", Vector3(0, 2.6, 0), 0.012, Color(1.0, 0.9, 0.5), true)
+	l.no_depth_test = true
+	_beam.visible = false
+
+
+## Thrown past the pilot, a bit further each time, never out of the arena.
+func _throw_stick(hp: Vector3, dp: Vector3) -> void:
+	var dir = Vector3(dp.x - hp.x, 0, dp.z - hp.z)
+	dir = dir.normalized() if dir.length() > 1.0 else Vector3(-sin(harold.rotation.y), 0, -cos(harold.rotation.y))
+	dir = dir.rotated(Vector3.UP, sin(fetched * 2.4 + 0.7) * 0.9)
+	var to = hp
+	for i in 8:
+		to = hp + dir * (FETCH_FIRST + FETCH_MORE * fetched)
+		var off = Vector3(to.x - origin.x, 0, to.z - origin.z)
+		if off.length() > 70.0:
+			off = off.normalized() * 70.0
+			to = Vector3(origin.x + off.x, 0, origin.z + off.z)
+		# Never into the creek: fetching it must not drown the whoop.
+		if not TQ.near_water(to.x, to.z, 4.0):
+			break
+		dir = dir.rotated(Vector3.UP, TAU / 8.0)
+	to.y = ground_y(to.x, to.z, hp.y) + 0.5
+	_s_from = harold.hand()
+	_s_to = to
+	harold.rotation.y = atan2(-dir.x, -dir.z)
+	state = "fly"
+	st = 0.0
+	Sfx.play3d(self, "honk", hp, 0.0, 0.8, 160.0)
 
 
 func _cones(delta: float, dp: Vector3) -> void:
@@ -417,7 +456,7 @@ func on_part_hit(part, amount: float) -> void:
 
 func on_part_shock(_part, _strength: float) -> void:
 	# Static makes his fur stand on end. He finds it hilarious; it buys a breather.
-	if state == "chase" or state == "tell":
+	if state == "chase":
 		state = "pant"
 		st = 0.0
 		mgr.toast("Harold: Hoo hoo hoo!   (His fur is standing straight out. He is too busy laughing to chase you.)", 3.5)

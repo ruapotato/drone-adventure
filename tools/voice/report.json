@@ -30150,6 +30150,25 @@
   "why": [],
   "wps": 3.86
  },
+ "d2d464fc5675": {
+  "clean": 0.667,
+  "heard": "Who.",
+  "how": "excited",
+  "radio": true,
+  "rate": 9.07,
+  "score": 0.667,
+  "secs": 1.52,
+  "speaker": "harold",
+  "spoken": "Hoo!",
+  "src": "bosses/bigfoot_boss",
+  "status": "ok",
+  "text": "HOO!",
+  "tier": 2,
+  "tries": 3,
+  "tries_total": 3,
+  "unchecked": true,
+  "why": []
+ },
  "d2d71757f97c": {
   "clean": 1.0,
   "heard": "You stood on the mound for two seconds and felt like you could throw a no-hitter.",

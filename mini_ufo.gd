@@ -41,6 +41,7 @@ var _flash := 0.0
 
 func _ready():
 	add_to_group("mini_ufos")
+	$mini_ufo.add_to_group("dart_targets")      # features/combat/homing_darts.gd
 	drone = get_drone()
 	warn_light = OmniLight3D.new()
 	warn_light.light_color = Color(0.3, 1.0, 0.4)

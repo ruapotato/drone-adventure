@@ -363,6 +363,14 @@ func _nearest(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3, min
 	hits.append_array(space.intersect_shape(q, 96))
 	q.collision_mask = 1
 	hits.append_array(space.intersect_shape(q, 128))
+	# Flying things are asked for by name. (Playtest: "doesn't target flying
+	# UFOs". Over the town the world-layer query above fills its 128 results
+	# with houses and fences and never reaches the saucers, so the darts
+	# went for parked pickups instead.)
+	var centre: Vector3 = q.transform.origin
+	for n in get_tree().get_nodes_in_group("dart_targets"):
+		if n is Node3D and n.global_position.distance_to(centre) < SEEK_RADIUS:
+			hits.append({"collider": n})
 	for r in hits:
 		var b = r.collider
 		if not lockable(b):

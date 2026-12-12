@@ -256,6 +256,9 @@ func _press(action: String, arg = null) -> void:
 		"ex_count":
 			_ex_step("count", int(arg) if arg is int else 1)
 			return
+		"ex_lives":
+			_ex_step("lives", int(arg) if arg is int else 1)
+			return
 		"challenges":
 			show_challenges()
 			return
@@ -267,7 +270,7 @@ func _press(action: String, arg = null) -> void:
 			return
 		"arcade_go":
 			action = "free" if _ex_count == 0 else "exhibition"
-			arg = [_ex_count, -1]
+			arg = [_ex_count, -1, _ex_lives()]
 	if action == "leave":
 		_focus_keys.clear()
 	visible = false
@@ -625,27 +628,45 @@ func _count_name() -> String:
 	return "None (free flight)" if _ex_count == 0 else str(_ex_count)
 
 
+## Launches each pilot gets in Arcade (the player and every opponent alike),
+## 1 to MAX_LIVES; kept with the club progress.
+const MAX_LIVES := 6
+
+func _ex_lives() -> int:
+	return clampi(int(arena.progress.get("arcade_launches", Data.EXHIBITION_LIVES)), 1, MAX_LIVES)
+
+
+func _lives_name() -> String:
+	var n = _ex_lives()
+	return "1 launch" if n == 1 else "%d launches" % n
+
+
 func _ex_step(what: String, d: int) -> void:
-	_ex_count = posmod(_ex_count + d, 4)
+	if what == "lives":
+		arena.progress["arcade_launches"] = posmod(_ex_lives() - 1 + d, MAX_LIVES) + 1
+	else:
+		_ex_count = posmod(_ex_count + d, 4)
 	if page != "arcade":
 		return
 	for b in buttons:
 		if str(b.get_meta("key", "")) == "ex_count":
 			b.get_meta("value").text = "◀   %s   ▶" % _count_name()
+		if str(b.get_meta("key", "")) == "ex_lives":
+			b.get_meta("value").text = "◀   %s   ▶" % _lives_name()
 	_ex_refresh()
 
 
 func _ex_text() -> String:
 	if _ex_count == 0:
 		return "Nobody else: %s to yourself" % _place()
-	return "%s from the club, on %s" % [["One pilot", "Two pilots", "Three pilots"][_ex_count - 1], _diff_name()]
+	return "%s from the club, on %s, %s each" % [["One pilot", "Two pilots", "Three pilots"][_ex_count - 1], _diff_name(), _lives_name()]
 
 
 func _ex_refresh() -> void:
 	if _ex_names != null:
 		_ex_names.text = _ex_text()
 	var cur = get_viewport().gui_get_focus_owner()
-	if facing != null and cur != null and str(cur.get_meta("key", "")) in ["ex_count", "arcade_go"]:
+	if facing != null and cur != null and str(cur.get_meta("key", "")) in ["ex_count", "ex_lives", "arcade_go"]:
 		facing.text = _ex_text()
 
 
@@ -654,14 +675,15 @@ func show_arcade() -> void:
 	_reset("arcade", 1000.0, 760.0, "home")
 	var best = int(arena.progress.get("exhibition_best", 0))
 	_page_head("ARCADE", "best: %d" % best if best > 0 else "")
-	var s = UiTheme.label("A free-for-all, your way. Three launches each, you and them; every knockout counts and pays %d crystals." % Data.EXHIBITION_PER_KO, 22, UiTheme.DIM)
+	var s = UiTheme.label("A free-for-all, your way. Everyone gets the same launches, you and them; every knockout counts and pays %d crystals." % Data.EXHIBITION_PER_KO, 22, UiTheme.DIM)
 	s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(s)
 	_gap(6)
 	var venue = _venue_row()
 	var count = _selector("Opponents", _count_name(), "ex_count", func(d): _press("ex_count", d))
 	var diff = _diff_row()
-	for b in [venue, count, diff]:
+	var lives = _selector("Launches each", _lives_name(), "ex_lives", func(d): _press("ex_lives", d))
+	for b in [venue, count, diff, lives]:
 		col.add_child(b)
 	_ex_names = UiTheme.label("", 22, UiTheme.FAINT)
 	_ex_names.clip_text = true
@@ -677,7 +699,8 @@ func show_arcade() -> void:
 	_spacer()
 	_footer(col, 2, [["Stick / D-pad / Arrows", "Move"], ["◀ ▶", "Change"], ["A / Enter", "Select"], ["B / Esc", "Back"]])
 	_help(count, _ex_text, "How many others are in the air with you: one, two or three. None: the place to yourself, to learn the cover and where the pickups are.")
-	_help(go, _ex_text, func(): return "Fly into the green EXIT when you are done." if _ex_count == 0 else "Knock out as many as you can before you are grounded three times.")
+	_help(lives, _ex_text, "How many launches every pilot gets, you and the club pilots alike. A pilot who has used them all stays down.")
+	_help(go, _ex_text, func(): return "Fly into the green EXIT when you are done." if _ex_count == 0 else "Knock out as many as you can. It ends when you are out of launches, or when they all are.")
 	_help(back, "", "")
 	_nav_col(buttons)
 	_first = go

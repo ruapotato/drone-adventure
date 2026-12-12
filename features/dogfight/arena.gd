@@ -602,7 +602,7 @@ func act(action: String, arg = null) -> void:
 		"play":
 			begin_level(int(arg))
 		"exhibition":
-			begin_exhibition(int(arg[0]), int(arg[1]))
+			begin_exhibition(int(arg[0]), int(arg[1]), int(arg[2]) if arg.size() > 2 else Data.EXHIBITION_LIVES)
 		"free":
 			begin_custom({"id": "free", "title": "Free flight", "format": "free", "who": [], "target": 0, "time": 0.0,
 				"rule": "The place to yourself. Fly into EXIT when you are done.", "pickups": Data.ALL_PICKUPS, "reward": 0, "stars": []}, -1)
@@ -684,7 +684,8 @@ func begin_level(i: int) -> void:
 	begin_custom(Data.LEVELS[i], i)
 
 
-func begin_exhibition(count: int, tier: int) -> void:
+func begin_exhibition(count: int, tier: int, lives := Data.EXHIBITION_LIVES) -> void:
+	lives = clampi(lives, 1, 9)
 	# (tier < 0, as the Arcade page asks: anyone in the club may turn up; the difficulty setting alone says how good they are.)
 	var pool: Array = Data.ARCADE_POOL.duplicate() if tier < 0 else Data.TIERS[clampi(tier, 0, Data.TIERS.size() - 1)][1].duplicate()
 	var who = []
@@ -693,7 +694,7 @@ func begin_exhibition(count: int, tier: int) -> void:
 		who.append(pool[j])
 		pool.remove_at(j)
 	begin_custom({"id": "exhibition", "title": "Arcade" if tier < 0 else "Exhibition: " + str(Data.TIERS[tier][0]), "format": "exhibition", "who": who, "target": 0, "time": 0.0,
-		"lives": Data.EXHIBITION_LIVES, "rule": "Three launches each, you and them. Knock out as many as you can; it ends when you are grounded, or when they all are.",
+		"lives": lives, "rule": "%s each, you and them. Knock out as many as you can; it ends when you are grounded, or when they all are." % ("One launch" if lives == 1 else "%d launches" % lives),
 		"pickups": Data.ALL_PICKUPS, "reward": 0, "stars": [], "tier": tier, "count": count}, -1)
 
 

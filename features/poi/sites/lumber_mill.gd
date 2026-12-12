@@ -239,7 +239,9 @@ static func build(b, site: Dictionary) -> Dictionary:
 	b.light(bc + Vector3(0, 2.0, 0), Color(1.0, 0.5, 0.2), 9.0, 2.2)
 
 	# --- Log deck: three piles, one with a tunnel ---------------------------------------------
-	b.cube(-48.0, -24.0, -0.2, 0.05, -10.0, 16.0, DIRT, false)
+	# Solid, and as deep as the foundations: it was a picture of paving laid
+	# over ground that dips away, and the whoop sank through it.
+	b.cube(-48.0, -24.0, -found, 0.05, -10.0, 16.0, DIRT)
 	_pile(b, Vector3(-36.0, 0.05, -4.0), 6, 10.0, false, rng)
 	_pile(b, Vector3(-36.0, 0.05, 4.0), 5, 10.0, true, rng)
 	_pile(b, Vector3(-36.0, 0.05, 11.0), 4, 9.0, false, rng)

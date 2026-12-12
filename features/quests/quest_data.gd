@@ -415,7 +415,10 @@ const CHAINS := [
 		]},
 	{"id": "marge_hive", "title": "Marv II: The Hum Below", "giver": "marge", "story": true,
 		"blurb": "What grows the crystals.",
-		"unlock": {"chains": ["marge_truth"], "campaign": 4},
+		# Only while the Queen lives: with her gone there is no hum to record.
+		# (marge_after below pays out what this and Marv III would have.)
+		"unlock": {"chains": ["marge_truth"], "campaign": 4, "heart": false},
+		"stale": {"heart": true},
 		"reward": {"crystals": 300},
 		"steps": [
 			{"type": "talk", "npc": "marge", "title": "Talk to Uncle Marv",
@@ -436,7 +439,7 @@ const CHAINS := [
 		]},
 	{"id": "marge_harvest", "title": "Marv III: Harvest Moon", "giver": "marge", "story": true,
 		"blurb": "The harvester, the heart, and the truth.",
-		"unlock": {"chains": ["marge_hive"], "campaign": 5},
+		"unlock": {"chains": ["marge_hive"], "campaign": 5, "heart": false},
 		"reward": {"crystals": 600, "led": "led_foil", "title": "Defender of the Umpqua", "perk": "foil_cell"},
 		"steps": [
 			{"type": "talk", "npc": "marge", "title": "Talk to Uncle Marv",
@@ -458,6 +461,18 @@ const CHAINS := [
 					["marge", "...Huh. Polite, for invaders. Party at my trailer! Everybody's coming."],
 					["hank", "Lorraine made a cake. It came by drone."],
 					["marge", "To {title}! Defender of the Umpqua!"]]},
+		]},
+	# The pilot finished the main story before Marv's own stories: one visit,
+	# and the rewards those would have paid.
+	{"id": "marge_after", "title": "Marv: After the Hum", "giver": "marge", "story": true,
+		"blurb": "It is quiet. Marv has things to say about that.",
+		"unlock": {"chains": ["marge_truth"], "heart": true, "not_chains": ["marge_harvest"]},
+		"reward": {"crystals": 900, "led": "led_foil", "title": "Defender of the Umpqua", "perk": "foil_cell"},
+		"steps": [
+			{"type": "talk", "npc": "marge", "title": "Talk to Uncle Marv",
+				"lines": [["marge", "It's quiet. No hum. First time since 1983."],
+					["marge", "I had jobs lined up for you. Record the hum. Bring down the harvester. You went and did it all without me."],
+					["marge", "So take the lot. I was saving it for the end of the world, and it turns out it's just Tuesday."]]},
 		]},
 	# ---------------------------------------------------------------- Odd jobs (repeatable)
 	{"id": "june_daily", "title": "June's Shot of the Day", "giver": "june", "repeat": 240.0,

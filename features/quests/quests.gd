@@ -274,6 +274,11 @@ func cond_met(c: Dictionary) -> bool:
 			"heart":
 				if bool(inv.get("hive_heart_defeated", false)) != bool(c[k]):
 					return false
+			"not_chains":
+				# none of these finished or under way
+				for id in c[k]:
+					if chain_done(id) or chain_active(id):
+						return false
 			"relay":
 				var r = inv.get("relays_restored", [])
 				if not (r is Array) or not (str(c[k]) in r):
@@ -719,8 +724,28 @@ func _check_beats() -> void:
 			return
 
 
+## A chain whose "stale" condition has come true while it was under way is
+## put down quietly: "record the hum" makes no sense once the Queen is gone.
+## (Its "unlock" carries the opposite condition, so it is not offered again.)
+func _drop_stale() -> void:
+	for id in order:
+		var c = chains[id]
+		if not c.has("stale") or not chain_active(id) or not cond_met(c.stale):
+			continue
+		var st = cs(id)
+		st.started = false
+		st.step = 0
+		st.got = []
+		if S().tracked == id:
+			S().tracked = ""
+			_clear_step()
+		save()
+		print("[quests] chain dropped as stale: ", id)
+
+
 ## Tells the player when stories open up (one message, however many).
 func _announce() -> void:
+	_drop_stale()
 	if _tour_active():
 		return
 	var fresh = []
@@ -792,11 +817,9 @@ func talk_to(npc) -> bool:
 		if step != null and step.type == "talk" and str(step.get("npc", "")) == nid and not step.get("radio", false):
 			_start_talk(id, step)
 			return true
-	for id in order:
-		var c = chains[id]
-		if c.giver == nid and chain_available(id):
-			start_chain(id)
-			return true
+	# A parcel waiting at this character comes before a new story from them.
+	# (Playtest: sent to Marv for Gus's magnet wire, the pilot was started on
+	# one of Marv's own stories instead and the wire was never mentioned.)
 	for id in order:
 		if not chain_active(id):
 			continue
@@ -804,6 +827,11 @@ func talk_to(npc) -> bool:
 		if step != null and step.type == "deliver" and str(step.get("from", {}).get("npc", "")) == nid:
 			_track(id)
 			_play([[nid, "It's right here. Hover over it to hook it on."]])
+			return true
+	for id in order:
+		var c = chains[id]
+		if c.giver == nid and chain_available(id):
+			start_chain(id)
 			return true
 	if npc.attached:
 		return false
@@ -2024,6 +2052,8 @@ func journal_bbcode() -> String:
 				L.append("[color=#c8d0d8]      %s[/color]" % step.title)
 		elif chain_available(id):
 			L.append("[color=#5fe0ff]  !  %s[/color]  [color=#889999]- talk to %s[/color]" % [c.title, who])
+		elif _closed(c):
+			continue        # can never open now (or is only a catch-up): not a "???"
 		else:
 			L.append("[color=#667077]  -  ??? (%s)[/color]" % _unlock_hint(c))
 	var extras = []
@@ -2038,6 +2068,15 @@ func journal_bbcode() -> String:
 		L.append("  [color=#c8d0d8]" + "    ".join(extras) + "[/color]")
 	L.append("  [color=#889999][K] stop / resume tracking a side story.  Earned so far: %d crystals.[/color]" % int(S().earned))
 	return "\n".join(L)
+
+
+## A chain that is not on offer and is not merely "later": one whose time
+## has passed (the Queen is gone), or the catch-up for those.
+func _closed(c: Dictionary) -> bool:
+	var u = c.get("unlock", {})
+	if u.has("heart"):
+		return cond_met({"heart": not bool(u.heart)}) or bool(u.heart)
+	return false
 
 
 func _unlock_hint(c: Dictionary) -> String:

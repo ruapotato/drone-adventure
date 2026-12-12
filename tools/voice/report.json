@@ -24399,6 +24399,33 @@
   "why": [],
   "wps": 3.3
  },
+ "a62d8dbb9bc5": {
+  "clean": 0.985,
+  "heard": "Oh, so take the lot. I was saving it for the end of the world and it turns out it's just Tuesday.",
+  "heard_listen": "So take the line. I was saving it for the end of the world and it turned out it's just Tuesday.",
+  "how": "",
+  "listen": 0.941,
+  "lost": [],
+  "lost_listen": [
+   "lot"
+  ],
+  "low": [],
+  "radio": true,
+  "rate": 14.0,
+  "score": 0.985,
+  "secs": 6.18,
+  "speaker": "marge",
+  "spoken": "So take the lot. I was saving it for the end of the world, and it turns out it's just Tuesday.",
+  "src": "quests/marge_after",
+  "status": "ok",
+  "syl_s": 5.45,
+  "text": "So take the lot. I was saving it for the end of the world, and it turns out it's just Tuesday.",
+  "tier": 1,
+  "tries": 2,
+  "tries_total": 2,
+  "why": [],
+  "wps": 4.74
+ },
  "a68d53e768a8": {
   "clean": 1.0,
   "heard": "Six pompoms, four rosettes, zero dignity, her name is Duchess Fluffington.",
@@ -29591,6 +29618,33 @@
   "tries_total": 1,
   "why": [],
   "wps": 3.65
+ },
+ "ce155012444f": {
+  "clean": 1.0,
+  "heard": "I had jobs lined up for you. Record the hum. Bring down the harvester. You went and did it all without me.",
+  "heard_listen": "I had jobs lined up for you. Record the hub. Bring down the harvester. You wouldn't did it all without me.",
+  "how": "",
+  "listen": 0.956,
+  "lost": [],
+  "lost_listen": [
+   "went"
+  ],
+  "low": [],
+  "radio": true,
+  "rate": 14.0,
+  "score": 1.0,
+  "secs": 6.21,
+  "speaker": "marge",
+  "spoken": "I had jobs lined up for you. Record the hum. Bring down the harvester. You went and did it all without me.",
+  "src": "quests/marge_after",
+  "status": "ok",
+  "syl_s": 5.04,
+  "text": "I had jobs lined up for you. Record the hum. Bring down the harvester. You went and did it all without me.",
+  "tier": 1,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 4.07
  },
  "ce417c184793": {
   "clean": 1.0,

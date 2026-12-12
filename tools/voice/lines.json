@@ -1027,6 +1027,24 @@
  },
  {
   "how": "",
+  "id": "ce155012444f",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_after",
+  "text": "I had jobs lined up for you. Record the hum. Bring down the harvester. You went and did it all without me.",
+  "tier": 1
+ },
+ {
+  "how": "",
+  "id": "a62d8dbb9bc5",
+  "radio": false,
+  "speaker": "marge",
+  "src": "quests/marge_after",
+  "text": "So take the lot. I was saving it for the end of the world, and it turns out it's just Tuesday.",
+  "tier": 1
+ },
+ {
+  "how": "",
   "id": "3474b8f9aec2",
   "radio": false,
   "speaker": "june",

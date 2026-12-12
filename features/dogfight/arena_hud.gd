@@ -252,7 +252,16 @@ func _draw_hud() -> void:
 			var val = str(int(f.score)) if by_score else str(f.kos)
 			_text(Vector2(x0 + 22.0 * k, sy), f.display, int(18 * k), Color(1, 1, 1) if f == seat else Color(0.85, 0.88, 0.92))
 			_text(Vector2(x0 + 260.0 * k, sy), val, int(20 * k), Color(1.0, 0.82, 0.3), HORIZONTAL_ALIGNMENT_RIGHT)
-			if not f.alive:
+			if a.format == "exhibition" and f != seat:
+				# their launches, as small pips after the score
+				var nl = a.launches_of(f)
+				for i in maxi(nl, 0):
+					view.draw_circle(Vector2(x0 + 276.0 * k + i * 13.0 * k, sy - 7.0 * k), 4.0 * k, f.color)
+				if nl <= 0:
+					_text(Vector2(x0 + 270.0 * k, sy), "out", int(14 * k), Color(1.0, 0.5, 0.4))
+				elif not f.alive:
+					_text(Vector2(x0 + 320.0 * k, sy), "down", int(14 * k), Color(1.0, 0.5, 0.4))
+			elif not f.alive:
 				_text(Vector2(x0 + 270.0 * k, sy), "down", int(14 * k), Color(1.0, 0.5, 0.4))
 			sy += 28.0 * k
 		if a.format in ["survival", "team", "exhibition"]:

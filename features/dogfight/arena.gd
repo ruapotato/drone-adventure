@@ -86,6 +86,9 @@ var round_n := 1
 var seat_rounds := 0
 var foe_rounds := 0
 var lives_left := 0
+## Arcade (exhibition): everyone gets the same launches, not only the seat.
+## fighter instance id -> launches left; a fighter at 0 stays down.
+var launches := {}
 var winner = null
 var won := false
 var end_reason := ""
@@ -506,10 +509,28 @@ func on_knockout(victim, by) -> void:
 			else:
 				_gone.append([victim, 2.5])
 		"exhibition":
+			# Playtest: "three launches left ... should be true for other
+			# players too or other bots". Everyone has the same three; the
+			# match ends when the seat is out, or when everyone else is.
+			var n = launches_of(victim) - 1
+			launches[victim.get_instance_id()] = n
 			if victim == seat:
-				lives_left -= 1
-				if lives_left <= 0:
+				lives_left = n
+				if n <= 0:
 					_finish(true, "exhibition")
+			elif n <= 0:
+				_feed("%s  is out of launches" % victim.display, victim.color)
+				var left = 0
+				for f in fighters:
+					if f != seat and launches_of(f) > 0:
+						left += 1
+				if left == 0:
+					_finish(true, "last_flying")
+
+
+## Launches a fighter has left in a format that counts them for everyone.
+func launches_of(f) -> int:
+	return int(launches.get(f.get_instance_id(), int(level.get("lives", 0))))
 
 
 ## What a knockout looks like on this screen (the feed, the big words, the pilots' lines).
@@ -672,7 +693,7 @@ func begin_exhibition(count: int, tier: int) -> void:
 		who.append(pool[j])
 		pool.remove_at(j)
 	begin_custom({"id": "exhibition", "title": "Arcade" if tier < 0 else "Exhibition: " + str(Data.TIERS[tier][0]), "format": "exhibition", "who": who, "target": 0, "time": 0.0,
-		"lives": Data.EXHIBITION_LIVES, "rule": "Endless. Knock out as many as you can before you are grounded three times.",
+		"lives": Data.EXHIBITION_LIVES, "rule": "Three launches each, you and them. Knock out as many as you can; it ends when you are grounded, or when they all are.",
 		"pickups": Data.ALL_PICKUPS, "reward": 0, "stars": [], "tier": tier, "count": count}, -1)
 
 
@@ -691,6 +712,7 @@ func begin_custom(l: Dictionary, index: int) -> void:
 	seat_rounds = 0
 	foe_rounds = 0
 	lives_left = int(l.get("lives", 0))
+	launches.clear()
 	winner = null
 	won = false
 	end_reason = ""
@@ -909,7 +931,7 @@ func _finish(p_won: bool, reason: String, p_winner = null) -> void:
 	if online != "" and not p_won and winner != null and is_instance_valid(winner):
 		_big("%s WINS" % winner.display, 2.2)
 	elif format == "exhibition":
-		_big("GROUNDED: %d KNOCKOUTS" % seat.kos, 2.2)
+		_big(("LAST ONE FLYING: %d KNOCKOUTS" if reason == "last_flying" else "GROUNDED: %d KNOCKOUTS") % seat.kos, 2.2)
 	elif reason == "time" and not p_won:
 		_big("TIME!", 2.0)
 	else:
@@ -1055,6 +1077,8 @@ func _tick_format(delta: float) -> void:
 		for f in fighters:
 			if f.alive or (format == "survival" and f != seat):
 				continue
+			if format == "exhibition" and launches_of(f) <= 0:
+				continue        # out of launches: stays down
 			f.down_t -= delta
 			if f.down_t <= 0.0:
 				var pd = _best_pad(f)

@@ -563,7 +563,7 @@ func show_result(res: Dictionary) -> void:
 	col.add_child(UiTheme.label(str(l.title).to_upper(), UiTheme.FONT_SMALL, UiTheme.GOLD, true))
 	var title = "YOU WIN!" if res.won else "GROUNDED"
 	if ex:
-		title = "%d KNOCKOUTS" % int(res.kos)
+		title = ("LAST ONE FLYING: %d KNOCKOUTS" if str(res.reason) == "last_flying" else "%d KNOCKOUTS") % int(res.kos)
 	elif str(res.reason) == "time" and not res.won:
 		title = "OUT OF TIME"
 	elif str(res.reason) == "survived":
@@ -654,7 +654,7 @@ func show_arcade() -> void:
 	_reset("arcade", 1000.0, 760.0, "home")
 	var best = int(arena.progress.get("exhibition_best", 0))
 	_page_head("ARCADE", "best: %d" % best if best > 0 else "")
-	var s = UiTheme.label("An endless free-for-all, your way. Three launches; every knockout counts and pays %d crystals." % Data.EXHIBITION_PER_KO, 22, UiTheme.DIM)
+	var s = UiTheme.label("A free-for-all, your way. Three launches each, you and them; every knockout counts and pays %d crystals." % Data.EXHIBITION_PER_KO, 22, UiTheme.DIM)
 	s.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col.add_child(s)
 	_gap(6)

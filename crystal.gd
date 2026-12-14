@@ -82,6 +82,7 @@ func get_drone():
 # Called when the node enters the scene tree for the first time.
 func _ready():
 	name += "_crystal"
+	add_to_group("crystals")    # features/audio/hum.gd listens for the nearest one
 	_use_convex_shape()
 	_add_near_miss_zone()
 	set_process(false) # only needed while the pickup animation plays

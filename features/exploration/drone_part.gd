@@ -13,6 +13,7 @@ var _spinner: Node3D
 
 func _ready() -> void:
 	name = "part_" + part_id
+	add_to_group("drone_parts")   # features/audio/hum.gd: a part can be found by ear
 	monitoring = true
 	monitorable = false
 	collision_layer = 0

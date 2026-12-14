@@ -67,6 +67,12 @@ func _ready():
 	music.process_mode = Node.PROCESS_MODE_ALWAYS
 	pause_screen.process_mode = Node.PROCESS_MODE_ALWAYS
 	music_director.setup(self)
+	# The hum everyone in the valley talks about (features/audio/hum.gd).
+	var hum = Node3D.new()
+	hum.name = "hum"
+	hum.set_script(load("res://features/audio/hum.gd"))
+	hum.world = self
+	add_child(hum)
 	
 	
 

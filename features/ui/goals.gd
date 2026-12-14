@@ -522,8 +522,18 @@ func _main(c: Array, hs: Dictionary) -> void:
 				# before the pilot has climbed 800 m to an empty sky. While it
 				# is the story step it flies by day too, so no warning then.
 				var by_day = world.has_method("mothership_story_step") and world.mothership_story_step()
+				# A whoop does not climb 750 m by itself: with the Squatch
+				# Whistle the card says how (it is the story's own advice, and
+				# this card stands in for the story's while the two are merged).
+				if drone.inventory.has("squatch_whistle"):
+					if y < 300.0:
+						cand.detail = "The Mothership circles far above the cloud city. Take a log-cabin portal up there, land and hold Interact to whistle for Harold: his throw puts you above it."
+						cand.target = _nearest_cabin()
+						cand.label = "Portal cabin"
+					elif y < 750.0:
+						cand.detail = "Land in the cloud city and hold Interact to whistle for Harold: his throw carries you above 750 m (now %d m). Then bring the Mothership down." % int(y)
 				if not by_day and world.get("daylight") != null and float(world.daylight) > 0.15:
-					cand.detail = "The Mothership only flies at night. Once it is dark, climb above 750 m (now %d m) and bring it down." % int(y)
+					cand.detail = "The Mothership only flies at night. Once it is dark: " + cand.detail.substr(0, 1).to_lower() + cand.detail.substr(1)
 				cand.progress = clampf(y / 750.0, 0.0, 1.0)
 	c.append(cand)
 

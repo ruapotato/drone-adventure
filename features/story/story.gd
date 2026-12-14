@@ -613,6 +613,22 @@ func goal() -> Dictionary:
 			return _cand(TIER_MAIN, "EPILOGUE", "Pilot Day at the fairground", "The whole valley came. Fly around, show off, enjoy it.", _fair_pos(), "Fairground")
 		return _cand(TIER_MAIN, "EPILOGUE", "Ride the beam home", "Collect your crystals, then land and hold still: the Glonk beam you to the fairground. (Or fly home yourself.)", null)
 	if int(s.ending) == 2:
+		# The Queen fell before the rest of the story was played (the order is
+		# a suggestion): the fights that were skipped are still out there, each
+		# with its tool, and somebody has to say so.
+		var left = _unfinished()
+		if not left.is_empty():
+			var id = str(left[0])
+			var info = bosses.BOSSES[id]
+			var tool = bosses.TOOLS.get(str(info.gift), [])
+			var prize = "  Winning earns the %s." % str(tool[1]) if tool.size() > 1 and not bosses.owns(str(info.gift)) else ""
+			var ug = _cand(13, "UNFINISHED BUSINESS  ·  %d LEFT" % left.size(), str(info.name),
+				"You settled with the Queen before meeting everyone. This one is still waiting: fly into the ring to start.%s" % prize, null)
+			var ut = _target(id)
+			if ut is Array:
+				ug.target = ut[0]
+				ug.label = ut[1]
+			return ug
 		var k = 0
 		for p in Data.POST:
 			k += 1
@@ -635,6 +651,17 @@ func goal() -> Dictionary:
 	if st.has("campaign") and st.campaign == _campaign_objective():
 		g["merge"] = "campaign"
 	return g
+
+
+## Boss fights the story never got to (the Queen was beaten first), in order.
+func _unfinished() -> Array:
+	var out = []
+	if bosses == null or not bosses.get("started"):
+		return out
+	for st in Data.STEPS:
+		if bosses.BOSSES.has(st.id) and not bosses.is_beaten(st.id):
+			out.append(st.id)
+	return out
 
 
 ## A story marker inside Sutherlin while the town's radio tower (campaign
@@ -744,6 +771,14 @@ func _detail(st: Dictionary) -> String:
 
 func _hive() -> Node:
 	return get_tree().get_first_node_in_group("hive")
+
+
+## A pilot down in the hive while the story's next step is on the surface
+## (they dived early, or stayed to explore): the card names a place they
+## cannot fly straight to, so the pointer shows the nearest shaft up instead.
+func _way_up():
+	var e = _hive_entrance()
+	return [e[0], "Way up"] if e is Array else null
 
 
 func _hive_entrance():
@@ -857,7 +892,7 @@ func _target(id: String):
 		"meet_marge", "first_contact":
 			return _npc_target("marge")
 		"link_up":
-			return null if under else _shop()
+			return _way_up() if under else _shop()
 		"deep_link":
 			return _hive_lead(["hive_lock", "hive_down"]) if under else _shop()
 		"first_node":
@@ -868,15 +903,13 @@ func _target(id: String):
 			return null if under else _hive_entrance()
 		"cloud_mast":
 			return _tower("cloud_mast", "Cloud Mast")
-		"claw_fuse", "rival_race", "chopper", "shock_gate", "darts_gate", "rival_final":
-			return null if under else bosses.story_target(id)
-		"rival_duel", "paint_mast":
-			return bosses.story_target(id) if dp.y < 300.0 and not under else null
+		"claw_fuse", "rival_race", "chopper", "shock_gate", "darts_gate", "rival_final", "rival_duel", "paint_mast":
+			return _way_up() if under else bosses.story_target(id)
 		"confection", "grapple_gate":
 			return bosses.story_target(id) if dp.y > 300.0 else _cabin()
 		"bigfoot":
 			if under:
-				return null
+				return _way_up()
 			if not ("west_hollow" in _relays()):
 				return _tower("west_hollow", "West Hollow relay")
 			return bosses.story_target(id)

@@ -47,6 +47,11 @@ static func dig(world: Node, p: Vector3, radius: float) -> void:
 	var vt = _tool(world)
 	if vt == null:
 		return
+	# features/hive: a closed signal lock armours the rock around it.
+	if world.is_inside_tree():
+		var hive = world.get_tree().get_first_node_in_group("hive")
+		if hive != null and hive.has_method("dig_blocked") and hive.dig_blocked(p):
+			return
 	# Sample just inside the surface that was hit.
 	var mat = material_at(world, p)
 	vt.channel = VoxelBuffer.CHANNEL_SDF

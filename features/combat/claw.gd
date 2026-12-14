@@ -58,6 +58,8 @@ const HANG := 0.26             # drone to the top of what it carries
 const LEASH := 5.0             # line length to a leashed animal
 const LEASH_SNAP := 18.0       # the line slips off beyond this (more than RANGE: at 13 a catch made at full reach slipped straight off)
 const LEASH_STIFF := 0.5       # N per metre of stretch
+const LEASH_GIVE := 1.5        # metres of stretch before the line goes taut (it is rope, not cable)
+const LEASH_PULL := 1.5        # kg the drone can drag before the line holds IT back instead
 const UPGRADE := "antigrav_grapple"
 ## Hooking the world (anything solid the claw cannot carry): the line reels
 ## the DRONE in, and holding fire at the end hangs it there.
@@ -758,11 +760,23 @@ func _leash(delta: float) -> void:
 	if stretch > 0.0 and d > 0.01:
 		# The taut line tugs the drone back toward the animal: firmer for a
 		# heavier one, and always well inside the spare thrust.
+		var dir = span / d                                   # drone -> animal
 		var cap = clampf(0.25 + float(held.mass) * 0.06, 0.3, 0.8)
 		var f = minf(stretch * LEASH_STIFF * (0.5 + float(held.mass) * 0.1), cap)
-		var rel = drone.linear_velocity.dot(-span / d)       # speed away from it
+		var rel = drone.linear_velocity.dot(-dir)            # speed away from it
 		f = minf(f + maxf(rel, 0.0) * 0.15, cap)
-		drone.apply_central_force(span / d * f)
+		drone.apply_central_force(dir * f)
+		# Past the rope's give the line is simply a line: it holds. How much
+		# of the drone's flight the other end can cancel out is how much
+		# heavier it is - a cow anchors the drone where it stands, a chicken
+		# is dragged along behind. (Without this a pilot could climb the full
+		# eighteen metres to the snap on a cow that never left the field.)
+		if stretch > LEASH_GIVE:
+			var anchor = clampf(float(held.mass) / (float(held.mass) + LEASH_PULL), 0.0, 1.0)
+			var out = drone.linear_velocity.dot(-dir)
+			if out > 0.0:
+				drone.linear_velocity += dir * out * anchor
+			drone.global_position += dir * (stretch - LEASH_GIVE) * anchor * 0.25
 
 
 ## Let go of whatever is held. It keeps the drone's velocity.

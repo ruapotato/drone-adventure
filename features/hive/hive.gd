@@ -773,6 +773,20 @@ func signal_jam(p: Vector3) -> float:
 	return gates.signal_jam(p)
 
 
+## features/hive/hive_dig.gd asks before carving: the rock around a closed
+## signal lock is armoured, so a lock cannot simply be dug around. Says so
+## once in a while, or the pilot only sees their shots doing nothing.
+var _dig_said := -10.0
+func dig_blocked(p: Vector3) -> bool:
+	if gates == null or not gates.blocks_dig(p):
+		return false
+	var now = Time.get_ticks_msec() / 1000.0
+	if now - _dig_said > 6.0:
+		_dig_said = now
+		toast("The shell around the signal lock is armoured. Open the lock itself: a better video link, or two relay beacons in this tunnel.")
+	return true
+
+
 ## features/campaign asks after dropping a beacon down here: what it did for
 ## the nearest closed signal lock.
 func beacon_lock_report(p: Vector3) -> String:

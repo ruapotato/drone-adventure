@@ -53,6 +53,20 @@ func beacons_near(p: Vector3) -> int:
 	return n
 
 
+## A closed lock armours the rock around it: a lock that can be dug around in
+## twenty seconds is not a lock, and its two ways through (the link score and
+## the beacons) would mean nothing. Open it and the rock is ordinary again.
+const DIG_GUARD := 15.0
+
+
+func blocks_dig(p: Vector3) -> bool:
+	for id in gates:
+		var g = gates[id]
+		if not g.open and p.distance_to(g.pos) < DIG_GUARD:
+			return true
+	return false
+
+
 ## What a beacon just dropped at p did for the nearest closed lock, as a line
 ## for the pilot ("" if there is no lock worth mentioning nearby).
 func beacon_lock_report(p: Vector3) -> String:

@@ -332,9 +332,9 @@ func _drop_core() -> void:
 	l.light_energy = 3.0
 	l.omni_range = 9.0
 	_core.add_child(l)
-	sign3d(_core, "PROBE CORE", Vector3(0, 1.0, 0), 0.006, Color(0.6, 1.0, 0.7), true)
-	hint = "The probe's core fell out of the helicopter: it is glowing green just below. Fly into it to take it."
-	mgr.banner("SKY HOG ONE IS OUT OF FUEL", "The probe's core dropped out. Fly into the green glow to take it.")
+	sign3d(_core, "PROBE CORE\n(your shock bolts)", Vector3(0, 1.0, 0), 0.006, Color(0.6, 1.0, 0.7), true)
+	hint = "The probe's core fell out of the helicopter and is glowing green just below. That core IS the shock bolts: fly into it to take it."
+	mgr.banner("SKY HOG ONE IS OUT OF FUEL", "The probe's core dropped out - that is where your shock bolts come from. Fly into the green glow.")
 	mgr.toast(BARKS.core, 3.5)
 	Sfx.play3d(self, "beep", from, 0.0, 1.4, 120.0)
 
@@ -356,6 +356,7 @@ func _core_tick(delta: float, dp: Vector3) -> void:
 
 func _take_core() -> void:
 	burst(_core.global_position, Color(0.4, 1.0, 0.5), 14, 5.0)
+	mgr.toast("You have the probe core. Gus can wire it into shock bolts - in fact he already has.", 4.0)
 	_core.queue_free()
 	_core = null
 	# Stay around until the helicopter is down, so it is never seen to vanish
@@ -368,12 +369,16 @@ func _take_core() -> void:
 
 
 ## Shot down or flown off with the core still lying there: the helicopter is
-## beaten all the same, and the core is handed over (no second fight for it).
+## beaten all the same and the core is handed over (no second fight for it),
+## but the pilot is told where it came from rather than finding the shock
+## bolts in their loadout with no idea who left them.
 func fail(reason: String) -> void:
 	if _core != null:
+		burst(_core.global_position, Color(0.4, 1.0, 0.5), 14, 5.0)
 		_core.queue_free()
 		_core = null
 		outro = 0.5
+		mgr.toast("The probe core was lying in the street, so you took it with you. That is your shock bolts.", 4.5)
 		win()
 		return
 	super.fail(reason)

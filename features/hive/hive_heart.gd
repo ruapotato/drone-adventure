@@ -59,6 +59,22 @@ const LUNGE_KNOCK := 7.0
 const ATTACK_GAP_MIN := 2.2
 const ATTACK_GAP_MAX := 3.6
 
+## Out of her reach. Every one of her attacks is a thing she does to the room
+## she is in: a pilot who tunnels into the wall and shoots from 30 m back
+## cannot be touched by claws, ring or orbs, and used to beat her by sitting
+## still. She cannot follow - she is bolted to her throne - so what she does
+## instead is fill the chamber. Spores seep into any hole you dug: they cost
+## battery wherever you hide, her guards grow back three times as fast while
+## you are not in the room, and she sends the brood in after you.
+const REACH := 26.0            # inside this, and in sight, she fights as she always did
+const HIDE_GRACE := 3.0        # seconds out of reach before the spores start
+const SPORE_DRAIN := 3.0       # power per second, doubling over SPORE_RAMP
+const SPORE_RAMP := 12.0
+const SPORE_RANGE := 90.0      # she can only fill so much of the hive
+const HIDE_REGROW := 3.0       # guards grow back this much faster while you hide
+
+const WING_SWEEP := 26.0       # how far back the wings lie at rest
+
 const REWARD_COUNT := 6
 const REWARD_VALUE := 250        # white crystals, the rarest colour
 const PERK := {"id": "heart_cell", "name": "Heart Cell",
@@ -110,7 +126,13 @@ var q_abd: Node3D
 var q_arms: Array = []
 var q_fore: Array = []
 var q_ant: Array = []
+var q_wings: Array = []            # fore and hind pair, each on its own root
+var q_wing_sx: Array = []          # which side each wing is on
 var q_pose := {}
+var _hidden_t := 0.0               # seconds the pilot has been out of her reach
+var _spore_said := false
+var _spore_fx := 0.0
+var _wing_t := 0.0                 # the wing beat's own clock (phase, in beats)
 var _cast_t := 0.0                # the follow-through after a cast
 var _flinch_side := 1.0
 var queen_eyes: Array = []
@@ -304,6 +326,33 @@ func _build_queen() -> void:
 		k.strut(cl - el, cl - el + Vector3(sx * 0.2, -0.5, 1.0), 0.15, shell_lt, 0.02, 5)
 		q_arms.append(arm)
 		q_fore.append(_part(k, arm, el - sh))
+	# --- wings: two pairs off her upper back. Each one is a fan of vanes on
+	# its own root, so it beats, folds and feathers on its own.
+	var vane = Color(0.52, 0.3, 0.72, 0.3)
+	var vane_lt = Color(0.85, 0.38, 0.8, 0.42)
+	# Built flat in the wing's own frame - out along X, back along -Z - so the
+	# membrane is a plain sheet; the dihedral and the sweep are the root's
+	# rotation, which is what the beat drives.
+	for pair in 2:
+		for sx in [-1.0, 1.0]:
+			var span = 13.0 if pair == 0 else 8.5
+			var chord = 5.6 if pair == 0 else 3.8
+			var root = Vector3(sx * 1.8, 2.1 - pair * 2.0, -3.2 - pair * 1.0)
+			k = Kit.new()
+			k.strut(Vector3.ZERO, Vector3(sx * span, 0, 0), 0.34, shell_lt, 0.1, 6)
+			# the membrane: an inner panel and a narrower outer one
+			k.add(Kit.box(Vector3(span * 0.55, 0.1, chord)),
+				Kit.at(Vector3(sx * span * 0.28, -0.04, -chord * 0.5)), vane)
+			k.add(Kit.box(Vector3(span * 0.48, 0.1, chord * 0.62)),
+				Kit.at(Vector3(sx * span * 0.75, -0.04, -chord * 0.34)), vane_lt)
+			# veins fanning back across it
+			for i in 5:
+				var f = (float(i) + 0.5) / 5.0
+				var out = Vector3(sx * span * (0.1 + 0.88 * f), 0.0, 0.0)
+				var back_to = out + Vector3(sx * chord * 0.1, 0.0, -chord * (1.0 - 0.42 * f))
+				k.strut(out, back_to, 0.13, shell_lt, 0.05, 4)
+			q_wings.append(_part(k, q_rig, root))
+			q_wing_sx.append(sx)
 	# Her collision (the jewel keeps its own shootable body): the head and
 	# abdomen block the drone but are armour.
 	var armour = StaticBody3D.new()
@@ -322,8 +371,11 @@ func _build_queen() -> void:
 ## towards; `snap` puts her there at once (a save loaded after she fell).
 func _animate(delta: float, snap := false) -> void:
 	var t = Time.get_ticks_msec() / 1000.0
+	# wing: how far the beat swings, wfold: where the wings sit when still,
+	# wsw: how far back they are swept, whz: beats a second.
 	var want = {"lean": 0.0, "roll": 0.0, "yaw": 0.0, "hp": 0.0, "hy": 0.0, "hr": 0.0,
-		"ap": 0.0, "as": 0.0, "fore": 0.0, "abd": 1.0, "ant": 0.0}
+		"ap": 0.0, "as": 0.0, "fore": 0.0, "abd": 1.0, "ant": 0.0,
+		"wing": 8.0, "wfold": 18.0, "wsw": 6.0, "whz": 1.5}
 	var rate := 7.0
 	# where the pilot is, from her neck
 	var look_y := 0.0
@@ -341,6 +393,10 @@ func _animate(delta: float, snap := false) -> void:
 			want.fore = 25.0
 			want.lean = 8.0 + sin(t * 0.8) * 1.5
 			want.abd = 1.0 + sin(t * 0.8) * 0.03
+			want.wing = 1.0                         # folded over her back, barely stirring
+			want.wfold = 54.0
+			want.wsw = 22.0
+			want.whz = 0.35
 		"fight":
 			want.hy = look_y * 0.7
 			want.yaw = look_y * 0.3
@@ -352,6 +408,10 @@ func _animate(delta: float, snap := false) -> void:
 			want.fore = sin(t * 1.3) * 8.0
 			want.abd = 1.0 + sin(t * 1.6) * 0.04
 			want.ant = sin(t * 3.0) * 10.0
+			want.wing = 10.0                        # holding station over the throne
+			want.wfold = 14.0
+			want.wsw = 4.0
+			want.whz = 1.8
 			if not shield_up:
 				# shield down: she sags and sways, dazed
 				want.lean = 12.0 + sin(t * 1.4) * 4.0
@@ -362,6 +422,10 @@ func _animate(delta: float, snap := false) -> void:
 				want["as"] = 14.0
 				want.fore = 30.0
 				want.ant = sin(t * 9.0) * 25.0
+				want.wing = 5.0                     # dragging, out of time
+				want.wfold = 40.0
+				want.wsw = 24.0
+				want.whz = 0.9
 			var k := 0.0
 			match attack:
 				"volley":
@@ -371,6 +435,10 @@ func _animate(delta: float, snap := false) -> void:
 					want.fore = -30.0 * k
 					want.lean = -9.0 * k
 					want.hp = look_p - 12.0 * k
+					want.wing = 10.0 + 10.0 * k
+					want.wfold = 14.0 - 14.0 * k
+					want.wsw = 4.0 - 14.0 * k
+					want.whz = 1.8 + 1.8 * k
 					rate = 10.0
 				"ring":
 					k = clampf(attack_t / RING_WINDUP, 0.0, 1.0)
@@ -379,6 +447,10 @@ func _animate(delta: float, snap := false) -> void:
 					want.fore = -35.0 * k
 					want.lean = -6.0 * k
 					want.abd = 1.0 + 0.08 * k
+					want.wing = 10.0 + 14.0 * k     # wide, beating up a storm
+					want.wfold = 14.0 - 22.0 * k
+					want.wsw = 4.0 - 20.0 * k
+					want.whz = 1.8 + 2.6 * k
 				"brood":
 					k = clampf(attack_t / BROOD_WINDUP, 0.0, 1.0)
 					want.ap = 38.0 * k                      # hunched over her abdomen
@@ -386,6 +458,10 @@ func _animate(delta: float, snap := false) -> void:
 					want.hp = 30.0 * k
 					want.hy = 0.0
 					want.abd = 1.0 + (0.1 + 0.08 * sin(t * 16.0)) * k
+					want.wing = 10.0 - 5.0 * k      # tented over the brood
+					want.wfold = 14.0 + 20.0 * k
+					want.wsw = 4.0 + 12.0 * k
+					want.whz = 1.2
 				"lunge":
 					match lunge_phase:
 						"windup":
@@ -395,21 +471,34 @@ func _animate(delta: float, snap := false) -> void:
 							want.fore = 40.0 * k
 							want.lean = -20.0 * k
 							want.ant = -30.0 * k
+							want.wing = 10.0 + 12.0 * k   # winding up for the spring
+							want.wfold = 14.0 - 26.0 * k
+							want.wsw = 4.0 - 24.0 * k
+							want.whz = 1.8 + 3.0 * k
 						"go":
 							want.ap = 28.0                  # the strike
 							want["as"] = -12.0
 							want.fore = -45.0
 							want.lean = 24.0
 							want.hp = look_p + 10.0
+							want.wing = 6.0               # swept hard back through the strike
+							want.wfold = -34.0
+							want.wsw = -30.0
+							want.whz = 5.0
 							rate = 22.0
 						"back":
 							want.lean = 8.0
 							want.ap = 15.0
+							want.wing = 14.0
+							want.wfold = 8.0
+							want.whz = 2.6
 			if _cast_t > 0.0:
 				# the throw at the end of a volley / the ring going off
 				want.ap = 30.0
 				want.fore = -40.0
 				want.lean = 12.0
+				want.wing = 18.0
+				want.whz = 3.4
 				rate = 24.0
 			# hit on the jewel: she recoils
 			want.lean -= 16.0 * _hurt
@@ -418,6 +507,8 @@ func _animate(delta: float, snap := false) -> void:
 			if _hurt > 0.3:
 				want.ap = -35.0
 				want["as"] = 40.0
+				want.wing = 22.0                    # a hit on the jewel and they thrash
+				want.whz = 4.2
 				rate = 20.0
 		"dying":
 			want.lean = sin(dying_t * 13.0) * 14.0
@@ -429,6 +520,10 @@ func _animate(delta: float, snap := false) -> void:
 			want.fore = sin(dying_t * 23.0) * 40.0
 			want.abd = 1.0 + sin(dying_t * 30.0) * 0.1
 			want.ant = sin(dying_t * 40.0) * 40.0
+			want.wing = 30.0
+			want.wfold = 0.0
+			want.wsw = -10.0
+			want.whz = 6.5
 			rate = 18.0
 		"dead":
 			# slumped on her throne
@@ -441,8 +536,15 @@ func _animate(delta: float, snap := false) -> void:
 			want.fore = 20.0
 			want.abd = 0.92
 			want.ant = 55.0
+			want.wing = 0.0                         # collapsed over her
+			want.wfold = 62.0
+			want.wsw = 30.0
+			want.whz = 0.2
 			rate = 2.5
 	_cast_t = maxf(_cast_t - delta, 0.0)
+	# The beat runs on its own phase so the rate can change without the wings
+	# jumping mid-stroke.
+	_wing_t = fmod(_wing_t + delta * maxf(float(q_pose.get("whz", 1.5)), 0.0), 1.0)
 	var f = 1.0 if snap else 1.0 - exp(-delta * rate)
 	for key in want:
 		q_pose[key] = lerpf(float(q_pose.get(key, want[key])), float(want[key]), f)
@@ -457,6 +559,19 @@ func _animate(delta: float, snap := false) -> void:
 		q_arms[i].rotation_degrees = Vector3(q_pose.ap + off, sx * q_pose["as"], 0.0)
 		q_fore[i].rotation_degrees = Vector3(q_pose.fore - off, 0.0, 0.0)
 		q_ant[i].rotation_degrees = Vector3(q_pose.ant + (sin(t * 5.0 + i * 1.3) * 6.0 if state != "dead" else 0.0), 0.0, sx * q_pose.ant * 0.3)
+	# The wings beat off the clock rather than off the eased pose, or the
+	# easing would flatten the flap: the pose holds how big the beat is, how
+	# fast, and where the wings rest.
+	var beat_t = _wing_t
+	for i in q_wings.size():
+		var sx = float(q_wing_sx[i])
+		# the hind pair follows the fore pair by a third of a beat
+		var ph = beat_t - (0.33 if i >= 2 else 0.0)
+		var b = sin(ph * TAU)
+		q_wings[i].rotation_degrees = Vector3(
+			q_pose.wsw * 0.6 + b * q_pose.wing * 0.3,       # feathering
+			sx * (WING_SWEEP + q_pose.wsw),                 # swept back
+			sx * (q_pose.wfold + b * q_pose.wing))          # the beat
 	q_abd.scale = Vector3.ONE * q_pose.abd
 	q_abd.rotation_degrees = Vector3(0.0, (sin(t * 0.6) * 4.0 if state != "dead" else 0.0) - q_pose.yaw * 0.3, q_pose.roll * 0.3)
 
@@ -739,9 +854,17 @@ func _physics_process(delta: float) -> void:
 			_respawn_until = Time.get_ticks_msec() / 1000.0 + 30.0
 		_reset()
 		return
-	# Shield / guard cycle.
+	# In the room, or hiding in a hole in the wall?
+	if _in_reach(dp):
+		_hidden_t = 0.0
+		_spore_said = false
+	else:
+		_hidden_t += delta
+		_spores(delta, dp)
+	# Shield / guard cycle. A pilot who is not in the room loses the ground
+	# they chipped away: the guards grow back fast.
 	if not shield_up:
-		shield_timer -= delta
+		shield_timer -= delta * (HIDE_REGROW if _hidden_t > HIDE_GRACE else 1.0)
 		if shield_timer <= 0.0:
 			_regrow_guards()
 	for g in guards:
@@ -756,6 +879,13 @@ func _physics_process(delta: float) -> void:
 				pool.append("ring")
 			if phase >= 3 and get_tree().get_nodes_in_group("mini_ufos").size() < 3:
 				pool.append("brood")
+			if _hidden_t > HIDE_GRACE:
+				# Nothing she throws can turn a corner: she sends the brood
+				# after a pilot who will not come into the room, from any
+				# phase, and keeps the claws and the ring for when they do.
+				pool = ["volley"]
+				if get_tree().get_nodes_in_group("mini_ufos").size() < 5:
+					pool = ["brood", "brood", "volley"]
 			attack = pool[randi() % pool.size()]
 			attack_t = 0.0
 			whine.pitch_scale = 0.8
@@ -793,6 +923,47 @@ func _physics_process(delta: float) -> void:
 						hive.spawn_defender(core.global_position + Vector3(randf_range(-4, 4), 3.5, randf_range(-4, 4)))
 				_end_attack()
 	_update_ring(delta, dp)
+
+
+# --- In the room, or hiding? ---------------------------------------------------------
+
+## Can she get at the pilot at all: close enough for the claws and the ring,
+## and with something like a clear line from the jewel. A pilot who has dug
+## into the chamber wall and sits back in the tunnel fails the line test even
+## at ten metres, which is the whole point.
+func _in_reach(dp: Vector3) -> bool:
+	if drone == null or drone.get("dead"):
+		return true            # nothing to punish: she goes back to idling
+	var from = core.global_position
+	if from.distance_to(dp) > REACH:
+		return false
+	var q = PhysicsRayQueryParameters3D.create(from, dp, 1)
+	q.exclude = [core_body.get_rid(), drone.get_rid()]
+	var hit = get_world_3d().direct_space_state.intersect_ray(q)
+	return hit.is_empty()
+
+
+## The chamber fills with spores. They seep into whatever hole the pilot is
+## sitting in, so hiding costs battery; the drain climbs the longer they stay
+## out of the room, and stops the moment they come back in.
+func _spores(delta: float, dp: Vector3) -> void:
+	if _hidden_t < HIDE_GRACE or drone == null or drone.get("dead"):
+		return
+	if core.global_position.distance_to(dp) > SPORE_RANGE:
+		return                 # they left the fight; the leash handles that
+	if not _spore_said:
+		_spore_said = true
+		if hive:
+			hive.banner("THE CHAMBER IS FILLING WITH SPORES",
+				"She cannot reach you in there - but her spores can. Fight her in the room.", 5.0)
+	var k = 1.0 + clampf((_hidden_t - HIDE_GRACE) / SPORE_RAMP, 0.0, 1.0)
+	if drone.has_method("draw_power"):
+		drone.draw_power(SPORE_DRAIN * k * delta)
+	_spore_fx -= delta
+	if _spore_fx <= 0.0:
+		_spore_fx = 0.6
+		Fx.burst(self, dp + Vector3(randf_range(-1.5, 1.5), randf_range(-1.0, 1.5), randf_range(-1.5, 1.5)),
+			Color(0.6, 1.0, 0.4), 10, 1.2, 1.1)
 
 
 # --- Lunge (after mini_ufo.gd: aim once, wind up, go straight, no steering) ----
@@ -909,6 +1080,8 @@ func _reset() -> void:
 	ring_mesh.visible = false
 	_clear_orbs()
 	_regrow_guards()
+	_hidden_t = 0.0
+	_spore_said = false
 	for g in guards:
 		g.grow = 1.0
 	if hive:
@@ -935,7 +1108,10 @@ func _fire_volley(target: Vector3) -> void:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(node)
 		node.global_position = from + d * 3.2
-		orbs.append({"node": node, "vel": d * ORB_SPEED, "ttl": 6.0})
+		# Spat at a pilot who is not in the room, the spores drift after them:
+		# they will still break on rock, but they can find a tunnel mouth.
+		var seek = _hidden_t > HIDE_GRACE
+		orbs.append({"node": node, "vel": d * ORB_SPEED, "ttl": 12.0 if seek else 6.0, "seek": seek})
 
 
 func _update_orbs(delta: float) -> void:
@@ -946,6 +1122,9 @@ func _update_orbs(delta: float) -> void:
 	for o in orbs:
 		o.ttl -= delta
 		var p0 = o.node.global_position
+		if o.get("seek", false) and drone != null and not drone.get("dead"):
+			var to = (drone.global_position - p0).normalized()
+			o.vel = (o.vel.normalized().lerp(to, clampf(delta * 1.1, 0.0, 1.0))).normalized() * ORB_SPEED
 		var p1 = p0 + o.vel * delta
 		var gone = o.ttl <= 0.0
 		if not gone and drone and not drone.get("dead"):

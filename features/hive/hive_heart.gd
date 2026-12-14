@@ -937,10 +937,21 @@ func _in_reach(dp: Vector3) -> bool:
 	var from = core.global_position
 	if from.distance_to(dp) > REACH:
 		return false
-	var q = PhysicsRayQueryParameters3D.create(from, dp, 1)
-	q.exclude = [core_body.get_rid(), drone.get_rid()]
-	var hit = get_world_3d().direct_space_state.intersect_ray(q)
-	return hit.is_empty()
+	# Only ROCK hides a pilot. Her own head and abdomen, a guard pod or one
+	# of the brood crossing the line do not: a pilot circling behind her is
+	# in the room and fighting, and must not be gassed for it.
+	var skip = [core_body.get_rid(), drone.get_rid()]
+	for i in 6:
+		var q = PhysicsRayQueryParameters3D.create(from, dp, 1)
+		q.exclude = skip
+		var hit = get_world_3d().direct_space_state.intersect_ray(q)
+		if hit.is_empty():
+			return true
+		var c = hit.collider
+		if c is Node and String(c.name).begins_with("VoxelLodTerrain"):
+			return false
+		skip.append(hit.rid)
+	return true
 
 
 ## The chamber fills with spores. They seep into whatever hole the pilot is

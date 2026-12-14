@@ -781,7 +781,10 @@ func dig_blocked(p: Vector3) -> bool:
 	if gates == null or not gates.blocks_dig(p):
 		return false
 	var now = Time.get_ticks_msec() / 1000.0
-	if now - _dig_said > 6.0:
+	# (Only for the pilot's own digging: a gnat's stray shot into the shell
+	# while the pilot is somewhere else is nobody's business.)
+	var mine = drone != null and is_instance_valid(drone) and drone.global_position.distance_to(p) < 45.0
+	if mine and now - _dig_said > 6.0:
 		_dig_said = now
 		toast("The shell around the signal lock is armoured. Open the lock itself: a better video link, or two relay beacons in this tunnel.")
 	return true

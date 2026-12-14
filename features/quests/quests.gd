@@ -933,7 +933,7 @@ func _next_line() -> void:
 		line_voiced = false
 		var voice = _voice()
 		if voice:
-			var vp = voice.say(speaker, text, {"radio": radio, "alt": str(e[1]).replace("{title}", "pilot")})
+			var vp = voice.say(speaker, text, {"radio": radio, "cut": true, "alt": str(e[1]).replace("{title}", "pilot")})
 			if vp != null:
 				line_voiced = true
 				_line_voice = voice.current_id

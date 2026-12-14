@@ -75,12 +75,20 @@ static func _tone(parts: Array, beat: float, secs: float, depth: float) -> Audio
 	for p in parts:
 		peak += float(p[1])
 	peak = maxf(peak, 0.001)
+	# Every partial (and the wobble) is nudged to a whole number of cycles in
+	# the loop: C2 is 65.41 Hz, which leaves 0.82 of a cycle hanging off the
+	# end of two seconds, and that is a tick every time it comes round.
+	var secs_real = float(n) / RATE
+	var hz = []
+	for p in parts:
+		hz.append(maxf(roundf(BASE_HZ * float(p[0]) * secs_real), 1.0) / secs_real)
+	var wob = maxf(roundf(beat * secs_real), 1.0) / secs_real
 	for i in n:
 		var t = float(i) / RATE
 		var s = 0.0
-		for p in parts:
-			s += float(p[1]) * sin(TAU * BASE_HZ * float(p[0]) * t)
-		s = s / peak * (1.0 - depth + depth * sin(TAU * beat * t))
+		for k in parts.size():
+			s += float(parts[k][1]) * sin(TAU * hz[k] * t)
+		s = s / peak * (1.0 - depth + depth * sin(TAU * wob * t))
 		data.encode_s16(i * 2, int(clampf(s, -1.0, 1.0) * 20000.0))
 	var w = AudioStreamWAV.new()
 	w.format = AudioStreamWAV.FORMAT_16_BITS

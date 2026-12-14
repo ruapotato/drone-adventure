@@ -1006,6 +1006,15 @@ func try_drop_beacon(_from_menu := true):
 	var q = PhysicsRayQueryParameters3D.create(p, p + Vector3(0, -reach, 0), 1)
 	q.exclude = [drone.get_rid()]
 	var hit = get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty() and deep:
+		# A tall hall: let it fall the whole way, so long as it stays on the
+		# hive layer it was dropped in (anything further is the next shaft).
+		var HL = load("res://features/hive/hive_layout.gd")
+		q = PhysicsRayQueryParameters3D.create(p, p + Vector3(0, -600, 0), 1)
+		q.exclude = [drone.get_rid()]
+		hit = get_world_3d().direct_space_state.intersect_ray(q)
+		if not hit.is_empty() and HL.layer_of(hit.position) != HL.layer_of(p):
+			hit = {}
 	if not hit.is_empty():
 		at = hit.position
 	place_beacon(at)

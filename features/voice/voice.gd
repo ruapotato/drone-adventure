@@ -12,6 +12,8 @@ extends Node
 ##       higher priority that is still playing, and never over another line of
 ##       the same speaker: that one waits its turn (QUEUE_MAX deep).
 ##   Voice.say(speaker, text, {"queue": true})   wait for the current line
+##   Voice.say(speaker, text, {"cut": true})     start now even over the same
+##       speaker (a conversation that times its own lines: features/quests)
 ##   Voice.say_message(title, sub) -> {"length", "pure"} or {}   for HUD
 ##       messages: finds 'Name: line', a narrator / coach line by its text, or
 ##       one quoted inside a longer message. features/ui calls it for every
@@ -46,6 +48,7 @@ const GAP := 1.0               # silence after a line before the next one starts
 const BUS := &"Voice"
 const BUS_RADIO := &"VoiceRadio"
 const MIN_SUBSTRING := 20      # shortest line looked for inside a longer message
+const STALL_SLACK := 3.0       # seconds past a line's length before it is given up on
 const QUEUE_MAX := 3           # lines waiting their turn; past this the newest is dropped
 
 
@@ -54,6 +57,8 @@ static func speaker_of(path: String) -> String:
 	return path.get_base_dir().get_file()
 
 var player: AudioStreamPlayer
+var _played := 0.0             # wall-clock seconds the current line has been playing
+var _stall_ms := 0
 var current_id := ""
 var current_priority := -1
 var said := 0                  # lines played (tests)
@@ -194,7 +199,7 @@ func say(speaker: String, text: String, opts := {}) -> AudioStreamPlayer:
 		if bool(opts.get("queue", false)):
 			_queue.append([path, prio, radio])
 			return player
-		if prio >= 2 and prio == current_priority and speaker_of(path) == speaker_of(current_id):
+		if prio >= 2 and prio == current_priority and not bool(opts.get("cut", false)) and speaker_of(path) == speaker_of(current_id):
 			# Nobody talks over themselves. The coach's lessons and praise, and
 			# radio calls that arrive in a run, used to chop each other off
 			# mid-word (the tutorial's first lessons are short enough that a
@@ -233,6 +238,7 @@ func _start(path: String, prio: int, radio: bool) -> AudioStreamPlayer:
 	elif current_priority >= 0 and _hold.is_empty():
 		_ended_at = _t          # it ended this very frame, before _process saw it
 	player.stream = stream
+	_played = 0.0
 	player.bus = BUS_RADIO if radio else BUS
 	current_id = path
 	current_priority = prio
@@ -308,7 +314,21 @@ func _process(delta: float) -> void:
 			player.play()
 		return
 	if is_speaking():
+		# A stalled sound device (headset dropped, output suspended) leaves the
+		# player "playing" at position zero for ever, and everything that
+		# waits for a line to end - conversations, the story's radio calls, a
+		# boss waiting for its briefing - waits with it. Wall-clock time, so
+		# slow motion and a paused game do not count.
+		var now = Time.get_ticks_msec()
+		var step = clampf((now - _stall_ms) / 1000.0, 0.0, 0.25)
+		_stall_ms = now
+		if player.playing and not player.stream_paused and player.stream != null:
+			_played += step
+			if _played > player.stream.get_length() / maxf(player.pitch_scale, 0.1) + STALL_SLACK:
+				push_warning("[voice] a line never finished playing; moving on")
+				player.stop()
 		return
+	_played = 0.0
 	if current_priority >= 0:
 		current_priority = -1
 		_ended_at = _t

@@ -75,17 +75,25 @@ const MOTHERSHIP_NIGHT_CHANCE = 0.25
 
 ## Night only, and not while the boss cooldown runs.
 func mothership_allowed() -> bool:
-	if daylight > 0.15:
-		return false
-	# features/story: not before the story sends the pilot after it.
+	# features/story: not before the story sends the pilot after it, and by
+	# day only while it is the step the pilot is on.
 	var story = get_tree().get_first_node_in_group("story")
 	if story and story.has_method("mothership_ok") and not story.mothership_ok():
 		return false
+	if daylight > 0.15 and not mothership_story_step():
+		return false
 	return Time.get_ticks_msec() / 1000.0 >= get_meta("boss_cooldown_until", 0.0)
 
-## The Mothership is a night-time thing: send it home at dawn.
+## Is grounding the harvester the story step the pilot is on? (features/story)
+func mothership_story_step() -> bool:
+	var story = get_tree().get_first_node_in_group("story")
+	return story != null and story.has_method("mothership_now") and story.mothership_now()
+
+
+## The Mothership is a night-time thing: send it home at dawn. Not while it is
+## the story step: the pilot was sent up there and has to find it.
 func update_mothership_dawn():
-	if daylight < 0.35:
+	if daylight < 0.35 or mothership_story_step():
 		return
 	for u in ufos.get_children():
 		if u.has_method("_start_leaving") and u.get("state") != "leaving" and u.get("state") != "dying" and not u.get("dead"):

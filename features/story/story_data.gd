@@ -210,7 +210,7 @@ const STEPS := [
 		"cond": {"gate": "toss_gate"},
 		"beat": [["dot", "(radio) The harvester flies at night, above 750 m. Land in the cloud city after dark and whistle. Harold throws you right up to it."]]},
 	{"id": "harvester", "act": 4, "title": "Ground the harvester", "campaign": "mothership",
-		"detail": "The Mothership is the Queen's lift home, and it flies above 750 m at night. Land in the cloud city after dark and hold Interact to whistle for Harold: his throw puts you above it. Then bring it down.",
+		"detail": "The Mothership is the Queen's lift home, circling above 750 m. It is usually a night flier, but while you are after it the thing is up there at any hour. Land in the cloud city and hold Interact to whistle for Harold: his throw puts you above it. Then bring it down.",
 		"past": "The harvester came down over the valley. It had been circling for 212 days looking for parking.",
 		"cond": {"boss": true},
 		"beat": [["jinx", "(radio) You dropped a MOTHERSHIP? Okay. One last lap, rookie. Home pad. I shoot back this time."],

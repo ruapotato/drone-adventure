@@ -9,7 +9,8 @@ extends Node
 ##   Voice.say(speaker, text, {"radio": true})   through the radio band-pass
 ##   Voice.say(speaker, text, {"priority": 1})   0 passing chatter, 1 HUD
 ##       messages, 2 dialogue (default). A line never cuts off a line of a
-##       higher priority that is still playing.
+##       higher priority that is still playing, and never over another line of
+##       the same speaker: that one waits its turn (QUEUE_MAX deep).
 ##   Voice.say(speaker, text, {"queue": true})   wait for the current line
 ##   Voice.say_message(title, sub) -> {"length", "pure"} or {}   for HUD
 ##       messages: finds 'Name: line', a narrator / coach line by its text, or
@@ -45,6 +46,12 @@ const GAP := 1.0               # silence after a line before the next one starts
 const BUS := &"Voice"
 const BUS_RADIO := &"VoiceRadio"
 const MIN_SUBSTRING := 20      # shortest line looked for inside a longer message
+const QUEUE_MAX := 3           # lines waiting their turn; past this the newest is dropped
+
+
+## The speaker a recording belongs to: res://voice/<speaker>/<id>.ogg
+static func speaker_of(path: String) -> String:
+	return path.get_base_dir().get_file()
 
 var player: AudioStreamPlayer
 var current_id := ""
@@ -185,6 +192,15 @@ func say(speaker: String, text: String, opts := {}) -> AudioStreamPlayer:
 		if current_id == path:
 			return player           # the same line, asked for twice
 		if bool(opts.get("queue", false)):
+			_queue.append([path, prio, radio])
+			return player
+		if prio >= 2 and prio == current_priority and speaker_of(path) == speaker_of(current_id):
+			# Nobody talks over themselves. The coach's lessons and praise, and
+			# radio calls that arrive in a run, used to chop each other off
+			# mid-word (the tutorial's first lessons are short enough that a
+			# quick pilot finishes the step while he is still talking).
+			if _queue.size() >= QUEUE_MAX:
+				return null
 			_queue.append([path, prio, radio])
 			return player
 		if prio < current_priority:

@@ -123,6 +123,13 @@ const HUB_POS = Vector3(-142.25, 437.5, 5.23)
 const UPLINK_POS = Vector3(0, 456, -12)
 const BEACON_RANGE = 70.0
 const BEACON_MIN_SPACING = 20.0
+## Underground the beacons have a second job: two of them beside a hive signal
+## lock open it (features/hive/hive_gates.gd). The surface spacing made that
+## nearly impossible to satisfy, so in the hive they may sit closer together.
+const BEACON_MIN_SPACING_DEEP = 9.0
+## A beacon dropped underground falls to the floor of the tunnel, not down the
+## next shaft: past this it stays where the drone left it.
+const BEACON_DROP_MAX = 30.0
 const BEACON_MAX = 16
 const BEACON_GIFT = 2
 
@@ -549,6 +556,21 @@ func _hive_jam(p: Vector3) -> float:
 	return _hive_node.signal_jam(p) if _hive_node.has_method("signal_jam") else 1.0
 
 
+## Dropping a beacon beside a closed hive signal lock says how it is going:
+## two in range open it, and without this the pilot has no way to tell whether
+## the one just dropped counted.
+func _lock_progress(at: Vector3) -> void:
+	if at.y > UNDERGROUND_Y:
+		return
+	if _hive_node == null or not is_instance_valid(_hive_node):
+		_hive_node = get_tree().get_first_node_in_group("hive")
+	if _hive_node == null or not _hive_node.has_method("beacon_lock_report"):
+		return
+	var msg = str(_hive_node.beacon_lock_report(at))
+	if msg != "":
+		world.message(msg)
+
+
 func link_quality(r, p: Vector3, mult: float, dscale: float) -> float:
 	var d = p - r.pos
 	var k = r.up_k if d.y > 0.0 else r.down_k
@@ -971,18 +993,23 @@ func try_drop_beacon(_from_menu := true):
 	if inv["relay_beacons_placed"].size() >= BEACON_MAX:
 		world.message("Beacon network full (%d)." % BEACON_MAX)
 		return
+	var deep = p.y < UNDERGROUND_Y
+	var spacing = BEACON_MIN_SPACING_DEEP if deep else BEACON_MIN_SPACING
 	for r in relays:
-		if r.kind == "beacon" and r.node.global_position.distance_to(p) < BEACON_MIN_SPACING:
+		if r.kind == "beacon" and r.node.global_position.distance_to(p) < spacing:
 			world.message("Too close to another beacon - spread them out.")
 			return
 	var at = p
-	# It falls to whatever is below: a beacon never hangs in the air.
-	var q = PhysicsRayQueryParameters3D.create(p, p + Vector3(0, -600, 0), 1)
+	# It falls to whatever is below: a beacon never hangs in the air. Deep in
+	# the hive the drop is capped so it cannot vanish down the next shaft.
+	var reach = BEACON_DROP_MAX if deep else 600.0
+	var q = PhysicsRayQueryParameters3D.create(p, p + Vector3(0, -reach, 0), 1)
 	q.exclude = [drone.get_rid()]
 	var hit = get_world_3d().direct_space_state.intersect_ray(q)
 	if not hit.is_empty():
 		at = hit.position
 	place_beacon(at)
+	_lock_progress(at)
 	if last_relay != null and is_instance_valid(last_relay.node) and last_relay.node.has_method("drop_from"):
 		last_relay.node.drop_from(p)
 

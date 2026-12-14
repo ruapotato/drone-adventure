@@ -46,6 +46,11 @@ func _mouth(ch: String) -> Vector3:
 
 func setup() -> bool:
 	var dp = dpos()
+	# Only for a pilot who is actually down there. The mouth chamber's centre
+	# is within 70 m of the town above it, so this used to crack open while the
+	# pilot was on the surface, with a timer nobody could make.
+	if dp.y > HiveLayout.HIVE_TOP:
+		return false
 	var here = ""
 	var best = 70.0
 	for ch in HiveLayout.CHAMBERS:

@@ -361,7 +361,9 @@ func _take_core() -> void:
 	# Stay around until the helicopter is down, so it is never seen to vanish
 	# out of the air and reappear parked.
 	var hp = heli.global_position
-	outro = clampf(Vector2(hp.x - _park.x, hp.z - _park.z).length() / 14.0 + absf(hp.y - _land_y) / 4.0 + 3.0, 6.0, 30.0)
+	# Flies level home at 14 m/s, holding 16 m over the pad, then comes down at
+	# 4 m/s: the climb and the settling turn are the + 7.
+	outro = clampf(Vector2(hp.x - _park.x, hp.z - _park.z).length() / 14.0 + (absf(hp.y - _land_y) + 16.0) / 4.0 + 7.0, 10.0, 40.0)
 	win()
 
 

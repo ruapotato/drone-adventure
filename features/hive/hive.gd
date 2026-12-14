@@ -773,6 +773,14 @@ func signal_jam(p: Vector3) -> float:
 	return gates.signal_jam(p)
 
 
+## features/campaign asks after dropping a beacon down here: what it did for
+## the nearest closed signal lock.
+func beacon_lock_report(p: Vector3) -> String:
+	if gates == null:
+		return ""
+	return gates.beacon_lock_report(p)
+
+
 func _update_beacons(dp: Vector3) -> void:
 	if gates:
 		gates.refresh(dp)

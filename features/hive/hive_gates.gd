@@ -53,6 +53,29 @@ func beacons_near(p: Vector3) -> int:
 	return n
 
 
+## What a beacon just dropped at p did for the nearest closed lock, as a line
+## for the pilot ("" if there is no lock worth mentioning nearby).
+func beacon_lock_report(p: Vector3) -> String:
+	var best = null
+	var bd = INF
+	for id in gates:
+		var g = gates[id]
+		if g.open:
+			continue
+		var d = p.distance_to(g.pos)
+		if d < bd:
+			bd = d
+			best = g
+	if best == null or bd > Layout.BEACON_OPEN_RANGE:
+		return ""
+	var n = beacons_near(best.pos)
+	var spec = Layout.LAYERS[best.data.layer - 1]
+	if n >= Layout.BEACONS_TO_OPEN:
+		return "Signal lock %s: open." % spec.name
+	return "Signal lock %s: %d of %d beacons in range. Drop the next one further along the tunnel." % [
+		spec.name, n, Layout.BEACONS_TO_OPEN]
+
+
 ## The link score a layer's locks ask for. features/story (group "story"):
 ## the Glonk's thesis key takes one off the Queen's throne lock.
 func need_of(layer: int) -> int:
@@ -161,7 +184,7 @@ func _apply(id: String, open: bool, fx: bool) -> void:
 	if open:
 		g.label.text = "SIGNAL LOCK OPEN\nLayer %d: %s" % [g.data.layer, spec.name]
 	else:
-		g.label.text = "SIGNAL LOCK - Layer %d: %s\nNeeds %s\nor %d relay beacons dropped right here" % [g.data.layer, spec.name, need_text(need_of(g.data.layer)), Layout.BEACONS_TO_OPEN]
+		g.label.text = "SIGNAL LOCK - Layer %d: %s\nNeeds %s\nor %d relay beacons dropped in this tunnel, spread out" % [g.data.layer, spec.name, need_text(need_of(g.data.layer)), Layout.BEACONS_TO_OPEN]
 	if fx:
 		Fx.burst(self, g.pos, LAYER_COLORS[g.data.layer], 70, 6.0, 1.6)
 		Fx.sfx(self, "res://import/Audio/forceField_004.ogg", g.pos, 0.0, 0.8, 60.0)

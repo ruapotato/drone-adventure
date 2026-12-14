@@ -170,7 +170,10 @@ const LAYERS := [
 	{"name": "Queen's Throne", "top": -268.0, "need": 3, "jam": 0.5},
 ]
 const BEACONS_TO_OPEN := 2
-const BEACON_OPEN_RANGE := 35.0
+## Generous on purpose: the beacons cannot be dropped on top of each other
+## (features/campaign BEACON_MIN_SPACING_DEEP), so two of them beside a lock
+## are always some way apart, one up the tunnel and one down it.
+const BEACON_OPEN_RANGE := 60.0
 ## Signal locks: a membrane across a tunnel at point index "at".
 const GATES := {
 	"gate_e2": {"tunnel": "t_down_e", "at": 1, "layer": 2},

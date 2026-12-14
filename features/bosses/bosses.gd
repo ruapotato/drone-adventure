@@ -803,7 +803,12 @@ func _relay_tick(step: String) -> void:
 
 ## Sky Hog One, out of fuel, parked beside the sheriff's office for good.
 func _parked_tick(dp: Vector3) -> void:
-	if parked != null or not is_beaten("chopper") or fight_id == "chopper":
+	# Not while the beaten helicopter is still in the air: it flies itself home
+	# and lands on this very spot during the outro (chopper_boss._process), and
+	# a parked copy put there first is landed on top of.
+	if parked != null or not is_beaten("chopper") or fight_id == "chopper" or _cooldown > 0.0:
+		return
+	if is_instance_valid(fight):
 		return
 	var o = office_pos()
 	if o == null or dp.distance_to(o) > 260.0:

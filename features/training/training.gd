@@ -504,7 +504,7 @@ func _advance(praise: String) -> void:
 	if STEPS[step] == "done":
 		_finish("course")
 		return
-	_coach(praise)
+	_coach(praise, true)
 	_toast(praise, 3.0)
 	_enter_step()
 

@@ -519,8 +519,10 @@ func _main(c: Array, hs: Dictionary) -> void:
 			if world.get("boss_max_life") == null:
 				cand.detail = "Climb above 750 m (now %d m) and bring it down." % int(y)
 				# It only flies at night (world.mothership_allowed): say so by day,
-				# before the pilot has climbed 800 m to an empty sky.
-				if world.get("daylight") != null and float(world.daylight) > 0.15:
+				# before the pilot has climbed 800 m to an empty sky. While it
+				# is the story step it flies by day too, so no warning then.
+				var by_day = world.has_method("mothership_story_step") and world.mothership_story_step()
+				if not by_day and world.get("daylight") != null and float(world.daylight) > 0.15:
 					cand.detail = "The Mothership only flies at night. Once it is dark, climb above 750 m (now %d m) and bring it down." % int(y)
 				cand.progress = clampf(y / 750.0, 0.0, 1.0)
 	c.append(cand)

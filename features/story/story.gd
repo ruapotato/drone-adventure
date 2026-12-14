@@ -950,6 +950,17 @@ func mothership_ok() -> bool:
 	return at < 0 or int(S().step) >= at
 
 
+## True while grounding the harvester is the step the pilot is on. The
+## Mothership is a night-time thing, but a pilot who arrives by day, having
+## followed the pointer all the way up, must not find an empty sky: for this
+## one step it flies whatever the hour (world.mothership_allowed).
+func mothership_now() -> bool:
+	if not started or heart_down():
+		return false
+	var st = current()
+	return st != null and str(st.id) == "harvester"
+
+
 
 ## features/quests: small talk that replaces a character's idle lines.
 func idle_lines(npc_id: String) -> Array:

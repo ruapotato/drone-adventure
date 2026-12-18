@@ -1,6 +1,6 @@
 extends StaticBody3D
 ## Breakable props: cups, mugs, plates, flower pots, vases, bottles, lamps,
-## framed pictures, window panes and (unbreakable, but they complain) parked
+## framed pictures, computer monitors, window panes and (unbreakable, but they complain) parked
 ## cars. One shared system for houses, the barn and the Main Street shops.
 ##
 ## Placing (from any build code, worker thread or not, before the target node
@@ -30,6 +30,7 @@ extends StaticBody3D
 
 const AirsoftBody = preload("res://features/wanted/airsoft_body.gd")
 const Sfx = preload("res://features/wanted/sfx.gd")
+const PcStation = preload("res://features/pc/pc_station.gd")
 const SELF_PATH := "res://features/wanted/breakable.gd"
 
 const RESET_TIME := 150.0
@@ -57,6 +58,10 @@ const KINDS := {
 	"picture": {"half": Vector3(0.27, 0.22, 0.035), "cy": 0.0, "hp": 2, "bump": 3.0, "snd": "glass", "shard": Color(0.85, 0.92, 0.95)},
 	"window": {"half": Vector3(0.5, 0.5, 0.06), "cy": 0.0, "hp": 1, "bump": 5.0, "snd": "glass", "shard": Color(0.75, 0.88, 0.95)},
 	"car": {"half": Vector3(2.3, 0.8, 0.95), "cy": 0.0, "hp": -1, "bump": 99.0, "snd": "tonk", "shard": Color(1.0, 0.8, 0.3)},
+	# A computer monitor (features/pc): origin at the screen's centre, +Z out
+	# of the screen, "half" the whole monitor. Shows the idle WhoopOS desktop
+	# over the baked screen; shot, it goes black and cracked and can't be used.
+	"monitor": {"half": Vector3(0.25, 0.175, 0.03), "cy": 0.0, "hp": 1, "bump": 6.0, "snd": "glass", "shard": Color(0.12, 0.13, 0.15)},
 }
 
 ## Mischief category reported to features/wanted for each context.
@@ -232,13 +237,17 @@ func _ready() -> void:
 		var mmi = MultiMeshInstance3D.new()
 		mmi.name = "mm_" + key.replace(":", "_")
 		mmi.multimesh = mm
-		mmi.material_override = _material("glass" if key == "pane" else "solid")
+		mmi.material_override = _material("glass" if key == "pane" else ("screen" if key == "screen" else "solid"))
 		mmi.visibility_range_end = DRAW_RANGE if key != "pane" else 400.0
 		mmi.visibility_range_end_margin = 8.0
-		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if key in ["plate", "cup", "pane"] else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if key in ["plate", "cup", "pane", "screen"] else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		add_child(mmi)
 		_mm[key] = [mmi, idx]
 	set_process(false)
+	if _mm.has("screen"):
+		# Computers here: features/pc finds them through this group.
+		add_to_group("pc_monitor_sets")
+		PcStation.ensure(self)
 
 
 func _mesh_key(it: Dictionary) -> String:
@@ -249,6 +258,8 @@ func _mesh_key(it: Dictionary) -> String:
 			return ""
 		"picture":
 			return "picture:%d" % it.variant
+		"monitor":
+			return "screen"
 	return it.kind
 
 
@@ -256,7 +267,15 @@ func _visual_xf(it: Dictionary) -> Transform3D:
 	if it.kind == "window":
 		var h: Vector3 = it.half
 		return it.xf * Transform3D(Basis.from_scale(Vector3(h.x * 2.0, h.y * 2.0, 1.0)), Vector3.ZERO)
+	if it.kind == "monitor":
+		return it.xf * Transform3D(Basis.from_scale(screen_size(it)), Vector3(0, 0, 0.002))
 	return it.xf
+
+
+## A monitor's visible screen (x, y; z = 1) inside its bezel ("half").
+static func screen_size(it: Dictionary) -> Vector3:
+	var h: Vector3 = it.half
+	return Vector3(h.x * 2.0 * 0.88, h.y * 2.0 * 0.84, 1.0)
 
 
 func _process(delta: float) -> void:
@@ -416,6 +435,14 @@ func _break(i: int, wpos: Vector3, dir: Vector3, quiet := false) -> void:
 			Sfx.play3d(self, "clatter", wpos, -2.0, randf_range(0.9, 1.1), 35.0)
 			Sfx.play3d(self, "glass", wpos, -8.0, 1.2, 30.0)
 			_burst(wpos, out, def.shard, 10, 0.025, 1.5)
+		"monitor":
+			# The desktop goes out: a black, cracked screen, sparks and glass.
+			_set_instance(i, Transform3D(Basis.from_scale(Vector3.ZERO), it.xf.origin), Color.WHITE)
+			it.remnant = _overlay(i, "screen_broken", it.xf * Transform3D(Basis.from_scale(screen_size(it)), Vector3(0, 0, 0.003)))
+			Sfx.play3d(self, "glass", wpos, -2.0, randf_range(1.1, 1.3), 40.0)
+			Sfx.play3d(self, "spark", wpos, 0.0, randf_range(0.9, 1.1), 40.0)
+			_burst(wpos, out, Color(1.0, 0.82, 0.35), 16, 0.012, 3.0)
+			_burst(wpos, out + Vector3.UP * 0.3, def.shard, 10, 0.02, 1.6)
 		_:
 			_set_instance(i, Transform3D(Basis.from_scale(Vector3.ZERO), it.xf.origin), Color.WHITE)
 			if it.kind == "pot":
@@ -464,7 +491,7 @@ func _set_instance(i: int, xf: Transform3D, col: Color) -> void:
 func _overlay(_i: int, key: String, xf: Transform3D) -> MeshInstance3D:
 	var mi = MeshInstance3D.new()
 	mi.mesh = _mesh(key)
-	mi.material_override = _material("shard" if key in ["broken_pane", "broken_frame", "crack"] else "solid")
+	mi.material_override = _material("shard" if key in ["broken_pane", "broken_frame", "crack", "screen_broken"] else "solid")
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mi.visibility_range_end = DRAW_RANGE * 2.0
 	mi.transform = xf
@@ -591,6 +618,12 @@ static func _material(key: String) -> Material:
 			m.metallic = 0.4
 			m.albedo_color = Color(1, 1, 1, 0.55)
 			m.cull_mode = BaseMaterial3D.CULL_DISABLED    # seen from inside too
+		elif key == "screen":
+			# The idle desktop (features/pc): one shared static texture, lit
+			# from inside like the baked screen glow under it.
+			m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			m.albedo_texture = PcStation.idle_texture()
+			m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		elif key == "shard":
 			# Broken glass / cracks: thin one-sided bits, seen from both sides.
 			m.roughness = 0.2
@@ -705,6 +738,40 @@ static func _build_mesh(key: String) -> Mesh:
 			_prim(st, _cyl(0.04, 0.07, 0.18), T.call(0, 0.09, 0), W)
 			_prim(st, _cyl(0.008, 0.008, 0.08), T.call(0, 0.22, 0), Color(0.6, 0.6, 0.6))
 			_prim(st, _cyl(0.07, 0.12, 0.14), T.call(0, 0.32, 0), Color(0.97, 0.92, 0.78))
+		"screen":
+			# Unit quad facing +Z (scaled per monitor), UVs for the desktop.
+			# (clockwise seen from +Z: Godot's front face)
+			var q = [[Vector3(-0.5, -0.5, 0), Vector2(0, 1)], [Vector3(0.5, 0.5, 0), Vector2(1, 0)], [Vector3(0.5, -0.5, 0), Vector2(1, 1)],
+				[Vector3(-0.5, -0.5, 0), Vector2(0, 1)], [Vector3(-0.5, 0.5, 0), Vector2(0, 0)], [Vector3(0.5, 0.5, 0), Vector2(1, 0)]]
+			for v in q:
+				st.set_color(W)
+				st.set_normal(Vector3.BACK)
+				st.set_uv(v[1])
+				st.add_vertex(v[0])
+		"screen_broken":
+			# Unit dead screen: black glass, a star of cracks off-centre, a
+			# couple of stuck-pixel lines.
+			var dark = Color(0.025, 0.03, 0.035)
+			_tri(st, Vector3(-0.5, -0.5, 0), Vector3(0.5, -0.5, 0), Vector3(0.5, 0.5, 0), dark)
+			_tri(st, Vector3(-0.5, -0.5, 0), Vector3(0.5, 0.5, 0), Vector3(-0.5, 0.5, 0), dark)
+			var r = RandomNumberGenerator.new()
+			r.seed = 23
+			var c0 = Vector3(0.12, 0.08, 0.001)
+			for k in 9:
+				var a = k * TAU / 9.0 + r.randf_range(-0.25, 0.25)
+				var d = Vector3(cos(a), sin(a), 0)
+				var sd = Vector3(-d.y, d.x, 0) * 0.008
+				var l = r.randf_range(0.3, 0.75)
+				var tip = c0 + d * l
+				tip.x = clampf(tip.x, -0.5, 0.5)
+				tip.y = clampf(tip.y, -0.5, 0.5)
+				_tri(st, c0 - sd, c0 + sd, tip, Color(0.55, 0.6, 0.65))
+			for k in 3:
+				var y = r.randf_range(-0.4, 0.4)
+				var x0 = r.randf_range(-0.5, 0.0)
+				var col = [Color(0.2, 0.9, 0.3), Color(0.9, 0.2, 0.8), Color(0.3, 0.6, 1.0)][k]
+				_tri(st, Vector3(x0, y, 0.001), Vector3(x0 + 0.5, y, 0.001), Vector3(x0 + 0.5, y + 0.012, 0.001), col)
+				_tri(st, Vector3(x0, y, 0.001), Vector3(x0 + 0.5, y + 0.012, 0.001), Vector3(x0, y + 0.012, 0.001), col)
 		"pane":
 			# Unit pane (scaled per window): a thin sheet.
 			_prim(st, _bx(Vector3(1.0, 1.0, 0.02)), T.call(0, 0, 0), Color(0.45, 0.6, 0.7))

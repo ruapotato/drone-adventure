@@ -625,6 +625,7 @@ static func prop(name: String, px, r: RandomNumberGenerator, pal: Dictionary, o 
 			px.cube(W - 0.05, W, 0.0, h - 0.05, 0.05, d - 0.03, pal.wood)
 			px.cube(-0.25, 0.25, h + 0.1, h + 0.45, 0.12, 0.15, pal.dark)
 			px.glow(-0.22, 0.22, h + 0.13, h + 0.42, 0.15, 0.154, Color("#a8c8e8"))
+			Breakable.add(px, "monitor", Transform3D(Basis(), Vector3(0, h + 0.275, 0.154)), {"ctx": ctx})
 			px.cube(-0.04, 0.04, h, h + 0.1, 0.1, 0.18, pal.dark)
 			chair(px, 0.2, d + 0.3, PI, pal.dark)
 		"wardrobe":
@@ -768,6 +769,8 @@ static func prop(name: String, px, r: RandomNumberGenerator, pal: Dictionary, o 
 				var mx = (k - 1) * 0.56
 				px.box(Vector3(0.54, 0.34, 0.03), Vector3(mx, 1.12, 0.22 + absf(k - 1) * 0.1), pal.dark, Vector3(0, -a, 0))
 				px.box(Vector3(0.5, 0.3, 0.004), Vector3(mx, 1.12, 0.238 + absf(k - 1) * 0.1), Color.from_hsv(0.55 + k * 0.12, 0.7, 0.95), Vector3(0, -a, 0), false, "glow")
+				var mb = Basis.from_euler(Vector3(0, deg_to_rad(-a), 0))
+				Breakable.add(px, "monitor", Transform3D(mb, Vector3(mx, 1.12, 0.238 + absf(k - 1) * 0.1) + mb * Vector3(0, 0, 0.002)), {"ctx": ctx, "half": Vector3(0.27, 0.17, 0.03)})
 			px.cube(-W + 0.05, -W + 0.3, 0.76, 1.25, 0.2, 0.65, pal.dark)
 			px.glow(-W + 0.3, -W + 0.305, 0.8, 1.2, 0.25, 0.6, Color("#ff2bd6"))
 			px.glow(-W, W, 0.7, 0.715, d - 0.01, d, Color("#27e0ff"))
@@ -1559,6 +1562,7 @@ static func prop(name: String, px, r: RandomNumberGenerator, pal: Dictionary, o 
 			px.cube(-W + 0.45, W - 0.45, 0.2, 0.71, d - 0.06, d - 0.03, pal.wood)
 			px.cube(-0.25, 0.25, 0.86, h, 1.05, 1.08, pal.dark)
 			px.glow(-0.22, 0.22, 0.89, h - 0.03, 1.044, 1.05, Color("#a8c8e8"))
+			Breakable.add(px, "monitor", Transform3D(Basis(Vector3.UP, PI), Vector3(0, (0.86 + h) * 0.5, 1.044)), {"ctx": ctx, "half": Vector3(0.25, (h - 0.86) * 0.5, 0.03)})
 			px.cube(-0.04, 0.04, 0.76, 0.86, 1.02, 1.1, pal.dark)
 			px.cube(W - 0.4, W - 0.1, 0.76, 0.82, 0.8, 1.1, pal.white)
 			chair(px, 0.0, 0.32, 0.0, pal.dark)

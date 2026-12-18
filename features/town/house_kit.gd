@@ -20,6 +20,7 @@ const XB = preload("res://features/town/xb.gd")
 const Kit = preload("res://features/poi/poi_kit.gd")
 const Breakable = preload("res://features/wanted/breakable.gd")
 const Builder = preload("res://features/indoor/builder.gd")
+const Furniture = preload("res://features/wanted/furniture.gd")
 
 const WALLS := ["#f2efe6", "#efe3c4", "#e9d98f", "#a9bfa3", "#9fb8cc", "#b9b6ae", "#c8b28a", "#b7d1c2",
 	"#7d8e9c", "#d9c3a5", "#8a9a72", "#e7c9b0", "#c26a4a"]
@@ -831,6 +832,12 @@ static func _interior(x, h: Dictionary, st: Dictionary, out: Dictionary) -> void
 			_int_bungalow(x, h, st, out)
 		"farm":
 			_int_farm(x, h, st, out)
+	# The golden whoop and the crystals stay reachable: what they sit on, in
+	# or under does not break.
+	var finds = [out.secret]
+	for c in out.crystals:
+		finds.append(c[1])
+	Furniture.keep(x.b, finds)
 
 
 ## Walls with openings. holes_*: [a0, a1, y0, y1] along the wall (x for
@@ -871,30 +878,38 @@ static func _glass_holes(gl: Array) -> Array:
 	return out
 
 
+## (The furniture of the enterable houses breaks: features/wanted/
+## furniture.gd. Pieces a secret or a crystal is on, in or under do not.)
 static func sofa(x, cx: float, cz: float, len: float, facing_z: float) -> void:
 	# Long along x, back on the -facing side.
+	var fp = Furniture.begin(x, "sofa", "home")
 	x.cube(cx - len * 0.5, cx + len * 0.5, 0.0, 0.42, cz - 0.45, cz + 0.45, SOFA, true)
 	var bz = cz - facing_z * 0.38
 	x.cube(cx - len * 0.5, cx + len * 0.5, 0.42, 0.9, bz - 0.12, bz + 0.12, SOFA, true)
 	for sx in [cx - len * 0.5, cx + len * 0.5 - 0.22]:
 		x.cube(sx, sx + 0.22, 0.42, 0.62, cz - 0.45, cz + 0.45, SOFA, false)
+	Furniture.end(x, fp)
 
 
 static func table(x, x0: float, x1: float, z0: float, z1: float, top: float, col := WOOD) -> void:
+	var fp = Furniture.begin(x, "coffee" if top < 0.6 else "dining", "home")
 	x.cube(x0, x1, top - 0.05, top, z0, z1, col, true)
 	for lx in [x0 + 0.04, x1 - 0.1]:
 		for lz in [z0 + 0.04, z1 - 0.1]:
 			x.cube(lx, lx + 0.06, 0.0, top - 0.05, lz, lz + 0.06, col, false)
+	Furniture.end(x, fp)
 
 
 static func bed(x, cx: float, cz: float, along_x: bool) -> void:
 	var sx = 1.0 if along_x else 0.75
 	var sz = 0.75 if along_x else 1.0
+	var fp = Furniture.begin(x, "bed", "home")
 	for lx in [-1.0, 1.0]:
 		for lz in [-1.0, 1.0]:
 			x.cube(cx + lx * sx - 0.04, cx + lx * sx + 0.04, 0.0, 0.32, cz + lz * sz - 0.04, cz + lz * sz + 0.04, WOOD_D, true)
 	x.cube(cx - sx, cx + sx, 0.32, 0.52, cz - sz, cz + sz, WOOD, true)
 	x.cube(cx - sx + 0.05, cx + sx - 0.05, 0.52, 0.68, cz - sz + 0.05, cz + sz - 0.05, BLANKET, true)
+	Furniture.end(x, fp)
 
 
 static func kitchen(x, x0: float, x1: float, zback: float, dir: float) -> void:
@@ -957,15 +972,21 @@ static func _int_ranch(x, h: Dictionary, st: Dictionary, out: Dictionary, mode: 
 	x.cube(lc - 1.6, lc + 1.6, 0.02, 0.03, 0.2, d * 0.5 - 1.2, RUG, false)
 	sofa(x, lc, 0.6, 2.2, 1.0)
 	table(x, lc - 0.6, lc + 0.6, 1.7, 2.5, 0.42, WOOD_D)
+	var fp = Furniture.begin(x, "tv", "home")
 	x.cube(lc - 0.6, lc + 0.6, 0.0, 0.5, d * 0.5 - 0.65, d * 0.5 - 0.25, WOOD_D, true)
 	x.cube(lc - 0.55, lc + 0.55, 0.5, 1.15, d * 0.5 - 0.5, d * 0.5 - 0.44, Color("#202226"), false)
+	Furniture.end(x, fp)
 	kitchen(x, lx0 + 0.3, lx1 - 1.1, -d * 0.5 + 0.2, 1.0)
+	fp = Furniture.begin(x, "fridge", "home")
 	x.cube(lx1 - 1.0, lx1 - 0.25, 0.0, 1.85, -d * 0.5 + 0.9, -d * 0.5 + 1.6, FRIDGE, true)
+	Furniture.end(x, fp)
 	table(x, lc - 0.8, lc + 0.8, -1.6, -0.6, 0.76)
 	# Bedroom wing: bed (30 cm under it), dresser.
 	var bx = (px + bed_side * (w * 0.5 - 0.2)) * 0.5
 	bed(x, bx, -d * 0.5 + 1.6, false)
+	fp = Furniture.begin(x, "dresser", "home")
 	x.cube(bx - 0.6, bx + 0.6, 0.0, 0.9, d * 0.5 - 0.7, d * 0.5 - 0.25, WOOD, true)
+	Furniture.end(x, fp)
 	lamp_glow(x, lc, 0.0, eave - 0.15)
 	lamp_glow(x, bx, 0.0, eave - 0.15)
 	# Breakables (features/wanted): the kitchen counter and table, the coffee
@@ -1090,17 +1111,23 @@ static func _int_farm(x, h: Dictionary, st: Dictionary, out: Dictionary) -> void
 	x.cube(w * 0.05, w * 0.45, 0.02, 0.03, 0.4, 1.4, RUG, false)
 	kitchen(x, -w * 0.5 + 1.4, w * 0.5 - 0.3, -d * 0.5 + 0.2, 1.0)
 	table(x, -0.7, 0.9, -2.6, -1.6, 0.76)
+	var fp = Furniture.begin(x, "fridge", "home")
 	x.cube(w * 0.5 - 1.0, w * 0.5 - 0.25, 0.0, 1.85, -d * 0.5 + 0.9, -d * 0.5 + 1.6, FRIDGE, true)
+	Furniture.end(x, fp)
 	# Upstairs: bedroom with the open back window, a quilt chest.
 	x.wall_x(0.2, -w * 0.5 + 1.3, w * 0.5 - 0.2, 2.9, 5.46, 0.12, [[-1.0, 0.0, 2.9, 4.95]], Color("#d4dbe6"), true)
 	var by = 2.9
 	var bxx = w * 0.15
 	var bz = -d * 0.5 + 1.6
+	fp = Furniture.begin(x, "bed", "home")
 	for lx in [-0.75, 0.75]:
 		for lz in [-1.0, 1.0]:
 			x.cube(bxx + lx - 0.04, bxx + lx + 0.04, by, by + 0.32, bz + lz - 0.04, bz + lz + 0.04, WOOD_D, true)
 	x.cube(bxx - 0.75, bxx + 0.75, by + 0.32, by + 0.62, bz - 1.0, bz + 1.0, Color("#c25b3a"), true)
+	Furniture.end(x, fp)
+	fp = Furniture.begin(x, "chest", "home")
 	x.cube(-w * 0.3, -w * 0.3 + 1.0, by, by + 0.5, d * 0.5 - 0.8, d * 0.5 - 0.3, WOOD, true)
+	Furniture.end(x, fp)
 	lamp_glow(x, w * 0.2, 0.8, 2.6)
 	lamp_glow(x, 0.0, -1.8, 2.6)
 	lamp_glow(x, w * 0.15, -1.5, 5.3)

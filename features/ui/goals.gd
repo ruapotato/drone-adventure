@@ -11,6 +11,11 @@ extends Node
 ##   20 a nearby discovery / opportunity (landmark, building, hoop trail)
 ##   10 idle hints
 ##
+## The headline is the main story's card unless a quest is tracked in the
+## pause menu's journal (features/journal): then that quest's card leads and
+## the main story is the second line. Either way, an activity the pilot is
+## inside (tier 40 and up) takes the card while it runs.
+##
 ## Getting started: after the campaign's "Learn to fly" step, a short tour
 ## points at the fun things right next to the pad (the barn, the silo, a hoop
 ## trail) before the campaign sends the player 270 m away to the first relay.
@@ -111,11 +116,13 @@ func update() -> void:
 	_quests(c)
 	_hints(c)
 	_story(c)
+	_tracked(c)
 	# Stable sort, highest tier first.
 	for i in c.size():
 		c[i]["order"] = i
 	c.sort_custom(func(a, b): return a.tier > b.tier or (a.tier == b.tier and a.order < b.order))
-	_main_story_first(c)
+	if not _tracked_first(c):
+		_main_story_first(c)
 	primary = c[0] if not c.is_empty() else null
 	if _pending_banner != null and (primary == null or primary.tier < TIER_ACTIVITY):
 		ui.banner(_pending_banner[0], _pending_banner[1])
@@ -131,7 +138,7 @@ func update() -> void:
 			break
 		if seen.has(k.key) or k.target == null and k.tier < TIER_MAIN:
 			continue
-		if focus and k.tier != TIER_MAIN:
+		if focus and k.tier != TIER_MAIN and not k.get("pinned", false):
 			continue
 		seen[k.key] = true
 		secondary.append(k)
@@ -151,6 +158,62 @@ func _main_story_first(c: Array) -> void:
 			c.remove_at(i)
 			c.push_front(m)
 			return
+
+
+## The quest tracked in the pause menu's journal (features/journal): its
+## card goes in marked "pinned", standing in for the quest's own card.
+## When that is already the story's locked card (the story step is this very
+## side story) it just gets the mark.
+func _tracked(c: Array) -> void:
+	var j = ui.get("journal")
+	if j == null or not j.has_method("tracked_goal"):
+		return
+	var g: Dictionary = j.tracked_goal()
+	if g.is_empty():
+		return
+	var replaces: Array = g.get("replaces", [])
+	var i = c.size() - 1
+	while i >= 0:
+		if str(c[i].key) in replaces:
+			if c[i].get("lock", false):
+				c[i]["pinned"] = true
+				return
+			c.remove_at(i)
+		i -= 1
+	var in_action = bool(g.get("in_action", false))
+	var cand = _cand(TIER_ACTIVITY if in_action else TIER_SUGGEST, "tracked", str(g.get("head", "TRACKED")), str(g.get("title", "")),
+		str(g.get("detail", "")), g.get("target"), str(g.get("label", "")))
+	cand.progress = float(g.get("progress", -1.0))
+	cand.timer = str(g.get("timer", ""))
+	cand.timer_sub = str(g.get("timer_sub", ""))
+	cand.urgent = bool(g.get("urgent", false))
+	cand["pinned"] = true
+	c.append(cand)
+
+
+## A tracked quest is the headline, and the main story's card the first
+## second line. An activity the pilot is inside still takes the card while
+## it runs; the tracked quest is then the reminder under it. False when
+## nothing is tracked (the main story leads: _main_story_first).
+func _tracked_first(c: Array) -> bool:
+	var pi = -1
+	for i in c.size():
+		if c[i].get("pinned", false):
+			pi = i
+			break
+	if pi < 0:
+		return false
+	var p = c[pi]
+	c.remove_at(pi)
+	var at = 1 if not c.is_empty() and c[0].tier >= TIER_ACTIVITY and c[0].tier > p.tier else 0
+	c.insert(at, p)
+	for i in range(at + 1, c.size()):
+		if c[i].get("lock", false):
+			var m = c[i]
+			c.remove_at(i)
+			c.insert(at + 1, m)
+			break
+	return true
 
 
 ## The training node (group "training") while its lessons or test are running.

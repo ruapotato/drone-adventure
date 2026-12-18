@@ -36,6 +36,11 @@ var job := {}                 # the running job: {"id", ...}
 var _near = null
 var _temp: Array = []         # nodes of the running job
 
+## The running job's marker (city space, or null) and its text: the pause
+## menu's journal points a tracked job at it (features/journal).
+var marker_at = null
+var marker_text := ""
+
 ## Stats (tests).
 var stat_done := []
 
@@ -265,6 +270,8 @@ func _clear_job() -> void:
 			t.queue_free()
 	_temp.clear()
 	job = {}
+	marker_at = null
+	marker_text = ""
 	city.prompt("candy_job", "")
 	if city.races.racing == null:
 		city.hud.hide_run()
@@ -322,6 +329,8 @@ func _beacon(p: Vector3, col: Color) -> MeshInstance3D:
 
 
 func _marker(p, text := "") -> void:
+	marker_at = p
+	marker_text = text
 	if city.races.racing != null:
 		return
 	if p == null:

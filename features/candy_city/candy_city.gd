@@ -86,6 +86,7 @@ var force_night = null
 
 
 func _ready() -> void:
+	add_to_group("candy_city")   # features/journal: the research jobs
 	drone = _find_drone()
 	world = drone.get_parent() if drone else null
 	toys = Toys.new()

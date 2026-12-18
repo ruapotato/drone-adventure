@@ -136,6 +136,7 @@ var _rng := RandomNumberGenerator.new()
 func _ready() -> void:
 	add_to_group("quests")
 	add_to_group("journal_section")
+	add_to_group("journal_provider")
 	_rng.randomize()
 	for c in Data.CHAINS:
 		chains[c.id] = c
@@ -2361,8 +2362,140 @@ func journal_bbcode() -> String:
 			extras.append(Data.PERKS[p].name + ("" if perk_fitted(p) else " (not fitted)"))
 	if not extras.is_empty():
 		L.append("  [color=#c8d0d8]" + "    ".join(extras) + "[/color]")
-	L.append("  [color=#889999][K] stop / resume tracking a side story.  Earned so far: %d crystals.[/color]" % int(S().earned))
+	L.append("  [color=#889999]Track a side story in the Journal (pause menu) to put its arrow on the HUD.  Earned so far: %d crystals.[/color]" % int(S().earned))
 	return "\n".join(L)
+
+
+# --- Journal page (features/journal, group "journal_provider") -----------------------
+# The pause menu's Journal lists the stories on offer and under way, and can
+# "track" one: it then becomes the HUD headline (features/ui/goals.gd). A
+# story under way that is tracked there is also this node's own S().tracked,
+# so its props (rings, pads, actors) exist.
+
+func journal_source() -> String:
+	return "quests"
+
+
+func journal_ready() -> bool:
+	return started
+
+
+## Rows for the journal: stories under way, then stories on offer.
+## [{id, title, state ("active" / "available"), step, detail (BBCode)}]
+func journal_entries() -> Array:
+	var out = []
+	if not started:
+		return out
+	for want in ["active", "available"]:
+		for id in order:
+			var state = _journal_state(id)
+			if state != want:
+				continue
+			var c = chains[id]
+			var st = cs(id)
+			var e = {"id": id, "title": str(c.title), "state": state, "trackable": true}
+			if state == "active":
+				var step = current_step(id)
+				e["step"] = "Step %d/%d: %s" % [int(st.step) + 1, c.steps.size(), str(step.title) if step != null else ""]
+			else:
+				e["step"] = "Talk to " + _name(c.giver)
+			e["detail"] = _journal_detail(id, state)
+			out.append(e)
+	return out
+
+
+func _journal_state(id: String) -> String:
+	if not chains.has(id):
+		return "gone"
+	var st = cs(id)
+	if st.get("started", false) and chain_active(id):
+		return "active"
+	if chain_available(id):
+		return "available"
+	if chain_done(id):
+		return "done"
+	return "gone"
+
+
+func _journal_detail(id: String, state: String) -> String:
+	var c = chains[id]
+	var st = cs(id)
+	var who = _name(c.giver)
+	var L = ["[b]%s[/b]" % c.title]
+	var tag = "An odd job" if c.has("repeat") else "A side story"
+	L.append("[color=#889999]%s from %s.[/color]  %s" % [tag, who, str(c.get("blurb", ""))])
+	L.append("")
+	if state == "available":
+		L.append("[color=#5fe0ff]  !  Talk to %s to start it.[/color]  [color=#889999](%d steps)[/color]" % [who, c.steps.size()])
+		return "\n".join(L)
+	var at = int(st.step)
+	for i in c.steps.size():
+		var step = c.steps[i]
+		if i < at:
+			L.append("[color=#66ff88]  [x] %s[/color]" % str(step.title))
+		elif i == at:
+			L.append("[color=#ffd24d]  >  %s[/color]" % str(step.title))
+			var d = str(step.get("detail", ""))
+			if step.type == "talk":
+				d = "Talk to %s." % _name(str(step.get("npc", c.giver)))
+			if d != "" and d.trim_suffix(".") != str(step.title):
+				L.append("[color=#c8d0d8]      %s[/color]" % d)
+		else:
+			L.append("[color=#667077]  -  ???[/color]")
+	return "\n".join(L)
+
+
+## The HUD card for a tracked story, and its state:
+##   active     under way (the card is filled in while it is this node's own
+##              tracked chain; "elsewhere" when another chain, or none, is)
+##   available  on offer: the card points at whoever gives it
+##   done       finished (an odd job waiting for its next run counts)
+##   gone       not on offer any more
+## Card keys: head, title, detail, target, label, in_action, timer,
+## timer_sub, urgent, progress; "replaces": goal keys the card stands in for.
+func journal_goal(id: String) -> Dictionary:
+	if not started:
+		return {"state": "wait"}
+	var state = _journal_state(id)
+	if state == "gone" or state == "done":
+		return {"state": state}
+	var c = chains[id]
+	var who = _name(c.giver)
+	if state == "available":
+		var d = {"state": state, "head": "SIDE STORY  ·  " + str(c.title).to_upper(), "title": "Talk to " + who,
+			"detail": "%s has a story for you. %s" % [who, str(c.get("blurb", ""))], "target": null, "label": who,
+			"replaces": ["quest_new"]}
+		var npc = npcs.get(c.giver)
+		if npc != null and npc.ready_to_talk():
+			d.target = npc.pos() + Vector3(0, 2.0, 0)
+		return d
+	if str(S().tracked) != id:
+		var now = str(S().tracked)
+		return {"state": "elsewhere", "now": now if chains.has(now) and chain_active(now) else ""}
+	var s = _status_core()
+	if s.tracked != id:
+		return {"state": "active"}
+	var g = {"state": "active", "head": s.head, "title": s.step_title, "detail": s.detail, "target": s.target,
+		"label": s.label, "in_action": s.in_action, "progress": s.progress, "replaces": ["sug_quests", "act_quests"]}
+	if s.timer >= 0.0:
+		g["timer"] = "%.1f" % s.timer
+		g["timer_sub"] = s.timer_sub
+		g["urgent"] = s.timer < 8.0
+	return g
+
+
+func journal_title(id: String) -> String:
+	return str(chains[id].title) if chains.has(id) else ""
+
+
+## The journal tracks a story: one under way becomes this node's tracked
+## chain (its props are built); one on offer just gets the arrow.
+func journal_track(id: String) -> void:
+	if chains.has(id) and _journal_state(id) == "active":
+		_track(id)
+		if has_meta("last_tracked"):
+			remove_meta("last_tracked")
+		save()
 
 
 ## A chain that is not on offer and is not merely "later": one whose time

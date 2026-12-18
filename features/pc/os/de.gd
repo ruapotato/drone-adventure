@@ -71,6 +71,7 @@ const PANEL_H := 26.0
 const FOOT_H  := 24.0
 
 var wall: Control
+var desk: Control                 # desk.gd: the icons, ~/Desktop drawn
 var panel: Control
 var foot: Control
 var windows: Array = []
@@ -148,6 +149,15 @@ func _build_shell() -> void:
 	wall.gui_input.connect(_wall_input)
 	add_child(wall)
 
+	# THE ICONS ARE ~/Desktop (desk.gd), on a layer of their own between the
+	# wallpaper and the windows: a window always covers the icons behind it,
+	# and a click on a window never reaches one. The machine is handed over
+	# in _fit_core(), once it is installed.
+	desk = preload("res://features/pc/os/desk.gd").new()
+	desk.de = self
+	desk.mono = mono
+	add_child(desk)
+
 	panel = Control.new()
 	panel.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	panel.offset_bottom = PANEL_H   # (setting size.y on an anchored control warns)
@@ -198,7 +208,7 @@ func _draw_wall() -> void:
 	wall.draw_string(mono, Vector2(c.x - 200, c.y + 104), "WhoopOS 95",
 		HORIZONTAL_ALIGNMENT_CENTER, 400, 26, Color(1, 1, 1, 0.20))
 	wall.draw_string(mono, Vector2(c.x - 300, c.y + 126), "Applications: top left" if pad == null or not pad.active
-		else "Y: Applications   right stick: pointer", HORIZONTAL_ALIGNMENT_CENTER, 600, 12, Color(1, 1, 1, 0.28))
+		else "Y: Applications   D-pad: icons   right stick: pointer", HORIZONTAL_ALIGNMENT_CENTER, 600, 12, Color(1, 1, 1, 0.28))
 	wall_paints += 1
 
 
@@ -222,10 +232,12 @@ static func draw_logo(c: CanvasItem, at: Vector2, r: float, col: Color) -> void:
 # icon at three sizes and get three sizes of the same drawing.
 const Icons := preload("res://features/pc/os/icons.gd")
 
-# THE ICON FIELD IS GONE, and with it _desk_slots(), _draw_icon() and the two
-# label-fitting helpers that existed only to stop "Minesweeper" reading as
-# "Minesw" in a 78px cell. Nothing else called them. The applications are in the
-# Applications menu, which is where they were always reachable from.
+# THE APPLICATION ICON FIELD IS GONE, and with it _desk_slots(), _draw_icon()
+# and the two label-fitting helpers that existed only to stop "Minesweeper"
+# reading as "Minesw" in a 78px cell. The applications are in the Applications
+# menu, which is where they were always reachable from. What the wallpaper
+# shows now is ~/Desktop (desk.gd): files, folders, and the launchers somebody
+# chose to put there, which is what a desktop's icons always were.
 #
 # A 16px version of the launcher icon, for the menu.
 func _draw_icon_small(c: Control, at: Vector2, kind: String) -> void:
@@ -547,11 +559,13 @@ func _wall_input(e: InputEvent) -> void:
 			if menu_layer:
 				menu_layer.queue_redraw()
 			return
-		# and nothing else: the wallpaper is not a launcher.
+		# and nothing else: the icons on it are desk.gd's, a layer above.
 
 
 func _panel_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+		if desk:
+			desk.close_ctx()
 		if e.position.x < 96:
 			menu_open = not menu_open
 			if menu_layer:
@@ -740,6 +754,8 @@ var menu_layer: Control
 
 func _draw_menu_layer() -> void:
 	_draw_winlist()
+	if desk:
+		desk.draw_ctx(menu_layer)
 	if not menu_open:
 		return
 	var r := _menu_rect()
@@ -1088,6 +1104,11 @@ func _open_hit(path2: String) -> void:
 
 
 func _open_editor(path2: String) -> void:
+	# The same file twice is the same window, raised.
+	var have := _find_exact("edit - " + path2)
+	if have:
+		_raise(have)
+		return
 	var ed := preload("res://features/pc/os/editor.gd").new()
 	ed.mono = mono
 	ed.machine = machine
@@ -1136,6 +1157,8 @@ func _run(_which: int, line: String, term: Control = null) -> String:
 		var c: Variant = w.get_meta("content")
 		if c and c != term and c.has_method("refresh"):
 			c.call("refresh")
+	if desk:
+		desk.refresh()
 	return out
 
 
@@ -1153,12 +1176,125 @@ func _close_win(w: Control) -> void:
 	panel.queue_redraw()
 
 
+# --- The desktop's icons (desk.gd) ---------------------------------------------------
+
+func _find_exact(title: String) -> Control:
+	for w in windows:
+		if is_instance_valid(w) and str(w.get_meta("title")) == title:
+			return w
+	return null
+
+
+## A click on the wallpaper: the desktop has the focus now, not a window, so
+## the arrow keys walk the icons. The windows stay where they are.
+func desk_focus() -> void:
+	menu_open = false
+	winlist_open = false
+	menu_layer.queue_redraw()
+	if focused != null:
+		focused = null
+		get_viewport().gui_release_focus()
+		for x in windows:
+			if is_instance_valid(x):
+				x.queue_redraw()
+		panel.queue_redraw()
+
+
+## Esc, asked politely: the topmost desktop thing goes (a rename, the
+## right-click menu), and a desktop that took the focus off open windows
+## gives it back. True when something used it -- false means "nothing here,
+## carry on" (leave the computer). For pc_overlay.gd's _escape().
+func on_escape() -> bool:
+	if desk != null and desk.renaming != "":
+		desk.cancel_rename()
+		if pad != null and pad.osk_open:
+			pad.osk_open = false
+			pad.queue_redraw()
+		return true
+	if desk != null and desk.ctx_open:
+		desk.close_ctx()
+		return true
+	if focused == null:
+		for i in range(windows.size() - 1, -1, -1):
+			var o: Control = windows[i]
+			if is_instance_valid(o) and o.visible:
+				_raise(o)
+				return true
+	return false
+
+
+## Opening a desktop icon (desk.gd's entry): the right window for the kind.
+func desk_open(e: Dictionary) -> void:
+	var p := str(e.path)
+	match str(e.kind):
+		"dir":
+			_open_folder(p)
+		"app":
+			var k: String = EXEC_MAP.get(str(e.exec), str(e.exec))
+			if k in NOT_ABOARD:
+				notify("%s is not installed on this computer." % str(e.label))
+			elif not TITLES.has(k) and k != "editor":
+				notify("%s: there is no application called %s." % [str(e.name), str(e.exec)])
+			else:
+				_launch(k)
+		"image":
+			_open_image(p)
+		"archive":
+			_launch("archman")
+		"exec":
+			desk_terminal(desk.q(p))
+		_:
+			_open_editor(p)
+
+
+## A folder in the file manager; the same folder twice is the same window.
+func _open_folder(p: String) -> void:
+	var have := _find_exact("files - " + p)
+	if have:
+		_raise(have)
+		return
+	var f := preload("res://features/pc/os/files.gd").new()
+	f.mono = mono
+	f.machine = machine
+	f.path = p
+	f.on_open_text = func(p3: String) -> void: _open_editor(p3)
+	_win("files - " + p, _cascade_at(470, 400), f)
+
+
+## A picture in the image viewer (one viewer: it turns to the new picture).
+func _open_image(p: String) -> void:
+	var have := _find(str(TITLES["imgview"]))
+	if have:
+		_raise(have)
+		var c: Control = have.get_meta("content")
+		if c.has_method("open_path"):
+			c.call("open_path", p)
+		return
+	var iv := preload("res://features/pc/os/imgview.gd").new()
+	iv.mono = mono
+	iv.machine = machine
+	iv.dir = p.get_base_dir()
+	iv.path = p
+	_win("image viewer", _cascade_at(640, 480), iv)
+
+
+## A line typed into the terminal (opening one if there is none), so a
+## script run from the desktop runs where you can see what it said.
+func desk_terminal(line: String) -> void:
+	_launch("term")
+	var t := focused
+	if t != null and t.has_method("feed"):
+		t.call("feed", line + "\n")
+
+
 # FIT THE COMPUTER AND BRING IT UP. The station normally hands over a machine
 # already installed; install() is a no-op then.
 func _fit_core() -> void:
 	machine.install(seed_no)
 	addr = machine.peer_addr()
 	host = _read_host()
+	desk.machine = machine
+	desk.refresh(true)
 	panel.queue_redraw()
 	foot.queue_redraw()
 
@@ -1166,6 +1302,30 @@ func _fit_core() -> void:
 # The menu overlays windows, so it must see the click first. _input runs
 # before any control's _gui_input, which is exactly the priority a popup needs.
 func _input(e: InputEvent) -> void:
+	# KEYS FOR THE DESKTOP ITSELF, when no window has them: arrows walk the
+	# icons, Enter opens, Delete trashes, F2 renames, and the right-click menu
+	# and a rename in progress take their keys first.
+	if e is InputEventKey and e.pressed and desk != null:
+		if desk.renaming != "" or desk.ctx_open or (not menu_open and not winlist_open
+				and (pad == null or pad._focused() == null)):
+			if desk.key(e as InputEventKey):
+				get_viewport().set_input_as_handled()
+		return
+	if desk != null and desk.ctx_open:
+		if e is InputEventMouseMotion:
+			var hv: int = desk.ctx_hit((e as InputEventMouseMotion).position)
+			if hv != desk.ctx_sel:
+				desk.ctx_sel = hv
+				menu_layer.queue_redraw()
+		elif e is InputEventMouseButton and e.pressed:
+			var mb := e as InputEventMouseButton
+			var ci: int = desk.ctx_hit(mb.position)
+			if ci >= 0:
+				get_viewport().set_input_as_handled()
+				if mb.button_index == MOUSE_BUTTON_LEFT:
+					desk.ctx_run(ci)
+				return
+			desk.close_ctx()
 	# THE TOAST IS A BUTTON. It says "click to open Chat" and it used to say
 	# "open Chat to answer" and swallow nothing, because the footer panel it
 	# is drawn on ignores the mouse. It is tested here, ahead of the windows,

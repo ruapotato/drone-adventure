@@ -54,6 +54,7 @@ static func fill(m) -> void:
 	else:
 		_family(m)
 	_pictures(m)
+	_desktop(m)
 	_story(m)
 
 
@@ -507,6 +508,54 @@ static func _story(m) -> void:
 	for mod in m.modules:
 		if mod.has_method("fill"):
 			mod.fill(m)
+
+
+# --- ~/Desktop ------------------------------------------------------------------------
+# What the desktop shows is this folder (desk.gd draws it), so every machine
+# gets the things a real one collects there: the welcome note, a note to
+# self, a folder somebody meant to tidy, a picture, a little script, and two
+# or three launchers dragged out of the menu. Picked off seed_no, never off
+# m.rng(): the generator's draws belong to the files after this, and a new
+# folder here must not reshuffle the story's.
+
+static func _sel(m, a: Array, salt := 0):
+	return a[absi(m.seed_no * 7 + salt * 13) % a.size()]
+
+
+static func _launcher(m, path: String, key: String) -> void:
+	var a = APPS.get(key, [key, "app", ""])
+	_f(m, path, "[Desktop Entry]\nName=%s\nExec=%s\nIcon=%s\nComment=%s\n" % [a[0], key, a[1], a[2]])
+
+
+static func _desktop(m) -> void:
+	var dk: String = m.home + "/Desktop"
+	m.mkdir_p(dk, 493, 0)
+	_launcher(m, dk + "/Terminal.desktop", "terminal")
+	_launcher(m, dk + "/Files.desktop", "files")
+	if m.kind == "office":
+		var fl := str(m.state.get("flavor", "shop"))
+		_launcher(m, dk + "/Calculator.desktop", "calc")
+		_f(m, dk + "/todo.txt", {
+			"sheriff": "- file the weekend report\n- the water tower is NOT a landing pad (sign?)\n- ask the hobby shop who sells the big ones\n",
+			"hobby": "- count the 65mm props (again)\n- race gates: chalk, flags, the good tape\n- the printer. the PRINTER.\n",
+		}.get(fl, "- price stickers\n- mop by the freezer\n- tell the drone delivery guy: back door\n"))
+		_f(m, dk + "/" + str(_sel(m, ["invoices", "old_stuff", "to_file"], 1)) + "/README",
+			"Things to file. Filed: none of them.\n")
+		_f(m, dk + "/logo.art", {"sheriff": ART_BADGE, "hobby": ART_PROP}.get(fl, ART_SHOP))
+		_f(m, dk + "/open_up.sh", "#!/bin/sh\n# the morning routine\necho \"Good morning. The coffee machine is descaling.\"\nfortune\n", 493)
+	else:
+		var game: String = _sel(m, ["gsnake", "g2048", "gmines", "gblocks"], 2)
+		_launcher(m, dk + "/%s.desktop" % str(APPS.get(game, [game])[0]).replace(" ", "_"), game)
+		_f(m, dk + "/" + str(_sel(m, ["todo.txt", "reminders.txt", "note_to_self.txt"], 3)), _sel(m, [
+			"- feed the cat\n- props for Ollie (65mm, the shop knows)\n- library books back FRIDAY\n",
+			"- charge the whoop batteries BEFORE dinner\n- don't fly in the kitchen\n- fix the gutter\n",
+			"- dentist Tuesday\n- the lights over the ridge: ask the sheriff?\n- milk\n",
+		], 4))
+		var folder: String = _sel(m, ["school", "old_stuff", "photos_to_sort"], 5)
+		_f(m, dk + "/" + folder + "/README", "Sort this out one day. (Today is not the day.)\n")
+		var pic: int = absi(m.seed_no) % 2
+		_f(m, dk + "/" + ["drone.art", "valley.art"][pic], [ART_DRONE, ART_VALLEY][pic])
+		_f(m, dk + "/hello.sh", "#!/bin/sh\n# Ollie's first program\necho \"Hello from the family computer!\"\nfortune | cowsay\n", 493)
 
 
 # --- ~/Pictures -----------------------------------------------------------------------

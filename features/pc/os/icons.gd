@@ -112,6 +112,12 @@ static func draw_icon(c: CanvasItem, at: Vector2, sz: float, kind: String) -> vo
 		"sand": _sand(c, at, sz)
 		"tiles": _tiles(c, at, sz)
 		"sandtris": _sandtris(c, at, sz)
+		"folder": _files(c, at, sz)
+		"doc": _doc(c, at, sz)
+		"picture": _picture(c, at, sz)
+		"script": _script(c, at, sz)
+		"archive": _archive(c, at, sz)
+		"blob": _blob(c, at, sz)
 		_: _app(c, at, sz)
 
 
@@ -122,7 +128,8 @@ static func kinds() -> PackedStringArray:
 		"game", "calc", "sysmon", "pkg", "svc", "editor",
 		"snake", "mines", "blocks", "cards", "worms", "liquid", "flappy",
 		"music", "clock", "imgview", "archman", "duview", "charmap",
-		"search", "sand", "sandtris", "tiles", "app"])
+		"search", "sand", "sandtris", "tiles", "app",
+		"folder", "doc", "picture", "script", "archive", "blob"])
 
 
 # =============================================================================
@@ -439,6 +446,84 @@ static func _app(c: CanvasItem, at: Vector2, sz: float) -> void:
 	c.draw_colored_polygon(PackedVector2Array([
 		ctr + Vector2(0, -d * 0.45), ctr + Vector2(d * 0.45, 0),
 		ctr + Vector2(0, d * 0.45), ctr + Vector2(-d * 0.45, 0)]), GREY)
+
+
+# =============================================================================
+# file kinds -- what the desktop draws for the things in ~/Desktop. A sheet
+# of paper with its corner turned is a FILE; the app icons above are cards.
+# The same palette and the same border weight, so a folder of documents and
+# a column of launchers still read as one set.
+# =============================================================================
+static func _page(c: CanvasItem, at: Vector2, sz: float, fill: Color, edge: Color) -> void:
+	var body := PackedVector2Array([
+		_pt(at, sz, 0.16, 0.05), _pt(at, sz, 0.62, 0.05), _pt(at, sz, 0.84, 0.27),
+		_pt(at, sz, 0.84, 0.95), _pt(at, sz, 0.16, 0.95)])
+	c.draw_colored_polygon(body, fill)
+	var loop: PackedVector2Array = body.duplicate()
+	loop.append(body[0])
+	c.draw_polyline(loop, edge, _bw(sz), true)
+	var fold := PackedVector2Array([
+		_pt(at, sz, 0.62, 0.05), _pt(at, sz, 0.84, 0.27), _pt(at, sz, 0.62, 0.27)])
+	c.draw_colored_polygon(fold, edge.lerp(fill, 0.45))
+
+
+# A document: paper, ruled.
+static func _doc(c: CanvasItem, at: Vector2, sz: float) -> void:
+	_page(c, at, sz, PAPER, LINE)
+	for i in 4:
+		_rule(c, at, sz, 0.26, 0.40 + i * 0.13, 0.48 if i < 3 else 0.30, BLUE_L, 0.06)
+
+
+# A picture: paper with a sky, a sun and the valley's hills in it.
+static func _picture(c: CanvasItem, at: Vector2, sz: float) -> void:
+	_page(c, at, sz, PAPER, LINE)
+	c.draw_rect(_rc(at, sz, 0.24, 0.34, 0.52, 0.50), SKY)
+	c.draw_circle(_pt(at, sz, 0.62, 0.46), sz * 0.07, AMBER)
+	c.draw_colored_polygon(PackedVector2Array([
+		_pt(at, sz, 0.24, 0.84), _pt(at, sz, 0.24, 0.70), _pt(at, sz, 0.40, 0.54),
+		_pt(at, sz, 0.54, 0.70), _pt(at, sz, 0.62, 0.64), _pt(at, sz, 0.76, 0.76),
+		_pt(at, sz, 0.76, 0.84)]), GREEN_D)
+
+
+# A script or a program: a charcoal page with the prompt chevron on it --
+# the terminal's language, on a page, because it runs in one.
+static func _script(c: CanvasItem, at: Vector2, sz: float) -> void:
+	_page(c, at, sz, CHAR, CHAR_EDGE)
+	var w: float = sz * 0.075
+	c.draw_line(_pt(at, sz, 0.28, 0.44), _pt(at, sz, 0.40, 0.55), GREEN, w)
+	c.draw_line(_pt(at, sz, 0.40, 0.55), _pt(at, sz, 0.28, 0.66), GREEN, w)
+	_rule(c, at, sz, 0.46, 0.64, 0.22, GREEN, 0.07)
+	_rule(c, at, sz, 0.28, 0.80, 0.40, CHAR_EDGE.lerp(WHITE, 0.25), 0.06)
+
+
+# An archive: a page zipped up the middle.
+static func _archive(c: CanvasItem, at: Vector2, sz: float) -> void:
+	_page(c, at, sz, Color("#d9c7a6"), WOOD_D)
+	for i in 6:
+		var y: float = 0.12 + i * 0.09
+		c.draw_rect(_rc(at, sz, 0.44 if i % 2 == 0 else 0.50, y, 0.06, 0.05), INK)
+	_chip(c, _rc(at, sz, 0.40, 0.66, 0.20, 0.20), SLATE)
+	c.draw_rect(_rc(at, sz, 0.46, 0.72, 0.08, 0.06), GREY)
+
+
+# Something nobody can read: paper, and bytes.
+static func _blob(c: CanvasItem, at: Vector2, sz: float) -> void:
+	_page(c, at, sz, GREY, LINE)
+	for r in 4:
+		for col in 4:
+			if (r + col) % 2 == 0:
+				continue
+			c.draw_rect(_rc(at, sz, 0.27 + col * 0.12, 0.38 + r * 0.12, 0.07, 0.07), SLATE)
+
+
+## The corner badge on a shortcut: it opens something that lives elsewhere.
+static func draw_shortcut_badge(c: CanvasItem, at: Vector2, sz: float) -> void:
+	var r := _rc(at, sz, 0.0, 0.62, 0.36, 0.36)
+	_card(c, r, WHITE, LINE, sz * 0.8)
+	var w: float = maxf(1.0, sz * 0.05)
+	c.draw_line(_pt(at, sz, 0.08, 0.90), _pt(at, sz, 0.27, 0.71), INK, w)
+	c.draw_line(_pt(at, sz, 0.14, 0.71), _pt(at, sz, 0.27, 0.71), INK, w)
+	c.draw_line(_pt(at, sz, 0.27, 0.71), _pt(at, sz, 0.27, 0.84), INK, w)
 
 
 # =============================================================================

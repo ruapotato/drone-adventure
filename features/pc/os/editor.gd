@@ -49,7 +49,7 @@ func _ready() -> void:
 	set_process(true)
 	# A file that is not there yet is a new, empty one (the original matched
 	# its machine's wording; ask the shell instead of matching error text).
-	var t: String = machine.sh_on(0, "test -f %s && cat %s" % [path, path])
+	var t: String = machine.sh_on(0, "test -f %s && cat %s" % [_q(path), _q(path)])
 	if t.find("cannot read") >= 0 or t.find("not found") >= 0 or t.find("No such file") >= 0:
 		t = ""
 	if t.ends_with("\n"):
@@ -77,13 +77,22 @@ static func esc(l: String) -> String:
 	return l.replace("\\", "\\\\").replace("$", "\\$").replace("`", "\\`").replace("\"", "\\\"")
 
 
+## The path in single quotes: a file called "my notes.txt" (the desktop can
+## make one) is one word to the shell, not two. A leading ~ is spelled out
+## first, since quotes would keep the shell from expanding it.
+func _q(p: String) -> String:
+	if (p == "~" or p.begins_with("~/")) and machine != null and "home" in machine:
+		p = str(machine.home) + p.substr(1)
+	return "'" + p.replace("'", "'\\''") + "'"
+
+
 func _save() -> void:
 	# Rewrite the file line by line through the shell: truncate with `>` then
 	# append the rest. Slow and completely honest.
 	var first := true
 	for l in lines:
 		var safe := esc(l)
-		machine.sh_on(0, 'echo "%s" %s %s' % [safe, ">" if first else ">>", path])
+		machine.sh_on(0, 'echo "%s" %s %s' % [safe, ">" if first else ">>", _q(path)])
 		first = false
 	dirty = false
 	msg = "saved " + path

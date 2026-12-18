@@ -32,6 +32,9 @@
 #   Y                   the Applications menu (D-pad, A opens, B / Y closes)
 #   LB / RB             the previous / next window
 #   B                   close the window; on an empty desktop, leave
+#   with no window open the D-pad walks the desktop's icons (~/Desktop,
+#   desk.gd), A opens the selected one (or the one under the pointer) and X
+#   is the right-click menu; RT twice on an icon is a double click
 #   Back / Start        leave the computer (pc_overlay.gd)
 #
 # Everything is delivered as ordinary InputEvents pushed into the desktop's
@@ -160,8 +163,12 @@ func button(b: int, pressed: bool) -> void:
 	if not pressed:
 		_release(b)
 		return
+	var dk = de.desk
 	if osk_open:
 		_osk_button(b)
+		# The keyboard put away is the name typed (a rename on the desktop).
+		if not osk_open and dk != null and dk.renaming != "":
+			dk.commit_rename()
 		return
 	if acts_open:
 		_acts_button(b)
@@ -169,13 +176,19 @@ func button(b: int, pressed: bool) -> void:
 	if de.menu_open:
 		_menu_button(b)
 		return
+	if dk != null and dk.ctx_open:
+		_ctx_button(b)
+		return
 	var c = _focused()
+	var icons: bool = c == null and dk != null and not dk.items.is_empty()
 	match b:
 		JOY_BUTTON_Y:
 			_open_menu()
 		JOY_BUTTON_B:
 			if c != null:
 				de._close_win(_win_of(c))
+			elif de.on_escape():
+				pass                  # the desktop had the focus; a window gets it back
 			else:
 				de.quit_requested.emit()
 		JOY_BUTTON_LEFT_SHOULDER, JOY_BUTTON_RIGHT_SHOULDER:
@@ -183,12 +196,21 @@ func button(b: int, pressed: bool) -> void:
 		JOY_BUTTON_X:
 			if c != null:
 				_open_acts()
+			elif dk != null:
+				var i: int = dk.index_of(dk.sel)
+				if i >= 0:
+					dk.open_ctx(dk.cell(i).position + Vector2(dk.CELL_W * 0.6, dk.ICON), dk.sel)
+				else:
+					dk.open_ctx(cursor if active else Vector2(160, 120), "")
 			else:
 				_open_menu()
 		JOY_BUTTON_RIGHT_STICK:
 			_click(MOUSE_BUTTON_LEFT, true)
 			_click(MOUSE_BUTTON_LEFT, false)
 		JOY_BUTTON_DPAD_UP, JOY_BUTTON_DPAD_DOWN, JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT:
+			if icons:
+				dk.desk_pad_dir(b)
+				return
 			if c == null:
 				_open_menu()
 				return
@@ -196,6 +218,16 @@ func button(b: int, pressed: bool) -> void:
 				JOY_BUTTON_DPAD_RIGHT: KEY_RIGHT}[b]
 			_hold(b, k)
 		JOY_BUTTON_A:
+			if icons:
+				# A on an icon under the pointer is its double click; else
+				# the selected icon opens.
+				var at: int = dk.hit(cursor)
+				if at >= 0:
+					dk.open_item(dk.items[at].name)
+					return
+				if dk.index_of(dk.sel) >= 0:
+					dk.open_item(dk.sel)
+					return
 			if c == null:
 				_open_menu()
 				return
@@ -260,7 +292,7 @@ func hint() -> String:
 	if not active:
 		if de.menu_open:
 			return "Click an application, or click away to close the menu"
-		return "Mouse: Applications menu top left, drag windows by their title, x closes   Esc closes a window, then leaves"
+		return "Mouse: Applications top left, double-click an icon, right-click for more, drag windows by their title   Esc closes a window, then leaves"
 	if osk_open:
 		return "D-pad pick   A type   X backspace   Y shift   LB/RB move the cursor   B done"
 	if acts_open:
@@ -269,6 +301,13 @@ func hint() -> String:
 		return "D-pad pick   A open   B / Y close the menu"
 	var c = _focused()
 	if c == null:
+		var dk = de.desk
+		if dk != null and dk.renaming != "":
+			return "Type the new name   Enter / B: done"
+		if dk != null and dk.ctx_open:
+			return "D-pad pick   A choose   B close"
+		if dk != null and not dk.items.is_empty():
+			return "D-pad icons   A open   X icon menu   Y Applications   right stick + RT pointer   B leave"
 		return "Y Applications   right stick + RT pointer   B leave"
 	var sp = _spec()
 	var a = sp.get("a", KEY_ENTER)
@@ -391,6 +430,9 @@ func _cycle(d: int) -> void:
 # --- The Applications menu ----------------------------------------------------------
 
 func _open_menu() -> void:
+	if de.desk != null:
+		de.desk.close_ctx()
+		de.desk.commit_rename()
 	de.menu_open = true
 	de.winlist_open = false
 	menu_sel = clampi(menu_sel, 0, maxi(0, de.LAUNCHERS.size() - 1))
@@ -398,6 +440,26 @@ func _open_menu() -> void:
 	de.move_child(de.panel, de.get_child_count() - 1)
 	de.move_child(self, de.get_child_count() - 1)
 	de.menu_layer.queue_redraw()
+
+
+## The desktop's right-click menu, on the D-pad.
+func _ctx_button(b: int) -> void:
+	var dk = de.desk
+	var n: int = dk.ctx_rows.size()
+	match b:
+		JOY_BUTTON_DPAD_UP:
+			dk.ctx_sel = posmod(dk.ctx_sel - 1, n)
+		JOY_BUTTON_DPAD_DOWN:
+			dk.ctx_sel = posmod(dk.ctx_sel + 1, n)
+		JOY_BUTTON_A:
+			dk.ctx_run(dk.ctx_sel)
+		JOY_BUTTON_B, JOY_BUTTON_X:
+			dk.close_ctx()
+		JOY_BUTTON_Y:
+			dk.close_ctx()
+			_open_menu()
+	de.menu_layer.queue_redraw()
+	queue_redraw()
 
 
 func _close_menu() -> void:

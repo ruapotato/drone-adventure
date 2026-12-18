@@ -25,6 +25,7 @@ const L = preload("res://features/town/town_layout.gd")
 const RK = preload("res://features/town/room_kit.gd")
 const Breakable = preload("res://features/wanted/breakable.gd")
 const Finds = preload("res://features/town/town_finds.gd")
+const Furniture = preload("res://features/wanted/furniture.gd")
 
 const WALL_T := 0.3              # the outer wall (town.gd _box_poly)
 const FLOOR_Y := 0.12            # shop floor above the box's floor level
@@ -534,8 +535,10 @@ static func furnish(x, plan: Dictionary, sh: Dictionary, finds: Dictionary) -> D
 		room.block("s", float(wn[0]) - 0.05, float(wn[1]) + 0.05, float(wn[2]))
 	# A one-off first, then the theme's furniture.
 	if finds.get("oneoff") is Dictionary and not (finds.oneoff as Dictionary).is_empty():
+		ix.b.no_pieces = true        # (a secret's furniture never breaks)
 		info.oneoff = Finds.build_oneoff(str(finds.oneoff.id), {"x": ix, "xs": x, "room": room, "pub": room, "bed": null, "rng": r, "pal": pal,
 			"w": W, "d": D, "attic_y": -1.0, "kit": "shop", "info": info})
+		ix.b.no_pieces = false
 		info.oneoff["room"] = room.center()
 	var budget = [28]
 	var counter = {}
@@ -605,4 +608,6 @@ static func furnish(x, plan: Dictionary, sh: Dictionary, finds: Dictionary) -> D
 				else:
 					var fc: Vector2 = (spot.rect as Rect2).get_center()
 					info.stash = {"pos": Vector3(fc.x, 0.14, fc.y), "spot": "corner", "picture": -1}
+	# Furniture a find stands on or in does not break (it stays reachable).
+	Furniture.keep(ix.b, [info.stash.get("pos"), info.oneoff.get("pos")])
 	return info

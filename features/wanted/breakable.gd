@@ -31,6 +31,8 @@ extends StaticBody3D
 const AirsoftBody = preload("res://features/wanted/airsoft_body.gd")
 const Sfx = preload("res://features/wanted/sfx.gd")
 const PcStation = preload("res://features/pc/pc_station.gd")
+const Furniture = preload("res://features/wanted/furniture.gd")
+const FurnBody = preload("res://features/wanted/furn_body.gd")
 const SELF_PATH := "res://features/wanted/breakable.gd"
 
 const RESET_TIME := 150.0
@@ -62,6 +64,9 @@ const KINDS := {
 	# of the screen, "half" the whole monitor. Shows the idle WhoopOS desktop
 	# over the baked screen; shot, it goes black and cracked and can't be used.
 	"monitor": {"half": Vector3(0.25, 0.175, 0.03), "cy": 0.0, "hp": 1, "bump": 6.0, "snd": "glass", "shard": Color(0.12, 0.13, 0.15)},
+	# A piece of furniture baked into the interior (features/wanted/
+	# furniture.gd): origin at its middle, "half" its bounds, hits per item.
+	"furn": {"half": Vector3(0.3, 0.3, 0.3), "cy": 0.0, "hp": 4, "bump": 4.0, "snd": "clatter", "shard": Color(0.55, 0.38, 0.22)},
 }
 
 ## Mischief category reported to features/wanted for each context.
@@ -81,6 +86,9 @@ var solid_body: StaticBody3D = null
 var _mm := {}                      # mesh key -> [MultiMeshInstance3D, [item indices]]
 var _shape_nodes: Array = []       # item index -> CollisionShape3D
 var _solid_nodes := {}             # item index -> CollisionShape3D (layer 1)
+var furn_body: StaticBody3D = null # furniture collision (layer 1, answers rounds)
+var _furn_nodes := {}              # item index -> [CollisionShape3D] in furn_body
+var next_piece := 0                # furniture piece ids handed out (build time)
 var _local_aabb := AABB()
 var _broken_count := 0
 var _reset_tick := 0.0
@@ -103,17 +111,29 @@ static func add(b, kind: String, xf: Transform3D, opts := {}) -> void:
 	if "base" in b:     # town xb.gd wrapper
 		builder = b.b
 		base = b.base
-	var target: Node3D = builder.target
+	var set = set_for(builder.target)
+	var it = {"kind": kind, "xf": base * xf, "ctx": str(opts.get("ctx", "home")), "half": opts.get("half", null),
+		"visual": bool(opts.get("visual", false)), "solid": bool(opts.get("solid", false)),
+		"color": opts.get("color", null), "variant": int(opts.get("variant", 0))}
+	set.items.append(it)
+
+
+## The breakable set of a build target (made on first use).
+static func set_for(target: Node3D) -> Node:
 	var set = target.get_node_or_null("breakables")
 	if set == null:
 		set = StaticBody3D.new()
 		set.set_script(load(SELF_PATH))
 		set.name = "breakables"
 		target.add_child(set)
-	var it = {"kind": kind, "xf": base * xf, "ctx": str(opts.get("ctx", "home")), "half": opts.get("half", null),
-		"visual": bool(opts.get("visual", false)), "solid": bool(opts.get("solid", false)),
-		"color": opts.get("color", null), "variant": int(opts.get("variant", 0))}
-	set.items.append(it)
+	return set
+
+
+## Hits a fresh item takes (furniture: its own count).
+static func _hp0(it: Dictionary) -> int:
+	if it.has("hp0"):
+		return int(it.hp0)
+	return int(KINDS.get(it.kind, KINDS.cup).hp)
 
 
 static func _r(seed_value: int) -> RandomNumberGenerator:
@@ -190,12 +210,15 @@ func _ready() -> void:
 	for i in items.size():
 		var it: Dictionary = items[i]
 		var def: Dictionary = KINDS.get(it.kind, KINDS.cup)
-		it["hp"] = int(def.hp)
+		it["hp"] = _hp0(it)
 		it["broken"] = false
 		it["remnant"] = null
 		it["t"] = 0.0
 		var half: Vector3 = it.half if it.half != null else def.half
 		it["half"] = half
+		if it.kind == "furn":
+			_ready_furn(i, it)
+			continue
 		var cs = CollisionShape3D.new()
 		cs.shape = _box_shape(half)
 		cs.transform = it.xf * Transform3D(Basis(), Vector3(0, def.cy, 0))
@@ -250,11 +273,55 @@ func _ready() -> void:
 		PcStation.ensure(self)
 
 
+## A furniture item: its collision boxes on furn_body, a bullet hitbox if
+## it has one ("hb"), its bounds in _local_aabb (for bumps).
+func _ready_furn(i: int, it: Dictionary) -> void:
+	var cs: CollisionShape3D = null
+	if it.has("hb") and not it.get("exempt", false):
+		cs = CollisionShape3D.new()
+		cs.shape = _box_shape(it.hb[1])
+		cs.transform = it.hb[0]
+		cs.set_meta("item", i)
+		add_child(cs)
+	_shape_nodes.append(cs)
+	var list: Array = []
+	for sd in it.get("solids", []):
+		if furn_body == null:
+			furn_body = StaticBody3D.new()
+			furn_body.set_script(FurnBody)
+			furn_body.name = "furniture"
+			furn_body.collision_mask = 0
+			add_child(furn_body)
+		var ss = CollisionShape3D.new()
+		var bs = BoxShape3D.new()
+		bs.size = sd[1]
+		ss.shape = bs
+		ss.transform = sd[0]
+		ss.set_meta("item", i)
+		furn_body.add_child(ss)
+		list.append(ss)
+	_furn_nodes[i] = list
+	var c: Vector3 = (it.xf as Transform3D).origin
+	var h: Vector3 = it.half
+	for p in [c - h, c + h]:
+		_local_aabb = AABB(p, Vector3.ZERO) if i == 0 and p == c - h else _local_aabb.expand(p)
+
+
+## A round on furn_body (furn_body.gd).
+func furn_hit(body: StaticBody3D, point: Vector3, from_pos: Vector3, shape_index: int) -> void:
+	var owner_id = body.shape_find_owner(shape_index)
+	var node = body.shape_owner_get_owner(owner_id) if owner_id >= 0 else null
+	if node == null or not node.has_meta("item"):
+		return
+	stat_hits += 1
+	hit_item(int(node.get_meta("item")), point, (point - from_pos).normalized(), false)
+
+
 func _mesh_key(it: Dictionary) -> String:
 	match it.kind:
 		"window":
 			return "pane" if it.visual else ""
-		"car":
+		"car", "furn":
 			return ""
 		"picture":
 			return "picture:%d" % it.variant
@@ -288,6 +355,8 @@ func _process(delta: float) -> void:
 	if _broken_count <= 0 and _alarm_cd <= 0.0:
 		set_process(false)
 		return
+	if not _furn_nodes.is_empty():
+		Furniture.sync(get_parent())
 	var cam = get_viewport().get_camera_3d()
 	var d = INF
 	if cam:
@@ -303,7 +372,7 @@ func _process(delta: float) -> void:
 ## Restores every broken prop at once (tests, a new day...).
 func reset_all() -> void:
 	for i in items.size():
-		if items[i].broken or int(items[i].hp) != int(KINDS.get(items[i].kind, KINDS.cup).hp):
+		if items[i].broken or items[i].get("damaged", false) or int(items[i].hp) != _hp0(items[i]):
 			_restore(i)
 
 
@@ -332,6 +401,9 @@ func _item_for_shape(shape_index: int) -> int:
 func hit_item(i: int, point: Vector3, dir: Vector3, bump: bool) -> void:
 	var it: Dictionary = items[i]
 	if it.broken:
+		return
+	if it.kind == "furn":
+		Furniture.hit(self, i, point, dir, bump)
 		return
 	var def: Dictionary = KINDS.get(it.kind, KINDS.cup)
 	var wpos: Vector3 = global_transform * (it.xf * Vector3(0, def.cy, 0))
@@ -411,11 +483,11 @@ func _break(i: int, wpos: Vector3, dir: Vector3, quiet := false) -> void:
 	if is_instance_valid(it.remnant):
 		it.remnant.queue_free()
 	it.remnant = null
-	_shape_nodes[i].set_deferred("disabled", true)
-	if _solid_nodes.has(i):
-		_solid_nodes[i].set_deferred("disabled", true)
+	_enable_shapes(i, false)
 	var out = global_transform.basis * (it.xf.basis * Vector3.BACK)
 	match it.kind:
+		"furn":
+			it.remnant = Furniture.on_break(self, i, wpos, dir)
 		"window":
 			var h: Vector3 = it.half
 			_set_instance(i, Transform3D(Basis.from_scale(Vector3.ZERO), it.xf.origin), Color.WHITE)
@@ -462,17 +534,27 @@ func _restore(i: int) -> void:
 		_broken_count -= 1
 	it.broken = false
 	it["damaged"] = false
-	it.hp = int(KINDS.get(it.kind, KINDS.cup).hp)
+	it.hp = _hp0(it)
 	if is_instance_valid(it.remnant):
 		it.remnant.queue_free()
 	it.remnant = null
-	_shape_nodes[i].set_deferred("disabled", false)
-	if _solid_nodes.has(i):
-		_solid_nodes[i].set_deferred("disabled", false)
+	_enable_shapes(i, true)
+	if it.kind == "furn":
+		Furniture.on_restore(self, it)
+		return
 	var col = Color.WHITE
 	if it.color is Color and (it.kind in ["cup", "mug", "vase", "lamp"] or (it.kind == "window" and it.visual)):
 		col = it.color
 	_set_instance(i, _visual_xf(it), col)
+
+
+func _enable_shapes(i: int, on: bool) -> void:
+	if _shape_nodes[i] != null:
+		_shape_nodes[i].set_deferred("disabled", not on)
+	if _solid_nodes.has(i):
+		_solid_nodes[i].set_deferred("disabled", not on)
+	for cs in _furn_nodes.get(i, []):
+		cs.set_deferred("disabled", not on)
 
 
 func _set_instance(i: int, xf: Transform3D, col: Color) -> void:
@@ -580,6 +662,20 @@ func _bump(pos: Vector3, vel: Vector3, speed: float) -> int:
 	for i in items.size():
 		var it: Dictionary = items[i]
 		if it.broken:
+			continue
+		if it.kind == "furn":
+			# Rammed: a hit (two) when flying into it fast, once per pass.
+			if speed < Furniture.BUMP_SPEED or it.get("exempt", false) or _time - float(it.get("bt", -9.0)) < Furniture.BUMP_COOLDOWN:
+				continue
+			var c: Vector3 = (it.xf as Transform3D).origin
+			var fh: Vector3 = it.half
+			var m = Furniture.BUMP_MARGIN
+			if absf(lp.x - c.x) < fh.x + m and absf(lp.y - c.y) < fh.y + m and absf(lp.z - c.z) < fh.z + m:
+				var lv = inv.basis * vel
+				if lv.dot(c - lp) > 0.0:
+					it["bt"] = _time
+					hit_item(i, pos, vel.normalized(), true)
+					n += 1
 			continue
 		var def: Dictionary = KINDS.get(it.kind, KINDS.cup)
 		if speed < float(def.bump):

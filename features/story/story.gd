@@ -383,7 +383,7 @@ func _catch_up() -> void:
 		if b.id == "intro" or _cond(b.cond) or (b.id == "first_ufo" and i > _step_index("first_contact")):
 			s.beats.append(b.id)
 	for k in i:
-		if Data.STEPS[k].has("gift"):
+		if Data.STEPS[k].has("gift") or Data.STEPS[k].has("gift_upto"):
 			s.gifts.append(Data.STEPS[k].id)   # an old save does not need the hand-outs
 	var lines = Data.CATCHUP.get(act(), [])
 	if i >= Data.STEPS.size():
@@ -573,6 +573,15 @@ func _advance() -> void:
 			for item in st.gift:
 				_inv()[item] = int(_inv().get(item, 0)) + int(st.gift[item])
 				_toast("%s gave you %d x %s." % [str(st.get("gift_from", "The Glonk")), int(st.gift[item]), str(item).replace("_", " ")], 4.0)
+		# "gift_upto": tops a stock up to a number instead of adding to it.
+		if st.has("gift_upto") and not (st.id in s.gifts) and not heart_down():
+			s.gifts.append(st.id)
+			for item in st.gift_upto:
+				var want = int(st.gift_upto[item])
+				var have = int(_inv().get(item, 0))
+				if have < want:
+					_inv()[item] = want
+					_toast("%s topped you up to %d x %s." % [str(st.get("gift_from", "The Glonk")), want, str(item).replace("_", " ")], 4.0)
 		# Steps that were already done when the story got to them stay quiet,
 		# except the ones the plot hangs on.
 		if (k == 0 or st.get("key", false)) and not heart_down():

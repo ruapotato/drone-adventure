@@ -131,6 +131,9 @@ const STEPS := [
 		"detail": "Gus's relay buoy at the rim of the Sinkhole has a flat battery. Select the Shock Pulse (change tool with [weapon_next]), fly right up to the buoy and press [fire].",
 		"past": "One shock pulse woke Gus's relay buoy, and half the frogs in the county.",
 		"cond": {"gate": "shock_gate"},
+		# Going under: whatever is left from the antenna upgrade, Gus makes it
+		# four, two for the shaft and two spare. Running out says where to buy.
+		"gift_upto": {"relay_beacon": 4}, "gift_from": "Gus",
 		"beat": [["gus", "(radio) Buoy's alive! You'll have video all the way down. Dive into the Sinkhole and drop two beacons."]]},
 	# ------------------------------------------------------------------ Act 2: Underground
 	{"id": "go_under", "act": 2, "title": "Carry your signal underground", "campaign": "caves",

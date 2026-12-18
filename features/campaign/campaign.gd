@@ -1038,7 +1038,10 @@ func place_beacon(at: Vector3):
 	last_ground_relay = r
 	drone.save_game()
 	print("[campaign] beacon placed at ", at)
-	world.message("Relay beacon placed (%d left)." % int(inv["relay_beacon"]))
+	if int(inv["relay_beacon"]) <= 0:
+		world.message("Relay beacon placed. That was your last one: Gus sells more at Umpqua Hobby & Drone, by the home pad.")
+	else:
+		world.message("Relay beacon placed (%d left)." % int(inv["relay_beacon"]))
 	check_objectives()
 
 

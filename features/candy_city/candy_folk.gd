@@ -361,10 +361,22 @@ func _run_job(delta: float, dp: Vector3) -> void:
 			var cam = get_viewport().get_camera_3d()
 			if cam:
 				fwd = -cam.global_transform.basis.z
-			var framed = to.length() < PHOTO_RANGE and to.length() > 2.0 and fwd.dot(to.normalized()) > 0.9
-			if framed and city.drone.linear_velocity.length() < 2.5:
+			# Say what is wrong with the shot, the way the valley photo jobs do
+			# (features/quests/quests.gd _run_photo): range, aim, then hold.
+			var nm = str(jd.targets[i][0])
+			var dist = to.length()
+			var why = ""
+			if dist >= PHOTO_RANGE:
+				why = "Photograph %s: get closer, %d m (need %d m)." % [nm, int(dist), int(PHOTO_RANGE)]
+			elif dist <= 2.0:
+				why = "Too close to %s: back off a little." % nm
+			elif fwd.dot(to.normalized()) <= 0.9:
+				why = "Point the camera at %s." % nm
+			elif city.drone.linear_velocity.length() >= 2.5:
+				why = "Slow down and hold steady to photograph %s." % nm
+			if why == "":
 				job.hold += delta
-				city.prompt("candy_job", "Photographing %s... hold still" % jd.targets[i][0], job.hold / PHOTO_HOLD)
+				city.prompt("candy_job", "Photographing %s... hold steady" % nm, job.hold / PHOTO_HOLD)
 				if job.hold >= PHOTO_HOLD:
 					job.hold = 0.0
 					job.done[i] = true
@@ -372,7 +384,7 @@ func _run_job(delta: float, dp: Vector3) -> void:
 					city.toast("Click! %s photographed (%d/%d)." % [jd.targets[i][0], job.done.count(true), job.done.size()])
 			else:
 				job.hold = maxf(0.0, job.hold - delta * 2.0)
-				city.prompt("candy_job", ("Frame %s: look straight at it and hold still" % jd.targets[i][0]) if to.length() < PHOTO_RANGE else "")
+				city.prompt("candy_job", why if dist < PHOTO_RANGE * 4.0 else "", job.hold / PHOTO_HOLD)
 		"quiz":
 			job.lock = maxf(0.0, job.lock - delta)
 			var q: Array = jd.questions[job.q]

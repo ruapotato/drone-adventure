@@ -437,6 +437,9 @@ func _worker(job: Dictionary) -> void:
 		if not by_block.has(h.block):
 			by_block[h.block] = []
 		by_block[h.block].append([h, _lot_array(lot)])
+	# Every building in town (no yard fence through one) and the backyard
+	# toys' spots, before any yard is built.
+	Yard.plan_lots(lot_h.values())
 	var boxes_by = {}
 	# The rooms behind the storefronts (shop_kit.plan_box), and which of
 	# them holds each shop one-off (the first storefront with that sign
@@ -726,19 +729,9 @@ func _house(res: Dictionary, blk: Dictionary, grp: Dictionary, h: Dictionary, lo
 	var front_door = (spec.shell as Dictionary).get("door") if spec.has("shell") else null
 	for wg in h.get("wings", []):
 		var r = [float(wg[0]) - h.u, float(wg[1]) - h.u, h.v - float(wg[3]), h.v - float(wg[2])]
-		# A wing built across the front wall stood right over the front door
-		# and its porch (30 houses: no way in but through a window): keep
-		# the part of it beside the door, or leave it out if that is a sliver.
-		if front_door is Array and r[3] > h.d * 0.5 + 0.2 and r[2] < h.d * 0.5 + 0.6:
-			var lo = float(front_door[0]) - 1.3
-			var hi = float(front_door[0]) + 1.3
-			if r[1] > lo and r[0] < hi:
-				if maxf(lo - r[0], r[1] - hi) < 2.0:
-					continue
-				if lo - r[0] >= r[1] - hi:
-					r[1] = lo
-				else:
-					r[0] = hi
+		r = trim_wing(r, float(h.d), front_door, spec.get("porch_rect", []))
+		if r.is_empty():
+			continue
 		House.wing(x, h, r[0], r[1], r[2], r[3], h.found)
 		wings_h.append(r)
 	# Every house can be entered: its interior is built when the drone comes
@@ -773,6 +766,12 @@ func _house(res: Dictionary, blk: Dictionary, grp: Dictionary, h: Dictionary, lo
 	var gxf = lx * Transform3D(Basis(Vector3.UP, h.a), Vector3(g.u, fl, -g.v))
 	var ctx = {"paint": _paint(blk, gy), "props": blk.props, "ground": gy, "xb": XB.new(grp.b, Transform3D.IDENTITY), "group_y": grp.y,
 		"out": grp.out, "porch_town": porch_town, "garage_xf": gxf}
+	# Where the front walk meets the steps, and the porch's corners (town).
+	if spec.has("steps"):
+		ctx["steps_town"] = hx * (spec.steps as Vector3) + up
+		var pr: Array = spec.porch_rect
+		ctx["porch_corners"] = [hx * Vector3(pr[0], 0, pr[2]), hx * Vector3(pr[1], 0, pr[2]), hx * Vector3(pr[0], 0, pr[3]),
+			hx * Vector3(pr[1], 0, pr[3])]
 	Yard.lot_yard(ctx, h, lot)
 	for dpos in grp.out.dogs:
 		res.dogs.append(dpos)
@@ -805,6 +804,45 @@ func _house(res: Dictionary, blk: Dictionary, grp: Dictionary, h: Dictionary, lo
 	var yd: Array = h.yard
 	var yc = Vector3((yd[0] + yd[1]) * 0.5, fl, -(yd[2] + yd[3]) * 0.5)
 	_clear_rect(res, lx * yc, Vector2((yd[1] - yd[0]) * 0.5, (yd[3] - yd[2]) * 0.5), h.la)
+
+
+## A wing of the real footprint (house frame [x0, x1, z0, z1]) cut clear
+## of the front door and the porch, or [] to leave it out. A wing built
+## across the front wall stood right over the front door and its porch (30
+## houses: no way in but through a window): keep the part of it beside the
+## door, or leave it out if that is a sliver. The same for the porch and
+## its steps (the farmhouse and bungalow porches run the full width of the
+## front: a wing's roof came down through 14 of them); a side wing that
+## runs back along the house just stops at the front wall instead.
+static func trim_wing(r: Array, d: float, door, pr: Array) -> Array:
+	r = r.duplicate()
+	var zf = d * 0.5
+	var z_reach = float(pr[3]) if not pr.is_empty() else zf + 0.6
+	if not (door is Array) or r[3] <= zf + 0.2 or r[2] >= z_reach:
+		return r
+	var lo = float(door[0]) - 1.3
+	var hi = float(door[0]) + 1.3
+	if r[1] <= lo or r[0] >= hi:
+		# Clear of the door: only the porch can be in the way.
+		if pr.is_empty() or r[1] <= float(pr[0]) + 0.45 or r[0] >= float(pr[1]) - 0.45:
+			return r
+		lo = float(pr[0])
+		hi = float(pr[1])
+		if r[2] < zf - 1.0:
+			if zf - r[2] < 2.0:
+				return []
+			r[3] = zf
+			return r
+	elif not pr.is_empty():
+		lo = minf(lo, float(pr[0]))
+		hi = maxf(hi, float(pr[1]))
+	if maxf(lo - r[0], r[1] - hi) < 2.0:
+		return []
+	if lo - r[0] >= r[1] - hi:
+		r[1] = lo
+	else:
+		r[0] = hi
+	return r
 
 
 func _family(lot_id: String) -> String:

@@ -661,7 +661,7 @@ func update_failsafe(delta):
 		return
 	match fs_state:
 		0:
-			if drone.is_paused():
+			if drone.is_paused() or drone.has_meta("ui_hold"):   # (features/pc: at a computer)
 				return
 			if signal_raw < LOST_THRESHOLD:
 				lost_time += delta

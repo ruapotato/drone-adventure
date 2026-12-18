@@ -565,8 +565,10 @@ func _tick_course(delta: float) -> void:
 		"land":
 			var on_pad = grounded and _flat_dist(site.pad) < PAD_RADIUS and dp.y > site.pad.y - 0.4 and dp.y < site.pad.y + 0.7
 			_land_t = _land_t + delta if on_pad and drone.linear_velocity.length() < 0.6 else 0.0
+			# (The pop-up under the card is the landing instruction itself, with
+			# the throttle's binding: it used to say just "Throttle: W / S".)
 			_set_goal(title, "Line up over the blue pad just ahead, ease the throttle down and settle onto it. Bounced off? Just hop back on.",
-				_ctl("Throttle", "throttle"), site.pad + Vector3(0, 0.3, 0), "Pad")
+				_ctl("Land on the blue pad - ease the throttle down", "throttle"), site.pad + Vector3(0, 0.3, 0), "Pad")
 			if _land_t > 0.4:
 				_advance("Smooth landing!")
 		"hoops":
@@ -609,7 +611,7 @@ func _tick_course(delta: float) -> void:
 		"battery":
 			var frac = clampf(drone.power_cell / drone.max_power_cell, 0.0, 1.0)
 			_set_goal(title, "Flying and shooting drain the battery (bottom right), and crashes cost power too. Land anywhere and it recharges fast. Land now and watch it fill.   %d%%" % int(frac * 100.0),
-				_ctl("Throttle", "throttle"), null, "", frac)
+				_ctl("Land anywhere - ease the throttle down", "throttle"), null, "", frac)
 			if drone.landed and frac >= 0.9:
 				_advance("")
 

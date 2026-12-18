@@ -571,10 +571,16 @@ const FLAT_SITE_MAX_RELIEF := 1.5
 ## the Sinkhole or a road), and as flat as possible (least terrain relief
 ## from the generator, with a small preference for staying close), so the
 ## levelling is a small change. Null if nothing qualifies yet.
-func _flat_clear_site(xz: Vector2, half: Vector2):
+func _flat_clear_site(xz: Vector2, half: Vector2, self_id: String = ""):
 	var space = get_world_3d().direct_space_state
 	var reach = half.length()
-	var fps = TQ.building_footprints(world)
+	var fps = TQ.building_footprints(world).duplicate()
+	# The other set pieces already standing: two big flat sites once picked
+	# the same field and the crop circle was drawn over the fairground tent.
+	for oid in props:
+		var o = props[oid]
+		if oid != self_id and o.placed:
+			fps.append({"xz": o.xz, "half": CLEAR_HALF.get(str(o.info.kind), Vector2(4, 4))})
 	var holes = HiveLayout.SHAFTS.values().map(func(h): return Vector2(h.x, h.z))
 	holes.append(Vector2(HiveLayout.CAVE_MOUTH.x, HiveLayout.CAVE_MOUTH.z))
 	var best = null
@@ -614,7 +620,11 @@ func _flat_clear_site(xz: Vector2, half: Vector2):
 	return best
 
 func _place_props() -> void:
-	for id in props:
+	# Biggest set pieces choose their ground first, so the fairground keeps
+	# its spot and the smaller pieces fit round it.
+	var order = props.keys()
+	order.sort_custom(func(a, b): return CLEAR_HALF.get(str(props[a].info.kind), Vector2.ZERO).length() > CLEAR_HALF.get(str(props[b].info.kind), Vector2.ZERO).length())
+	for id in order:
 		var p = props[id]
 		var info = p.info
 		var show = true
@@ -630,7 +640,7 @@ func _place_props() -> void:
 				var roads = world.get_node_or_null("roads")
 				if roads and roads.has_method("is_ready") and not roads.is_ready():
 					continue  # wait for the road network before choosing
-				var site = _flat_clear_site(xz, CLEAR_HALF.get(str(info.kind), Vector2(4, 4)))
+				var site = _flat_clear_site(xz, CLEAR_HALF.get(str(info.kind), Vector2(4, 4)), id)
 				if site == null:
 					continue
 				xz = site

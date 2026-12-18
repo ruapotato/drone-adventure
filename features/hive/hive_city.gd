@@ -7,8 +7,13 @@ extends RefCounted
 ##   - one StaticBody3D with simple shapes (tower shafts, bridge decks...),
 ##   - a few short OmniLights for the big rooms only,
 ##   - billboard signposts at every tunnel mouth naming where it goes.
-## build() returns "prop spots" ({kind, pos, n}) where hive_props.gd hangs
-## destructible pods / panels / crystals / egg sacs.
+## build() returns "prop spots" ({kind, pos, n, ...}) where hive_props.gd puts
+## the destructible pods / panels / crystals / egg sacs and the breakable
+## street furniture (lamps, crates, market stalls, lanterns, garden mushrooms).
+## Everything solid-looking that stays put has a simple shape in the body:
+## tower shafts and foundations, bridge decks and rails, streets, arches,
+## chains, pools, signs' frames. Glow-only bits (neon rings, window slits,
+## floor arrows, billboard signs) and the hair-thin sprouts stay non-solid.
 ##
 ## All positions are absolute (chamber roots sit at the origin). Everything
 ## stands on foundations that reach 2-3 m below the layout floor, because
@@ -115,6 +120,7 @@ func _tower(k, base: Vector3, h: float, r: float, col: Color, rng: RandomNumberG
 			k.add(Kit.box(Vector3(0.25, sh * 0.45, 0.25)), Kit.at(p), Color(col.r, col.g, col.b, 0.8))
 		y += sh
 	k.cyl_shape(r * 1.05, shaft_h + 1.0, Kit.at(Vector3(base.x, base.y + shaft_h * 0.5, base.z)))
+	k.cyl_shape(r * 1.55, 1.2, Kit.at(base + Vector3(0, -0.05, 0)))   # the foundation lip
 	var br = maxf(r * 1.6, 1.6) * rng.randf_range(0.9, 1.3)
 	var bulb = Vector3(base.x, y + br * 0.6, base.z)
 	k.add(Kit.sphere(br, 14, 7, br * 1.5), Kit.at(bulb), Kit.CHITIN_LT)
@@ -127,6 +133,8 @@ func _tower(k, base: Vector3, h: float, r: float, col: Color, rng: RandomNumberG
 	var tip = bulb + Vector3(0, br * 0.75 + 2.0, 0)
 	k.strut(bulb + Vector3(0, br * 0.6, 0), tip, 0.12, Kit.CHITIN, 0.04, 5)
 	k.add(Kit.sphere(0.3, 6, 3), Kit.at(tip), col)
+	k.strut_shape(bulb + Vector3(0, br * 0.6, 0), tip, 0.1)
+	k.sphere_shape(0.3, Kit.at(tip))
 	return bulb
 
 
@@ -146,6 +154,7 @@ func _bridge(k, a: Vector3, b: Vector3, col: Color, width := 1.6) -> void:
 	for side in [-1.0, 1.0]:
 		var off = basis.x * (width * 0.5 - 0.06) * side + basis.y * 0.55
 		k.add(Kit.box(Vector3(0.08, 0.08, L)), Transform3D(basis, mid + off), col)
+		k.box_shape(Vector3(0.12, 0.62, L), Transform3D(basis, mid + basis.x * (width * 0.5 - 0.06) * side + basis.y * 0.3))
 		var posts = int(L / 3.0)
 		for i in posts + 1:
 			var p = a.lerp(b, float(i) / max(posts, 1)) + basis.x * (width * 0.5 - 0.06) * side
@@ -162,18 +171,16 @@ func _street(k, a: Vector3, b: Vector3, col: Color, width := 2.4) -> void:
 	var mid = (a + b) * 0.5
 	var basis = Basis(Vector3.UP, yaw)
 	k.add(Kit.box(Vector3(width, 2.6, L)), Transform3D(basis, mid + Vector3(0, -1.0, 0)), Kit.CHITIN_LT)
+	k.box_shape(Vector3(width, 2.6, L), Transform3D(basis, mid + Vector3(0, -1.0, 0)))
 	k.add(Kit.box(Vector3(0.22, 0.06, L)), Transform3D(basis, mid + Vector3(0, 0.32, 0)), col)
 	for side in [-1.0, 1.0]:
 		k.add(Kit.box(Vector3(0.1, 0.05, L)), Transform3D(basis, mid + basis.x * (width * 0.5 - 0.15) * side + Vector3(0, 0.31, 0)), Color(col.r, col.g, col.b, 0.5))
 
 
-## A street lamp: a curved stalk with a glowing bulb.
-func _lamp(k, p: Vector3, col: Color, h := 3.2) -> void:
-	k.add(Kit.cyl(0.18, 0.3, 1.6, 6), Kit.at(p + Vector3(0, -0.5, 0)), Kit.CHITIN)
-	var top = p + Vector3(0, h, 0)
-	k.strut(p, top, 0.08, Kit.CHITIN, 0.05, 5)
-	k.strut(top, top + Vector3(0.6, 0.35, 0), 0.05, Kit.CHITIN, 0.04, 4)
-	k.add(Kit.sphere(0.24, 8, 4), Kit.at(top + Vector3(0.75, 0.2, 0)), col)
+## A street lamp: a curved stalk with a glowing bulb (a breakable prop,
+## hive_props.gd "lamp"; its arm points +X like they always have).
+func _lamp(spots: Array, p: Vector3, col: Color) -> void:
+	spots.append({"kind": "lamp", "pos": p, "n": Vector3.BACK, "color": col})
 
 
 ## A dome hut (alien outpost building) with a glowing door.
@@ -183,17 +190,27 @@ func _hut(k, p: Vector3, r: float, facing: float, col: Color) -> void:
 	k.add(Kit.torus(r * 0.97, r * 1.05, 18), Kit.at(p + Vector3(0, 0.25, 0)), col)
 	var d = Vector3(sin(facing), 0, cos(facing))
 	k.add(Kit.box(Vector3(0.9, 1.5, 0.3)), Transform3D(Basis(Vector3.UP, facing), p + d * (r * 0.92) + Vector3(0, 0.75, 0)), col)
-	k.cyl_shape(r * 0.95, r * 1.4, Kit.at(p + Vector3(0, r * 0.5, 0)))
+	# The dome is half an ellipsoid (r wide, 0.8 r high): a wall cylinder up
+	# to a third of its height and a ball for the roof, so nothing invisible
+	# stands above it.
+	var wall_top = 0.2 + r * 0.35
+	k.cyl_shape(r * 1.02, wall_top + 1.5, Kit.at(p + Vector3(0, (wall_top - 1.5) * 0.5, 0)))
+	k.sphere_shape(r * 0.8, Kit.at(p + Vector3(0, 0.2, 0)))
+	k.box_shape(Vector3(0.9, 1.5, 0.3), Transform3D(Basis(Vector3.UP, facing), p + d * (r * 0.92) + Vector3(0, 0.75, 0)))
 	k.strut(p + Vector3(0, r * 0.75, 0), p + Vector3(0, r * 0.8 + 2.2, 0), 0.06, Kit.CHITIN, 0.03, 4)
 	k.add(Kit.sphere(0.18, 6, 3), Kit.at(p + Vector3(0, r * 0.8 + 2.3, 0)), col)
+	k.strut_shape(p + Vector3(0, r * 0.75, 0), p + Vector3(0, r * 0.8 + 2.2, 0), 0.07)
+	k.sphere_shape(0.2, Kit.at(p + Vector3(0, r * 0.8 + 2.3, 0)))
 
 
-func _crates(k, p: Vector3, rng: RandomNumberGenerator, n := 3) -> void:
+## A heap of breakable cargo crates (hive_props.gd "crate").
+func _crates(spots: Array, p: Vector3, rng: RandomNumberGenerator, n := 3) -> void:
 	for i in n:
 		var s = rng.randf_range(0.5, 0.9)
 		var q = p + Vector3(rng.randf_range(-1.2, 1.2), s * 0.5 + (s if i == n - 1 and n > 2 else 0.0), rng.randf_range(-1.2, 1.2))
-		k.add(Kit.box(Vector3(s, s, s)), Kit.at(q, Vector3(0, rng.randf_range(0, 90), 0)), Kit.CHITIN_LT)
-		k.add(Kit.box(Vector3(s * 1.02, 0.08, s * 1.02)), Kit.at(q + Vector3(0, s * 0.2, 0), Vector3(0, rng.randf_range(0, 90), 0)), Kit.TEAL)
+		var yaw = deg_to_rad(rng.randf_range(0, 90))
+		rng.randf_range(0, 90)   # (the band used to turn on its own; keeps the layout)
+		spots.append({"kind": "crate", "pos": q, "n": Vector3(sin(yaw), 0, cos(yaw)), "scale": s})
 
 
 ## Hanging chain from the ceiling down to y_end; returns the end point.
@@ -201,6 +218,7 @@ func _chain(k, x: float, z: float, top: float, y_end: float) -> Vector3:
 	var a = Vector3(x, top + 2.0, z)
 	var b = Vector3(x, y_end, z)
 	k.strut(a, b, 0.07, Kit.CHITIN, 0.05, 4)
+	k.strut_shape(a, b, 0.08)
 	return b
 
 
@@ -227,8 +245,8 @@ func _city(ch, k, spots, rng, root) -> void:
 		var dist = 16.0
 		while dist < reach - 3.0:
 			var side = d.cross(Vector3.UP).normalized()
-			_lamp(k, centre + d * dist + side * 2.2, col)
-			_lamp(k, centre + d * dist - side * 2.2, col)
+			_lamp(spots, centre + d * dist + side * 2.2, col)
+			_lamp(spots, centre + d * dist - side * 2.2, col)
 			dist += 9.0
 	# Towers between the streets, two rings, sized to the ceiling.
 	var towers = []
@@ -333,21 +351,16 @@ func _market(ch, k, spots, rng, root) -> void:
 			n += 1
 			var face = 0.0 if side < 0 else PI
 			var bs = Basis(Vector3.UP, face)
-			for px in [-1.1, 1.1]:
-				for pz in [-0.8, 0.8]:
-					k.strut(p + bs * Vector3(px, -1.5, pz), p + bs * Vector3(px, 2.4, pz), 0.07, Kit.CHITIN, -1.0, 5)
-			k.add(Kit.prism(Vector3(2.8, 0.7, 2.2)), Transform3D(bs, p + Vector3(0, 2.75, 0)), Color(col.r, col.g, col.b, 0.55))
-			k.add(Kit.box(Vector3(2.3, 2.0, 0.6)), Transform3D(bs, p + bs * Vector3(0, 0.0, -0.5)), Kit.CHITIN_LT)
-			k.box_shape(Vector3(2.3, 2.0, 0.6), Transform3D(bs, p + bs * Vector3(0, 0.0, -0.5)))
-			for w in 3:
-				k.add(Kit.sphere(0.16, 6, 3), Kit.at(p + bs * Vector3(-0.7 + w * 0.7, 1.15, -0.5)), cols[(n + w) % cols.size()])
-			spots.append({"kind": "panel", "pos": p + bs * Vector3(0, 0.55, -0.15), "n": bs * Vector3(0, 0, 1)})
+			# The stall (posts, canopy, counter, wares) is one breakable prop;
+			# the tech panel on its counter goes down with it.
+			var panel = {"kind": "panel", "pos": p + bs * Vector3(0, 0.55, -0.15), "n": bs * Vector3(0, 0, 1)}
+			spots.append({"kind": "stall", "pos": p, "n": bs * Vector3(0, 0, 1), "color": col, "variant": (n - 1) % cols.size(), "children": [panel]})
 	# Lanterns strung across the street.
 	for i in 6:
 		var p = a0.lerp(a1, (i + 0.5) / 6.0)
 		var top = ceil_y(ch, p.x, p.z)
 		var e = _chain(k, p.x, p.z, top, fy + 6.0)
-		k.add(Kit.sphere(0.4, 8, 4), Kit.at(e), cols[i % cols.size()])
+		spots.append({"kind": "lantern", "pos": e, "n": Vector3.BACK, "color": cols[i % cols.size()]})
 	for i in 4:
 		var a = rng.randf() * TAU
 		var p = c + Vector3(cos(a) * fr.x * 0.5, 0, sin(a) * fr.y * 0.5)
@@ -413,13 +426,10 @@ func _garden(ch, k, spots, rng) -> void:
 		var h = minf(rng.randf_range(2.0, 7.5), room)
 		if h < 1.5:
 			continue
-		var cr = h * rng.randf_range(0.35, 0.55)
+		rng.randf_range(0.35, 0.55)   # (the cap used to vary; keeps the layout)
 		var col = cols[i % cols.size()]
-		k.add(Kit.cyl(h * 0.06 + 0.1, h * 0.1 + 0.15, h + 2.0, 7), Kit.at(p + Vector3(0, h * 0.5 - 1.0, 0)), Kit.BONE)
-		k.add(Kit.sphere(cr, 12, 5, cr * 0.7), Kit.at(p + Vector3(0, h, 0)), col)
-		k.add(Kit.sphere(cr * 0.96, 12, 3, cr * 0.25), Kit.at(p + Vector3(0, h - cr * 0.18, 0)), Color(col.r, col.g, col.b, 0.2))
-		if h > 3.0:
-			k.cyl_shape(h * 0.1 + 0.1, h, Kit.at(p + Vector3(0, h * 0.5, 0)))
+		# a breakable mushroom (hive_props.gd "shroom", 4 m tall at scale 1)
+		spots.append({"kind": "shroom", "pos": p, "n": Vector3.BACK, "color": col, "scale": h / 4.0})
 	# Little glowing sprout beds.
 	for i in 30:
 		var a = rng.randf() * TAU
@@ -441,6 +451,7 @@ func _museum(ch, k, spots, rng, root) -> void:
 		k.add(Kit.box(Vector3(0.7, 6.5, 0.7)), Kit.at(gate + Vector3(sx, 2.0, 0)), Kit.CHITIN_LT)
 		k.box_shape(Vector3(0.7, 6.5, 0.7), Kit.at(gate + Vector3(sx, 2.0, 0)))
 	k.add(Kit.box(Vector3(6.0, 0.7, 0.8)), Kit.at(gate + Vector3(0, 5.3, 0)), Kit.CHITIN)
+	k.box_shape(Vector3(6.0, 0.8, 0.85), Kit.at(gate + Vector3(0, 5.2, 0)))
 	k.add(Kit.box(Vector3(5.6, 0.12, 0.85)), Kit.at(gate + Vector3(0, 4.9, 0)), Kit.AMBER)
 	var sign = Label3D.new()
 	sign.text = "MUSEUM OF EARTH\nadmission: 1 crystal (honour system)"
@@ -456,6 +467,7 @@ func _museum(ch, k, spots, rng, root) -> void:
 		var a = TAU * i / 10.0
 		var p = Vector3(c.x + cos(a) * 6.5, fy, c.z + sin(a) * 5.5)
 		k.add(Kit.cyl(0.06, 0.08, 2.2, 6), Kit.at(p + Vector3(0, 0.1, 0)), Kit.GOLD)
+		k.cyl_shape(0.09, 1.2, Kit.at(p + Vector3(0, 0.6, 0)))
 		var a2 = TAU * (i + 1) / 10.0
 		var q = Vector3(c.x + cos(a2) * 6.5, fy, c.z + sin(a2) * 5.5)
 		if i != 2:
@@ -482,6 +494,7 @@ func _halls(ch, k, spots, rng) -> void:
 			var ang = PI * t
 			var p = Vector3(x, fy + sin(ang) * (top - fy), c.z - cos(ang) * half)
 			k.strut(prev, p, 0.45, Kit.CHITIN, 0.35, 6)
+			k.strut_shape(prev, p, 0.42)
 			if s % 2 == 1:
 				k.add(Kit.sphere(0.25, 6, 3), Kit.at(p), Kit.LIME)
 			prev = p
@@ -490,6 +503,7 @@ func _halls(ch, k, spots, rng) -> void:
 		var a = TAU * i / 4.0 + 0.5
 		var p = Vector3(c.x + cos(a) * fr.x * 0.45, fy + 0.15, c.z + sin(a) * fr.y * 0.4)
 		k.add(Kit.cyl(2.6, 2.8, 1.6, 16), Kit.at(p + Vector3(0, -0.7, 0)), Kit.CHITIN_LT)
+		k.cyl_shape(2.75, 1.6, Kit.at(p + Vector3(0, -0.7, 0)))
 		k.add(Kit.cyl(2.3, 2.3, 0.1, 16), Kit.at(p + Vector3(0, 0.12, 0)), Color(0.4, 1.0, 0.4, 0.7))
 		for j in 3:
 			var b = a + TAU * j / 3.0
@@ -508,6 +522,7 @@ func _prison(ch, k, spots, rng) -> void:
 	k.add(Kit.cyl(1.0, 1.6, 9.0, 8), Kit.at(p + Vector3(0, 3.0, 0)), Kit.CHITIN)
 	k.cyl_shape(1.3, 8.0, Kit.at(p + Vector3(0, 4.0, 0)))
 	k.add(Kit.cyl(2.2, 1.6, 1.4, 10), Kit.at(p + Vector3(0, 8.0, 0)), Kit.CHITIN_LT)
+	k.cyl_shape(2.2, 1.6, Kit.at(p + Vector3(0, 8.1, 0)))
 	k.add(Kit.sphere(0.7, 10, 5), Kit.at(p + Vector3(0, 8.4, 1.8)), Kit.RED + Color(0, 0, 0, 1.0))
 	k.add(Kit.torus(2.1, 2.35, 16), Kit.at(p + Vector3(0, 8.7, 0)), Kit.PINK)
 	for i in 3:
@@ -544,13 +559,14 @@ func _outpost(ch, k, spots, rng) -> void:
 	var col = NEON[rng.randi() % NEON.size()]
 	_hut(k, Vector3(c.x + fr.x * 0.35, fy, c.z - fr.y * 0.3), 2.6, rng.randf() * TAU, col)
 	_hut(k, Vector3(c.x - fr.x * 0.4, fy, c.z - fr.y * 0.25), 1.9, rng.randf() * TAU, col)
-	_crates(k, Vector3(c.x + 1.0, fy, c.z + fr.y * 0.35), rng, 4)
+	_crates(spots, Vector3(c.x + 1.0, fy, c.z + fr.y * 0.35), rng, 4)
 	# A scanner mast with a dish.
 	var m = Vector3(c.x - 1.5, fy, c.z + 1.0)
 	k.strut(m + Vector3(0, -1.0, 0), m + Vector3(0, 5.0, 0), 0.15, Kit.CHITIN, 0.08, 6)
 	k.add(Kit.sphere(1.0, 10, 4, 0.6), Kit.at(m + Vector3(0, 5.2, 0), Vector3(30, 0, 0)), Kit.CHITIN_LT)
 	k.add(Kit.sphere(0.2, 6, 3), Kit.at(m + Vector3(0, 5.5, 0.5)), col)
 	k.cyl_shape(0.2, 6.0, Kit.at(m + Vector3(0, 2.0, 0)))
+	k.cyl_shape(1.0, 0.6, Kit.at(m + Vector3(0, 5.2, 0), Vector3(30, 0, 0)))
 	spots.append({"kind": "panel", "pos": m + Vector3(0, 1.4, 0.2), "n": Vector3.BACK})
 	spots.append({"kind": "crystal", "pos": Vector3(c.x + fr.x * 0.6, fy + 0.2, c.z + fr.y * 0.3), "n": Vector3.UP})
 
@@ -560,11 +576,12 @@ func _crossroads(ch, k, spots, rng) -> void:
 	var fy: float = ch.floor
 	# A roundabout with a glowing totem in the middle.
 	k.add(Kit.cyl(3.0, 3.3, 2.0, 16), Kit.at(Vector3(c.x, fy - 0.6, c.z)), Kit.CHITIN_LT)
+	k.cyl_shape(3.3, 2.0, Kit.at(Vector3(c.x, fy - 0.6, c.z)))
 	k.add(Kit.torus(2.9, 3.2, 20), Kit.at(Vector3(c.x, fy + 0.4, c.z)), Kit.TEAL)
 	for i in 4:
 		k.add(Kit.sphere(0.8 - i * 0.12, 10, 5), Kit.at(Vector3(c.x, fy + 1.2 + i * 1.3, c.z)), [Kit.CHITIN, Kit.VIOLET, Kit.CHITIN, Kit.TEAL][i])
 	k.cyl_shape(0.8, 6.0, Kit.at(Vector3(c.x, fy + 3.0, c.z)))
-	_crates(k, Vector3(c.x + 7.0, fy, c.z + 5.0), rng, 3)
+	_crates(spots, Vector3(c.x + 7.0, fy, c.z + 5.0), rng, 3)
 	spots.append({"kind": "crystal", "pos": Vector3(c.x - 8.0, fy + 0.2, c.z + 4.0), "n": Vector3.UP})
 
 
@@ -582,7 +599,12 @@ func _vault(ch, k, spots, rng) -> void:
 			k.add(Kit.box(Vector3(0.12, 3.6, 0.8)), Transform3D(bs, p + bs * Vector3(sx, 1.2, 0)), Kit.CHITIN)
 		k.box_shape(Vector3(2.4, 3.4, 0.8), Transform3D(bs, p + Vector3(0, 1.4, 0)))
 		spots.append({"kind": "crystal", "pos": p + Vector3(0, 1.8, 0), "n": Vector3.UP, "small": true})
-	k.add(Kit.torus(3.0, 3.6, 24), Kit.at(Vector3(c.x + 7.0, fy + 3.0, c.z), Vector3(0, 0, 90)), Kit.GOLD)
+	var ring_c = Vector3(c.x + 7.0, fy + 3.0, c.z)
+	k.add(Kit.torus(3.0, 3.6, 24), Kit.at(ring_c, Vector3(0, 0, 90)), Kit.GOLD)
+	for i in 12:     # the ring as twelve short bars: you can fly through it, not into it
+		var a0 = TAU * i / 12.0
+		var a1 = TAU * (i + 1) / 12.0
+		k.strut_shape(ring_c + Vector3(0, sin(a0), cos(a0)) * 3.3, ring_c + Vector3(0, sin(a1), cos(a1)) * 3.3, 0.3)
 
 
 ## Billboard signposts at each tunnel mouth: where the tunnel goes, its lock
@@ -676,8 +698,9 @@ func build_arrows(tk: String, t: Dictionary, root: Node3D) -> void:
 
 
 ## A glowing street down a city tunnel (tunnels with "street": true), with
-## lamps every ~10 m.
-func build_tunnel(t: Dictionary, root: Node3D) -> void:
+## lamps every ~10 m. Returns prop spots (the lamp posts are breakable).
+func build_tunnel(t: Dictionary, root: Node3D) -> Array:
+	var spots = []
 	var k = Kit.new()
 	var r: float = t.r
 	for i in t.pts.size() - 1:
@@ -690,13 +713,17 @@ func build_tunnel(t: Dictionary, root: Node3D) -> void:
 		var basis = Basis.looking_at(d.normalized(), Vector3.UP)
 		var mid = (fa + fb) * 0.5
 		k.add(Kit.box(Vector3(2.0, 2.4, L + 0.6)), Transform3D(basis, mid - basis.y * 1.1), Kit.CHITIN_LT)
+		k.box_shape(Vector3(2.0, 2.4, L + 0.6), Transform3D(basis, mid - basis.y * 1.1))
 		k.add(Kit.box(Vector3(0.2, 0.05, L + 0.6)), Transform3D(basis, mid + basis.y * 0.12), Kit.PINK)
 		var n = int(L / 10.0)
 		for j in n:
 			var p = fa.lerp(fb, (j + 0.5) / max(n, 1))
 			var side = basis.x * (1.3 if j % 2 == 0 else -1.3)
-			k.add(Kit.cyl(0.05, 0.08, 1.6, 5), Kit.at(p + side + Vector3(0, 0.5, 0)), Kit.CHITIN)
-			k.add(Kit.sphere(0.18, 6, 3), Kit.at(p + side + Vector3(0, 1.35, 0)), Kit.TEAL)
+			spots.append({"kind": "post", "pos": p + side, "n": Vector3.BACK, "color": Kit.TEAL})
 	var mi = k.instance(90.0)
 	mi.name = "street"
 	root.add_child(mi)
+	var b = k.body("hive_street_" + str(t.get("from", "")) + "_" + str(t.get("to", "")))
+	if b:
+		root.add_child(b)
+	return spots

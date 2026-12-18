@@ -20,7 +20,8 @@ extends Node3D
 ##   - relay beacons (features/campaign) placed underground make the veins
 ##     around them blaze and brighten their chamber.
 ##   - the city's architecture (hive_city.gd), destructible pods / egg sacs /
-##     tech panels / crystal growths (hive_props.gd), Easter eggs
+##     tech panels / crystal growths and breakable street furniture (lamps,
+##     crates, market stalls, lanterns, mushrooms: hive_props.gd), Easter eggs
 ##     (hive_finds.gd), captives to free (hive_captives.gd) and the signal
 ##     locks (hive_gates.gd), all built when their chamber first streams in.
 ##   - the global river water plane (y = -48) for the Umpqua surface, with
@@ -330,6 +331,8 @@ func _build_shaft_markers() -> void:
 		if s.rim:
 			var kit = SurfaceTool.new()
 			kit.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var rim_body = StaticBody3D.new()     # the spikes are solid
+			rim_body.name = "rim_spikes"
 			var rng = RandomNumberGenerator.new()
 			rng.seed = hash(s.name)
 			for i in 9:
@@ -345,12 +348,20 @@ func _build_shaft_markers() -> void:
 				var out = Vector3(cos(a), 0, sin(a))
 				var b = Fx.basis_up((Vector3.UP + out * 0.45).normalized())
 				kit.append_from(cyl, 0, Transform3D(b, out * rr + Vector3(0, h * 0.4 - 0.8, 0)))
+				var cs = CollisionShape3D.new()      # a cone: a thinner cylinder, a bit shorter
+				var csh = CylinderShape3D.new()
+				csh.radius = cyl.bottom_radius * 0.6
+				csh.height = h * 0.85
+				cs.shape = csh
+				cs.transform = Transform3D(b, out * rr + Vector3(0, h * 0.4 - 0.8, 0) - b.y * h * 0.075)
+				rim_body.add_child(cs)
 			var rim = MeshInstance3D.new()
 			rim.mesh = kit.commit()
 			rim.material_override = Fx.glow_mat(Color(1.0, 0.35, 0.85), 2.4)
 			rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			rim.visibility_range_end = 1500.0
 			root.add_child(rim)
+			root.add_child(rim_body)
 			# Light pillar: visible from far away, day and night.
 			var pillar = MeshInstance3D.new()
 			var cm2 = CylinderMesh.new()
@@ -559,7 +570,7 @@ func _populate_one(item: Dictionary) -> void:
 	item.populated = true
 	if item.data.has("pts"):
 		if item.data.get("street", false):
-			city.build_tunnel(item.data, item.root)
+			props.add_spots(item.root, city.build_tunnel(item.data, item.root))
 		city.build_arrows(str(item.get("id", "")), item.data, item.root)
 		return
 	var spots = city.build(item.id, item.root)
@@ -691,6 +702,18 @@ func _make_geode(c: Dictionary, id: String, pos: Vector3) -> void:
 	mi.visibility_range_end = 100.0
 	c.root.add_child(mi)
 	mi.global_position = pos
+	# Solid, but not breakable: the geode is the crystal source that refills
+	# every GEODE_RESPAWN seconds (_tick_geodes).
+	var body = StaticBody3D.new()
+	body.name = "hive_geode"
+	var cs = CollisionShape3D.new()
+	var sh = CylinderShape3D.new()
+	sh.radius = 0.45
+	sh.height = 1.3
+	cs.shape = sh
+	cs.position = Vector3(0, 0.6, 0)
+	body.add_child(cs)
+	mi.add_child(body)
 	c.geodes.append({"id": id, "pos": pos, "mesh": mi, "spawned_session": false})
 
 

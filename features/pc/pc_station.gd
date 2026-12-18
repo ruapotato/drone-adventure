@@ -16,14 +16,24 @@ extends Node
 ## (only the streamed-in interiors near the drone), and nothing renders off
 ## screen: the OS only exists while it is open.
 
-const PcOverlay = preload("res://features/pc/pc_overlay.gd")
-const PcShell = preload("res://features/pc/pc_shell.gd")
+## The OS is loaded lazily, not preloaded: this script is preloaded by every
+## breakable set (features/wanted/breakable.gd), and the desktop with its
+## twenty-odd apps is a lot of GDScript to compile at boot for a computer
+## nobody may use. The station asks for it on a worker thread as soon as the
+## first computer streams in (WARM), so it is ready by the time you fly up
+## to one; open() then only picks it up.
+const OVERLAY_PATH := "res://features/pc/pc_overlay.gd"
+const MACHINE_PATH := "res://features/pc/os/machine.gd"
+const WARM := [MACHINE_PATH, OVERLAY_PATH, "res://features/pc/os/cmd_core.gd", "res://features/pc/os/cmd_files.gd",
+	"res://features/pc/os/cmd_text.gd", "res://features/pc/os/cmd_sys.gd", "res://features/pc/os/cmd_net.gd",
+	"res://features/pc/os/cmd_fun.gd", "res://features/pc/os/eggs.gd"]
 
 ## How close the drone must be to a screen's centre (m), and how slow.
 const USE_RANGE := 1.5
 const USE_SPEED := 2.5
 const SCAN_EVERY := 0.15
 const PROMPT := "Press Interact to use the computer"
+const MAX_MACHINES := 12
 
 static var _idle_tex: Texture2D = null
 static var _pending := false
@@ -31,7 +41,7 @@ static var _pending := false
 var world: Node = null
 var drone: Node = null
 var overlay = null
-var shell = null
+var machines := {}               # computer key -> machine.gd (most recent last)
 ## The usable screen nearest the drone: [set, item index] or [].
 var near: Array = []
 var _scan := 0.0
@@ -40,6 +50,7 @@ var _prompt := ""
 
 # Tests
 var stat_opened := 0
+var stat_paid := 0
 
 
 ## Makes sure there is one station, under the "world" that `from` (a
@@ -64,6 +75,9 @@ static func ensure(from: Node) -> void:
 
 func _ready() -> void:
 	_pending = false
+	for path in WARM:
+		if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+			ResourceLoader.load_threaded_request(path, "", true)
 	add_to_group("pc_station")
 	world = get_parent()
 
@@ -139,17 +153,15 @@ static func screen_pose(s: Node, i: int) -> Array:
 func open() -> void:
 	if drone == null or near.is_empty() or not is_instance_valid(near[0]):
 		return
-	if shell == null:
-		shell = PcShell.new(_host_name(near[0]))
-	shell.host = _host_name(near[0])
+	var m = machine_for(near[0], near[1])
 	if overlay == null:
-		overlay = PcOverlay.new()
+		overlay = _script(OVERLAY_PATH).new()
 		overlay.name = "pc_overlay"
 		add_child(overlay)
 		overlay.closed.connect(_on_closed)
 	_set_prompt("")
 	stat_opened += 1
-	overlay.open(drone, shell)
+	overlay.open(drone, m)
 
 
 func _on_closed() -> void:
@@ -157,9 +169,47 @@ func _on_closed() -> void:
 	_cooldown = 0.4   # the A / Space that shut it down is not a new Interact
 
 
-func _host_name(s: Node) -> String:
-	var ctx = str(s.items[near[1]].get("ctx", "home"))
-	return "office-pc" if ctx in ["shop", "sheriff", "hobby"] else "family-pc"
+## The machine of one computer (a breakable set's monitor item), made and
+## installed the first time it is used. Its seed comes from where it stands,
+## so the same house's computer is the same machine every session.
+func machine_for(s: Node, i: int) -> Object:
+	var it: Dictionary = s.items[i]
+	var ctx = str(it.get("ctx", "home"))
+	var at: Vector3 = (s.global_transform * it.xf).origin
+	var key = "%s:%d:%d:%d" % [ctx, roundi(at.x), roundi(at.y), roundi(at.z)]
+	var m = machines.get(key)
+	if m == null:
+		var sd = absi(hash(key)) % 100000
+		m = _script(MACHINE_PATH).new(host_name(ctx, sd), "office" if ctx in ["shop", "sheriff", "hobby"] else "home")
+		m.ctx = ctx
+		m.world_hooks = self
+		m.install(sd)
+	machines.erase(key)
+	machines[key] = m
+	while machines.size() > MAX_MACHINES:
+		machines.erase(machines.keys()[0])
+	return m
+
+
+## A warmed script (waits for the worker if it is still compiling it).
+func _script(path: String) -> Script:
+	if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+		var r = ResourceLoader.load_threaded_get(path)
+		if r is Script:
+			return r
+	return load(path)
+
+
+static func host_name(ctx: String, sd: int) -> String:
+	match ctx:
+		"shop":
+			return "shop-till"
+		"sheriff":
+			return "sheriff-desk"
+		"hobby":
+			return "hobby-bench"
+	var names = ["maple", "willow", "creek", "oak", "pine", "birch", "meadow", "cedar", "aspen", "hollow"]
+	return "%s-pc" % names[sd % names.size()]
 
 
 func _set_prompt(text: String) -> void:
@@ -171,6 +221,66 @@ func _set_prompt(text: String) -> void:
 	var ui = get_tree().get_first_node_in_group("ui_hud")
 	if ui and ui.has_method("set_prompt"):
 		ui.set_prompt("pc", text)
+
+
+# --- What the computers can pay -----------------------------------------------------
+# The machines are pure (nothing in them touches the game), but a few of
+# their secrets pay crystals: a cracked vault, a mini game's target, root.
+# They ask through these, the machine's world_hooks. Paid once per save:
+# drone.inventory["pc"] = {"claimed": [reward ids], "flags": [names]}
+# (absent in older saves, which simply have claimed nothing).
+
+func _pc_save() -> Dictionary:
+	if drone == null or not is_instance_valid(drone) or not (drone.get("inventory") is Dictionary):
+		return {}
+	var inv: Dictionary = drone.inventory
+	if not (inv.get("pc") is Dictionary):
+		inv["pc"] = {"claimed": [], "flags": []}
+	var t: Dictionary = inv["pc"]
+	if not (t.get("claimed") is Array):
+		t["claimed"] = []
+	if not (t.get("flags") is Array):
+		t["flags"] = []
+	return t
+
+
+func is_claimed(id: String) -> bool:
+	var t = _pc_save()
+	return not t.is_empty() and id in t.claimed
+
+
+## Pays `crystals` for reward `id` unless this save already had it. Returns
+## whether it paid. The desktop and the HUD say so.
+func claim(id: String, crystals: int, text: String) -> bool:
+	var t = _pc_save()
+	if t.is_empty() or id in t.claimed:
+		return false
+	t.claimed.append(id)
+	drone.inventory["crystals"] = int(drone.inventory.get("crystals", 0)) + crystals
+	if drone.has_method("save_game"):
+		drone.save_game()
+	stat_paid += crystals
+	var msg = "%s  +%d crystals" % [text, crystals]
+	if overlay != null and overlay.de != null:
+		overlay.de.notify(msg)
+	var ui = get_tree().get_first_node_in_group("ui_hud")
+	if ui and ui.has_method("toast"):
+		ui.toast("COMPUTER: " + msg, 5.0)
+	return true
+
+
+func has_flag(f: String) -> bool:
+	var t = _pc_save()
+	return not t.is_empty() and f in t.flags
+
+
+func set_flag(f: String) -> void:
+	var t = _pc_save()
+	if t.is_empty() or f in t.flags:
+		return
+	t.flags.append(f)
+	if drone.has_method("save_game"):
+		drone.save_game()
 
 
 # --- The idle screen ------------------------------------------------------------------

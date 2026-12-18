@@ -103,7 +103,7 @@ const ONEOFFS := [
 	{"id": "sombrero_lobster", "at": "shop:Cancun Mexican & Seafood", "name": "Don Pinza", "text": "The lobster in the tank wears a tiny sombrero and answers to nobody."},
 	# --- second batch: outdoors (town_odd.gd), more houses and shops (town_finds_in.gd).
 	# "r": reward, "set": SETS key, "after": an id (or "set:<key>") that must be found first,
-	# "when": "night" | "rain", "hard": no sparkle, a hint instead.
+	# "when": "night" | "rain", "hard": no sparkle, a hint instead, "pc": a computer flag (see marv_tin).
 	{"id": "gnome_fishing", "at": "out", "where": ["yard", "h926", 0.5, 0.45], "name": "The Gnome Who Went Fishing", "text": "In a bird bath. He says they are biting.", "r": 12, "set": "gnomes"},
 	{"id": "gnome_roof", "at": "out", "where": ["roof", "h858", 0.2], "name": "The Gnome on the Ridge", "text": "A telescope, a roof and a lifelong dream of being taller.", "r": 12, "set": "gnomes"},
 	{"id": "gnome_hitchhiker", "at": "out", "where": ["front", "h656", 0.15, 0.25], "name": "The Hitch-Hiking Gnome", "text": "'PORTLAND (or anywhere)'. He has been waiting since spring.", "r": 12, "set": "gnomes"},
@@ -133,6 +133,10 @@ const ONEOFFS := [
 	{"id": "balloon_foil", "at": "out", "where": ["tree", "h594"], "name": "Congrats, Grad", "text": "Still shiny, still up a tree, class of whenever.", "r": 12, "set": "balloons"},
 	{"id": "balloon_unicorn", "at": "out", "where": ["tree", "h681"], "name": "The Unicorn", "text": "A unicorn balloon, loose since the fair, living its best life.", "r": 12, "set": "balloons"},
 	{"id": "balloon_get_well", "at": "out", "where": ["tree", "h255"], "name": "Get Well Soon", "text": "It got away at the door. They got well anyway.", "r": 12, "set": "balloons"},
+	# The end of a treasure hunt that starts on the town's computers (features/pc/os/eggs.gd):
+	# "pc": a flag the computers set in the save (drone.inventory["pc"].flags); until then the
+	# tin is not there at all.
+	{"id": "marv_tin", "at": "out", "where": ["civic", "shelter", 2.4, 3.98, 0.0, 0], "name": "Tape 117", "text": "Marv's biscuit tin, taped shut since 1991. Inside: one cassette, labelled 'THE ONE WHERE IT ANSWERS'. And his savings, in crystals.", "r": 40, "hard": true, "pc": "tapes"},
 	{"id": "stork_nest", "at": "out", "where": ["chim", "h651"], "name": "The Stork on the Chimney", "text": "A nest, a stork and a bundle. Somebody on this street is getting news.", "r": 12},
 	{"id": "santa_legs", "at": "out", "where": ["chim", "h3"], "name": "Stuck Since December", "text": "Two boots and a sack. He says he is fine and to come back in eleven months.", "r": 12},
 	{"id": "frisbee_roof", "at": "out", "where": ["roof", "h410", 0.0], "name": "The Frisbee Graveyard", "text": "Seven frisbees, a boomerang and one ice-cream tub lid. Nothing comes back from this roof.", "r": 12},

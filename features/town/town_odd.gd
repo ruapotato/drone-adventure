@@ -417,6 +417,19 @@ static func build(id: String, c: Dictionary) -> Dictionary:
 			x.cube(-0.1, 0.1, 0.12, 0.3, -0.26, -0.16, DARK)
 			x.cube(-0.2, -0.08, 0.14, 0.26, 0.1, 0.24, Color("#aed6f1"))
 			t.pos = Vector3(0, 0.6, 0)
+		"marv_tin":
+			# On the ridge of the picnic shelter's roof (it only exists once the
+			# vault on a shop computer has been opened).
+			var tin = _an(c, "tin", Vector3(0, 0.0, 0), "pulse", {"speed": 0.6})
+			tin[1].box(Vector3(0.34, 0.16, 0.34), Vector3(0, 0.08, 0), Color("#2e5fa8"), Vector3(0, 18, 0))
+			tin[1].box(Vector3(0.36, 0.03, 0.36), Vector3(0, 0.17, 0), Color("#c9a227"), Vector3(0, 18, 0))
+			tin[1].box(Vector3(0.4, 0.012, 0.06), Vector3(0, 0.186, 0), Color("#d8d2c0"), Vector3(0, 63, 0))
+			tin[1].box(Vector3(0.4, 0.012, 0.06), Vector3(0, 0.186, 0), Color("#d8d2c0"), Vector3(0, -27, 0))
+			_lab(tin[1].at(Transform3D(Basis(Vector3.RIGHT, -PI * 0.5) * Basis(Vector3.FORWARD, deg_to_rad(18)), Vector3(0, 0.19, 0))), "TAPE 117 - M.", Vector3.ZERO, 0.0011, Color(0.1, 0.08, 0.05), 0.0, 6.0)
+			tin[2].finish()
+			t.pos = Vector3(0, 0.3, 0)
+			t.r = 1.0
+			t["cond_node"] = [tin[0].name]
 		"santa_legs":
 			for sx in [-0.12, 0.12]:
 				x.box(Vector3(0.14, 0.5, 0.14), Vector3(sx, 0.25, 0.0), RED, Vector3(0, 0, sx * 90.0))

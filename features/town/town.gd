@@ -2091,6 +2091,11 @@ func _one_cond(o: Dictionary) -> bool:
 				_weather = get_tree().get_first_node_in_group("weather")
 			if _weather == null or float(_weather.get("precip_world") if _weather.get("precip_world") != null else 0.0) < 0.08:
 				return false
+	var pcf = str(def.get("pc", ""))
+	if pcf != "":
+		var pcs = drone.inventory.get("pc") if drone != null and is_instance_valid(drone) and drone.get("inventory") is Dictionary else null
+		if not (pcs is Dictionary) or not (pcs.get("flags") is Array) or not (pcf in pcs.flags):
+			return false
 	var after = str(def.get("after", ""))
 	if after != "":
 		var t = _finds_save()

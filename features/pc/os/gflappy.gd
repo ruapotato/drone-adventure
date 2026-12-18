@@ -1,18 +1,74 @@
+# Drone Adventure
+# Copyright (C) 2026 Tux Rocket Science contributors
+# Copyright (C) 2026 Drone Adventure contributors
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Adapted from Tux Rocket Science (same author), relicensed GPL-3.0 for
+# Drone Adventure: scripts/os/gflappy.gd there, part of WhoopOS 95 here
+# (features/pc). The machine behind it is machine.gd, in GDScript.
+# gflappy.gd — the other game, the one you play with one hand while you think.
+#
+# 2048 proved the desktop can hold a game that keeps state. This one proves it
+# can hold a game that keeps TIME: real physics on a real frame clock, a thing
+# that is losing while you are reading this comment. A turn-based puzzle can be
+# faked by a menu. A falling bird cannot.
+#
+# Same contract as g2048.gd -- the desktop does .new(), sets mono and machine,
+# and calls take_focus(). Everything is drawn with primitives because this
+# project owns no sprites, no textures and no audio, and inventing an asset
+# folder to hold a bird would be the tail wagging the dog.
+#
+# The high score goes to ~/.flappy through the machine's own shell, so
+# `cat ~/.flappy` in the terminal shows it. The toy stays honest.
+
 extends Control
-## Flappy Whoop, on the house computers (features/pc). Adapted from the
-## flappy game of Tux Rocket Science (scripts/os/gflappy.gd, same author),
-## with a tiny whoop instead of a bird. The world is WORLD_H units tall and
-## as wide as the window; pipe spacing and speed are fractions of the width,
-## so the rhythm is the same at every size; dt is capped after a stall.
-##
-## Best score lives in the pretend filesystem (~/.flappy) through the shell.
-## App contract: see pc_terminal.gd.
 
 var mono: Font
-var machine = null
-var on_action: Callable = func(_a: String) -> void: pass
+var machine: Object = null
 
-const GOAL := 20
+# The world is measured in virtual units, not pixels: WORLD_H tall, and as
+# wide as the window makes it. That is the whole resize story. A short window
+# and a tall window are the same game at different zoom levels, so nobody wins
+# by dragging the corner.
+#
+# WHAT THAT GOT WRONG, and what the player actually saw:
+#
+#   "the pipes show up far off the small app window, kinda ignoring the window
+#    size. They also fall off the back."
+#
+# Two separate causes, both real. First, pipe SPACING and SPEED were absolute
+# unit counts while the world width was whatever the aspect ratio produced. A
+# 520x400 window gives a world ~430 units wide, which is what those numbers
+# were tuned against; a short wide window gives one thousands of units wide, so
+# the first pipe spawned a screen and a half to the right and crawled in over
+# half a minute, and a tall narrow window gives one ~120 units wide, narrower
+# than the 150-unit spacing itself. Spacing and speed are now fractions of the
+# world width, so the rhythm -- about 1.7s of thinking between pipes -- is
+# identical at every window size, and the scale is floored so the world can
+# never get narrower than WW_MIN.
+#
+# Second, this control did its own scrolling but not its own housekeeping: it
+# spawned pipes past the right edge and kept them alive well past the left one,
+# and de.gd does not set clip_contents on a window's content (desktop.gd does).
+# An unclipped Control draws wherever you tell it to, so those pipes were
+# painted onto the desktop OUTSIDE the window frame -- sticking out of the
+# right side before they arrived and sliding out of the left side afterwards,
+# which is the "fall off the back". Pipes now enter and leave exactly at the
+# world edges, and _ready clips this control regardless.
 const WORLD_H := 240.0
 const WW_MIN := 200.0        # narrowest world we will play in; below this the
                              # scale stops shrinking and the ground fills the
@@ -64,22 +120,26 @@ var rng := RandomNumberGenerator.new()
 var last_ww := 0.0           # world width the pipe positions were written against
 
 
-
 func _ready() -> void:
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	focus_mode = Control.FOCUS_ALL
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	# de.gd hands this control a size but no clipping, and a game that scrolls
+	# things off both edges MUST clip: without this, a pipe leaving the screen
+	# keeps being drawn across the wallpaper.
 	clip_contents = true
 	if mono == null:
-		mono = preload("res://features/pc/pc_font.gd").mono()
+		mono = preload("res://features/pc/os/uifont.gd").mono()
 	rng.randomize()
 	if machine:
-		var t: String = machine.sh_on(0, "cat ~/.flappy").strip_edges()
-		if t.is_valid_int():
-			best = int(t)
+		var t: String = machine.sh_on(0, "cat ~/.flappy")
+		if t.strip_edges().is_valid_int():
+			best = int(t.strip_edges())
 	_new_game()
+	set_process(true)
 
 
-func hint(pad := false) -> String:
-	return "A: throttle up   X restart   B close" if pad else "Space / click: throttle up   R restart   Esc close"
+func take_focus() -> void:
+	grab_focus()
 
 
 # ------------------------------------------------------------------- world --
@@ -189,7 +249,7 @@ func _die() -> void:
 	if score > best:
 		best = score
 		if machine:
-			machine.sh_on(0, "echo \"%d\" > ~/.flappy" % best)
+			machine.sh_on(0, 'echo "%d" > ~/.flappy' % best)
 
 
 func _process(dt: float) -> void:
@@ -236,8 +296,6 @@ func _process(dt: float) -> void:
 		if not p["scored"] and p["x"] + PIPE_W < bx:
 			p["scored"] = true
 			score += 1
-			if score == GOAL:
-				on_action.call("won:flappy")
 		# Circle against the pillar, near enough: the bird is small and the
 		# corners it can clip are the corners it deserves to clip.
 		var g: float = p["gap"]
@@ -258,19 +316,25 @@ func _process(dt: float) -> void:
 
 # ------------------------------------------------------------------- input --
 
-func os_mouse(e: InputEvent) -> void:
-	if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
-		if state == 2:
-			_new_game()
-		else:
-			_flap()
-
-
-func os_key(k: InputEventKey) -> void:
+func _gui_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.pressed:
+		grab_focus()
+		if e.button_index == MOUSE_BUTTON_LEFT:
+			accept_event()
+			if state == 2:
+				_new_game()
+			else:
+				_flap()
+		return
+	if not (e is InputEventKey) or not e.pressed:
+		return
+	var k := e as InputEventKey
 	match k.keycode:
 		KEY_R:
+			accept_event()
 			_new_game()
-		KEY_SPACE, KEY_UP, KEY_W, KEY_ENTER:
+		KEY_SPACE, KEY_UP, KEY_W:
+			accept_event()
 			if state == 2:
 				_new_game()
 			else:
@@ -334,7 +398,7 @@ func _draw() -> void:
 	# grey until you are actually flying and no longer need to be told.
 	draw_rect(Rect2(0, 0, size.x, TOP), Color("#f2f1ee"))
 	draw_line(Vector2(0, TOP), Vector2(size.x, TOP), Color("#c9c6c0"), 1.0)
-	draw_string(mono, Vector2(10, 18), "flappy whoop  %d" % score,
+	draw_string(mono, Vector2(10, 18), "flappy  %d" % score,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 15, INK)
 	# max(): in a narrow window "best" was being aligned from a negative x and
 	# printed off the left edge, over the score.
@@ -342,32 +406,27 @@ func _draw() -> void:
 		HORIZONTAL_ALIGNMENT_RIGHT, min(120.0, size.x * 0.5 - 10.0), 12, FAINT)
 
 	if state == 0:
-		_banner("A, space or click: throttle up", "fly the whoop through the gaps")
+		_banner("space, up or click to flap", "get through the gaps")
 	elif state == 2:
 		_banner("down at %d %s" % [score, "pipe" if score == 1 else "pipes"],
-			"A or click to go again")
+			"R or click to go again")
 
 
-## The whoop: a ducted frame, four spinning props, a camera pod. Props blur
-## while throttling up.
 func _draw_bird(s: float, jitter: float) -> void:
 	var c := _to_px(_bird_x(), bird_y, s, jitter)
-	var r := BIRD_R * s * 1.3   # drawn a bit bigger than its hit circle
-	var tilt := clampf(vel / V_MAX, -0.6, 0.6)
-	var ax := Vector2(cos(tilt), sin(tilt))
-	var ay := Vector2(-ax.y, ax.x)
-	var frame := Color("#33373d")
-	draw_line(c - ax * r * 1.1, c + ax * r * 1.1, frame, maxf(1.5, r * 0.28))
-	draw_circle(c, r * 0.42, Color("#2a6fd6"))
-	draw_circle(c + ax * r * 0.32 - ay * r * 0.08, maxf(1.0, r * 0.16), Color("#f2c230"))
-	var spin := Time.get_ticks_msec() / 30.0
-	for sx in [-1.0, 1.0]:
-		var hub: Vector2 = c + ax * r * 1.1 * sx - ay * r * 0.35
-		var duct: Color = Color("#e04848") if sx > 0.0 else Color("#33373d")
-		draw_arc(hub, r * 0.62, 0.0, TAU, 14, duct, maxf(1.0, r * 0.14))
-		var blade: Color = (Color(0.85, 0.9, 1.0, 0.45) if flap_t > 0.0 else Color(0.75, 0.8, 0.85, 0.8))
-		var bl: Vector2 = Vector2(cos(spin * sx), sin(spin * sx) * 0.35) * r * 0.55
-		draw_line(hub - bl, hub + bl, blade, maxf(1.0, r * 0.16))
+	var r := BIRD_R * s
+	draw_circle(c, r, BIRD)
+	draw_circle(c, r, Color(0.55, 0.40, 0.10, 0.5), false, max(1.0, s))
+	# Wing: up right after a flap, down the rest of the time. Two states is
+	# all the animation a circle needs to look like it is trying.
+	var wy: float = -r * 0.55 if flap_t > 0.0 else r * 0.45
+	draw_rect(Rect2(c.x - r * 0.9, c.y + wy - r * 0.16,
+		r * 0.9, max(1.0, r * 0.34)), Color("#c9962c"))
+	# Beak, and an eye that looks where it is going.
+	draw_rect(Rect2(c.x + r * 0.6, c.y - r * 0.12, r * 0.6, max(1.0, r * 0.3)),
+		Color("#d97b31"))
+	draw_circle(c + Vector2(r * 0.34, -r * 0.32), max(1.0, r * 0.26), Color.WHITE)
+	draw_circle(c + Vector2(r * 0.40, -r * 0.32), max(1.0, r * 0.13), INK)
 
 
 func _banner(line1: String, line2: String) -> void:

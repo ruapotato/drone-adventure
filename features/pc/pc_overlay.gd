@@ -1,48 +1,58 @@
 extends CanvasLayer
-## A house computer in use (features/pc): the WhoopOS desktop (pc_os.gd) on
-## a monitor filling the screen, over a dimmed game. Opened by pc_station.gd.
+## A house computer in use (features/pc): the WhoopOS 95 desktop (os/de.gd,
+## ported from Tux Rocket Science) on a monitor filling the screen, over a
+## dimmed game. Opened by pc_station.gd.
 ##
 ## Like the shop window (features/shop/shop_panel.gd), the tree keeps
 ## running and only the drone is held: frozen with its processing off, and
 ## released exactly as it was (velocity, stick axes) on close. Every key, pad
 ## button and mouse event is taken here while open (the pause menu never
-## sees Esc / Start) and handed to the OS:
-##   keyboard  typed into the terminal / arrows and Enter elsewhere; Esc
-##             closes a window, then shuts the computer down
-##   mouse     click icons, the window's X, play (flappy)
-##   pad       D-pad or left stick move, A open / act, B close a window, then
-##             shut down; X restart a game, Back / Start leave at once
+## sees Esc / Start):
+##   keyboard  pushed into the desktop's viewport as is (the focused window
+##             gets it); Esc closes the menu or the focused window, and on an
+##             empty desktop shuts the computer down
+##   mouse     pushed into the viewport in desktop coordinates: the desktop's
+##             own menus, title bars, grips and apps take it
+##   pad       os/de_pad.gd: a pointer on the right stick, keys on the
+##             D-pad / A / X, the menu on Y, windows on LB / RB, B closes;
+##             Back / Start leave at once
 ##
-## The OS is drawn in a SubViewport at its virtual size (pc_os.gd W x H)
+## The desktop is drawn in a SubViewport at a fixed virtual size (W x H)
 ## stretched to the monitor's pixel size, so text stays crisp at any
-## resolution. It renders only while open.
+## resolution. It renders, and processes, only while open: when shut the
+## viewport stops updating and the desktop's processing is disabled, so
+## nothing on any computer runs.
+##
+## One desktop per machine (pc_station.gd keeps the machines): come back to
+## a computer and its windows are as you left them.
 
 signal closed
 
-const PcOs = preload("res://features/pc/pc_os.gd")
-const PcFont = preload("res://features/pc/pc_font.gd")
+const De = preload("res://features/pc/os/de.gd")
 const Sfx = preload("res://features/wanted/sfx.gd")
 const Prompts = preload("res://features/frontend/prompts.gd")
 
+## The desktop's virtual size (16:10, like the Steam Deck).
+const W := 1024.0
+const H := 640.0
 const BEZEL := 22.0
 const CHIN := 34.0
+const MAX_DESKTOPS := 6
 
 var is_open := false
-var os: Control = null
+var de: Control = null
 var vp: SubViewport = null
 var screen: TextureRect = null
 var root: Control = null
 var bezel: Panel = null
 var hint_label: Label = null
-var _pad := false
-var _opened_t := 0.0
+var _desktops := {}            # machine instance id -> de.gd (most recent last)
 var _opened_frames := 0
 var _prev_mouse := Input.MOUSE_MODE_VISIBLE
 var _held_drone = null
 var _held_state := {}
 var _stick_armed := false
 var _stick_dir := Vector2i.ZERO
-var _stick_repeat := 0.0
 
 
 func _ready() -> void:
@@ -89,16 +99,14 @@ func _build() -> void:
 	led.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bezel.add_child(led)
 	vp = SubViewport.new()
-	vp.size_2d_override = Vector2i(int(PcOs.W), int(PcOs.H))
+	vp.size = Vector2i(int(W), int(H))
+	vp.size_2d_override = Vector2i(int(W), int(H))
 	vp.size_2d_override_stretch = true
 	vp.disable_3d = true
-	vp.gui_disable_input = true
+	vp.gui_disable_input = false
+	vp.handle_input_locally = true
 	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	add_child(vp)
-	os = PcOs.new()
-	os.quit_requested.connect(close)
-	vp.add_child(os)
-	os.set_process(false)
 	screen = TextureRect.new()
 	screen.texture = vp.get_texture()
 	screen.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -117,9 +125,9 @@ func _build() -> void:
 
 func _layout() -> void:
 	var vs = root.get_viewport_rect().size
-	var avail = Vector2(vs.x * 0.94 - BEZEL * 2.0, vs.y * 0.9 - BEZEL - CHIN - 30.0)
-	var s = minf(avail.x / PcOs.W, avail.y / PcOs.H)
-	var px = Vector2(PcOs.W, PcOs.H) * s
+	var avail = Vector2(vs.x * 0.96 - BEZEL * 2.0, vs.y * 0.92 - BEZEL - CHIN - 30.0)
+	var s = minf(avail.x / W, avail.y / H)
+	var px = Vector2(W, H) * s
 	var at = Vector2((vs.x - px.x) * 0.5, (vs.y - px.y - CHIN - 30.0) * 0.5 + BEZEL * 0.5)
 	screen.position = at
 	screen.size = px
@@ -141,23 +149,22 @@ func _layout() -> void:
 
 # --- Open / close ---------------------------------------------------------------------
 
-func open(drone, shell) -> void:
+## Opens the computer whose disk is `machine` (machine.gd).
+func open(drone, machine) -> void:
 	if is_open:
 		return
 	is_open = true
 	_prev_mouse = Input.mouse_mode
 	_hold_drone(drone)
-	os.shell = shell
-	os.sel = 0
-	os.close_app()
-	os.set_process(true)
+	_show_desktop(machine)
+	de.process_mode = Node.PROCESS_MODE_INHERIT
 	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
 	root.visible = true
-	_opened_t = 0.0
 	_opened_frames = 0
 	_stick_armed = false
 	_stick_dir = Vector2i.ZERO
-	_pad = Prompts.pad
+	de.pad.active = Prompts.pad
+	de.wall.queue_redraw()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_layout()
 	# A small power-on: the screen grows out of its centre.
@@ -168,12 +175,46 @@ func open(drone, shell) -> void:
 	set_process(true)
 
 
+## Puts this machine's desktop in the viewport, building it the first time
+## (lazily: nothing of the OS exists until a computer is first used).
+func _show_desktop(machine) -> void:
+	var id = machine.get_instance_id()
+	var want = _desktops.get(id)
+	if de != null and de == want:
+		return
+	if de != null:
+		vp.remove_child(de)
+	if want == null or not is_instance_valid(want):
+		want = De.new()
+		want.machine = machine
+		want.quit_requested.connect(close)
+	_desktops.erase(id)
+	_desktops[id] = want
+	# Too many kept: the oldest desktop (and its windows) goes.
+	while _desktops.size() > MAX_DESKTOPS:
+		var old_id = _desktops.keys()[0]
+		var old = _desktops[old_id]
+		_desktops.erase(old_id)
+		if is_instance_valid(old) and old != want:
+			old.queue_free()
+	de = want
+	vp.add_child(de)
+	# Full-rect anchors do not size a Control that sits directly in a
+	# SubViewport (it came out 0 x 0, so nothing could be clicked): pin it to
+	# the desktop's virtual size instead.
+	de.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	de.position = Vector2.ZERO
+	de.size = Vector2(W, H)
+
+
 func close() -> void:
 	if not is_open:
 		return
 	is_open = false
-	os.close_app()
-	os.set_process(false)
+	if de != null:
+		de.pad.release_all()
+		de.menu_open = false
+		de.process_mode = Node.PROCESS_MODE_DISABLED
 	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	root.visible = false
 	set_process(false)
@@ -221,72 +262,97 @@ func _input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 	var settling = _opened_frames < 3   # the press that opened it is not an "open icon"
 	if event is InputEventKey:
-		if not event.pressed or (settling and event.echo):
+		if settling and event.pressed:
 			return
-		_pad = false
-		os.os_key(event)
+		de.pad.use_mouse()
+		if event.pressed and event.keycode == KEY_ESCAPE and not event.shift_pressed:
+			_escape()
+			return
+		vp.push_input(event, true)
 	elif event is InputEventMouse:
 		if event is InputEventMouseMotion and event.relative.length() > 0.5:
-			_pad = false
-		if event is InputEventMouseButton and not event.pressed:
-			return
+			de.pad.use_mouse()
+		elif event is InputEventMouseButton:
+			de.pad.use_mouse()
 		var local = event.duplicate()
-		local.position = (event.position - screen.position) / screen.size * Vector2(PcOs.W, PcOs.H)
-		os.os_mouse(local)
+		local.position = (event.position - screen.position) / screen.size * Vector2(W, H)
+		local.global_position = local.position
+		if event is InputEventMouseMotion:
+			local.relative = event.relative / screen.size * Vector2(W, H)
+		vp.push_input(local, true)
 	elif event is InputEventJoypadButton:
-		if not event.pressed:
-			return
-		_pad = true
 		if event.button_index in [JOY_BUTTON_BACK, JOY_BUTTON_START]:
-			close()
+			if event.pressed:
+				close()
 			return
-		if settling:
+		if settling and event.pressed:
 			return
-		os.os_pad(event.button_index)
+		de.pad.button(event.button_index, event.pressed)
+
+
+## Esc: the topmost thing goes -- the menu, the pad's key list or keyboard,
+## the focused window -- and on an empty desktop the computer shuts down.
+func _escape() -> void:
+	if de.menu_open or de.winlist_open:
+		de.menu_open = false
+		de.winlist_open = false
+		de.menu_layer.queue_redraw()
+		return
+	if de.pad.osk_open or de.pad.acts_open:
+		de.pad.osk_open = false
+		de.pad.acts_open = false
+		de.pad.queue_redraw()
+		return
+	var c = de.pad._focused()
+	if c != null:
+		de._close_win(de.pad._win_of(c))
+		return
+	close()
 
 
 func _process(delta: float) -> void:
 	if not is_open:
 		return
-	_opened_t += delta
 	_opened_frames += 1
 	_layout()
-	_poll_stick(delta)
-	var h = os.hint(_pad)
-	if _pad:
-		h += "      Back: leave the computer"
-	else:
-		h += "      Esc on the desktop: leave"
+	_poll_pad(delta)
+	var h = de.pad.hint()
+	h += "      Back: leave the computer" if de.pad.active else ""
 	if hint_label.text != h:
 		hint_label.text = h
 
 
-## The left stick as a D-pad: edge, then repeat. It only counts once it has
-## been back to the middle since opening (it is also the throttle).
-func _poll_stick(delta: float) -> void:
-	var v := Vector2.ZERO
+## The sticks and triggers. The left stick is a D-pad (press and release,
+## de_pad.gd repeats it); it only counts once it has been back to the middle
+## since opening (it is also the throttle). The right stick and the triggers
+## are the pointer.
+func _poll_pad(delta: float) -> void:
+	var ls := Vector2.ZERO
+	var rs := Vector2.ZERO
+	var lt := 0.0
+	var rt := 0.0
 	for dev in Input.get_connected_joypads():
-		var s = Vector2(Input.get_joy_axis(dev, JOY_AXIS_LEFT_X), Input.get_joy_axis(dev, JOY_AXIS_LEFT_Y))
-		if s.length() > v.length():
-			v = s
+		var a = Vector2(Input.get_joy_axis(dev, JOY_AXIS_LEFT_X), Input.get_joy_axis(dev, JOY_AXIS_LEFT_Y))
+		if a.length() > ls.length():
+			ls = a
+		var b = Vector2(Input.get_joy_axis(dev, JOY_AXIS_RIGHT_X), Input.get_joy_axis(dev, JOY_AXIS_RIGHT_Y))
+		if b.length() > rs.length():
+			rs = b
+		lt = maxf(lt, Input.get_joy_axis(dev, JOY_AXIS_TRIGGER_LEFT))
+		rt = maxf(rt, Input.get_joy_axis(dev, JOY_AXIS_TRIGGER_RIGHT))
+	de.pad.poll(delta, rs, lt, rt)
 	if not _stick_armed:
-		_stick_armed = v.length() < 0.3
+		_stick_armed = ls.length() < 0.3
 		return
 	var d := Vector2i.ZERO
-	if v.length() > 0.6:
-		d = Vector2i(signi(int(round(v.x))), 0) if absf(v.x) > absf(v.y) else Vector2i(0, signi(int(round(v.y))))
-	if d == Vector2i.ZERO:
-		_stick_dir = d
+	if ls.length() > 0.6:
+		d = Vector2i(signi(int(round(ls.x))), 0) if absf(ls.x) > absf(ls.y) else Vector2i(0, signi(int(round(ls.y))))
+	if d == _stick_dir:
 		return
-	if d != _stick_dir:
-		_stick_dir = d
-		_stick_repeat = 0.35
-	else:
-		_stick_repeat -= delta
-		if _stick_repeat > 0.0:
-			return
-		_stick_repeat = 0.12
-	_pad = true
-	var b = {Vector2i(0, -1): JOY_BUTTON_DPAD_UP, Vector2i(0, 1): JOY_BUTTON_DPAD_DOWN, Vector2i(-1, 0): JOY_BUTTON_DPAD_LEFT,
-		Vector2i(1, 0): JOY_BUTTON_DPAD_RIGHT}[d]
-	os.os_pad(b)
+	var map = {Vector2i(0, -1): JOY_BUTTON_DPAD_UP, Vector2i(0, 1): JOY_BUTTON_DPAD_DOWN,
+		Vector2i(-1, 0): JOY_BUTTON_DPAD_LEFT, Vector2i(1, 0): JOY_BUTTON_DPAD_RIGHT}
+	if _stick_dir != Vector2i.ZERO:
+		de.pad.button(map[_stick_dir], false)
+	_stick_dir = d
+	if d != Vector2i.ZERO:
+		de.pad.button(map[d], true)

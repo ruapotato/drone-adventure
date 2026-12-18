@@ -255,7 +255,6 @@ func _on_visibility_changed() -> void:
 		return
 	_was_visible = visible
 	if visible:
-		_journal_open = false
 		root.visible = true
 		confirm.visible = false
 		settings_screen.visible = false
@@ -263,8 +262,8 @@ func _on_visibility_changed() -> void:
 		_refresh()
 		_focus.call_deferred(resume_button)
 	else:
-		if _journal_open:
-			_close_journal()
+		if _journal_open and journal_page != null:
+			journal_page.close()
 		settings_screen.visible = false
 		confirm.visible = false
 		if fast_travel.visible:
@@ -376,8 +375,7 @@ func _on_replace_prop() -> void:
 func _refresh() -> void:
 	_refresh_field_items()
 	var tut = _tutorial()
-	var has_campaign = world != null and world.get_node_or_null("campaign") != null and world.get_node("campaign").has_method("toggle_journal")
-	journal_button.visible = has_campaign and not tut
+	journal_button.visible = get_tree().get_first_node_in_group("journal") != null and not tut
 	travel_button.visible = not tut and drone != null and drone.get("inventory") is Dictionary
 	save_button.visible = not tut and drone != null and drone.get("save_file") != null
 	var lines = []
@@ -452,22 +450,42 @@ func _open_achievements() -> void:
 	achievements_page.open(menu.get_node("achievements_page"))
 
 
+## The Journal page (features/journal/journal_page.gd): the main story, the
+## side quests (A tracks one: the HUD headline and arrow follow it) and the
+## logs. Also opened by [J] / R3 while flying (open_journal(true)): then
+## closing it resumes the game instead of showing this menu.
+var journal_page: Control
+var _journal_from_shortcut := false
+
 func _open_journal() -> void:
-	var camp = world.get_node_or_null("campaign") if world else null
-	if camp == null:
-		return
-	camp.toggle_journal()
+	open_journal(false)
+
+
+func open_journal(from_shortcut: bool) -> void:
+	if journal_page == null:
+		journal_page = load("res://features/journal/journal_page.gd").new()
+		journal_page.name = "JournalPage"
+		root.add_child(journal_page)
+		journal_page.closed.connect(_close_journal)
+	if from_shortcut:
+		if visible or _loading() or _tutorial():
+			return
+		set_paused(true)
+	_journal_from_shortcut = from_shortcut
 	_journal_open = true
-	root.visible = false
+	root.visible = true
+	panel.visible = false
+	journal_page.open(null if from_shortcut else journal_button)
 
 
 func _close_journal() -> void:
-	var camp = world.get_node_or_null("campaign") if world else null
-	if camp and _journal_open and camp.get("hud") and camp.hud.journal_open:
-		camp.toggle_journal()
 	_journal_open = false
-	root.visible = true
-	_focus(journal_button)
+	panel.visible = true
+	if _journal_from_shortcut:
+		_journal_from_shortcut = false
+		set_paused(false)
+	elif visible:
+		_focus(journal_button)
 
 
 func _on_save() -> void:
@@ -535,15 +553,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	# Paused
 	if _journal_open:
-		var close_journal = event.is_action_pressed("ui_cancel") or event.is_action_pressed("menu_close") \
-			or event.is_action_pressed("pause") \
-			or (event is InputEventKey and event.pressed and not event.echo and event.physical_keycode == KEY_J) \
-			or (event is InputEventJoypadButton and event.pressed and event.button_index == JOY_BUTTON_RIGHT_STICK)
-		if close_journal:
-			_sfx("back")
-			_close_journal()
-			get_viewport().set_input_as_handled()
-		return
+		return  # (the page handles its own buttons)
 	if settings_screen.visible or fast_travel.visible:
 		return  # (the map handles its own ui_cancel)
 	# Nothing focused (mouse click on empty space): a gamepad press puts

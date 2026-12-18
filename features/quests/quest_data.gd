@@ -30,6 +30,8 @@ extends RefCounted
 ##            "fragile": bumps allowed before it is ruined, "bump": the speed
 ##            change (m/s in one physics step) that counts as a bump.
 ##            "kind": parcel / cake / meds / spool / license (the look).
+##            "claw": true - picked up with the grabber claw (aim, fire) and
+##            let go over the pad, instead of hooked by flying over it.
 ##   photo    hover "dist" [min, max] metres from "at", camera on it, slower
 ##            than 1.8 m/s for "seconds". "when": golden / night / day.
 ##            "above": must be at least this many metres above the subject.
@@ -46,6 +48,8 @@ extends RefCounted
 ##   defeat   shoot down a "spawn" (probe) circling "at" ("life" hit points,
 ##            through world.hurt like everything else).
 ##   cond     waits for "cond" (see CONDITIONS) - the campaign and the hive.
+## Any step may add "repair": true (a free full repair of the drone when it is
+## completed; "repair_note" is the toast).
 ## Any step may add "props": [{"kind": ..., "at": spec}] that exist only
 ## while the step is active (kinds: pylon, or any set-piece kind).
 ##
@@ -81,6 +85,10 @@ const CHARACTERS := {
 	"gus": {"name": "Gus", "sub": "Umpqua Hobby & Drone", "preset": "courier", "seed": 8,
 		"shop": true, "at": [8.0, 44.0]},
 }
+
+## What the giver of a deliver step's item says if you talk to them.
+const PICKUP_LINE := "It's right here. Hover over it to hook it on."
+const CLAW_PICKUP_LINE := "It's right here. Grab it with your claw."
 
 ## Things that are only ever heard (radio, recipients).
 const VOICES := {"ott": "Old Ott", "lorraine": "Lorraine Henderson", "crowd": "The crowd"}
@@ -342,9 +350,14 @@ const CHAINS := [
 				"items": [{"structure": "silo", "off": [6.0, 0.6, -5.0]}, {"structure": "house", "off": [-10.0, 0.6, 7.0]},
 					{"prop": "oak", "off": [3.5, 0.6, 3.5]}, {"structure": "barn", "off": [14.0, 0.6, 14.0]}],
 				"done": [["gus", "Perfect junk! Now I need magnet wire. Marv has a big spool. Don't ask him what for."]]},
+			# Picked up with the grabber claw (playtest: it predated the claw and
+			# was collected by touching it). Handing it over buys a free, full
+			# service ("repair"): the new motors are tested on a drone in top shape.
 			{"type": "deliver", "title": "Fetch magnet wire from Uncle Marv", "item": "Magnet wire spool",
 				"kind": "spool", "from": {"npc": "marge"}, "to": {"npc": "gus"}, "radius": 3.0, "reward": 50,
-				"detail": "Pick the spool up at Marv's trailer, south-east, and bring it to Gus.",
+				"claw": true, "repair": true,
+				"repair_note": "Gus gave your whoop a free service while he was at it: props like new, battery full.",
+				"detail": "Grab the spool at Marv's trailer, south-east, with the Grabber Claw (change tool with [weapon_next], aim, [fire]). Carry it to Gus and press [fire] over the green pad to let go.",
 				"intro": [["marge", "(radio) Wire? Fine. I'll make a new hat. This one's getting a bit... receptive."]],
 				"done": [["gus", "Copper! Give me a minute with the soldering iron."]]},
 			{"type": "gates", "title": "Test-fly the Hummingbird prototype", "time": 50.0, "radius": 2.4,

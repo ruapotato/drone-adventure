@@ -827,7 +827,7 @@ func talk_to(npc) -> bool:
 		var step = current_step(id)
 		if step != null and step.type == "deliver" and str(step.get("from", {}).get("npc", "")) == nid:
 			_track(id)
-			_play([[nid, "It's right here. Hover over it to hook it on."]])
+			_play([[nid, Data.CLAW_PICKUP_LINE if step.get("claw", false) else Data.PICKUP_LINE]])
 			return true
 	for id in order:
 		var c = chains[id]
@@ -996,6 +996,8 @@ func complete_step(id: String, index: int) -> void:
 	st.got = []
 	rt_key = ""
 	_clear_step()
+	if step.get("repair", false):
+		full_repair(str(step.get("repair_note", "")))
 	step_completed.emit(id, index)
 	print("[quests] step done: %s %d/%d" % [id, index + 1, c.steps.size()])
 	_play(step.get("done", []))
@@ -1061,6 +1063,7 @@ func _fail(msg: String) -> void:
 
 
 func _clear_step() -> void:
+	_claw_let_go()
 	for c in step_root.get_children():
 		c.queue_free()
 	rt = {}
@@ -1160,7 +1163,40 @@ func _build_step(id: String, step: Dictionary) -> void:
 		"deliver":
 			var item = Props.carried(str(step.get("kind", "parcel")))
 			item.scale = Vector3.ONE * 1.4
-			_bind("pick", item, Vector3(0.9, 1.0, 0.0))
+			if step.get("claw", false):
+				# Picked up with the grabber claw: a "grabbable" body round it
+				# (features/combat/claw.gd; boss_hit.gd tells us when it is
+				# grabbed and let go).
+				var body = Hit.make(self, step_root, _claw_shape(), Transform3D(), "quest_item")
+				body.grabbable(CLAW_ITEM_MASS)
+				body.set_meta("claw_name", str(step.item))
+				item.scale = Vector3.ONE * 2.6
+				body.add_child(item)
+				item.position = Vector3(0, -0.15, 0)
+				var tag = Label3D.new()
+				tag.text = "%s\ngrab me (claw)" % str(step.item).to_upper()
+				tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+				tag.pixel_size = 0.005
+				tag.font_size = 48
+				tag.outline_size = 10
+				tag.modulate = Color(1.0, 0.85, 0.4)
+				tag.no_depth_test = true
+				tag.visibility_range_end = 40.0
+				tag.position.y = 0.6
+				body.add_child(tag)
+				rt.tag = tag
+				item = body
+				rt.claw = true
+				rt.held = false
+				rt.vel = Vector3.ZERO
+				rt.resting = true
+				rt.away = 0.0
+				rt.hint_t = 1.0
+				rt.limit = 0.0             # (no clock, no bumps: the card reads these)
+				rt.hits = 0
+				rt.ct = 0.0
+			rt.pick_off = Vector3(1.8, 0.6, 0.0) if rt.get("claw", false) else Vector3(0.9, 1.0, 0.0)
+			_bind("pick", item, rt.pick_off)
 			rt.item = item
 			var hook = Props.ring(0.32, Color(0.3, 1.0, 0.4))
 			hook.rotation_degrees = Vector3(90, 0, 0)
@@ -1296,6 +1332,9 @@ func _spawn_tracks(at: Vector3) -> void:
 func _run_deliver(id: String, step: Dictionary, delta: float) -> void:
 	var item: Node3D = rt.item
 	var drop: Vector3 = rt.pos.drop + rt.drop_off
+	if rt.get("claw", false):
+		_run_claw_deliver(id, step, delta, item, drop)
+		return
 	match str(rt.phase):
 		"pickup":
 			item.global_position = rt.pos.pick + Vector3(0.9, 1.0 + sin(rt.t * 2.0) * 0.05, 0.0)
@@ -1352,13 +1391,138 @@ func _run_deliver(id: String, step: Dictionary, delta: float) -> void:
 				rt.hold = 0.0
 
 
+## A free, full service: every prop like new and the cell charged
+## ("repair": true on a step; Gus does it before the new motors' test).
+func full_repair(note := "") -> void:
+	var pd = get_tree().get_first_node_in_group("prop_damage")
+	if pd != null and pd.has_method("repair_all"):
+		pd.repair_all()
+	if drone != null and "power_cell" in drone and "max_power_cell" in drone:
+		drone.power_cell = drone.max_power_cell
+	if note != "":
+		_toast(note, 4.0)
+
+
+# --- Deliveries by grabber claw ("claw": true) -------------------------------------------
+
+const Hit = preload("res://features/bosses/boss_hit.gd")
+const CLAW_ITEM_MASS := 0.2      # kg: well inside the plain claw's 0.6
+const CLAW_LOOSE_TIME := 60.0    # seconds dropped short of the pad before it goes home
+var _claw_shape_res: SphereShape3D = null
+
+
+func _claw_shape() -> SphereShape3D:
+	if _claw_shape_res == null:
+		_claw_shape_res = SphereShape3D.new()
+		_claw_shape_res.radius = 0.45
+	return _claw_shape_res
+
+
+func _claw_holding(item) -> bool:
+	return item != null and is_instance_valid(item) and drone != null \
+		and drone.has_meta("claw_holding") and drone.get_meta("claw_holding") == item
+
+
+## boss_hit.gd: the claw latched on / let go of the item.
+func on_part_grabbed(part, _drone) -> void:
+	if not (rt is Dictionary) or rt.get("item") != part:
+		return
+	rt.held = true
+	if str(rt.phase) == "pickup":
+		rt.phase = "carry"
+		rt.ct = 0.0
+		rt.hook.visible = false
+		if rt.has("tag"):
+			rt.tag.visible = false
+		var id = str(S().tracked)
+		var step = current_step(id) if chains.has(id) else null
+		_sound("pickup")
+		_toast(preload("res://features/frontend/prompts.gd").fmt("Got the %s. Carry it to the green pad and press [fire] to let go." % (str(step.item).to_lower() if step is Dictionary else "item")), 3.5)
+
+
+func on_part_released(part, _drone, velocity: Vector3) -> void:
+	if not (rt is Dictionary) or rt.get("item") != part:
+		return
+	rt.held = false
+	rt.vel = velocity
+	rt.resting = false
+	rt.away = 0.0
+
+
+## Let go of the step's item if the claw has it (the step is ending).
+func _claw_let_go() -> void:
+	if not (rt is Dictionary) or not rt.get("claw", false):
+		return
+	if _claw_holding(rt.get("item")):
+		var g = drone.get("gun")
+		if g != null and g.get("claw") != null:
+			g.claw.release()
+
+
+func _claw_home(msg := "") -> void:
+	_claw_let_go()
+	rt.phase = "pickup"
+	rt.held = false
+	rt.resting = true
+	rt.vel = Vector3.ZERO
+	rt.hook.visible = true
+	if rt.has("tag"):
+		rt.tag.visible = true
+	if msg != "":
+		_fail(msg)
+
+
+func _run_claw_deliver(id: String, step: Dictionary, delta: float, item: Node3D, drop: Vector3) -> void:
+	var held = _claw_holding(item)
+	if str(rt.phase) == "pickup":
+		item.global_position = rt.pos.pick + rt.pick_off + Vector3(0.0, sin(rt.t * 2.0) * 0.05, 0.0)
+		# Nobody may have shown the pilot the claw yet: say how, with the
+		# real buttons, while they are near it with another tool out.
+		rt.hint_t = float(rt.hint_t) - delta
+		if rt.hint_t <= 0.0 and drone.global_position.distance_to(item.global_position) < 25.0 \
+				and str(drone.inventory.get("using", "gun")) != "claw":
+			rt.hint_t = 8.0
+			_toast(preload("res://features/frontend/prompts.gd").fmt(
+				"Pick the %s up with the Grabber Claw: change tool with [weapon_next] until it says Grabber Claw, aim at it and press [fire]." % str(step.item).to_lower()), 5.0)
+		return
+	# Carried, or let go somewhere.
+	if held:
+		rt.away = 0.0
+		if _drone_lost():
+			_claw_home("You lost the %s. It's back at the pickup." % str(step.item).to_lower())
+		return
+	if not bool(rt.resting):
+		rt.vel = Vector3(rt.vel) + Vector3(0, -9.8 * delta, 0)
+		item.global_position += Vector3(rt.vel) * delta
+		var q = PhysicsRayQueryParameters3D.create(item.global_position + Vector3(0, 0.5, 0), item.global_position + Vector3(0, -60, 0), 1)
+		q.exclude = [drone.get_rid()]
+		var hit = get_world_3d().direct_space_state.intersect_ray(q)
+		var floor_y = hit.position.y if not hit.is_empty() else -INF
+		if item.global_position.y <= floor_y + 0.2:
+			item.global_position.y = floor_y + 0.2
+			rt.vel = Vector3.ZERO
+			rt.resting = true
+		elif item.global_position.y < drop.y - 80.0:
+			_claw_home("The %s fell a long way. It's back at the pickup." % str(step.item).to_lower())
+			return
+	var dy = item.global_position.y - drop.y
+	if _hdist(item.global_position, drop) < float(step.get("radius", 3.0)) and dy < 3.5 and dy > -1.5:
+		item.visible = false
+		_sound("done")
+		complete_step(id, int(cs(id).step))
+		return
+	rt.away = float(rt.away) + delta
+	if float(rt.away) > CLAW_LOOSE_TIME:
+		_claw_home("The %s is back at the pickup." % str(step.item).to_lower())
+
+
 ## The carried item is drawn here, every frame, from the drone's
 ## interpolated transform. Placing it on the physics tick from the drone's
 ## physics position made it jitter (the drone is drawn interpolated).
 ## A little lag gives it a hanging, swinging feel.
 var _carry_vis := Vector3.ZERO
 func _draw_carried(delta: float) -> void:
-	if not (rt is Dictionary) or str(rt.get("phase", "")) != "carry":
+	if not (rt is Dictionary) or str(rt.get("phase", "")) != "carry" or rt.get("claw", false):
 		return
 	var item = rt.get("item")
 	if not is_instance_valid(item) or not item.visible or drone == null:
@@ -1866,7 +2030,7 @@ func _update_hud() -> void:
 	# "Carrying: <item>" while a deliver step's item hangs under the drone.
 	if ui.has_method("set_carrying"):
 		var carried = ""
-		if str(rt.get("phase", "")) == "carry" and is_instance_valid(rt.get("item")) and rt.item.visible:
+		if str(rt.get("phase", "")) == "carry" and is_instance_valid(rt.get("item")) and rt.item.visible and not rt.get("claw", false):
 			var cur = current_step(str(S().tracked)) if chains.has(str(S().tracked)) else null
 			if cur is Dictionary:
 				carried = str(cur.get("item", "Package"))
@@ -1946,7 +2110,16 @@ func _status_core() -> Dictionary:
 				out.label = "Search area" if step.has("search") else step.title
 		"deliver":
 			if live:
-				if rt.phase == "pickup":
+				if rt.get("claw", false) and rt.phase == "pickup":
+					out.target = rt.item.global_position
+					out.label = str(step.item)
+					out.detail = "Grab the %s with the Grabber Claw: change tool with [weapon_next] until it says Grabber Claw, aim and press [fire]." % str(step.item).to_lower()
+				elif rt.get("claw", false) and not _claw_holding(rt.item):
+					out.target = rt.item.global_position
+					out.label = str(step.item)
+					out.detail = "You let go of the %s short of the pad. Grab it again with the claw ([fire])." % str(step.item).to_lower()
+					out.in_action = true
+				elif rt.phase == "pickup":
 					out.target = rt.item.global_position
 					out.label = str(step.item)
 					out.detail = "Pick up the %s: hover over it." % str(step.item).to_lower()
@@ -1957,7 +2130,7 @@ func _status_core() -> Dictionary:
 					var bits = []
 					if step.has("fragile"):
 						bits.append("Bumps %d/%d" % [int(rt.hits), int(step.fragile)])
-					bits.append("Lower it onto the green pad.")
+					bits.append("Over the green pad, press [fire] to let go." if rt.get("claw", false) else "Lower it onto the green pad.")
 					out.detail = "  ".join(bits)
 					if float(rt.limit) > 0.0:
 						out.timer = max(0.0, float(rt.limit) - float(rt.ct))

@@ -156,7 +156,7 @@ func _quests() -> void:
 		walk(c, "quests/" + str(c.id))
 		for st in c.steps:
 			if st.type == "deliver" and st.get("from") is Dictionary and st.from.has("npc"):
-				add(str(st.from.npc), "It's right here. Hover over it to hook it on.", "quests/pickup", 2)
+				add(str(st.from.npc), QuestData.CLAW_PICKUP_LINE if st.get("claw", false) else QuestData.PICKUP_LINE, "quests/pickup", 2)
 	walk(QuestData.BEATS, "quests/beats")
 	for id in QuestData.IDLE:
 		for l in QuestData.IDLE[id]:

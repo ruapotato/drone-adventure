@@ -108,7 +108,7 @@ func _snap(f: Dictionary, space: PhysicsDirectSpaceState3D, exclude: Array) -> v
 	else:
 		var p = node.global_position
 		q = PhysicsRayQueryParameters3D.create(Vector3(p.x, f.data.off.y + Layout.CHAMBERS[f.chamber].floor + 4.0, p.z), Vector3(p.x, p.y - 6.0, p.z), 1)
-	q.exclude = exclude
+	q.exclude = own_bodies(node, exclude.duplicate())
 	var hit = space.intersect_ray(q)
 	if hit.is_empty() or not String(hit.collider.name).begins_with("VoxelLodTerrain"):
 		return
@@ -117,6 +117,15 @@ func _snap(f: Dictionary, space: PhysicsDirectSpaceState3D, exclude: Array) -> v
 	else:
 		node.global_position = Vector3(node.global_position.x, hit.position.y + f.data.off.y, node.global_position.z)
 	f.snapped = true
+
+
+## The RIDs of every body under node (its own shapes must not stop the snap ray).
+static func own_bodies(node: Node, out: Array = []) -> Array:
+	for c in node.get_children():
+		if c is CollisionObject3D:
+			out.append(c.get_rid())
+		own_bodies(c, out)
+	return out
 
 
 func _discover(id: String, f: Dictionary) -> void:
@@ -196,6 +205,7 @@ func _build_lost_whoop(k, node) -> void:
 		for cz in [-0.04, 0.04]:
 			k.add(Kit.torus(0.026, 0.033, 10), Kit.at(top + Vector3(cx, 0.005 + cx * 0.2, cz), Vector3(0, 0, 12)), Color(0.9, 0.2, 0.6, 0.3))
 	k.add(Kit.box(Vector3(0.022, 0.022, 0.02)), Kit.at(top + Vector3(0, 0.02, -0.03)), Color(1.0, 0.3, 0.2, 0.8))
+	k.sphere_shape(0.4, Kit.at(Vector3(0, 0.22, 0)))
 	_label(node, "Whoop #1\n2024 - 2024\nLost signal. Never forgotten.", Vector3(0, 1.0, 0), 24, Color(0.85, 0.9, 1.0), true, 10.0)
 
 
@@ -205,6 +215,7 @@ func _build_break_room(k, node) -> void:
 	k.add(Kit.cyl(0.08, 0.15, 2.3, 6), Kit.at(Vector3(0, -0.35, 0)), Kit.CHITIN)
 	k.cyl_shape(0.8, 0.9, Kit.at(Vector3(0, 0.4, 0)))
 	k.add(Kit.box(Vector3(0.22, 0.3, 0.2)), Kit.at(Vector3(0.3, 0.99, -0.2)), Color(0.15, 0.15, 0.17, 0.0))
+	k.box_shape(Vector3(0.22, 0.3, 0.2), Kit.at(Vector3(0.3, 0.99, -0.2)))
 	k.add(Kit.box(Vector3(0.12, 0.04, 0.02)), Kit.at(Vector3(0.3, 1.08, -0.095)), Color(0.2, 1.0, 0.4, 1.0))
 	k.add(Kit.cyl(0.035, 0.03, 0.06, 8), Kit.at(Vector3(0.3, 0.87, -0.12)), Color(0.95, 0.95, 0.95, 0.0))
 	for i in 4:
@@ -213,6 +224,7 @@ func _build_break_room(k, node) -> void:
 		# stools
 		k.add(Kit.cyl(0.25, 0.25, 0.08, 10), Kit.at(Vector3(cos(a) * 1.3, 0.5, sin(a) * 1.3)), Kit.CHITIN_LT)
 		k.add(Kit.cyl(0.05, 0.1, 1.5, 5), Kit.at(Vector3(cos(a) * 1.3, -0.2, sin(a) * 1.3)), Kit.CHITIN)
+		k.cyl_shape(0.25, 0.56, Kit.at(Vector3(cos(a) * 1.3, 0.27, sin(a) * 1.3)))
 	var fr = Vector3(-2.2, 0, -1.5)
 	k.add(Kit.box(Vector3(0.8, 2.2, 0.7)), Kit.at(fr + Vector3(0, 0.6, 0)), Color(0.88, 0.9, 0.92, 0.0))
 	k.add(Kit.box(Vector3(0.05, 0.4, 0.05)), Kit.at(fr + Vector3(0.3, 1.0, 0.37)), Color(0.6, 0.6, 0.6, 0.0))
@@ -221,6 +233,7 @@ func _build_break_room(k, node) -> void:
 	var wc = Vector3(2.2, 0, -1.4)
 	k.add(Kit.box(Vector3(0.4, 1.0, 0.4)), Kit.at(wc + Vector3(0, 0.3, 0)), Color(0.85, 0.85, 0.88, 0.0))
 	k.add(Kit.sphere(0.25, 10, 5, 0.6), Kit.at(wc + Vector3(0, 1.05, 0)), Color(0.3, 0.6, 1.0, 0.6))
+	k.box_shape(Vector3(0.45, 1.35, 0.45), Kit.at(wc + Vector3(0, 0.67, 0)))
 	_label(node, "EMPLOYEE OF THE MONTH\nZORP\n(again)", Vector3(0, 2.2, -2.6), 28, Color(1.0, 0.85, 0.4), false, 12.0)
 
 
@@ -245,6 +258,7 @@ func _build_gnome(k, node) -> void:
 	k.add(Kit.sphere(0.03, 6, 3), Kit.at(Vector3(0, 0.39, 0.11)), Color(1.0, 0.6, 0.55, 0.0))
 	k.add(Kit.box(Vector3(0.1, 0.05, 0.14)), Kit.at(Vector3(-0.06, 0.02, 0.03)), Color(0.3, 0.2, 0.1, 0.0))
 	k.add(Kit.box(Vector3(0.1, 0.05, 0.14)), Kit.at(Vector3(0.06, 0.02, 0.03)), Color(0.3, 0.2, 0.1, 0.0))
+	k.cyl_shape(0.17, 0.76, Kit.at(Vector3(0, 0.38, 0)))
 
 
 func _build_campsite(k, node) -> void:
@@ -259,6 +273,7 @@ func _build_campsite(k, node) -> void:
 	k.add(Kit.sphere(0.12, 6, 3, 0.08), Kit.at(Vector3(1.0, 0.05, 0.6)), Color(1.0, 0.35, 0.1, 0.5))
 	# lantern
 	k.add(Kit.cyl(0.08, 0.09, 0.22, 8), Kit.at(Vector3(-0.2, 0.11, 1.0)), Color(1.0, 0.8, 0.4, 0.9))
+	k.cyl_shape(0.1, 0.32, Kit.at(Vector3(-0.2, 0.16, 1.0)))
 	k.add(Kit.torus(0.05, 0.07, 8), Kit.at(Vector3(-0.2, 0.27, 1.0), Vector3(90, 0, 0)), Color(0.2, 0.2, 0.2, 0.0))
 	var l = Fx.light(Color(1.0, 0.75, 0.4), 1.4, 7.0, 40.0)
 	l.position = Vector3(-0.2, 0.5, 1.0)
@@ -268,6 +283,7 @@ func _build_campsite(k, node) -> void:
 	# folding chair
 	k.add(Kit.box(Vector3(0.45, 0.04, 0.4)), Kit.at(Vector3(1.9, 0.42, 1.2)), Color(0.2, 0.5, 0.25, 0.0))
 	k.add(Kit.box(Vector3(0.45, 0.45, 0.04)), Kit.at(Vector3(1.9, 0.68, 1.0), Vector3(-12, 0, 0)), Color(0.2, 0.5, 0.25, 0.0))
+	k.box_shape(Vector3(0.48, 0.92, 0.48), Kit.at(Vector3(1.9, 0.46, 1.18)))
 	k.strut(Vector3(1.7, 0, 1.0), Vector3(2.1, 0.42, 1.4), 0.015, Color(0.7, 0.7, 0.7, 0.0), -1.0, 4)
 	k.strut(Vector3(2.1, 0, 1.0), Vector3(1.7, 0.42, 1.4), 0.015, Color(0.7, 0.7, 0.7, 0.0), -1.0, 4)
 	_label(node, "GONE FISHIN'\n- Earl, 1974", Vector3(-1.6, 1.0, 0.05), 28, Color(0.95, 0.9, 0.7), false, 10.0)
@@ -294,6 +310,8 @@ func _build_vault_gold(k, node) -> void:
 func _build_outpost_sign(k, node) -> void:
 	k.add(Kit.box(Vector3(0.12, 3.6, 0.12)), Kit.at(Vector3(0, 0.6, 0)), Kit.CHITIN)
 	k.add(Kit.box(Vector3(2.4, 1.0, 0.08)), Kit.at(Vector3(0, 2.1, 0)), Color(0.95, 0.85, 0.2, 0.15))
+	k.box_shape(Vector3(0.14, 2.4, 0.14), Kit.at(Vector3(0, 1.2, 0)))
+	k.box_shape(Vector3(2.4, 1.0, 0.12), Kit.at(Vector3(0, 2.1, 0)))
 	_label(node, "NO HUMANS\nBEYOND THIS POINT", Vector3(0, 2.2, 0.05), 40, Color(0.1, 0.05, 0.05), false, 25.0)
 	_label(node, "(drones OK - we love drones)", Vector3(0, 1.72, 0.05), 20, Color(0.1, 0.05, 0.05), false, 12.0)
 
@@ -301,6 +319,8 @@ func _build_outpost_sign(k, node) -> void:
 func _build_fungus_radio(k, node) -> void:
 	k.add(Kit.box(Vector3(0.9, 0.9, 0.9)), Kit.at(Vector3(0, 0.0, 0)), Kit.CHITIN_LT)
 	k.add(Kit.box(Vector3(0.7, 0.42, 0.3)), Kit.at(Vector3(0, 0.66, 0)), Color(0.45, 0.25, 0.12, 0.0))
+	k.box_shape(Vector3(0.9, 0.9, 0.9), Kit.at(Vector3.ZERO))
+	k.box_shape(Vector3(0.7, 0.42, 0.3), Kit.at(Vector3(0, 0.66, 0)))
 	k.add(Kit.box(Vector3(0.3, 0.3, 0.02)), Kit.at(Vector3(-0.15, 0.66, 0.16)), Color(0.15, 0.1, 0.05, 0.0))
 	k.add(Kit.box(Vector3(0.22, 0.08, 0.02)), Kit.at(Vector3(0.18, 0.72, 0.16)), Color(1.0, 0.7, 0.2, 1.0))
 	k.strut(Vector3(0.25, 0.86, 0), Vector3(0.6, 1.6, -0.1), 0.012, Color(0.7, 0.7, 0.7, 0.0), -1.0, 4)
@@ -340,6 +360,7 @@ func _build_museum(k, node) -> void:
 	k.strut(b + Vector3(-0.45, 0.31, 0), b + Vector3(0.0, 0.31, 0), 0.02, Color(0.8, 0.1, 0.1, 0.1), -1.0, 4)
 	k.strut(b + Vector3(0.0, 0.31, 0), b + Vector3(0.0, 0.6, 0), 0.02, Color(0.8, 0.1, 0.1, 0.1), -1.0, 4)
 	k.add(Kit.box(Vector3(0.18, 0.04, 0.08)), Kit.at(b + Vector3(-0.02, 0.62, 0)), Color(0.1, 0.1, 0.1, 0.0))
+	k.box_shape(Vector3(1.2, 0.8, 0.2), Kit.at(b + Vector3(0, 0.4, 0)))
 	k.strut(b + Vector3(0.3, 0.77, -0.2), b + Vector3(0.3, 0.77, 0.2), 0.015, Color(0.7, 0.7, 0.7, 0.0), -1.0, 4)
 	# flamingo
 	var f = spots[1] + top
@@ -351,20 +372,24 @@ func _build_museum(k, node) -> void:
 	k.strut(f + Vector3(0.16, 1.0, 0), f + Vector3(0.1, 1.12, 0), 0.025, pink, -1.0, 5)
 	k.add(Kit.sphere(0.05, 8, 4), Kit.at(f + Vector3(0.1, 1.14, 0)), pink)
 	k.add(Kit.cyl(0.0, 0.02, 0.07, 5), Kit.at(f + Vector3(0.16, 1.12, 0), Vector3(0, 0, -90)), Color(0.1, 0.1, 0.1, 0.0))
+	k.cyl_shape(0.2, 1.2, Kit.at(f + Vector3(0.05, 0.6, 0)))
 	# cone
 	_cone(k, spots[2] + top, 1.6)
+	k.cyl_shape(0.24, 0.8, Kit.at(spots[2] + top + Vector3(0, 0.4, 0)))
 	# toaster
 	var t = spots[3] + top
 	k.add(Kit.box(Vector3(0.36, 0.24, 0.22)), Kit.at(t + Vector3(0, 0.12, 0)), Color(0.75, 0.75, 0.8, 0.0))
 	k.add(Kit.box(Vector3(0.26, 0.02, 0.03)), Kit.at(t + Vector3(0, 0.245, -0.05)), Color(0.05, 0.05, 0.05, 0.0))
 	k.add(Kit.box(Vector3(0.26, 0.02, 0.03)), Kit.at(t + Vector3(0, 0.245, 0.05)), Color(0.05, 0.05, 0.05, 0.0))
 	k.add(Kit.box(Vector3(0.16, 0.14, 0.01)), Kit.at(t + Vector3(0, 0.3, 0.05)), Color(0.85, 0.6, 0.3, 0.0))
+	k.box_shape(Vector3(0.36, 0.34, 0.22), Kit.at(t + Vector3(0, 0.17, 0)))
 	# rubber duck
 	var d = spots[4] + top
 	var yel = Color(1.0, 0.85, 0.1, 0.2)
 	k.add(Kit.sphere(0.16, 10, 5, 0.24), Kit.at(d + Vector3(0, 0.12, 0)), yel)
 	k.add(Kit.sphere(0.1, 10, 5), Kit.at(d + Vector3(0.08, 0.3, 0)), yel)
 	k.add(Kit.sphere(0.05, 8, 4, 0.04), Kit.at(d + Vector3(0.18, 0.28, 0)), Color(1.0, 0.5, 0.1, 0.1))
+	k.sphere_shape(0.2, Kit.at(d + Vector3(0.03, 0.18, 0)))
 
 
 func _build_queen_statue(k, node) -> void:
@@ -380,8 +405,11 @@ func _build_queen_statue(k, node) -> void:
 		k.add(Kit.sphere(0.16, 8, 4, 0.28), Kit.at(Vector3(sx * 0.25, 5.1, 0.95)), Kit.AMBER)
 		k.strut(Vector3(sx * 0.5, 4.2, 0.3), Vector3(sx * 1.3, 4.9, 0.6), 0.12, bone, 0.08, 5)
 		k.strut(Vector3(sx * 1.3, 4.9, 0.6), Vector3(sx * 1.5, 5.8, 0.4), 0.08, bone, 0.06, 5)
+		k.strut_shape(Vector3(sx * 0.5, 4.2, 0.3), Vector3(sx * 1.3, 4.9, 0.6), 0.12)
+		k.strut_shape(Vector3(sx * 1.3, 4.9, 0.6), Vector3(sx * 1.5, 5.8, 0.4), 0.09)
 		k.strut(Vector3(sx * 0.35, 5.4, 0.3), Vector3(sx * 0.7, 6.3, 0.1), 0.04, bone, 0.02, 4)
 	k.cyl_shape(0.8, 4.0, Kit.at(Vector3(0, 3.8, 0)))
+	k.sphere_shape(0.65, Kit.at(Vector3(0, 5.0, 0.45)))
 	for i in 5:
 		var a = TAU * i / 5.0
 		k.add(Kit.cyl(0.0, 0.1, 0.35, 5), Kit.at(Vector3(cos(a) * 0.38, 5.55, 0.45 + sin(a) * 0.38)), Kit.GOLD + Color(0, 0, 0, 0.4))
@@ -412,8 +440,11 @@ func _build_disco(k, node) -> void:
 		k.add(Kit.box(Vector3(1.1, 0.04, 0.6)), Kit.at(Vector3(cos(a) * 1.8, 0.52, sin(a) * 1.8), Vector3(0, -rad_to_deg(a), 0)), [Kit.PINK, Kit.TEAL, Kit.AMBER, Kit.VIOLET][i % 4])
 	k.strut(Vector3(0, 0.5, 0.8), Vector3(0, 1.8, 0.8), 0.025, Color(0.2, 0.2, 0.2, 0.0), -1.0, 5)
 	k.add(Kit.sphere(0.06, 8, 4), Kit.at(Vector3(0, 1.85, 0.8)), Color(0.3, 0.3, 0.3, 0.0))
+	k.cyl_shape(0.06, 1.4, Kit.at(Vector3(0, 1.17, 0.8)))
+	k.sphere_shape(0.62, Kit.at(Vector3(0, 6.4, 0)))     # the ball spins; a ball shape does not care
 	for sx in [-2.3, 2.3]:
 		k.add(Kit.box(Vector3(0.7, 1.2, 0.6)), Kit.at(Vector3(sx, 1.1, -1.4)), Color(0.08, 0.08, 0.08, 0.0))
+		k.box_shape(Vector3(0.7, 1.2, 0.6), Kit.at(Vector3(sx, 1.1, -1.4)))
 		k.add(Kit.cyl(0.22, 0.22, 0.04, 12), Kit.at(Vector3(sx, 1.2, -1.09), Vector3(90, 0, 0)), Kit.VIOLET)
 	k.strut(Vector3(0, 0.5, 0), Vector3(0, 7.0, 0), 0.02, Color(0.3, 0.3, 0.3, 0.0), -1.0, 4)
 	var ball = Kit.new()
@@ -476,6 +507,7 @@ func _build_vent_route(k, node) -> void:
 	var gold = Kit.GOLD + Color(0, 0, 0, 0.2)
 	k.add(Kit.box(Vector3(1.4, 0.3, 1.2)), Kit.at(Vector3(0, 0.6, 0)), gold)
 	k.add(Kit.box(Vector3(1.4, 2.2, 0.25)), Kit.at(Vector3(0, 1.6, -0.55)), gold)
+	k.box_shape(Vector3(1.4, 2.2, 0.25), Kit.at(Vector3(0, 1.6, -0.55)))
 	k.add(Kit.box(Vector3(1.2, 0.2, 1.0)), Kit.at(Vector3(0, 0.82, 0.05)), Color(0.6, 0.05, 0.2, 0.1))
 	k.add(Kit.box(Vector3(1.3, 1.0, 1.1)), Kit.at(Vector3(0, -0.05, 0)), Kit.CHITIN)
 	k.box_shape(Vector3(1.4, 1.0, 1.2), Kit.at(Vector3(0, 0.3, 0)))
@@ -487,6 +519,7 @@ func _build_vent_route(k, node) -> void:
 func _build_laundry(k, node) -> void:
 	for px in [-3.0, 3.0]:
 		k.add(Kit.cyl(0.06, 0.08, 3.6, 6), Kit.at(Vector3(px, 1.2, 0)), Kit.CHITIN)
+		k.cyl_shape(0.09, 3.6, Kit.at(Vector3(px, 1.2, 0)))
 	k.strut(Vector3(-3.0, 2.8, 0), Vector3(3.0, 2.8, 0), 0.015, Color(0.8, 0.8, 0.8, 0.0), -1.0, 4)
 	var pastel = [Color(0.7, 1.0, 0.75, 0.15), Color(0.8, 0.75, 1.0, 0.15), Color(1.0, 0.8, 0.9, 0.15), Color(1.0, 1.0, 0.7, 0.15)]
 	for i in 8:
@@ -503,6 +536,7 @@ func _build_rubber_chicken(k, node) -> void:
 	var y = Color(1.0, 0.9, 0.2, 0.15)
 	var top = Vector3(0, 0.9, 0)
 	k.add(Kit.sphere(0.18, 10, 5, 0.5), Kit.at(top + Vector3(0, 0.08, 0), Vector3(0, 0, 80)), y)
+	k.box_shape(Vector3(0.7, 0.55, 0.36), Kit.at(top + Vector3(0.1, 0.27, 0)))
 	k.strut(top + Vector3(0.2, 0.1, 0), top + Vector3(0.32, 0.38, 0), 0.04, y, -1.0, 5)
 	k.add(Kit.sphere(0.07, 8, 4), Kit.at(top + Vector3(0.33, 0.42, 0)), y)
 	k.add(Kit.box(Vector3(0.02, 0.07, 0.06)), Kit.at(top + Vector3(0.33, 0.5, 0)), Color(0.9, 0.1, 0.1, 0.1))
@@ -520,6 +554,7 @@ func _build_sleepy_guard(k, node) -> void:
 		k.strut(Vector3(sx, 1.8, 0.1), Vector3(sx * 2.0, 2.2, 0.0), 0.02, green, -1.0, 4)
 		k.add(Kit.sphere(0.05, 6, 3), Kit.at(Vector3(sx * 2.0, 2.22, 0.0)), Kit.LIME)
 	k.strut(Vector3(0.5, 0.0, 0.3), Vector3(0.35, 2.4, 0.1), 0.03, Kit.CHITIN, -1.0, 4)
+	k.strut_shape(Vector3(0.5, 0.0, 0.3), Vector3(0.35, 2.6, 0.1), 0.06)
 	k.add(Kit.cyl(0.0, 0.08, 0.3, 5), Kit.at(Vector3(0.34, 2.55, 0.09)), Kit.TEAL)
 	k.cyl_shape(0.45, 1.8, Kit.at(Vector3(0, 0.9, 0)))
 	var z = _label(node, "Zzz", Vector3(0.3, 2.3, 0.3), 48, Color(0.8, 0.9, 1.0), true, 15.0)

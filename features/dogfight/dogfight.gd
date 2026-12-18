@@ -23,8 +23,12 @@ extends Node3D
 ## exactly and returns the drone to where it came in.
 ##
 ## Saved in drone.inventory["dogfight"]:
-##   {"found": bool, "levels": {id: {"wins", "stars", "best"}},
-##    "trophy": bool, "exhibition_best": int}
+##   {"found": bool, "levels": {id: {"wins", "stars", "best", "tier", "easy_wins"}},
+##    "trophy": bool, "exhibition_best": int, "difficulty": Arcade's level,
+##    "venue": Arcade's place, "ladder_level": the Challenges page's level
+##    (-1 or missing: each match at its own)}
+## (easy_wins: wins below the level a match's reward needs; they open the next
+## match and nothing else. Older saves have neither key: nothing to migrate.)
 
 const Arena = preload("res://features/dogfight/arena.gd")
 const Kit = preload("res://features/dogfight/mesh_kit.gd")

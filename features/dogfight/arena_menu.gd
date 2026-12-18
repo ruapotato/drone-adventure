@@ -315,11 +315,31 @@ func pilots_text(fmt: String, who: Array = []) -> String:
 			only_net = false
 	if only_net:
 		return "The Net itself: no handicap"
+	if arena.level_i >= 0:
+		return "Difficulty: " + _lv(arena.ladder_level(Data.LEVELS[arena.level_i]))
 	return "Difficulty: " + _diff_name()
 
 
 func _diff_name() -> String:
 	return str(Data.DIFFICULTY[clampi(int(arena.progress.get("difficulty", 1)), 0, 3)])
+
+
+static func _lv(i: int) -> String:
+	return str(Data.DIFFICULTY[clampi(i, 0, Data.DIFFICULTY.size() - 1)])
+
+
+## The Arcade's venue (the Place row): the ladder flies each match in its own.
+func _arcade_venue() -> String:
+	var v = str(arena.progress.get("venue", "gym"))
+	return v if Data.VENUES.has(v) else "gym"
+
+
+## What a ladder match's reward needs, in words: "" when the pick pays.
+func _gate_text(l: Dictionary) -> String:
+	if arena.pays(l):
+		return ""
+	return "Flown at %s, below this match's %s, a win still opens the next match but pays no crystals and is not marked as won." % [
+		_lv(arena.ladder_level(l)), _lv(Data.level_need(l))]
 
 
 ## A venue's rules at a glance.
@@ -360,7 +380,7 @@ func show_board() -> void:
 
 
 func _place() -> String:
-	var here := str(arena.venue)
+	var here := _arcade_venue()
 	return "the gym" if here == "gym" else ("the manor" if here == "mansion" else "the pit")
 
 
@@ -385,9 +405,21 @@ func _page_head(title: String, right := "") -> void:
 
 
 func _venue_row(height := 54.0) -> Button:
-	var b = _selector("Place", str(arena.rules.name), "venue", func(d): _press("venue", d), height)
-	_help(b, func(): return "%s  ·  %s" % [str(arena.rules.name), _venue_chips(str(arena.venue))],
-		str(VENUE_BLURB.get(str(arena.venue), "")))
+	var b = _selector("Place", str(Data.rules(_arcade_venue()).name), "venue", func(d): _press("venue", d), height)
+	_help(b, func(): return "%s  ·  %s" % [str(Data.rules(_arcade_venue()).name), _venue_chips(_arcade_venue())],
+		str(VENUE_BLURB.get(_arcade_venue(), "")))
+	return b
+
+
+## The Challenges page's difficulty: each match's own level (the default), or one for all of them.
+func _ladder_name() -> String:
+	var pick: int = arena.ladder_pick()
+	return "Each match's own" if pick < 0 else "All at " + _lv(pick)
+
+
+func _ladder_diff_row(height := 54.0) -> Button:
+	var b = _selector("Difficulty", _ladder_name(), "ladder_level", func(d): _press("ladder_level", d), height)
+	_help(b, "Difficulty: " + _ladder_name(), "Each match is laid out for a level (Club, Pro, Ace, Unfair) and its reward needs at least that. Pick another to fly them all at it: lower can still be won, but pays nothing and is not marked as won.")
 	return b
 
 
@@ -407,7 +439,7 @@ func show_home() -> void:
 	_gap(10)
 	var ch = _button("Challenges", "challenges", null, 84.0)
 	_row_label(ch, ("CHAMPION   " if done else "") + "★ %d / %d" % [_stars_total(), Data.LEVELS.size() * 3], 24, UiTheme.GOLD, 0.0, true)
-	_help(ch, "%d set matches, and a duel with The Net" % Data.LEVELS.size(), "The club ladder: each match is laid out for you, and winning one opens the next. Stars and crystals for winning well.")
+	_help(ch, "%d set matches, and a duel with The Net" % Data.LEVELS.size(), "The club ladder, a tour of the gym, the Glow Pit and the manor that gets harder as it goes. Winning one opens the next. Stars and crystals for winning well.")
 	var ar = _button("Arcade", "arcade", null, 84.0)
 	var best = int(arena.progress.get("exhibition_best", 0))
 	_row_label(ar, "best: %d" % best if best > 0 else "your rules", 24, UiTheme.FAINT, 0.0, true)
@@ -436,13 +468,11 @@ func show_home() -> void:
 func show_challenges() -> void:
 	_section = "challenges"
 	_reset("challenges", 1240.0, 1040.0, "home")
-	var here := str(arena.venue)
 	_page_head("CHALLENGES", ("CLUB CHAMPION   " if arena.ladder_done() else "") + "★ %d / %d" % [_stars_total(), Data.LEVELS.size() * 3])
 	var list = VBoxContainer.new()
 	list.add_theme_constant_override("separation", 2)
 	col.add_child(list)
-	list.add_child(_venue_row(46.0))
-	list.add_child(_diff_row(46.0))
+	list.add_child(_ladder_diff_row(46.0))
 	_gap(6, list)
 	var first_open: Button = null
 	for i in Data.LEVELS.size():
@@ -451,34 +481,41 @@ func show_challenges() -> void:
 		var open: bool = arena.unlocked(i)
 		var won = int(rec.get("wins", 0)) > 0
 		var fmt = str(l.format)
-		var away = fmt in Data.GYM_FORMATS and here != "gym"
+		var place = str(Data.rules(Data.level_venue(l)).name)
+		var need = Data.level_need(l)
+		var paid: bool = arena.pays(l)
 		var b = _button("%2d   %s" % [i + 1, str(l.title)], "play" if open else "", i, 46.0, "play:%d" % i)
-		var mid_text = "Win match %d to unlock" % i
-		if open:
-			mid_text = str(FORMAT_NAMES.get(fmt, "")) + ("  ·  in the gym" if away else "")
-		_row_label(b, mid_text, 22, UiTheme.DIM if open else UiTheme.FAINT, 430.0)
+		# Every row: the format, the room it is flown in, and the level its reward needs.
+		var mid_text = "%s  ·  %s  ·  %s+" % [str(FORMAT_NAMES.get(fmt, "")), place, _lv(need)]
+		_row_label(b, mid_text, 22, UiTheme.DIM if open else UiTheme.FAINT, 400.0)
 		var right_text = "locked"
-		if won:
-			right_text = "%s   %s" % [stars_text(int(rec.get("stars", 0))), str(Data.DIFFICULTY[clampi(int(rec.get("tier", 1)), 0, 3)])]
+		var right_col = UiTheme.FAINT
+		if open and not paid:
+			right_text = "no reward below %s" % _lv(need)
+			right_col = UiTheme.RED
+		elif won:
+			right_text = "%s   %s" % [stars_text(int(rec.get("stars", 0))), _lv(int(rec.get("tier", 1)))]
+			right_col = UiTheme.GOLD
 		elif open:
 			right_text = "+%d crystals" % int(l.reward)
-		_row_label(b, right_text, 22, UiTheme.GOLD if won else (UiTheme.GREEN if open else UiTheme.FAINT), 0.0, true)
+			right_col = UiTheme.GREEN
+		_row_label(b, right_text, 22, right_col, 0.0, true)
 		if not open:
 			_lock(b)
-			_help(b, "Locked", "Win match %d (%s) to open this one." % [i, str(Data.LEVELS[i - 1].title)])
+			_help(b, "Locked  ·  %s" % place, "Win match %d (%s) to open this one." % [i, str(Data.LEVELS[i - 1].title)])
 		else:
-			# (A duel's target and words change with the venue; the hoop and the shuttle are always the gym's.)
-			var rule = str(l.rule) if fmt in Data.GYM_FORMATS else str(arena._venue_level(l).rule)
-			if away:
-				rule += " Flown in the gym, by the gym's rules."
+			# (A duel's target and words change with the venue.)
+			var rule = str(arena._venue_level_in(l, Data.level_venue(l)).rule)
+			var gate = _gate_text(l)
+			var lvl_line = "Reward needs %s+. %s" % [_lv(need), gate] if gate != "" else "Flown at %s; the reward needs %s or higher." % [_lv(arena.ladder_level(l)), _lv(need)]
 			var best_t = "  ·  best %s" % Data.fmt_time(float(rec.get("best", 0.0))) if won else ""
-			_help(b, "Match %d  ·  against %s%s" % [i + 1, _who(l), best_t], rule)
+			_help(b, "Match %d  ·  %s  ·  against %s%s" % [i + 1, place, _who(l), best_t], rule + " " + lvl_line)
 		list.add_child(b)
 		if open and not won and first_open == null:
 			first_open = b
 	var duel = _button("★    Duel The Net", "net_duel", null, 46.0)
-	_row_label(duel, "Duel  ·  no handicap", 22, UiTheme.DIM, 430.0)
-	_help(duel, "One on one with the learned brain itself", "First to two knockouts, random launch pads every round. It flies at full strength whatever the difficulty says.")
+	_row_label(duel, "Duel  ·  %s  ·  no handicap" % str(Data.rules(_arcade_venue()).name), 22, UiTheme.DIM, 400.0)
+	_help(duel, "One on one with the learned brain itself", "First to two knockouts, random launch pads every round, in the place picked on the Arcade page. It flies at full strength whatever the difficulty says.")
 	list.add_child(duel)
 	_gap(6, list)
 	var back = _button("Back", "home", null, 46.0)
@@ -536,8 +573,16 @@ func show_intro() -> void:
 		col.add_child(UiTheme.label("\n".join(lines), UiTheme.FONT_SMALL, UiTheme.GOLD))
 	var rec: Dictionary = arena._rec(str(l.id))
 	if arena.level_i >= 0:
-		var first = int(rec.get("wins", 0)) <= 0
-		col.add_child(UiTheme.label("First win: +%d crystals" % int(l.reward) if first else "Won before (%s). Flying it again pays +%d." % [stars_text(int(rec.get("stars", 0))), maxi(10, int(round(float(l.reward) * Data.REPEAT_REWARD)))], UiTheme.FONT_SMALL, UiTheme.GREEN))
+		var lv: Dictionary = Data.LEVELS[arena.level_i]
+		var gate = _gate_text(lv)
+		if gate != "":
+			var g = UiTheme.label("No reward at %s.  Reward needs %s+.\n%s" % [_lv(arena.ladder_level(lv)), _lv(Data.level_need(lv)), gate], UiTheme.FONT_SMALL, UiTheme.RED, true)
+			g.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			col.add_child(g)
+		else:
+			var first = int(rec.get("wins", 0)) <= 0
+			var pay = "First win: +%d crystals" % int(l.reward) if first else "Won before (%s). Flying it again pays +%d." % [stars_text(int(rec.get("stars", 0))), maxi(10, int(round(float(l.reward) * Data.REPEAT_REWARD)))]
+			col.add_child(UiTheme.label(pay + "   (reward needs %s+)" % _lv(Data.level_need(lv)), UiTheme.FONT_SMALL, UiTheme.GREEN))
 	_spacer()
 	var tip = UiTheme.label(Prompts.fmt("[fire] shoots. Fly through a glowing shape to pick it up. You fly your own whoop with club props: nothing breaks."), UiTheme.FONT_SMALL, UiTheme.FAINT)
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -574,7 +619,13 @@ func show_result(res: Dictionary) -> void:
 	var head = UiTheme.heading(title)
 	head.add_theme_font_size_override("font_size", 60)
 	col.add_child(head)
-	if res.won and not ex:
+	if res.won and bool(res.get("gated", false)):
+		var lv: Dictionary = Data.LEVELS[clampi(int(res.level), 0, Data.LEVELS.size() - 1)]
+		var nxt = " The next match is open." if int(res.level) < Data.LEVELS.size() - 1 else ""
+		var g = UiTheme.label("Won at %s. The reward needs %s+: no crystals, and the match is not marked as won.%s" % [_lv(int(res.difficulty)), _lv(Data.level_need(lv)), nxt], UiTheme.FONT_BODY, UiTheme.RED, true)
+		g.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		col.add_child(g)
+	elif res.won and not ex:
 		var st = UiTheme.label(stars_text(int(res.stars)), 64, UiTheme.GOLD)
 		col.add_child(st)
 		var lines = ["✔  Win the match"]

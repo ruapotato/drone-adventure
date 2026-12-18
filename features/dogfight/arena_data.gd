@@ -256,42 +256,51 @@ const ALL_PICKUPS := ["rapid", "triple", "shield", "turbo", "repair", "seeker", 
 ## stars: one for winning, one each for the two extra conditions
 ## [kind, value]: "falls" (knocked out at most N times), "time" (won within N
 ## seconds), "acc" (at least N % of rounds on target), "kos" (at least N).
+## The ladder is a tour: each match is flown in its own `venue` (the gym's
+## simple hall first, then the Glow Pit's maze, then the manor's four floors),
+## and the club pilots fly it at its own `level` (a DIFFICULTY index) unless the
+## player picks another on the Challenges page. `need` is the lowest difficulty
+## that still pays the reward and counts the match as won (default: `level`);
+## a win below it opens the next match but pays nothing and marks nothing.
+## `note`: a line kept when the venue rewrites a duel's rule.
 const LEVELS := [
-	{"id": "first_night", "title": "First Launch", "format": "duel", "who": ["wobbles"], "target": 2, "time": 150.0,
+	{"id": "first_night", "venue": "gym", "level": 0, "title": "First Launch", "format": "duel", "who": ["wobbles"], "target": 2, "time": 150.0,
 		"rule": "Duel. Knock Wobbles out twice.", "pickups": ["repair", "rapid", "shield"], "reward": 60,
 		"stars": [["falls", 0], ["time", 60]]},
-	{"id": "slow_and_steady", "title": "Slow and Steady", "format": "duel", "who": ["slowroll"], "target": 2, "time": 150.0,
+	{"id": "slow_and_steady", "venue": "gym", "level": 0, "title": "Slow and Steady", "format": "duel", "who": ["slowroll"], "target": 2, "time": 150.0,
 		"rule": "Duel. First to two knockouts.", "pickups": ["repair", "rapid", "triple", "shield"], "reward": 80,
 		"stars": [["falls", 0], ["time", 70]]},
-	{"id": "double_trouble", "title": "Double Trouble", "format": "ffa", "who": ["tater", "tot"], "target": 3, "time": 180.0,
+	{"id": "double_trouble", "venue": "neon", "level": 1, "title": "Double Trouble", "format": "ffa", "who": ["tater", "tot"], "target": 3, "time": 180.0,
 		"rule": "Free-for-all. First to three knockouts; the twins fight each other too.",
 		"pickups": ["repair", "rapid", "triple", "shield", "turbo", "bouncy"], "reward": 100,
 		"stars": [["falls", 1], ["time", 90]]},
-	{"id": "noodle_duel", "title": "Hide and Seek", "format": "duel", "who": ["noodle"], "target": 2, "time": 180.0,
+	{"id": "noodle_duel", "venue": "mansion", "level": 1, "note": "Noodle uses every bit of cover, and the manor has a lot of it.", "title": "Hide and Seek", "format": "duel", "who": ["noodle"], "target": 2, "time": 180.0,
 		"rule": "Duel. First to two knockouts. Noodle uses every bit of cover.",
 		"pickups": ["repair", "seeker", "bouncy", "shield", "turbo"], "reward": 140,
 		"stars": [["falls", 0], ["acc", 25]]},
-	{"id": "junior_scramble", "title": "Junior Squad Scramble", "format": "survival", "who": ["junior"], "target": 0, "time": 100.0, "lives": 2,
+	{"id": "junior_scramble", "venue": "neon", "level": 1, "title": "Junior Squad Scramble", "format": "survival", "who": ["junior"], "target": 0, "time": 100.0, "lives": 2,
 		"rule": "Survive 100 seconds of the junior squad. You get two launches.",
 		"pickups": ["repair", "rapid", "triple", "shield", "emp", "bouncy"], "reward": 160,
 		"stars": [["kos", 8], ["falls", 0]]},
-	{"id": "four_corners", "title": "Four Corners", "format": "ffa", "who": ["skeeter", "pixel", "fridge"], "target": 3, "time": 200.0,
+	{"id": "four_corners", "venue": "neon", "level": 2, "title": "Four Corners", "format": "ffa", "who": ["skeeter", "pixel", "fridge"], "target": 3, "time": 200.0,
 		"rule": "Free-for-all, four whoops. First to three knockouts.",
-		"pickups": ALL_PICKUPS, "reward": 200,
+		"pickups": ALL_PICKUPS, "reward": 250,
 		"stars": [["falls", 2], ["time", 120]]},
-	{"id": "tag_team", "title": "Tag Team", "format": "team", "who": ["knitpick", "fridge"], "target": 3, "time": 180.0, "lives": 4,
+	{"id": "tag_team", "venue": "mansion", "level": 2, "title": "Tag Team", "format": "team", "who": ["knitpick", "fridge"], "target": 3, "time": 180.0, "lives": 4,
 		"rule": "Two against one. Three knockouts before they ground you four times.",
-		"pickups": ALL_PICKUPS, "reward": 300,
+		"pickups": ALL_PICKUPS, "reward": 350,
 		"stars": [["falls", 2], ["acc", 25]]},
-	{"id": "lights_out", "title": "Lights Out", "format": "duel", "who": ["blackout"], "target": 2, "time": 200.0, "twist": "blackout",
+	{"id": "lights_out", "venue": "mansion", "level": 2, "note": "The champion keeps switching the lights off.", "title": "Lights Out", "format": "duel", "who": ["blackout"], "target": 2, "time": 200.0, "twist": "blackout",
 		"rule": "The champion. First to two knockouts, and she keeps switching the lights off.",
-		"pickups": ALL_PICKUPS, "reward": 400,
+		"pickups": ALL_PICKUPS, "reward": 500,
 		"stars": [["falls", 1], ["time", 140]]},
 ]
 ## The ladder's difficulty setting: how sharp the club pilots' hands and eyes
 ## are (whoop.gd scales aim error, reaction, stick lag, time in cover, peek
 ## length). Never the airframe, the gun or the hit points.
 const DIFFICULTY := ["Club", "Pro", "Ace", "Unfair"]
+## The Challenges page's difficulty row: -1 flies each match at its own level.
+const LADDER_DEFAULT := -1
 const REPEAT_REWARD := 0.1        # of the first-clear reward, at least 10
 const STAR_BONUS := 30            # once per level, for the third star
 const EXHIBITION_PER_KO := 3
@@ -306,6 +315,20 @@ const TIERS := [
 	["Champions", ["blackout", "knitpick", "pixel", "skeeter"]],
 	["The Net", ["net", "net", "net"]],
 ]
+
+
+## The difficulty a ladder match is laid out for, and the lowest that still pays.
+static func level_default(l: Dictionary) -> int:
+	return clampi(int(l.get("level", 1)), 0, DIFFICULTY.size() - 1)
+
+
+static func level_need(l: Dictionary) -> int:
+	return clampi(int(l.get("need", level_default(l))), 0, DIFFICULTY.size() - 1)
+
+
+static func level_venue(l: Dictionary) -> String:
+	var v = str(l.get("venue", "gym"))
+	return v if VENUES.has(v) else "gym"
 
 
 static func level_index(id: String) -> int:

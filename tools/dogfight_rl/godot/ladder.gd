@@ -1,7 +1,7 @@
 extends SceneTree
 ## The whole ladder, headless, with a test pilot's sheet in the player's seat:
 ## how hard each match is, and a soak of every format with the net brains.
-##   SEAT=expert N=5 DIFF=1 [LEVELS=0,1,2] [CLASSIC=1] [EXH=1] [NET=/abs/weights.json] OUT=/abs/file.json godot --headless --script /abs/ladder.gd
+##   SEAT=expert N=5 [DIFF=1] [LEVELS=0,1,2] [CLASSIC=1] [EXH=1] [NET=/abs/weights.json] OUT=/abs/file.json godot --headless --script /abs/ladder.gd
 const Arena = preload("res://features/dogfight/arena.gd")
 const Data = preload("res://features/dogfight/arena_data.gd")
 const NetPilot = preload("res://features/dogfight/net_pilot.gd")
@@ -62,7 +62,8 @@ func _next():
 		quit()
 		return
 	cur = queue.pop_front()
-	arena.progress = {"difficulty": int(env("DIFF", "1")), "classic": env("CLASSIC", "") != "", "venue": env("VENUE", "gym")}
+	# (DIFF: every ladder match at that difficulty; unset: each at its own level. VENUE: where exhibitions are flown.)
+	arena.progress = {"difficulty": int(env("DIFF", "1")), "ladder_level": int(env("DIFF", "-1")), "classic": env("CLASSIC", "") != "", "venue": env("VENUE", "gym")}
 	arena.rng.seed = cur[1] * 7919 + cur[0] * 31 + 5
 	track.clear()
 	if env("NET", "") != "":

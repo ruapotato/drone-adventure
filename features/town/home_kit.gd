@@ -19,6 +19,7 @@ extends RefCounted
 const RK = preload("res://features/town/room_kit.gd")
 const Breakable = preload("res://features/wanted/breakable.gd")
 const Finds = preload("res://features/town/town_finds.gd")
+const Furniture = preload("res://features/wanted/furniture.gd")
 
 ## sig: [prop, where ("wall" / "floor"), how many]; living: what replaces
 ## the sofa + TV + coffee table; bed: what replaces the double bed.
@@ -465,8 +466,10 @@ static func furnish(x, plan: Dictionary, sh: Dictionary, finds: Dictionary) -> D
 	var feature = den if den != null else pub
 	if finds.get("oneoff") is Dictionary and not (finds.oneoff as Dictionary).is_empty():
 		var attic_y = eave if str(sh.kit) in ["cape", "farm"] else -1.0
+		ix.b.no_pieces = true        # (a secret's furniture never breaks)
 		info.oneoff = Finds.build_oneoff(str(finds.oneoff.id), {"x": ix, "xs": x, "room": feature, "pub": pub, "bed": bed, "rng": r, "pal": pal,
 			"w": w, "d": d, "attic_y": attic_y, "kit": str(sh.kit), "info": info})
+		ix.b.no_pieces = false
 		info.oneoff["room"] = feature.center()       # (the middle of its room: where to look from)
 	# --- Living room -----------------------------------------------------------------------
 	var living: Array = arch.get("living", ["sofa", "tv", "coffee"])
@@ -549,6 +552,8 @@ static func furnish(x, plan: Dictionary, sh: Dictionary, finds: Dictionary) -> D
 	# --- The stash ----------------------------------------------------------------------------
 	if finds.get("stash") is Dictionary and not (finds.stash as Dictionary).is_empty():
 		info.stash = _stash_spot(str(finds.stash.type), rooms, feature, bed_xf, sh, info, ix, pal, r)
+	# Furniture a find stands on or in does not break (it stays reachable).
+	Furniture.keep(ix.b, [info.stash.get("pos"), info.oneoff.get("pos")])
 	return info
 
 

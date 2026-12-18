@@ -8,7 +8,7 @@ extends RefCounted
 ## Kinds: ow, hey, eep (people squeaks), siren (loop), radio0..2, honk,
 ## glass, ceramic, clatter, tonk (metal dent), net (launch thump), tangle,
 ## rotor (loop), whine (loop, interceptor), beep, impound (comedic jingle),
-## pop (balloon-ish), spark.
+## pop (balloon-ish), spark, crunch (furniture breaking), thud (a knock).
 ## All players go to the SFX bus.
 
 const RATE := 22050
@@ -301,4 +301,29 @@ static func _make(kind: String) -> AudioStreamWAV:
 				var t = float(i) / RATE
 				b[i] = rng.randf_range(-1.0, 1.0) * exp(-t * 18.0) * (1.0 if rng.randf() < 0.4 else 0.2)
 			return _wav(_resonate(b, func(_t): return 4200.0, 3000.0))
+		"crunch":
+			# Furniture giving way: a splintering crack, a low collapse, bits.
+			var b = _buf(1.1)
+			var nf = 0.0
+			for i in int(0.25 * RATE):
+				var t = float(i) / RATE
+				nf = nf * 0.55 + rng.randf_range(-1.0, 1.0) * 0.45
+				b[i] += nf * exp(-t * 14.0) * (1.0 if rng.randf() < 0.35 else 0.3)
+			for k in 7:
+				var s0 = int((0.05 + rng.randf() * 0.7) * RATE)
+				var f = rng.randf_range(140.0, 420.0)
+				for i in range(s0, mini(b.size(), s0 + int(0.16 * RATE))):
+					var t = float(i - s0) / RATE
+					b[i] += (sin(TAU * f * t) + 0.4 * sin(TAU * f * 2.3 * t)) * exp(-t * 30.0) * 0.55
+			for i in int(0.5 * RATE):
+				var t = float(i) / RATE
+				b[i] += sin(TAU * (75.0 - 30.0 * t) * t) * exp(-t * 7.0) * 0.8
+			return _wav(b)
+		"thud":
+			# A round hitting solid furniture: a dull knock.
+			var b = _buf(0.22)
+			for i in b.size():
+				var t = float(i) / RATE
+				b[i] = sin(TAU * (190.0 - 120.0 * t) * t) * exp(-t * 28.0) + rng.randf_range(-1.0, 1.0) * exp(-t * 120.0) * 0.4
+			return _wav(b)
 	return _wav(_buf(0.05))

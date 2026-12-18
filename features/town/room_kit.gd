@@ -15,6 +15,7 @@ extends RefCounted
 ## Worker-thread safe (no scene tree, no shared state but const data).
 
 const Breakable = preload("res://features/wanted/breakable.gd")
+const Furniture = preload("res://features/wanted/furniture.gd")
 
 # Builder material kinds (features/indoor/builder.gd).
 const K_PLAIN = 0
@@ -334,15 +335,20 @@ class Room:
 # =====================================================================================
 
 ## One collision box in the prop frame: w x h x d from height y0, z from z0.
+## (Inside a breakable piece of furniture it goes with the piece instead:
+## features/wanted/furniture.gd.)
 static func solid(px, w: float, h: float, d: float, y0 := 0.0, z0 := 0.0, x0 := 0.0) -> void:
 	var body = px.b.body
 	if body == null or w <= 0.0 or h <= 0.0 or d <= 0.0:
+		return
+	var xf = px.base * Transform3D(Basis(), Vector3(x0, y0 + h * 0.5, z0 + d * 0.5))
+	if Furniture.add_solid(px.b, xf, Vector3(w, h, d)):
 		return
 	var cs = CollisionShape3D.new()
 	var sh = BoxShape3D.new()
 	sh.size = Vector3(w, h, d)
 	cs.shape = sh
-	cs.transform = px.base * Transform3D(Basis(), Vector3(x0, y0 + h * 0.5, z0 + d * 0.5))
+	cs.transform = xf
 	body.add_child(cs)
 
 
@@ -392,13 +398,16 @@ static func shelving(px, w: float, d: float, h: float, levels: int, fill: String
 	px.cube(-W, W, h - 0.03, h, 0.0, d, frame)
 
 
+## A chair (by a table or a desk: breaks on its own, not with the table).
 static func chair(px, cx: float, cz: float, yaw: float, col: Color, seat := 0.45) -> void:
 	var c = px.at(Transform3D(Basis(Vector3.UP, yaw), Vector3(cx, 0, cz)))
+	var piece = Furniture.begin(c, "chair", "") if ("piece" in px.b and px.b.piece > 0) else 0
 	c.cube(-0.2, 0.2, seat - 0.04, seat, -0.2, 0.2, col)
 	c.cube(-0.2, 0.2, seat, seat + 0.42, -0.2, -0.16, col)
 	for lx in [-0.18, 0.14]:
 		for lz in [-0.18, 0.14]:
 			c.cube(lx, lx + 0.04, 0.0, seat - 0.04, lz, lz + 0.04, col)
+	Furniture.end(c, piece)
 
 
 static func cat(px, pos: Vector3, yaw: float, col: Color, lying := false) -> void:
@@ -503,8 +512,15 @@ static func size_of(name: String) -> Vector3:
 
 
 ## Draw prop `name` (and its collision) in frame px. o: per-prop options
-## ("fill", "ctx", "color", "w": another width).
+## ("fill", "ctx", "color", "w": another width). Most furniture can be shot
+## to bits (features/wanted/furniture.gd lists which).
 static func prop(name: String, px, r: RandomNumberGenerator, pal: Dictionary, o := {}) -> void:
+	var piece = Furniture.begin(px, name, str(o.get("ctx", "home")))
+	_draw_prop(name, px, r, pal, o)
+	Furniture.end(px, piece)
+
+
+static func _draw_prop(name: String, px, r: RandomNumberGenerator, pal: Dictionary, o := {}) -> void:
 	var ps: Array = SIZES.get(name, [0.8, 0.5, 0.8, 0.0])
 	var w = float(o.get("w", ps[0]))
 	var d = float(ps[1])

@@ -9,6 +9,9 @@ uniform float night = 0.0;
 uniform bool is_lamp = false;
 uniform float lit_fraction = 0.6;
 uniform float energy = 2.2;
+// Broken furniture (a floor lamp's shade): see indoor_surface.gdshader.
+uniform bool furn_on = false;
+uniform float furn_state[256];
 // (No blending: curtains are cut out with discard, so the material stays opaque.)
 
 varying vec3 v_world;
@@ -20,6 +23,12 @@ float hash12(vec2 p) {
 }
 
 void vertex() {
+	if (furn_on && UV2.y > 1.5) {
+		int pc = clamp(int(floor((UV2.y - 1.0) * 0.5) + 0.5), 0, 255);
+		if (furn_state[pc] > 0.75) {
+			VERTEX = vec3(0.0);
+		}
+	}
 	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 

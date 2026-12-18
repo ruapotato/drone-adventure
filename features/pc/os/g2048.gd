@@ -1,23 +1,52 @@
+# Drone Adventure
+# Copyright (C) 2026 Tux Rocket Science contributors
+# Copyright (C) 2026 Drone Adventure contributors
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Adapted from Tux Rocket Science (same author), relicensed GPL-3.0 for
+# Drone Adventure: scripts/os/g2048.gd there, part of WhoopOS 95 here
+# (features/pc). The machine behind it is machine.gd, in GDScript.
+# g2048.gd — 2048, because a desktop with no games on it is not a desktop.
+#
+# The author asked for real apps to make the OS feel lived in and worth exploring.
+# A game is the clearest test of whether this is a desktop or a diorama: it
+# has to take keys, keep state and be actually playable, and none of that is
+# faked by the OS underneath.
+#
+# It writes its high score to ~/.2048 through the machine's own shell, so
+# the score survives, and `cat ~/.2048` shows it. Even the toy is honest.
+#
+# The tiles slide, because the player said so: "2048 works but needs animations
+# of the blocks sliding." A board that teleports makes you re-read all sixteen
+# cells after every key to work out what just happened; a board that slides
+# tells you. So the grid is still the only state the RULES touch -- _slide,
+# _move and _stuck are unchanged in what they compute -- and the animation is a
+# separate, throwaway record of where each tile came from, rebuilt every move
+# and thrown away when it lands. Nothing is animated by owning a position.
+
 extends Control
-## 2048, on the house computers (features/pc). Adapted from Tux Rocket
-## Science (scripts/os/g2048.gd, same author): the grid is the only state the
-## rules touch; the slide animation is a throwaway record of where each tile
-## came from, rebuilt every move. One key pressed mid-slide is queued, not
-## dropped. Nothing redraws while the board is at rest.
-##
-## Best score lives in the pretend filesystem (~/.2048) through the shell.
-## App contract: see pc_terminal.gd.
 
 var mono: Font
-var machine = null
-var on_action: Callable = func(_a: String) -> void: pass
+var machine: Object = null
 var g := []                 # 4x4, 0 = empty -- still the whole game state
 var score := 0
 var best := 0
 var over := false
 var won := false
-var _won_told := false
-var _bx := 10.0
 var rng := RandomNumberGenerator.new()
 
 # The animation, which the rules know nothing about. `moving` holds EVERY
@@ -41,19 +70,21 @@ const POP := 0.10           # then the merged ones bump and the new one arrives
 
 
 func _ready() -> void:
-	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	focus_mode = Control.FOCUS_ALL
+	mouse_filter = Control.MOUSE_FILTER_STOP
 	if mono == null:
-		mono = preload("res://features/pc/pc_font.gd").mono()
+		mono = preload("res://features/pc/os/uifont.gd").mono()
 	rng.randomize()
 	if machine:
-		var t: String = machine.sh_on(0, "cat ~/.2048").strip_edges()
-		if t.is_valid_int():
-			best = int(t)
+		var t: String = machine.sh_on(0, "cat ~/.2048")
+		if t.strip_edges().is_valid_int():
+			best = int(t.strip_edges())
 	_new_game()
+	set_process(true)
 
 
-func hint(pad := false) -> String:
-	return "D-pad slide   X restart   B close" if pad else "Arrows / WASD slide   R restart   Esc close"
+func take_focus() -> void:
+	grab_focus()
 
 
 func _new_game() -> void:
@@ -63,7 +94,6 @@ func _new_game() -> void:
 	score = 0
 	over = false
 	won = false
-	_won_told = false
 	moving = []
 	pops = []
 	spawns = []
@@ -197,28 +227,32 @@ func _stuck() -> bool:
 	return true
 
 
-func os_mouse(_e: InputEvent) -> void:
-	pass
-
-
-func os_key(k: InputEventKey) -> void:
-	if k.keycode == KEY_R or (over and k.keycode in [KEY_SPACE, KEY_ENTER]):
-		_new_game()
+func _gui_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton and e.pressed:
+		grab_focus()
 		return
+	if not (e is InputEventKey) or not e.pressed:
+		return
+	var k := e as InputEventKey
+	accept_event()
+	if k.keycode == KEY_R:
+		_new_game(); return
 	if over:
 		return
 	var d := -1
 	match k.keycode:
-		KEY_LEFT, KEY_A:
-			d = 0
-		KEY_RIGHT, KEY_D:
-			d = 1
-		KEY_UP, KEY_W:
-			d = 2
-		KEY_DOWN, KEY_S:
-			d = 3
+		KEY_LEFT, KEY_A:  d = 0
+		KEY_RIGHT, KEY_D: d = 1
+		KEY_UP, KEY_W:    d = 2
+		KEY_DOWN, KEY_S:  d = 3
 	if d < 0:
 		return
+	# A KEY PRESSED MID-SLIDE IS QUEUED, NOT DROPPED, AND ONLY ONE OF THEM.
+	# 2048 is played by hammering the arrows, and a key that does nothing reads
+	# as a stuck board -- but an unbounded queue lets a held key keep playing
+	# moves after you have let go, which reads as the board playing itself.
+	# One deep is the honest middle. Either way the grid is never touched while
+	# `moving` still describes it, so no half-applied state can exist.
 	if anim_on and t_anim < SLIDE:
 		queued = d
 		return
@@ -238,15 +272,12 @@ func _do_move(d: int) -> void:
 			pops.append(m["to"])
 	spawns = []
 	_spawn()
-	if won and not _won_told:
-		_won_told = true
-		on_action.call("won:2048")
 	if _stuck():
 		over = true
 		if score > best:
 			best = score
 			if machine:
-				machine.sh_on(0, "echo \"%d\" > ~/.2048" % best)
+				machine.sh_on(0, 'echo "%d" > ~/.2048' % best)
 	t_anim = 0.0
 	anim_on = true
 	queue_redraw()
@@ -271,7 +302,7 @@ func _tile_colour(v: int) -> Color:
 # between the first two columns of the top row -- which is the whole trick: a
 # sliding tile is drawn at a cell coordinate that happens to be between cells.
 func _cell_at(cv: Vector2, cell: float, pad: float, top: float) -> Vector2:
-	return Vector2(_bx + pad + cv.x * (cell + pad), top + pad + cv.y * (cell + pad))
+	return Vector2(10.0 + pad + cv.x * (cell + pad), top + pad + cv.y * (cell + pad))
 
 
 # One tile, scaled about its own centre so a pop or a scale-in does not shove
@@ -292,17 +323,16 @@ func _draw() -> void:
 	draw_string(mono, Vector2(size.x - 190, 20),
 		"score %d    best %d" % [score, best],
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 12, Color("#776e65"))
-	draw_string(mono, Vector2(10, 36), "slide the tiles, make 2048",
+	draw_string(mono, Vector2(10, 36), "arrows or wasd, R restarts",
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color("#a89a8f"))
 
 	var pad := 6.0
 	var top := 46.0
 	var side: float = min(size.x - 20, size.y - top - 12)
-	_bx = (size.x - side) * 0.5
 	if side < 40:
 		return
 	var cell := (side - pad * (N + 1)) / N
-	draw_rect(Rect2(_bx, top, side, side), BOARD)
+	draw_rect(Rect2(10, top, side, side), BOARD)
 	# The empty slots first, always all sixteen of them: a tile in flight is
 	# between cells, so the hole it left has to be there to fly out of.
 	for r in range(N):
@@ -335,9 +365,9 @@ func _draw() -> void:
 						sc = 1.0 + 0.18 * sin(PI * pu)   # bump, and back to 1
 				_draw_tile(_cell_at(key, cell, pad, top), cell, v, sc)
 	if over:
-		draw_rect(Rect2(_bx, top, side, side), Color(0.93, 0.89, 0.85, 0.72))
-		draw_string(mono, Vector2(_bx, top + side / 2), "no moves left -- A to try again",
+		draw_rect(Rect2(10, top, side, side), Color(0.93, 0.89, 0.85, 0.72))
+		draw_string(mono, Vector2(10, top + side / 2), "no moves left -- R to try again",
 			HORIZONTAL_ALIGNMENT_CENTER, side, 14, Color("#776e65"))
 	elif won:
-		draw_string(mono, Vector2(_bx, top + side + 10), "2048! keep going.",
+		draw_string(mono, Vector2(10, top + side + 10), "2048! keep going.",
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("#2f7a3f"))

@@ -136,13 +136,19 @@ const COSMETICS := {
 
 ## Applied once per drone instance, multiplying a drone field (like
 ## features/exploration's lost parts).
+## Each sits in a "slot" of the shop's LOADOUT tab ("slot_name", and
+## "stock": what is fitted without it), where it can be taken off and put
+## back (quests.gd perk_slots / fit_perk).
 const PERKS := {
 	"field_kit": {"name": "Doc's Field Kit", "desc": "+20% recharge when landed",
-		"field": "power_gain_at_rest", "value": 1.2},
+		"field": "power_gain_at_rest", "value": 1.2,
+		"slot": "charger", "slot_name": "Charge kit", "stock": "Stock charging"},
 	"hummingbird": {"name": "Hummingbird Bearings", "desc": "-7% motor power draw",
-		"field": "power_cost", "value": 0.93},
+		"field": "power_cost", "value": 0.93,
+		"slot": "bearings", "slot_name": "Motor bearings", "stock": "Stock bearings"},
 	"foil_cell": {"name": "Tinfoil-Lined Cell", "desc": "+6% battery capacity",
-		"field": "max_power_cell", "value": 1.06},
+		"field": "max_power_cell", "value": 1.06,
+		"slot": "cell_lining", "slot_name": "Cell lining", "stock": "Stock cell wrap"},
 }
 
 # --- Chains ----------------------------------------------------------------------

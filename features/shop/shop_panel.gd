@@ -45,8 +45,11 @@ const TABS := ["UPGRADES", "PARTS", "LOADOUT"]
 const TAB_HINTS := [
 	"Permanent perks and gear: video, antenna, guns. Plus spares and repairs.",
 	"Swappable hardware: props, motors, batteries, frames, shield generators. Buy here, fit in LOADOUT.",
-	"Fit the parts you own (they show on your whoop) and pick your LEDs. Faster builds lean further, at the cost of flight time.",
+	"Fit the parts you own (they show on your whoop), your bearings and other side-story kit, and your LEDs (at the bottom). Faster builds lean further, at the cost of flight time.",
 ]
+## Side-story perks (quest_data.gd PERKS) are listed in LOADOUT after this
+## part slot (any other: after the last part, before the LEDs).
+const PERK_AFTER := {"bearings": "motors", "cell_lining": "battery", "charger": "battery"}
 
 ## [label, stats key, format, higher is better]
 const STAT_ROWS := [
@@ -333,6 +336,12 @@ func _activate() -> void:
 			var q = _quests()
 			if q and q.set_led(r.id):
 				_say("LEDs: %s." % q.led_name(r.id), GREEN)
+		"perk":
+			var q = _quests()
+			if _perk_fitted(r):
+				_say("Already fitted.", DIM)
+			elif q and q.fit_perk(r.pslot, r.id):
+				_say("Fitted %s." % _perk_name(r), GREEN)
 		"part":
 			var id: String = r.id
 			if loadout.owns(id):
@@ -419,14 +428,46 @@ func _collect_rows() -> void:
 						continue
 					rows.append({"kind": "part", "id": id, "slot": slot})
 		2:
+			var q = _quests()
+			var perk_slots: Array = q.perk_slots() if q and q.has_method("perk_slots") else []
+			var placed := {}
 			for slot in Parts.SLOTS:
 				for id in Parts.parts_in_slot(slot):
 					if loadout.owns(id):
 						rows.append({"kind": "part", "id": id, "slot": slot})
-			var q = _quests()
+				for ps in perk_slots:
+					if str(PERK_AFTER.get(ps.slot, "")) == slot:
+						_perk_rows(ps)
+						placed[ps.slot] = true
+			for ps in perk_slots:
+				if not placed.has(ps.slot):
+					_perk_rows(ps)
 			if q:
 				for id in q.led_options():
 					rows.append({"kind": "led", "id": id, "slot": "leds"})
+
+
+## One perk slot: the stock row, then each perk earned for it.
+func _perk_rows(ps: Dictionary) -> void:
+	rows.append({"kind": "perk", "id": "", "slot": "perk_" + str(ps.slot), "pslot": str(ps.slot), "ps": ps})
+	for id in ps.perks:
+		rows.append({"kind": "perk", "id": str(id), "slot": "perk_" + str(ps.slot), "pslot": str(ps.slot), "ps": ps})
+
+
+func _perk_fitted(r: Dictionary) -> bool:
+	var q = _quests()
+	if q == null:
+		return false
+	if r.id != "":
+		return q.perk_fitted(r.id)
+	for id in r.ps.perks:
+		if q.perk_fitted(str(id)):
+			return false
+	return true
+
+
+func _perk_name(r: Dictionary) -> String:
+	return str(r.ps.stock) if r.id == "" else str(QuestData.PERKS[r.id].name)
 
 
 ## features/quests owns the LED kits (state, saving, the light itself).
@@ -457,6 +498,15 @@ func _build_list() -> void:
 			var hl = _label(20, CYAN)
 			hl.text = "LEDS   ·   fitted: " + _quests().led_name(_quests().current_led())
 			list_box.add_child(hl)
+		if r.kind == "perk" and r.slot != last_slot:
+			last_slot = r.slot
+			var hp = _label(20, CYAN)
+			var fitted_name = str(r.ps.stock)
+			for pid in r.ps.perks:
+				if _quests().perk_fitted(str(pid)):
+					fitted_name = str(QuestData.PERKS[pid].name)
+			hp.text = str(r.ps.name).to_upper() + "   ·   fitted: " + fitted_name
+			list_box.add_child(hp)
 		if r.kind == "part" and r.slot != last_slot:
 			last_slot = r.slot
 			var h = _label(20, CYAN)
@@ -482,6 +532,11 @@ func _build_list() -> void:
 			name_l.text = e.name + (("   " + e.level_text) if e.level_text != "" else "")
 			right.text = "%d" % e.price
 			right.label_settings.font_color = GOLD if e.can_buy else RED
+		elif r.kind == "perk":
+			name_l.text = _perk_name(r)
+			var on = _perk_fitted(r)
+			right.text = "FITTED" if on else ("STOCK" if r.id == "" else "OWNED")
+			right.label_settings.font_color = GREEN if on else CYAN
 		elif r.kind == "led":
 			var q = _quests()
 			name_l.text = "LEDs: " + q.led_name(r.id)
@@ -556,6 +611,18 @@ func _update_detail() -> void:
 			detail_trade.text = e.level_text
 			detail_action.text = ("Press A / Enter to buy for %d" % e.price) if e.can_buy else e.reason
 			detail_action.label_settings.font_color = GREEN if e.can_buy else RED
+		elif r.kind == "perk":
+			var on = _perk_fitted(r)
+			detail_name.text = _perk_name(r)
+			if r.id == "":
+				detail_desc.text = "The %s your whoop came with." % str(r.ps.name).to_lower()
+				detail_trade.text = ""
+			else:
+				var info = QuestData.PERKS[r.id]
+				detail_desc.text = "%s: %s. Earned in a side story; take it off or put it back any time." % [str(info.name), str(info.desc)]
+				detail_trade.text = str(info.desc)
+			detail_action.text = "Fitted" if on else "Press A / Enter to fit"
+			detail_action.label_settings.font_color = GREEN
 		elif r.kind == "led":
 			var q = _quests()
 			var fitted = q.current_led() == r.id

@@ -210,7 +210,7 @@ func _init_state() -> void:
 	for k in ["chains"]:
 		if not (s.get(k) is Dictionary):
 			s[k] = {}
-	for k in ["cosmetics", "titles", "perks", "beats", "announced"]:
+	for k in ["cosmetics", "titles", "perks", "perks_off", "beats", "announced"]:
 		if not (s.get(k) is Array):
 			s[k] = []
 	for k in ["tracked", "led", "title"]:
@@ -1640,16 +1640,67 @@ func _fair_cheer() -> void:
 
 # --- Cosmetics and perks ----------------------------------------------------------------------
 
+## Perks earned and fitted are multiplied into their drone field once; one
+## taken off in the shop's LOADOUT tab (S().perks_off) is divided back out.
+## (features/parts/loadout.gd scales the same fields the same way, so the
+## order never matters.)
 func _apply_perks() -> void:
 	var applied: Array = drone.get_meta("quest_perks", [])
-	for id in S().perks:
-		if id in applied or not Data.PERKS.has(id):
+	for id in Data.PERKS:
+		var want = id in S().perks and not (id in S().perks_off)
+		if want == (id in applied):
 			continue
 		var info = Data.PERKS[id]
 		if info.field in drone:
-			drone.set(info.field, drone.get(info.field) * float(info.value))
-		applied.append(id)
+			var v = drone.get(info.field) * (float(info.value) if want else 1.0 / float(info.value))
+			drone.set(info.field, v)
+			if info.field == "max_power_cell" and "power_cell" in drone:
+				drone.power_cell = minf(float(drone.power_cell), float(v))
+		if want:
+			applied.append(id)
+		else:
+			applied.erase(id)
 	drone.set_meta("quest_perks", applied)
+
+
+## The shop's LOADOUT tab: earned perks, grouped by their "slot" (bearings,
+## ...). Returns [{"slot", "name", "stock", "perks": [ids]}] for every slot
+## the pilot has at least one perk for.
+func perk_slots() -> Array:
+	var out: Array = []
+	var seen := {}
+	for id in Data.PERKS:
+		if not (id in S().perks):
+			continue
+		var info = Data.PERKS[id]
+		var slot = str(info.get("slot", id))
+		if not seen.has(slot):
+			seen[slot] = out.size()
+			out.append({"slot": slot, "name": str(info.get("slot_name", info.name)), "stock": str(info.get("stock", "None")), "perks": []})
+		out[seen[slot]].perks.append(id)
+	return out
+
+
+func perk_fitted(id: String) -> bool:
+	return id in S().perks and not (id in S().perks_off)
+
+
+## Fit a perk ("" = the stock part: take every perk in `slot` off) and save.
+## Only one perk per slot is fitted at a time.
+func fit_perk(slot: String, id: String) -> bool:
+	if id != "" and not (id in S().perks):
+		return false
+	for p in Data.PERKS:
+		if str(Data.PERKS[p].get("slot", p)) != slot or not (p in S().perks):
+			continue
+		var on = p == id
+		if on:
+			S().perks_off.erase(p)
+		elif not (p in S().perks_off):
+			S().perks_off.append(p)
+	_apply_perks()
+	save()
+	return true
 
 
 func _apply_led() -> void:
@@ -2061,7 +2112,7 @@ func journal_bbcode() -> String:
 		extras.append("LEDs: %s ([L] or the shop to change)" % (Data.COSMETICS[S().led].name if Data.COSMETICS.has(str(S().led)) else "off"))
 	for p in S().perks:
 		if Data.PERKS.has(p):
-			extras.append(Data.PERKS[p].name)
+			extras.append(Data.PERKS[p].name + ("" if perk_fitted(p) else " (not fitted)"))
 	if not extras.is_empty():
 		L.append("  [color=#c8d0d8]" + "    ".join(extras) + "[/color]")
 	L.append("  [color=#889999][K] stop / resume tracking a side story.  Earned so far: %d crystals.[/color]" % int(S().earned))

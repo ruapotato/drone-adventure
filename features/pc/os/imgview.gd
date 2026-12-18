@@ -52,7 +52,7 @@ var machine: Object = null
 # without the app knowing there are two.
 var sh: Callable = Callable()
 
-var dir := "/home/nomowner/Pictures"
+var dir := "~/Pictures"          # Drone Adventure: your home folder's, made absolute in _ready
 var path := ""
 var entries: Array = []      # {name, size, mode, type} from `ls -l`, files only
 var idx := -1
@@ -100,6 +100,8 @@ func _ready() -> void:
 	# The canvas is panned and zoomed, so it CAN reach outside the control.
 	# Clipping is the guarantee that it never paints over the window frame.
 	clip_contents = true
+	if dir.begins_with("~") and machine != null and "home" in machine:
+		dir = str(machine.home) + dir.substr(1)
 	refresh()
 	set_process(true)
 

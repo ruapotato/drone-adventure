@@ -2,7 +2,7 @@ extends Node3D
 ## Gumdrop Speedway: rival candy drones and probes that race you through
 ## the gumdrop hoops (candy_data.gd RIVALS / HOOPS). Built on the
 ## features/hoops tech: the hoop HUD (hoop_hud.gd: run panel, next-hoop
-## marker, sounds) and the glowing "next" ring (trail.gd materials); hoops
+## marker, sounds) and the glowing "next" and "after" rings (hoop_look.gd); hoops
 ## count when the drone's path passes through them, in order.
 ##
 ## Fly up to a racer on its pad and press Interact. Beat it to the last
@@ -11,6 +11,7 @@ extends Node3D
 ## (3 crystals a second, capped at a third of the reward). Losing pays
 ## nothing, and neither does a win that is not a new best.
 
+const HoopLook = preload("res://features/hoops/hoop_look.gd")
 const D = preload("res://features/candy_city/candy_data.gd")
 const Kit = preload("res://features/candy_city/candy_kit.gd")
 const Trail = preload("res://features/hoops/trail.gd")
@@ -26,6 +27,7 @@ var city
 var rivals: Array = []       # {d, node, label, home, phase}
 var racing = null            # {r, pts, cum, next, time, dist, count, taunt}
 var ring: MeshInstance3D
+var ring_after: MeshInstance3D     # the hoop after the next one (hoop_look.gd "after")
 var _near = null
 var _t := 0.0
 
@@ -57,10 +59,16 @@ func _ready() -> void:
 		_relabel(r)
 	ring = MeshInstance3D.new()
 	ring.mesh = Trail.torus(D.HOOP_RADIUS)
-	ring.material_override = Trail.mat("next")
+	ring.material_override = HoopLook.mat("next")
 	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	ring.visible = false
 	add_child(ring)
+	ring_after = MeshInstance3D.new()
+	ring_after.mesh = Trail.torus(D.HOOP_RADIUS)
+	ring_after.material_override = HoopLook.mat("after")
+	ring_after.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring_after.visible = false
+	add_child(ring_after)
 
 
 func _build_rival(node: Node3D, d: Dictionary) -> void:
@@ -171,6 +179,14 @@ func _show_next() -> void:
 	var from: Vector3 = pts[i - 1]
 	ring.visible = true
 	ring.position = c
+	# And the one after it, as on every hoop course.
+	ring_after.visible = i + 1 < pts.size()
+	if ring_after.visible:
+		var c2: Vector3 = pts[i + 1]
+		ring_after.position = c2
+		var n2 = c2 - c
+		n2.y = 0.0
+		ring_after.basis = Kit.up_basis(n2.normalized()) if n2.length() > 0.1 else Basis()
 	var nrm = (c - from)
 	nrm.y = 0.0
 	ring.basis = Kit.up_basis(nrm.normalized()) if nrm.length() > 0.1 else Basis()
@@ -273,6 +289,7 @@ func _end(result: String, text: String) -> void:
 	get_tree().call_group("run_ghosts", "run_cancel", "candy_" + str(r.d.id))
 	racing = null
 	ring.visible = false
+	ring_after.visible = false
 	city.hud.hide_run()
 	city.hud.clear_marker()
 	city.hud.play("finish" if result == "win" else "fail")

@@ -6,6 +6,7 @@ extends Node3D
 ## analytically against the plane of the next gate only (no Area3D), using
 ## the drone's position this physics step and the last one.
 
+const HoopLook = preload("res://features/hoops/hoop_look.gd")
 const Hud = preload("res://features/missions/mission_hud.gd")
 const TerrainQuery = preload("res://features/terrain/terrain_query.gd")
 ## A gate over the river keeps its whole ring at least this far above the water.
@@ -48,10 +49,11 @@ var clear_spheres = []   # [centre, radius], built in _ready
 var clear_i = 0
 var clear_wait = 0.0
 
-var mat_start: StandardMaterial3D
-var mat_idle: StandardMaterial3D
-var mat_next: StandardMaterial3D
-var mat_after: StandardMaterial3D
+## The shared ring looks (features/hoops/hoop_look.gd), as on every course.
+var mat_start: Material
+var mat_idle: Material
+var mat_next: Material
+var mat_after: Material
 
 func setup(owner_missions, course):
 	missions = owner_missions
@@ -60,10 +62,10 @@ func setup(owner_missions, course):
 	name = "course_" + id
 
 func _ready():
-	mat_start = make_mat(Color(0.2, 1.0, 0.35), 1.0, 2.5)
-	mat_idle = make_mat(Color(1, 1, 1), 0.28, 0.5)
-	mat_next = make_mat(Color(1.0, 0.85, 0.1), 1.0, 3.0)
-	mat_after = make_mat(Color(1.0, 0.45, 0.1), 0.55, 1.0)
+	mat_start = HoopLook.mat("start")
+	mat_idle = HoopLook.mat("idle")
+	mat_next = HoopLook.mat("next")
+	mat_after = HoopLook.mat("after")
 	var origin = missions.ORIGIN
 	var spawn_y = missions.world.spawn.global_position.y if missions.world and missions.world.get("spawn") else 0.0
 	var hint = NAN
@@ -127,17 +129,6 @@ func _ready():
 		missions.add_placer(check_gate_clearance.bind(i))
 	set_idle_look()
 
-func make_mat(color, alpha, energy) -> StandardMaterial3D:
-	var m = StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = Color(color.r, color.g, color.b, alpha)
-	if alpha < 1.0:
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.emission_enabled = true
-	m.emission = color
-	m.emission_energy_multiplier = energy
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return m
 
 func make_gate(i):
 	var gate = Node3D.new()

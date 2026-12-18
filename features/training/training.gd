@@ -34,6 +34,7 @@ extends Node3D
 const TQ = preload("res://features/terrain/terrain_query.gd")
 const Ground = preload("res://features/indoor/ground.gd")
 const Trail = preload("res://features/hoops/trail.gd")
+const HoopLook = preload("res://features/hoops/hoop_look.gd")
 const AirsoftBody = preload("res://features/wanted/airsoft_body.gd")
 const Controls = preload("res://features/frontend/controls_map.gd")
 const Menu = preload("res://features/training/training_menu.gd")
@@ -945,13 +946,13 @@ func _free_course() -> void:
 
 func _refresh_hoops() -> void:
 	var live = mode == "exam" or (mode == "course" and STEPS[step] == "hoops")
+	# The look every hoop course shares (features/hoops/hoop_look.gd): gold
+	# next, orange after it, the rest pale. (It used to paint every hoop
+	# after the next one orange.)
 	for i in hoop_meshes.size():
 		var m: MeshInstance3D = hoop_meshes[i]
-		m.visible = i < hoops_needed and not (live and i < hoop_next)
-		var kind = "idle"
-		if live:
-			kind = "next" if i == hoop_next else "after"
-		m.material_override = Trail.mat(kind)
+		HoopLook.paint_one(m, HoopLook.kind(i, hoop_next) if live else "idle")
+		m.visible = m.visible and i < hoops_needed
 
 
 func _clear_targets() -> void:

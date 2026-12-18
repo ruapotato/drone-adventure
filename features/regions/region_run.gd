@@ -1,6 +1,6 @@
 extends Node3D
 ## A region's signature hoop line (RUNS in region_data.gd). Looks like the
-## procedural trails (features/hoops/trail.gd's materials, tori and pillar).
+## procedural trails (features/hoops/hoop_look.gd colours, trail.gd tori and pillar).
 ## Fly through the green start hoop to begin; hoops must be taken in order.
 ## Pay (features/hoops/hoop_rules.gd rule): difficulty x seconds under par,
 ## plus a finish bonus, on the first finish; after that only the seconds you
@@ -8,6 +8,7 @@ extends Node3D
 ## value once and re-flying it is for the leaderboard, not a farm.
 
 const Trail = preload("res://features/hoops/trail.gd")
+const HoopLook = preload("res://features/hoops/hoop_look.gd")
 const R = preload("res://features/hoops/hoop_rules.gd")
 const TQ = preload("res://features/terrain/terrain_query.gd")
 
@@ -109,9 +110,7 @@ func is_built() -> bool:
 
 
 func _idle_look() -> void:
-	for i in meshes.size():
-		meshes[i].visible = true
-		meshes[i].material_override = Trail.mat("start") if i == 0 else Trail.mat("idle")
+	HoopLook.paint_idle(meshes)
 	if pillar:
 		pillar.visible = true
 		label.visible = true
@@ -125,14 +124,7 @@ func _idle_look() -> void:
 func _run_look() -> void:
 	pillar.visible = false
 	label.visible = false
-	for i in meshes.size():
-		meshes[i].visible = i >= next
-		if i == next:
-			meshes[i].material_override = Trail.mat("next")
-		elif i == next + 1:
-			meshes[i].material_override = Trail.mat("after")
-		else:
-			meshes[i].material_override = Trail.mat("idle")
+	HoopLook.paint(meshes, next)
 
 
 func crossed(i: int, p0: Vector3, p1: Vector3) -> bool:

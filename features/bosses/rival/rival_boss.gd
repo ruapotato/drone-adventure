@@ -11,6 +11,7 @@ extends "res://features/bosses/boss_base.gd"
 ## failsafe) or by flying better: every burst you dodge completely overheats
 ## her video transmitter a little.
 
+const HoopLook = preload("res://features/hoops/hoop_look.gd")
 const GATE_R := 3.2
 const CLEAR := 30.0                # gates at least this far above the ground: clear of the tallest firs
 const PELLET_SPEED := 30.0
@@ -296,14 +297,11 @@ func _face(delta: float) -> void:
 
 func _race(delta: float) -> void:
 	var n = gates.size()
-	# The same colours as every hoop trail: the next gate gold, the one after
-	# it red, the rest pale and dim.
+	# The same look as every hoop course (features/hoops/hoop_look.gd): the
+	# next gate gold, the one after it orange, the rest pale and dim.
 	for i in n:
 		var ahead = (i - my_gate % n + n) % n
-		var col = Color(1.0, 0.85, 0.1) if ahead == 0 else (Color(1.0, 0.22, 0.12) if ahead == 1 else Color(0.75, 0.9, 1.0))
-		gate_nodes[i].mat.albedo_color = col
-		gate_nodes[i].mat.emission = col
-		gate_nodes[i].mat.emission_energy_multiplier = 3.2 if ahead == 0 else (1.6 if ahead == 1 else 0.35)
+		HoopLook.paint_std(gate_nodes[i].mat, HoopLook.kind(ahead, 0))
 	_clear_trees(delta)
 	if not racing:
 		# The countdown runs once the pilot is on the line.

@@ -17,11 +17,8 @@ const ABANDON_DISTANCE := 160.0
 const START_CHECK_RANGE := 40.0
 const SHOW_RANGE := 170.0
 
-const C_START := Color(0.2, 1.0, 0.35, 1.0)
-const C_NEXT := Color(1.0, 0.85, 0.1, 1.0)
-const C_AFTER := Color(1.0, 0.45, 0.1, 0.9)
-const C_IDLE := Color(1.0, 1.0, 1.0, 0.35)
-const C_DONE := Color(1.0, 1.0, 1.0, 0.0)
+## The shared ring look (features/hoops/hoop_look.gd), as vertex colours.
+const HoopLook = preload("res://features/hoops/hoop_look.gd")
 
 var manager = null          # poi.gd
 var poi_id := ""
@@ -157,21 +154,14 @@ func _set_color(i: int, c: Color) -> void:
 
 func _set_idle_look() -> void:
 	for i in centers.size():
-		_set_color(i, C_START if i == 0 else C_IDLE)
+		_set_color(i, HoopLook.color("start" if i == 0 else "idle"))
 	label.visible = true
 
 
 func _set_race_look() -> void:
 	label.visible = false
 	for i in centers.size():
-		var c = C_DONE
-		if i == next_i:
-			c = C_NEXT
-		elif i == next_i + 1:
-			c = C_AFTER
-		elif i > next_i:
-			c = C_IDLE
-		_set_color(i, c)
+		_set_color(i, HoopLook.color(HoopLook.kind(i, next_i)))
 
 
 ## Called by poi.gd every 0.25 s while the POI is streamed in.

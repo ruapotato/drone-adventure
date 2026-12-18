@@ -60,6 +60,7 @@ extends Node3D
 signal step_completed(chain_id: String, step_index: int)
 signal chain_completed(chain_id: String)
 
+const HoopLook = preload("res://features/hoops/hoop_look.gd")
 const Data = preload("res://features/quests/quest_data.gd")
 const QuestNPC = preload("res://features/quests/quest_npc.gd")
 const Props = preload("res://features/quests/quest_props.gd")
@@ -1241,16 +1242,13 @@ func _orient_rings(step: Dictionary) -> void:
 			ring.rotation.y = atan2(dir.x, dir.z)
 
 
+## The look every hoop course shares (features/hoops/hoop_look.gd). (Gus's
+## motor test used its own gold / white / grey and read differently.)
 func _color_rings() -> void:
-	for i in rt.rings.size():
-		var ring: Node3D = rt.rings[i][0]
-		ring.visible = i >= int(rt.i)
-		if i == int(rt.i):
-			Props.set_ring_color(ring, Color(1.0, 0.82, 0.25))
-		elif i == int(rt.i) + 1:
-			Props.set_ring_color(ring, Color(0.9, 0.95, 1.0), 0.75)
-		else:
-			Props.set_ring_color(ring, Color(0.7, 0.8, 0.9), 0.3)
+	var rings = []
+	for r in rt.rings:
+		rings.append(r[0])
+	HoopLook.paint(rings, int(rt.i))
 
 
 func drone_dist(p: Vector3) -> float:

@@ -8,7 +8,7 @@ extends Node3D
 ## TorusMesh per hoop size.
 
 const R = preload("res://features/hoops/hoop_rules.gd")
-const HoopShader = preload("res://features/hoops/hoop.gdshader")
+const HoopLook = preload("res://features/hoops/hoop_look.gd")
 const PillarShader = preload("res://features/hoops/pillar.gdshader")
 
 const HOOP_VIS_RANGE := 320.0
@@ -50,24 +50,16 @@ func setup(trail_data: Dictionary):
 func is_built() -> bool:
 	return built >= centers.size() and label != null
 
+## The ring looks are features/hoops/hoop_look.gd's (shared by every course
+## in the game); "pillar" is the beacon's.
 static func mat(kind: String) -> ShaderMaterial:
-	if _mats.is_empty():
-		_mats["start"] = _make_mat(Color(0.25, 1.0, 0.55), 1.0, 2.6, 0.35)
-		_mats["idle"] = _make_mat(Color(0.75, 0.9, 1.0), 0.32, 0.6, 0.0)
-		_mats["next"] = _make_mat(Color(1.0, 0.85, 0.1), 1.0, 3.0, 0.25)
-		_mats["after"] = _make_mat(Color(1.0, 0.45, 0.1), 0.6, 1.1, 0.0)
+	if kind != "pillar":
+		return HoopLook.mat(kind)
+	if not _mats.has("pillar"):
 		var p = ShaderMaterial.new()
 		p.shader = PillarShader
 		_mats["pillar"] = p
-	return _mats[kind]
-
-static func _make_mat(color: Color, alpha: float, energy: float, pulse: float) -> ShaderMaterial:
-	var m = ShaderMaterial.new()
-	m.shader = HoopShader
-	m.set_shader_parameter("color", Color(color.r, color.g, color.b, alpha))
-	m.set_shader_parameter("energy", energy)
-	m.set_shader_parameter("pulse", pulse)
-	return m
+	return _mats["pillar"]
 
 static func torus(r: float) -> TorusMesh:
 	var key = snappedf(r, 0.05)
@@ -163,9 +155,7 @@ func set_label_text(text: String):
 # --- Looks ---------------------------------------------------------------------
 
 func set_idle_look():
-	for i in meshes.size():
-		meshes[i].visible = true
-		meshes[i].material_override = mat("start") if i == 0 else mat("idle")
+	HoopLook.paint_idle(meshes)
 	if pillar:
 		pillar.visible = true
 	if label:
@@ -186,17 +176,7 @@ func set_run_look(next: int):
 		pillar.visible = false
 	if label:
 		label.visible = false
-	for i in meshes.size():
-		if i < next:
-			meshes[i].visible = false
-		else:
-			meshes[i].visible = true
-			if i == next:
-				meshes[i].material_override = mat("next")
-			elif i == next + 1:
-				meshes[i].material_override = mat("after")
-			else:
-				meshes[i].material_override = mat("idle")
+	HoopLook.paint(meshes, next)
 
 # --- Logic ---------------------------------------------------------------------
 

@@ -1,8 +1,8 @@
 extends Node3D
 ## A tunnel hoop run: ring gates down the centre line of one hive tunnel,
-## with the race-course look and timing from features/missions/race_course.gd
-## (copied, not shared: green start gate, yellow next, orange after; a gate
-## counts when the drone's path crosses its disc).
+## with the race-course timing from features/missions/race_course.gd and the
+## shared ring look (features/hoops/hoop_look.gd: green start gate, gold next,
+## orange after; a gate counts when the drone's path crosses its disc).
 ##
 ## Pay = difficulty x seconds saved against par, the same rule as the surface
 ## hoop trails (features/hoops), but paid once: the first finish pays every
@@ -13,6 +13,7 @@ extends Node3D
 ## a reference speed capped to 80% of what the drone can fly on that slope,
 ## and an allowance per radian of turn.
 
+const HoopLook = preload("res://features/hoops/hoop_look.gd")
 const Fx = preload("res://features/hive/hive_fx.gd")
 const Layout = preload("res://features/hive/hive_layout.gd")
 
@@ -43,10 +44,10 @@ var idle_timer := 0.0
 var near_start := false
 var active := false
 
-var mat_start: StandardMaterial3D
-var mat_idle: StandardMaterial3D
-var mat_next: StandardMaterial3D
-var mat_after: StandardMaterial3D
+var mat_start: Material
+var mat_idle: Material
+var mat_next: Material
+var mat_after: Material
 
 
 func setup(owner_hive, id: String, d: Dictionary) -> void:
@@ -154,10 +155,10 @@ func run_pay(t: float, old_best) -> Array:
 # --- Build -----------------------------------------------------------------------
 
 func _ready() -> void:
-	mat_start = _mat(Color(0.2, 1.0, 0.35), 1.0, 2.5)
-	mat_idle = _mat(Color(1, 1, 1), 0.28, 0.5)
-	mat_next = _mat(Color(1.0, 0.85, 0.1), 1.0, 3.0)
-	mat_after = _mat(Color(1.0, 0.45, 0.1), 0.55, 1.0)
+	mat_start = HoopLook.mat("start")
+	mat_idle = HoopLook.mat("idle")
+	mat_next = HoopLook.mat("next")
+	mat_after = HoopLook.mat("after")
 	for i in centers.size():
 		var gate = Node3D.new()
 		gate.name = "gate_%d" % i
@@ -190,18 +191,6 @@ func _ready() -> void:
 	_idle_look()
 	set_active(false)
 
-
-func _mat(color: Color, alpha: float, energy: float) -> StandardMaterial3D:
-	var m = StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = Color(color.r, color.g, color.b, alpha)
-	if alpha < 1.0:
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.emission_enabled = true
-	m.emission = color
-	m.emission_energy_multiplier = energy
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	return m
 
 
 ## Streamed by hive.gd: only runs near the drone process / draw.

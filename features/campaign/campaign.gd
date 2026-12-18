@@ -1302,7 +1302,14 @@ func _unhandled_input(event):
 		toggle_journal()
 
 
+## [J] / R3: the pause menu's Journal page (features/journal), where a side
+## quest can be tracked. The old in-flight panel is the fallback for worlds
+## without the pause menu's page.
 func toggle_journal():
+	var ps = get_parent().get_node_or_null("pause_screen") if get_parent() else null
+	if ps != null and ps.has_method("open_journal") and not hud.journal_open:
+		ps.open_journal(true)
+		return
 	hud.set_journal_open(not hud.journal_open)
 	if hud.journal_open:
 		hud.set_journal_text(journal_bbcode())

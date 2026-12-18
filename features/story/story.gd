@@ -776,6 +776,23 @@ func _step_chain(c: Dictionary) -> String:
 	return ""
 
 
+## features/journal: the side-story chain the current step is about ("" if
+## none): tracking it there is the same as following the main story.
+func current_chain() -> String:
+	if not started or disabled or int(S().ending) != 0:
+		return ""
+	var st = current()
+	return _step_chain(st.cond) if st != null else ""
+
+
+## The current step's title for "back to the main story" ("" if none).
+func current_title() -> String:
+	if not started or disabled:
+		return ""
+	var g = goal()
+	return str(g.get("title", ""))
+
+
 ## Boss fights the story never got to (the Queen was beaten first), in order.
 func _unfinished() -> Array:
 	var out = []

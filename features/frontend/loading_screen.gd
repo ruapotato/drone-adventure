@@ -16,7 +16,7 @@ const TIPS := [
 	["Hoop trails", "Glowing hoop trails are scattered across the valley. Fly through the first hoop to start a run; every hoop has its own countdown, and seconds saved pay crystals."],
 	["Prop damage", "Hard crashes chip your props and the drone pulls toward the damaged corner. Land on the repair bench on the home pad and hold Interact to fix them."],
 	["Angle or acro", "Angle mode levels the drone when you let go of the right stick. When you're ready, switch to Acro in Settings > Flight and fly like a real FPV pilot."],
-	["Journal", "Press J (or click the right stick) to open the journal: your current objective, progress and the relays you've restored."],
+	["Journal", "Press J (or click the right stick) to open the journal: the main story, every side quest, and your logs. Track a side quest there and the HUD arrow leads to it."],
 	["Crystals", "Crystals buy upgrades, parts and relay beacons. Shoot crystal veins and break open caches to find more."],
 	["Keyboard flying", "No gamepad? Hold W to climb and let go to hover; S sinks, and tapping S twice cuts the motors. A and D strafe. The mouse turns the drone and tilts it forward or back: right click levels it (hold to aim), left click fires. Left hand on the keys, right hand on the mouse. Rebind the keys in Settings > Controls."],
 ]

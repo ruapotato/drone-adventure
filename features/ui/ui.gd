@@ -36,6 +36,7 @@ extends CanvasLayer
 ##       String ("" = none; a bool "shield_drain" also works)}
 
 const Goals = preload("res://features/ui/goals.gd")
+const Journal = preload("res://features/journal/journal.gd")
 const AudioRouter = preload("res://features/ui/audio_router.gd")
 
 const GOLD := Color(1.0, 0.82, 0.3)
@@ -52,6 +53,8 @@ const MIX_RATE := 22050
 var world: Node = null
 var drone: Node3D = null
 var goals: Node = null
+## features/journal/journal.gd: which quest the headline follows.
+var journal: Node = null
 ## True while flight training (features/training) or the "getting started"
 ## steps are still running (other features
 ## use this to stay quiet, e.g. the job-givers' "!" markers).
@@ -330,6 +333,10 @@ func _ready() -> void:
 	goals = Goals.new()
 	goals.name = "goals"
 	add_child(goals)
+	journal = Journal.new()
+	journal.name = "journal"
+	journal.ui = self
+	add_child(journal)
 	_build()
 	visible = false
 
@@ -987,6 +994,8 @@ func _update_card() -> void:
 				t += "   " + fmt_dist(drone.global_position.distance_to(p))
 			if s.tier == Goals.TIER_MAIN:
 				t = "·  Main: " + s.title + (("   " + fmt_dist(drone.global_position.distance_to(p))) if p != null else "")
+			elif s.get("pinned", false):
+				t = "·  Tracked: " + s.title + (("   " + fmt_dist(drone.global_position.distance_to(p))) if p != null else "")
 			_set_text(l, t)
 			n += 1
 		else:

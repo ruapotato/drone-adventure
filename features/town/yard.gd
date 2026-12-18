@@ -234,6 +234,193 @@ static func _fence_blocked(p: Vector3) -> bool:
 	return false
 
 
+# =====================================================================================
+# The whole town's lots at once: buildings no fence may cross, toy spots
+# =====================================================================================
+
+## Every house, porch, garage and wing in town (town frame xz polygons, a
+## little grown), in a grid of BCELL m cells. The real lots overlap here and
+## there: a yard's back or side fence used to run straight through the
+## neighbour's house or garage (133 runs), and through the next yard's
+## trampoline or laundry line.
+const BCELL := 16.0
+const PORCH_D := {"ranch": 2.1, "farm": 3.1, "bungalow": 3.2, "cape": 1.9}
+## Toy footprints: half extents along the lot (u) and back from the street (v).
+const TOY_HALF := {"trampoline": Vector2(2.0, 2.0), "swing": Vector2(2.0, 1.0), "laundry": Vector2(3.1, 0.75),
+	"pool": Vector2(1.65, 0.95), "doghouse": Vector2(1.05, 1.0), "shed": Vector2(1.65, 1.8), "picnic": Vector2(2.05, 0.8),
+	"garden": Vector2(2.05, 0.55)}
+static var _bgrid := {}
+static var _fgrid := {}
+## lot id -> [[u, v] or null per toy] (lot frame), from plan_lots().
+static var toy_at := {}
+
+
+static func _cells(r: Rect2) -> Array:
+	var out = []
+	for cx in range(floori(r.position.x / BCELL), floori(r.end.x / BCELL) + 1):
+		for cy in range(floori(r.position.y / BCELL), floori(r.end.y / BCELL) + 1):
+			out.append(Vector2i(cx, cy))
+	return out
+
+
+static func _grid_add(grid: Dictionary, item, pts: PackedVector2Array) -> void:
+	var r = Rect2(pts[0], Vector2.ZERO)
+	for q in pts:
+		r = r.expand(q)
+	for k in _cells(r):
+		if not grid.has(k):
+			grid[k] = []
+		grid[k].append(item)
+
+
+## The items in the cells under pts whose box meets theirs (items:
+## [Rect2, ...]; an item in two cells can come back twice).
+static func _grid_get(grid: Dictionary, pts: PackedVector2Array) -> Array:
+	var r = Rect2(pts[0], Vector2.ZERO)
+	for q in pts:
+		r = r.expand(q)
+	var out = []
+	for k in _cells(r):
+		for it in grid.get(k, []):
+			if (it[0] as Rect2).intersects(r, true):
+				out.append(it)
+	return out
+
+
+static func _bounds(pts: PackedVector2Array) -> Rect2:
+	var r = Rect2(pts[0], Vector2.ZERO)
+	for q in pts:
+		r = r.expand(q)
+	return r
+
+
+## A lot-frame rectangle (u0..u1, v0..v1) as a town-frame xz polygon.
+static func _lot_poly(lx: Transform3D, u0: float, u1: float, v0: float, v1: float) -> PackedVector2Array:
+	var out = PackedVector2Array()
+	for q in [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]:
+		var p = lx * Vector3(q[0], 0, -q[1])
+		out.append(Vector2(p.x, p.z))
+	return out
+
+
+## Before any yard is built (town.gd, on the worker): register the
+## buildings, then find each yard's toys a spot clear of every building,
+## every (possible) fence and the other toys, as near the old spot as can
+## be. plans: town_layout.house_plan()s (with "lx").
+static func plan_lots(plans: Array) -> void:
+	_bgrid = {}
+	_fgrid = {}
+	toy_at = {}
+	for h in plans:
+		var lx: Transform3D = h.lx
+		var w = float(h.w)
+		var d = float(h.d)
+		var rects = [[h.u - w * 0.5, h.u + w * 0.5, h.v - d * 0.5 - float(PORCH_D.get(h.kit, 2.0)), h.v + d * 0.5]]
+		var g: Dictionary = h.garage
+		if g.kind != "none":
+			rects.append([g.u - g.w * 0.5, g.u + g.w * 0.5, g.v - g.d * 0.5, g.v + g.d * 0.5])
+		for wg in h.get("wings", []):
+			rects.append([float(wg[0]), float(wg[1]), float(wg[2]), float(wg[3])])
+		for r in rects:
+			var poly = _lot_poly(lx, r[0] - 0.25, r[1] + 0.25, r[2] - 0.25, r[3] + 0.25)
+			_grid_add(_bgrid, [_bounds(poly), poly], poly)
+		for seg in _fence_lines(h):
+			_grid_add(_fgrid, [_bounds(seg), seg, h.lot], seg)
+	var placed := {}
+	for h in plans:
+		var toys: Array = TOYS.get(h.lot, [])
+		if toys.is_empty():
+			continue
+		var spots = []
+		for i in toys.size():
+			spots.append(_toy_spot(h, i, toys[i], placed))
+		toy_at[h.lot] = spots
+
+
+## The fence runs a lot may have (back, two sides), town frame.
+static func _fence_lines(h: Dictionary) -> Array:
+	var yd: Array = h.yard
+	var u0 = float(yd[0])
+	var u1 = float(yd[1])
+	var back_v = float(yd[3]) if str(h.facing) == "s" else float(yd[2])
+	var sgn = float(h.sgn)
+	var hbv = float(h.v) + sgn * float(h.d) * 0.5
+	var bv = back_v - sgn * 0.35
+	var lx: Transform3D = h.lx
+	var P = func(u: float, v: float) -> Vector2:
+		var p = lx * Vector3(u, 0, -v)
+		return Vector2(p.x, p.z)
+	return [PackedVector2Array([P.call(u0 + 0.3, bv), P.call(u1 - 0.3, bv)]),
+		PackedVector2Array([P.call(u0 + 0.3, hbv + sgn * 1.0), P.call(u0 + 0.3, bv)]),
+		PackedVector2Array([P.call(u1 - 0.3, hbv + sgn * 1.0), P.call(u1 - 0.3, bv)])]
+
+
+## The toy's old spot (two slots across the yard, halfway back; the garden
+## along the back fence), or the nearest one clear of everything. null for
+## the hoop (on the garage). If nothing is clear it keeps the old spot and
+## the fences give way round it (keep_out).
+static func _toy_spot(h: Dictionary, i: int, toy: String, placed: Dictionary):
+	if toy == "hoop":
+		return null
+	var yd: Array = h.yard
+	var u0 = float(yd[0])
+	var u1 = float(yd[1])
+	var sgn = float(h.sgn)
+	var back_v = float(yd[3]) if str(h.facing) == "s" else float(yd[2])
+	var hbv = float(h.v) + sgn * float(h.d) * 0.5
+	var su = lerpf(u0, u1, [0.28, 0.72][i % 2])
+	var sv = hbv + sgn * clampf(absf(back_v - hbv) * 0.5, 2.2, 6.0)
+	if toy == "garden":
+		sv = back_v - sgn * 1.3
+	var half: Vector2 = TOY_HALF[toy]
+	var lx: Transform3D = h.lx
+	var cands = []
+	for du in [0.0, 0.8, -0.8, 1.6, -1.6, 2.4, -2.4, 3.2, -3.2, 4.0, -4.0]:
+		for dv in ([0.0, -0.5] if toy == "garden" else [0.0, 1.0, -1.0, 2.0, -2.0, 3.0]):
+			cands.append([absf(du) + absf(dv) * 1.2, su + du, sv + sgn * dv])
+	cands.sort_custom(func(a, b): return a[0] < b[0])
+	for c in cands:
+		var cu = float(c[1])
+		var cv = float(c[2])
+		if cu - half.x < u0 + 0.35 or cu + half.x > u1 - 0.35:
+			continue
+		if toy != "garden" and ((cv - sgn * half.y - hbv) * sgn < 0.6 or (back_v - (cv + sgn * half.y)) * sgn < 0.5):
+			continue
+		var poly = _lot_poly(lx, cu - half.x - 0.15, cu + half.x + 0.15, cv - half.y - 0.15, cv + half.y + 0.15)
+		if _toy_clear(poly, h.lot, toy, placed):
+			placed[poly] = _bounds(poly)
+			return [cu, cv]
+	var p0 = lx * Vector3(su, 0, -sv)
+	keep_out.append([p0, maxf(half.x, half.y) + 0.3])
+	return [su, sv]
+
+
+static func _toy_clear(poly: PackedVector2Array, lot: String, toy: String, placed: Dictionary) -> bool:
+	for b in _grid_get(_bgrid, poly):
+		if not Geometry2D.intersect_polygons(poly, b[1]).is_empty():
+			return false
+	for f in _grid_get(_fgrid, poly):
+		# (The garden lines its own back fence: that one it may touch.)
+		if toy == "garden" and f[2] == lot:
+			continue
+		if not Geometry2D.intersect_polyline_with_polygon(f[1], poly).is_empty():
+			return false
+	var rb = _bounds(poly)
+	for q in placed:
+		if (placed[q] as Rect2).intersects(rb) and not Geometry2D.intersect_polygons(poly, q).is_empty():
+			return false
+	return true
+
+
+## Does the fence panel a..b (town frame) cross a building?
+static func _fence_in_building(a: Vector3, b: Vector3) -> bool:
+	var seg = PackedVector2Array([Vector2(a.x, a.z), Vector2(b.x, b.z)])
+	for it in _grid_get(_bgrid, seg):
+		if not Geometry2D.intersect_polyline_with_polygon(seg, it[1]).is_empty():
+			return true
+	return false
+
+
 ## A fence run from a to b (town frame, y on the ground), split into
 ## panels of about 2.4 m that follow the ground. Panels inside a keep_out
 ## circle are left out, and the run's collision stops and starts with them.
@@ -252,7 +439,7 @@ static func fence(props: Dictionary, kind: String, a: Vector3, b: Vector3, groun
 	for k in n:
 		var q = a.lerp(b, float(k + 1) / n)
 		var cur = Vector3(q.x, ground.call(q), q.z)
-		if _fence_blocked((prev + cur) * 0.5):
+		if _fence_blocked((prev + cur) * 0.5) or _fence_in_building(prev, cur):
 			if run_on:
 				_fence_col(props, run_from, prev, hgt, yaw)
 			run_on = false
@@ -433,6 +620,11 @@ static func lot_yard(ctx: Dictionary, h: Dictionary, lot: Array) -> void:
 		var sv = house_back_v + sgn * clampf(depth_back * 0.5, 2.2, 6.0)
 		if toy == "garden":
 			sv = back_v - sgn * 1.3
+		# (Moved clear of fences, buildings and the next yard's toys: plan_lots.)
+		var spot: Array = toy_at.get(h.lot, [])
+		if i < spot.size() and spot[i] != null:
+			su = float(spot[i][0])
+			sv = float(spot[i][1])
 		var p = T.call(su, sv)
 		p.y = ground.call(p)
 		var key = h.lot + "/" + toy

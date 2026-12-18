@@ -437,6 +437,9 @@ func _worker(job: Dictionary) -> void:
 		if not by_block.has(h.block):
 			by_block[h.block] = []
 		by_block[h.block].append([h, _lot_array(lot)])
+	# Every building in town (no yard fence through one) and the backyard
+	# toys' spots, before any yard is built.
+	Yard.plan_lots(lot_h.values())
 	var boxes_by = {}
 	# The rooms behind the storefronts (shop_kit.plan_box), and which of
 	# them holds each shop one-off (the first storefront with that sign

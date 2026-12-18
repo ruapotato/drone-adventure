@@ -51,6 +51,15 @@ const BASIN_Z := [170.0, 250.0, 940.0, 1140.0]
 const BASIN_Y := -45.9
 # Keep-out discs (x, z, r_zero, r_full): the cave mouth (its hive shaft) and the vineyard.
 const BASIN_KEEP := [[-500.0, 250.0, 110.0, 190.0], [384.0, 164.0, 90.0, 160.0]]
+# The valley river by spawn runs into the basin's north edge. It used to shoal out there
+# into a dry wedge of river bed (playtest: "the river just ends"). Within CULVERT_R
+# (full, zero) of CULVERT it keeps its full depth right up to a sharp end square across
+# the flow (CULVERT_DIR, downstream) at CULVERT, where features/roads/culvert.gd puts a
+# concrete headwall and the pipe that carries it on under town. Everywhere else the basin
+# edge is unchanged bit for bit.
+const CULVERT := Vector2(-40.0, 190.0)
+const CULVERT_DIR := Vector2(0.8, 0.6)
+const CULVERT_R := [60.0, 90.0]
 
 # ---- Regions (features/regions) ------------------------------------------------------
 # Both live outside REGION_HOME_CLEAR of spawn: every region node sits behind a Select on
@@ -239,6 +248,9 @@ func build_surface(inline_into: VoxelGraphFunction = null) -> VoxelGraphFunction
 	var b_h = add(BASIN_Y, mul(micro_n, 0.3))
 	h_land = add(h_land, mul(bw, sub(b_h, h_land)))
 	var b_dry = clampc(mul(bw, 3.0), 0.0, 1.0)
+	var c_m = one_minus(sstep(N("Distance2D", [X, Z, CULVERT.x, CULVERT.y]), CULVERT_R[0], CULVERT_R[1]))
+	var c_along = add(mul(add(X, -CULVERT.x), CULVERT_DIR.x), mul(add(Z, -CULVERT.y), CULVERT_DIR.y))
+	b_dry = gmix(b_dry, sstep(c_along, 0.0, 2.5), c_m)
 	river = mul(river, one_minus(b_dry))
 	ch = mul(ch, one_minus(b_dry))
 	d_river = add(d_river, mul(sstep(b_dry, 0.6, 1.0), 3000.0))

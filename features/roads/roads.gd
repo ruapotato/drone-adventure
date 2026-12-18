@@ -105,6 +105,8 @@ var stat_phys_max_usec := 0
 
 func _ready() -> void:
 	add_to_group("roads")
+	# Where the valley river runs in under Sutherlin (culvert.gd).
+	add_child(preload("res://features/roads/culvert.gd").new())
 	# The covered bridge leaves out its own gravel stubs: our road meets its deck.
 	CoveredBridge.external_roads = true
 	material = ShaderMaterial.new()

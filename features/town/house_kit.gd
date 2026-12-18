@@ -290,10 +290,21 @@ static func door_z(x, zw: float, cx: float, st: Dictionary, wdt := 0.95, hgt := 
 
 
 ## Steps from the floor down to the ground in front of z = z0 (toward +z).
-static func steps(x, cx: float, wdt: float, z0: float, found: float) -> void:
+## Returns the z of the bottom step's front edge.
+static func steps(x, cx: float, wdt: float, z0: float, found: float) -> float:
 	var n = clampi(int(ceil(found / 0.2)), 1, 4)
 	for k in n:
 		x.cube(cx - wdt * 0.5, cx + wdt * 0.5, -found, -0.18 * k + 0.05, z0 + k * 0.3, z0 + (k + 1) * 0.3, CONCRETE, true)
+	return z0 + n * 0.3
+
+
+## The porch's footprint (with its steps and roof) and the foot of its
+## steps, for the yard (the front walk meets the steps, the picket fence
+## leaves the porch alone) and for the wings of the real footprint (none is
+## built through the porch: town.gd).
+static func _porch_out(out: Dictionary, x0: float, x1: float, z0: float, z1: float, step_x: float, step_z: float) -> void:
+	out["porch_rect"] = [x0, x1, z0, z1]
+	out["steps"] = Vector3(step_x, 0.0, step_z)
 
 
 # =====================================================================================
@@ -535,12 +546,19 @@ static func _ranch(x, h: Dictionary, st: Dictionary, found: float, out: Dictiona
 	var zf = d * 0.5
 	# Stoop with a small roof on two posts.
 	x.cube(door_x - 1.1, door_x + 1.1, -found, 0.05, zf, zf + 1.5, CONCRETE, true)
-	steps(x, door_x, 1.6, zf + 1.5, maxf(found - 0.3, 0.2))
+	var sz = steps(x, door_x, 1.6, zf + 1.5, maxf(found - 0.3, 0.2))
 	for px in [door_x - 1.0, door_x + 1.0]:
 		x.cube(px - 0.07, px + 0.07, 0.05, eave - 0.15, zf + 1.35, zf + 1.49, st.trim, true)
+	# ... and the roof on them (the posts used to hold up nothing): a small
+	# front gable tucked under the main eave, a header beam, a trim gable end.
+	var py = eave - 0.15
+	x.cube(door_x - 1.07, door_x + 1.07, py - 0.14, py, zf + 1.33, zf + 1.51, st.trim, false)
+	x.gable_z(zf + 0.05, zf + 1.5, door_x, 1.15, py, py + 0.6, 0.15, 0.12, 0.1, st.roof, true)
+	x.gable_end_z(zf + 1.44, door_x, 1.07, py, py + 0.6, 0.08, st.trim, false)
 	if st.chimney:
 		chimney(x, w * 0.3, -d * 0.18, eave - 0.1, ridge + 0.9, st)
 	out.porch = Vector3(door_x + 0.6, 0.05, zf + 0.9)
+	_porch_out(out, door_x - 1.3, door_x + 1.3, zf, sz, door_x, sz)
 
 
 static func _farm(x, h: Dictionary, st: Dictionary, found: float, out: Dictionary) -> void:
@@ -593,10 +611,14 @@ static func _farm(x, h: Dictionary, st: Dictionary, found: float, out: Dictionar
 			x.cube(bx - 0.02, bx + 0.02, 0.0, 0.86, zf + pd - 0.18, zf + pd - 0.14, st.trim, false)
 		col_box(x, Vector3((xa + xb) * 0.5, 0.46, zf + pd - 0.16), Vector3(absf(xb - xa), 0.92, 0.08))
 	x.box(Vector3(w + 0.5, 0.1, pd + 0.4), Vector3(0, 2.95, zf + pd * 0.5 + 0.1), st.roof, Vector3(-8.0, 0, 0), true)
-	steps(x, door_x, 1.8, zf + pd, maxf(found, 0.2))
+	# A header beam along the post tops under the roof's front edge (seen
+	# from the street the thin roof sheet alone read as no roof at all).
+	x.cube(-w * 0.5 - 0.05, w * 0.5 + 0.05, 2.55, 2.71, zf + pd - 0.27, zf + pd - 0.07, st.trim, false)
+	var sz = steps(x, door_x, 1.8, zf + pd, maxf(found, 0.2))
 	if st.chimney:
 		chimney(x, -w * 0.32, -0.6, eave, ridge + 0.8, st)
 	out.porch = Vector3(w * 0.25, 0.02, zf + 1.2)
+	_porch_out(out, -w * 0.5 - 0.3, w * 0.5 + 0.3, zf, sz, door_x, sz)
 
 
 static func _bungalow(x, h: Dictionary, st: Dictionary, found: float, out: Dictionary) -> void:
@@ -645,13 +667,18 @@ static func _bungalow(x, h: Dictionary, st: Dictionary, found: float, out: Dicti
 		x.cube(minf(xa, px), maxf(xa, px), 0.0, 0.8, zf + pd - 0.5, zf + pd - 0.1, st.brick, true)
 	var pr = 2.55 + (w * 0.5) * 0.45
 	x.gable_z(zf, zf + pd + 0.3, 0.0, w * 0.5, 2.55, pr, 0.0, 0.35, 0.12, st.roof, true)
-	x.gable_end_z(zf + pd - 0.05, 0.0, w * 0.5 - 0.1, 2.55, pr, 0.12, st.trim, false)
+	# The porch gable sided like the house (a bare trim-white triangle the
+	# width of the house read as a blank sheet), on a header beam across
+	# the column tops.
+	x.cube(-w * 0.5 + 0.02, w * 0.5 - 0.02, 2.38, 2.55, zf + pd - 0.45, zf + pd - 0.03, st.trim, false)
+	x.gable_end_z(zf + pd - 0.05, 0.0, w * 0.5 - 0.1, 2.55, pr, 0.12, st.wall, false)
 	gable_col(x, false, zf + pd - 0.05, 0.0, w * 0.5 - 0.1, 2.55, pr, 0.12)
-	steps(x, 0.0, 1.7, zf + pd, maxf(found, 0.2))
+	var sz = steps(x, 0.0, 1.7, zf + pd, maxf(found, 0.2))
 	if st.chimney:
 		x.cube(-w * 0.5 - 0.55, -w * 0.5 - 0.05, -found, ridge - 0.6, -d * 0.1 - 0.45, -d * 0.1 + 0.45, st.brick, true)
 		x.cube(-w * 0.5 - 0.6, -w * 0.5, ridge - 0.6, ridge - 0.48, -d * 0.1 - 0.5, -d * 0.1 + 0.5, CONCRETE, false)
 	out.porch = Vector3(w * 0.2, 0.02, zf + 1.3)
+	_porch_out(out, -w * 0.5 - 0.4, w * 0.5 + 0.4, zf, sz, 0.0, sz)
 
 
 static func _cape(x, h: Dictionary, st: Dictionary, found: float, out: Dictionary) -> void:
@@ -673,6 +700,8 @@ static func _cape(x, h: Dictionary, st: Dictionary, found: float, out: Dictionar
 		_gable_win(x, sx, w, d, eave, ridge, 0.0, eave + 0.5, eave + 1.6, 0.9, st, st.lit > 0.6, false)
 	# Two dormers on the front slope.
 	var slope = (ridge - eave) / (d * 0.5)
+	var st_dormer = st.duplicate()
+	st_dormer.shutters = false
 	for sx in [-1.0, 1.0]:
 		var cx = sx * w * 0.24
 		var z0 = d * 0.5 - 1.0
@@ -688,17 +717,19 @@ static func _cape(x, h: Dictionary, st: Dictionary, found: float, out: Dictionar
 		x.gable_z(z0 - 1.6, z0 + 0.15, cx, 0.75, yb + dh, yb + dh + 0.6, 0.0, 0.15, 0.1, st.roof, true)
 		x.gable_end_z(z0, cx, 0.75, yb + dh, yb + dh + 0.6, 0.1, st.wall, false)
 		gable_col(x, false, z0, cx, 0.75, yb + dh, yb + dh + 0.6, 0.1)
-		win_z(x, z0 - 0.1, 1.0, cx, yb + 0.15, yb + dh - 0.15, 0.75, st, st.lit > 0.5, true)
+		# (No shutters: on a 1.5 m dormer they hung out past its cheeks, on the roof.)
+		win_z(x, z0 - 0.1, 1.0, cx, yb + 0.15, yb + dh - 0.15, 0.75, st_dormer, st.lit > 0.5, true)
 	# Centre door with a little portico, windows each side.
 	var zf = d * 0.5
 	x.cube(-0.9, 0.9, -found, 0.05, zf, zf + 1.3, CONCRETE, true)
-	steps(x, 0.0, 1.4, zf + 1.3, maxf(found - 0.3, 0.2))
+	var sz = steps(x, 0.0, 1.4, zf + 1.3, maxf(found - 0.3, 0.2))
 	for px in [-0.8, 0.8]:
 		x.cube(px - 0.07, px + 0.07, 0.05, 2.45, zf + 1.1, zf + 1.24, st.trim, true)
 	x.gable_x(-1.0, 1.0, zf + 0.7, 0.75, 2.45, 2.95, 0.05, 0.05, 0.08, st.roof, true)
 	if st.chimney:
 		chimney(x, w * 0.5 - 0.7, 0.0, eave, ridge + 0.7, st)
 	out.porch = Vector3(1.4, 0.05, zf + 0.8)
+	_porch_out(out, -1.1, 1.1, zf, sz, 0.0, sz)
 
 
 # =====================================================================================

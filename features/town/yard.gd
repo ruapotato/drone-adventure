@@ -338,10 +338,22 @@ static func lot_yard(ctx: Dictionary, h: Dictionary, lot: Array) -> void:
 	if has_garage:
 		var dmid = T.call(float(g.u), (dr_v0 + dr_v1) * 0.5)
 		paint.rect(Transform3D(Basis(Vector3.UP, lot_rot), dmid), Vector2(dw * 0.5, absf(dr_v1 - dr_v0) * 0.5 + 0.1), CONCRETE, 0.045)
-	var porch_l: Vector3 = lx.affine_inverse() * (ctx.porch_town as Vector3)
+	# The front walk runs from the sidewalk to the foot of the porch steps
+	# (it used to run to where a townsperson stands on the porch: on most
+	# houses that was a metre or more to the side of the steps).
+	var porch_l: Vector3 = lx.affine_inverse() * (ctx.get("steps_town", ctx.porch_town) as Vector3)
 	var walk_u = porch_l.x
 	var pv = -porch_l.z
 	paint.rect(Transform3D(Basis(Vector3.UP, lot_rot), T.call(walk_u, (front_v + pv) * 0.5)), Vector2(0.6, absf(pv - front_v) * 0.5), CONCRETE, 0.05)
+	# The porch (lot frame u range, and how far toward the street it reaches).
+	var porch_u = [walk_u, walk_u]
+	var porch_v = pv
+	if ctx.has("porch_corners"):
+		porch_u = [INF, -INF]
+		for c in ctx.porch_corners:
+			var q: Vector3 = lx.affine_inverse() * (c as Vector3)
+			porch_u = [minf(porch_u[0], q.x), maxf(porch_u[1], q.x)]
+			porch_v = minf(porch_v, -q.z) if sgn > 0.0 else maxf(porch_v, -q.z)
 	# --- Mailbox at the curb beside the driveway ------------------------------------------
 	var mb_u = float(g.u) + (dw * 0.5 + 0.8) * (1.0 if float(g.u) < walk_u else -1.0)
 	if not has_garage:
@@ -358,6 +370,9 @@ static func lot_yard(ctx: Dictionary, h: Dictionary, lot: Array) -> void:
 		# Picket fence along the front, gaps for the walk and the driveway.
 		var fv = front_v + sgn * 0.4
 		var cuts = [[walk_u - 0.8, walk_u + 0.8], [float(g.u) - dw * 0.5 - 0.3, float(g.u) + dw * 0.5 + 0.3]]
+		# (A porch that comes out to the fence line: no fence through it.)
+		if (porch_v - fv) * sgn < 0.6:
+			cuts.append([porch_u[0] - 0.4, porch_u[1] + 0.4])
 		cuts.sort_custom(func(a, b): return a[0] < b[0])
 		var x = u0 + 0.3
 		for cu in cuts:

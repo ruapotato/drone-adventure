@@ -578,6 +578,8 @@ func _animate(delta: float, snap := false) -> void:
 
 ## Ribs arching over the chamber, floor pods and glow - all one mesh + a few lights.
 func _build_chamber() -> void:
+	var Kit = load("res://features/hive/hive_kit.gd")
+	var rib_shapes = Kit.new()      # solid ribs: one cylinder per segment
 	var kit = SurfaceTool.new()
 	kit.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var glow_kit = SurfaceTool.new()
@@ -602,6 +604,7 @@ func _build_chamber() -> void:
 			cyl.rings = 1
 			var b = Fx.basis_up(q - p)
 			kit.append_from(cyl, 0, Transform3D(b, (p + q) * 0.5))
+			rib_shapes.strut_shape(p, q, (cyl.bottom_radius + cyl.top_radius) * 0.5)
 			if s % 2 == 1:
 				var g = SphereMesh.new()
 				g.radius = 0.32
@@ -613,12 +616,17 @@ func _build_chamber() -> void:
 		# Floor pods between the ribs.
 		var pa = a + PI / 10.0
 		var pp = Vector3(cos(pa), 0, sin(pa)) * rng.randf_range(15.0, 20.0) + Vector3(0, base_y + 0.6, 0)
-		var pod = SphereMesh.new()
-		pod.radius = rng.randf_range(0.8, 1.3)
-		pod.height = pod.radius * 2.6
-		pod.radial_segments = 10
-		pod.rings = 5
-		glow_kit.append_from(pod, 0, Transform3D(Basis(), pp))
+		var pod_r = rng.randf_range(0.8, 1.3)
+		if hive and hive.get("props"):
+			# a breakable glowing pod (hive_props.gd "bulb"): solid, shoot or ram it
+			hive.props.add_prop(self, "bulb", global_transform * pp, Vector3.UP, Callable(), pod_r)
+		else:
+			var pod = SphereMesh.new()
+			pod.radius = pod_r
+			pod.height = pod.radius * 2.6
+			pod.radial_segments = 10
+			pod.rings = 5
+			glow_kit.append_from(pod, 0, Transform3D(Basis(), pp))
 	var ribs = MeshInstance3D.new()
 	ribs.mesh = kit.commit()
 	ribs.material_override = Fx.chitin_mat()
@@ -631,8 +639,8 @@ func _build_chamber() -> void:
 	glows.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	glows.visibility_range_end = 160.0
 	add_child(glows)
+	add_child(rib_shapes.body("hive_throne_ribs"))
 	# The throne behind her (she faces the way in, +Z): a dais and a tall back.
-	var Kit = load("res://features/hive/hive_kit.gd")
 	var tk = Kit.new()
 	var dais_c = Vector3(0, base_y, -9.0)
 	tk.add(Kit.cyl(9.0, 10.0, 3.0, 24), Kit.at(dais_c + Vector3(0, -0.5, 0)), Color(0.3, 0.14, 0.3, 0.0))
@@ -641,6 +649,7 @@ func _build_chamber() -> void:
 	for i in 9:
 		var a = PI * (0.15 + 0.7 * i / 8.0)
 		tk.add(Kit.cyl(0.0, 0.9, 5.0 + (3.0 if i == 4 else 0.0), 6), Kit.at(dais_c + Vector3(cos(a) * 7.5, 22.0 + sin(a) * 3.0, -7.5)), Color(1.0, 0.8, 0.25, 0.45))
+		tk.cyl_shape(0.5, (5.0 + (3.0 if i == 4 else 0.0)) * 0.85, Kit.at(dais_c + Vector3(cos(a) * 7.5, 22.0 + sin(a) * 3.0 - 0.3, -7.5)))
 	tk.add(Kit.box(Vector3(12.5, 0.5, 2.6)), Kit.at(dais_c + Vector3(0, 17.0, -7.4)), Color(1.0, 0.3, 0.7, 0.9))
 	tk.add(Kit.box(Vector3(12.5, 0.5, 2.6)), Kit.at(dais_c + Vector3(0, 6.0, -7.4)), Color(1.0, 0.3, 0.7, 0.9))
 	tk.cyl_shape(9.5, 3.0, Kit.at(dais_c + Vector3(0, -0.5, 0)))

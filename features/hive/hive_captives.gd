@@ -66,8 +66,12 @@ func _build_cage(c: Dictionary, freed: bool) -> void:
 	k.add(Kit.torus(1.15, 1.35, 16), Kit.at(Vector3(0, 0.22, 0)), Kit.PINK)
 	k.add(Kit.cyl(0.3, 1.35, 0.7, 14), Kit.at(Vector3(0, 2.75, 0)), Kit.CHITIN)
 	k.add(Kit.sphere(0.2, 8, 4), Kit.at(Vector3(0, 3.15, 0)), Kit.PINK)
+	# The base and the roof stay solid after the bars go.
+	k.cyl_shape(1.4, 1.6, Kit.at(Vector3(0, -0.6, 0)))
+	k.cyl_shape(1.35, 0.75, Kit.at(Vector3(0, 2.75, 0)))
 	var base = k.instance(90.0)
 	node.add_child(base)
+	node.add_child(k.body("hive_cage_frame"))
 	var bars = Kit.new()
 	for i in 14:
 		var a = TAU * i / 14.0
@@ -118,7 +122,13 @@ func _build_pen(c: Dictionary, freed: bool) -> void:
 			k.add(Kit.sphere(0.18, 6, 3), Kit.at(Vector3(x, 2.3, z)), Kit.TEAL)
 	var gen = Vector3(0, 0.0, 1.9)
 	k.add(Kit.box(Vector3(0.8, 1.6, 0.5)), Kit.at(gen + Vector3(0, 0.4, 0)), Kit.CHITIN_LT)
+	# Corner posts and the generator stay solid after the field drops.
+	for x in [-2.2, 2.2]:
+		for z in [-1.6, 1.6]:
+			k.cyl_shape(0.17, 3.5, Kit.at(Vector3(x, 0.5, z)))
+	k.box_shape(Vector3(0.8, 1.6, 0.5), Kit.at(gen + Vector3(0, 0.4, 0)))
 	node.add_child(k.instance(90.0))
+	node.add_child(k.body("hive_pen_frame"))
 	# The force field (hides when freed) and the cow.
 	var field = MeshInstance3D.new()
 	var bm = BoxMesh.new()
@@ -279,12 +289,21 @@ func tick(dp: Vector3, space: PhysicsDirectSpaceState3D, exclude: Array) -> void
 		c.tries += 1
 		var fy = Layout.CHAMBERS[c.data.chamber].floor
 		var q = PhysicsRayQueryParameters3D.create(Vector3(p.x, fy + 4.0, p.z), Vector3(p.x, fy - 3.0, p.z), 1)
-		q.exclude = exclude
+		q.exclude = own_bodies(c.node, exclude.duplicate())
 		var hit = space.intersect_ray(q)
 		if hit.is_empty() or not String(hit.collider.name).begins_with("VoxelLodTerrain"):
 			continue
 		c.node.global_position = Vector3(p.x, hit.position.y, p.z)
 		c.snapped = true
+
+
+## The RIDs of every body under node (its own shapes must not stop the snap ray).
+static func own_bodies(node: Node, out: Array = []) -> Array:
+	for c in node.get_children():
+		if c is CollisionObject3D:
+			out.append(c.get_rid())
+		own_bodies(c, out)
+	return out
 
 
 func nearest_captive(dp: Vector3):

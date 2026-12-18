@@ -115,6 +115,7 @@ func update() -> void:
 	for i in c.size():
 		c[i]["order"] = i
 	c.sort_custom(func(a, b): return a.tier > b.tier or (a.tier == b.tier and a.order < b.order))
+	_main_story_first(c)
 	primary = c[0] if not c.is_empty() else null
 	if _pending_banner != null and (primary == null or primary.tier < TIER_ACTIVITY):
 		ui.banner(_pending_banner[0], _pending_banner[1])
@@ -134,6 +135,22 @@ func update() -> void:
 			continue
 		seen[k.key] = true
 		secondary.append(k)
+
+
+## The story's current step (a card the story marked "lock") stays the
+## headline until it is done: a tracked side story, a suggested race, a
+## nearby find or a hive hint can only be a second line. The one exception is
+## being inside an activity (a fight, a race, a carry, the wanted chase):
+## tiers from TIER_ACTIVITY up still take the card while they run.
+func _main_story_first(c: Array) -> void:
+	if c.is_empty() or c[0].tier >= TIER_ACTIVITY or c[0].get("lock", false):
+		return
+	for i in c.size():
+		if c[i].get("lock", false):
+			var m = c[i]
+			c.remove_at(i)
+			c.push_front(m)
+			return
 
 
 ## The training node (group "training") while its lessons or test are running.

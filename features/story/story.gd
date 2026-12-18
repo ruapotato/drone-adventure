@@ -591,7 +591,26 @@ func _advance() -> void:
 	elif act() != before_act:
 		var st = current()
 		_say("act_%d" % act(), [], func(): _banner("STORY  ·  " + _act_head(), st.title))
+	elif not heart_down():
+		_step_done_card(Data.STEPS[done_now[-1]])
 	_save()
+
+
+## A step just finished (and the act did not change, which has its own
+## banner): say plainly that it is done and what the card says now, so a new
+## headline never looks like the old task being swapped out.
+func _step_done_card(done: Dictionary) -> void:
+	var nx = current()
+	if nx == null:
+		return
+	if done.id == "rescues":
+		var n = rescued().size()
+		var left = HiveLayout.CAPTIVES.size() - n
+		var more = "  The other %d are a bonus." % left if left > 0 else ""
+		var way = "Head back up. " if drone.global_position.y < HiveLayout.CRUST_TOP else ""
+		_banner("ALL %d CAPTIVES FREED" % Data.RESCUES_NEEDED, "%sNext: %s.%s" % [way, str(nx.title), more])
+		return
+	_toast("Story: %s - done. Next: %s." % [str(done.title), str(nx.title)], 5.0)
 
 
 func _side_beats() -> void:
@@ -678,8 +697,12 @@ func goal() -> Dictionary:
 	var s = S()
 	if int(s.ending) == 1:
 		if _end == "party" or _end == "credits":
-			return _cand(TIER_MAIN, "EPILOGUE", "Pilot Day at the fairground", "The whole valley came. Fly around, show off, enjoy it.", _fair_pos(), "Fairground")
-		return _cand(TIER_MAIN, "EPILOGUE", "Ride the beam home", "Collect your crystals, then land and hold still: the Glonk beam you to the fairground. (Or fly home yourself.)", null)
+			var pg = _cand(TIER_MAIN, "EPILOGUE", "Pilot Day at the fairground", "The whole valley came. Fly around, show off, enjoy it.", _fair_pos(), "Fairground")
+			pg["lock"] = true
+			return pg
+		var bg = _cand(TIER_MAIN, "EPILOGUE", "Ride the beam home", "Collect your crystals, then land and hold still: the Glonk beam you to the fairground. (Or fly home yourself.)", null)
+		bg["lock"] = true
+		return bg
 	if int(s.ending) == 2:
 		# The Queen fell before the rest of the story was played (the order is
 		# a suggestion): the fights that were skipped are still out there, each
@@ -708,6 +731,12 @@ func goal() -> Dictionary:
 	if st == null:
 		return {}
 	var g = _cand(TIER_MAIN, "STORY  ·  " + _act_head(), st.title, _detail(st), null)
+	# The headline: goals.gd keeps it on top until the step is done.
+	g["lock"] = true
+	if st.id == "rescues":
+		var n = rescued().size()
+		g.title = "Free %d captives  ·  %d/%d freed" % [Data.RESCUES_NEEDED, mini(n, Data.RESCUES_NEEDED), Data.RESCUES_NEEDED]
+		g.progress = clampf(float(n) / float(Data.RESCUES_NEEDED), 0.0, 1.0)
 	var t = _target(st.id)
 	var tw = _town_tower_first(t)
 	if tw != null:
@@ -716,9 +745,35 @@ func goal() -> Dictionary:
 	if t is Array:
 		g.target = t[0]
 		g.label = t[1]
+		if str(t[1]) == "Way up":
+			g.detail = _way_up_detail(st) + g.detail
 	if st.has("campaign") and st.campaign == _campaign_objective():
 		g["merge"] = "campaign"
 	return g
+
+
+## Down in the hive while the step is up top: say plainly that the job down
+## here is done (or was never here) and that the pointer leads out.
+func _way_up_detail(st: Dictionary) -> String:
+	var ri = _step_index("rescues")
+	var n = rescued().size()
+	var head = "Head back up: the pointer shows the nearest shaft.  "
+	if ri >= 0 and _step_index(str(st.id)) > ri and n < HiveLayout.CAPTIVES.size():
+		head = "The story's %d captives are free (%d/%d home): the rest are a bonus. Head back up: the pointer shows the nearest shaft.  " % [Data.RESCUES_NEEDED, n, HiveLayout.CAPTIVES.size()]
+	return head
+
+
+## The quest chain a step is about (its cond asks for it), or "".
+func _step_chain(c: Dictionary) -> String:
+	for k in c:
+		if k == "chain_started" or k == "chain_done":
+			return str(c[k])
+		if k == "any":
+			for sub in c[k]:
+				var id = _step_chain(sub)
+				if id != "":
+					return id
+	return ""
 
 
 ## Boss fights the story never got to (the Queen was beaten first), in order.
@@ -783,14 +838,68 @@ func shape_goals(c: Array) -> void:
 	var g = goal()
 	if g.is_empty():
 		return
+	_shape_hive(c, g)
+	# The step is a side-story chain (Marv's) and that chain is the one being
+	# tracked: its own card knows the step, so it carries the story heading
+	# and the headline lock instead of showing the same task twice.
+	var st = current() if int(S().ending) == 0 else null
+	var chain = _step_chain(st.cond) if st != null else ""
+	var q = _quests()
+	if chain != "" and q != null and str(q.S().get("tracked", "")) == chain:
+		for k in c:
+			if k.key == "sug_quests" or k.key == "act_quests":
+				k.head = g.head
+				k["lock"] = true
+				return
 	if g.get("merge", "") == "campaign" and ci >= 0:
 		c[ci].head = g.head
+		c[ci]["lock"] = true
+		if c[ci].target == null and g.target != null:
+			c[ci].target = g.target   # ("Light up the caves" has no marker of its own)
+			c[ci].label = g.label
+		if float(g.progress) >= 0.0:
+			c[ci].progress = g.progress
 		return
 	g.erase("merge")
 	if ci >= 0:
 		c.insert(ci, g)
 	else:
 		c.append(g)
+
+
+## The hive's own hints (features/hive goal_candidates) under the story:
+##  - on the rescues step the story's card already points at the nearest
+##    cage, so the hive's captive card would be the same task twice, and its
+##    "Descend to the Queen's Throne" leads past the cages;
+##  - once the story's count is reached the cages left are a bonus, and say so;
+##  - while the step is up top (the card says "Way up") the hive's "descend"
+##    hints would point the other way: off the card.
+func _shape_hive(c: Array, g: Dictionary) -> void:
+	if int(S().ending) != 0 or heart_down():
+		return
+	var st = current()
+	if st == null:
+		return
+	var at = int(S().step)
+	var ri = _step_index("rescues")
+	var up = str(g.get("label", "")) == "Way up"
+	var deep = HiveLayout.layer_of(drone.global_position) >= 3
+	var n = rescued().size()
+	var i = c.size() - 1
+	while i >= 0:
+		var k = c[i]
+		var key = str(k.key)
+		if key == "hive_captive":
+			if st.id == "rescues":
+				c.remove_at(i)
+			elif ri >= 0 and at > ri:
+				k.head = "BONUS  ·  NOT NEEDED FOR THE STORY"
+				k.title = "Free %s  (%d/%d home)" % [str(k.label), n, HiveLayout.CAPTIVES.size()]
+				k.detail = "Optional: the story only needed %d. Shoot the glowing red lock on the cage." % Data.RESCUES_NEEDED
+		elif key == "hive_down" or key == "hive_lock":
+			if up or (st.id == "rescues" and deep):
+				c.remove_at(i)
+		i -= 1
 
 
 func _detail(st: Dictionary) -> String:
@@ -818,7 +927,9 @@ func _detail(st: Dictionary) -> String:
 			return "%s  Link score now: %d." % [st.detail, link_score()]
 		"rescues":
 			var beacons = "  Relay beacons carried: %d." % int(_inv().get("relay_beacon", 0)) if dp.y < HiveLayout.CRUST_TOP else "  It is a long way down: take plenty of relay beacons (Gus sells them)."
-			return "%s  Freed: %d/%d.%s" % [st.detail, rescued().size(), Data.RESCUES_NEEDED, beacons]
+			var n = rescued().size()
+			var where = "The pointer shows the nearest cage." if HiveLayout.layer_of(dp) >= 3 else "They are in the third layer, down through the signal locks: the pointer leads there."
+			return "Free %d of the townsfolk and cows caged in the hive (freed %d/%d). Shoot the glowing lock on each cage. %s%s" % [Data.RESCUES_NEEDED, mini(n, Data.RESCUES_NEEDED), Data.RESCUES_NEEDED, where, beacons]
 		"sky_relay":
 			if dp.y < 300.0:
 				return "Fly into the glowing fireplace portal of a log cabin, then restore the Sky City relay up there."

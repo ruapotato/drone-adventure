@@ -142,6 +142,14 @@ func cyl_shape(r: float, h: float, t: Transform3D) -> void:
 	shapes.append([s, t])
 
 
+## A cylinder shape whose axis runs from a to b (struts, ribs, chains).
+func strut_shape(a: Vector3, b: Vector3, r: float) -> void:
+	var h = a.distance_to(b)
+	if h < 0.05:
+		return
+	cyl_shape(r, h, between(a, b))
+
+
 func sphere_shape(r: float, t: Transform3D) -> void:
 	var s = SphereShape3D.new()
 	s.radius = r

@@ -87,6 +87,13 @@ const FALLBACK_XZ := {
 ## Area (half extents, m) kept clear of generated trees around each set piece.
 const CLEAR_HALF := {"fairground": Vector2(33, 29), "trailer": Vector2(7, 7), "crop_circle": Vector2(19, 19),
 	"oak": Vector2(5, 5), "hay_gap": Vector2(3, 3), "target_bale": Vector2(2, 2), "tripod": Vector2(1.5, 1.5)}
+## Set pieces with a floor you fly over (Marv's trailer: floor 0.6 m up):
+## the ground under this pad (half extents, local x/z) is levelled where the
+## piece stands, blending back over LEVEL_MARGIN. Pad + margin stays clear
+## of Marv (9 m off the trailer's side) and of the driveway's end (11 m).
+const LEVEL_HALF := {"trailer": Vector2(3.0, 5.4)}
+const LEVEL_MARGIN := 4.5
+const LEVEL_TRIES := 240     # editable-ground misses (0.5 s apart) before the plain snap
 
 var world: Node = null
 var drone: Node = null
@@ -619,6 +626,42 @@ func _flat_clear_site(xz: Vector2, half: Vector2, self_id: String = ""):
 			break  # flat enough and close: stop searching
 	return best
 
+## Levels the pad under a LEVEL_HALF set piece at the median ground height
+## and sets it there. False if the ground isn't loaded or editable yet.
+func _level_prop(p: Dictionary) -> bool:
+	var half: Vector2 = LEVEL_HALF[str(p.info.kind)]
+	var yaw = p.node.rotation.y
+	var space = get_world_3d().direct_space_state
+	var y0 = p.node.global_position.y
+	var f = Ground.footprint_heights(world, space, p.xz, half, yaw, 4, true, y0)
+	if f.is_empty():
+		return false
+	var y = float(f.median)
+	if not Ground.flatten(world, Vector3(p.xz.x, y, p.xz.y), half, yaw, LEVEL_MARGIN, 0.0, 0.03):
+		p.level_tries = int(p.get("level_tries", 0)) + 1
+		return false
+	p.node.global_position.y = y
+	p.snapped = true
+	return true
+
+
+## Highest ground (physics rays) under a levelled set piece's pad, above its
+## origin. NAN if the collision isn't there.
+func _level_gap(p: Dictionary) -> float:
+	var half: Vector2 = LEVEL_HALF[str(p.info.kind)]
+	var xf: Transform3D = p.node.global_transform
+	var space = get_world_3d().direct_space_state
+	var worst = -INF
+	for u in [-0.9, 0.0, 0.9]:
+		for v in [-0.9, 0.0, 0.9]:
+			var q = xf * Vector3(u * half.x, 0, v * half.y)
+			var y = Ground.ray_terrain(space, q.x, q.z, xf.origin.y + 20.0, xf.origin.y - 20.0)
+			if is_nan(y):
+				return NAN
+			worst = maxf(worst, absf(y - xf.origin.y))
+	return worst
+
+
 func _place_props() -> void:
 	# Biggest set pieces choose their ground first, so the fairground keeps
 	# its spot and the smaller pieces fit round it.
@@ -665,6 +708,13 @@ func _place_props() -> void:
 				if Ground.flatten(world, c, half_f, p.node.rotation.y, 10.0, 0.0, 0.0, 20):
 					p.node.global_position.y = f.median
 					p.snapped = true
+		elif not p.snapped and LEVEL_HALF.has(str(info.kind)) and int(p.get("level_tries", 0)) < LEVEL_TRIES \
+				and Vector2(p.xz.x - drone.global_position.x, p.xz.y - drone.global_position.z).length() < Ground.NEAR_RANGE - 20.0:
+			# Set pieces you fly into (Marv's trailer): level a pad under
+			# them where they stand, so no hillside pokes up through the
+			# floor, and sit on it. (If the ground is there but can't be
+			# edited LEVEL_TRIES times: the plain snap below.)
+			_level_prop(p)
 		elif not p.snapped and Vector2(p.xz.x - drone.global_position.x, p.xz.y - drone.global_position.z).length() < Ground.NEAR_RANGE - 20.0:
 			# Lowest of a few samples, so nothing floats on a slope.
 			var space = get_world_3d().direct_space_state
@@ -677,6 +727,19 @@ func _place_props() -> void:
 			if lo < INF:
 				p.node.global_position.y = lo
 				p.snapped = true
+		elif p.snapped and LEVEL_HALF.has(str(info.kind)) and int(p.get("level_checks", 0)) < 3 \
+				and Vector2(p.xz.x - drone.global_position.x, p.xz.y - drone.global_position.z).length() < 60.0:
+			# The terrain can stream in again at another LOD: check the pad a
+			# few times while the drone is close, and level it again if not.
+			p.level_t = float(p.get("level_t", 0.0)) - 0.5
+			if p.level_t <= 0.0:
+				p.level_t = 4.0
+				var g = _level_gap(p)
+				if not is_nan(g):
+					if g > 0.3:
+						_level_prop(p)
+					else:
+						p.level_checks = int(p.get("level_checks", 0)) + 1
 		p.node.visible = show and p.placed
 		# Clear the generated trees and grass off the set piece while the
 		# drone is near. Instances come back when their voxel block reloads

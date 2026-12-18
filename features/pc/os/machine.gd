@@ -51,6 +51,7 @@ const MODULES := [
 	"res://features/pc/os/cmd_sys.gd",
 	"res://features/pc/os/cmd_net.gd",
 	"res://features/pc/os/cmd_fun.gd",
+	"res://features/pc/os/eggs.gd",      # last: its sudo replaces the plain one
 ]
 
 ## What a binary on this disk looks like: the marker, then the command's name.
@@ -62,6 +63,7 @@ var host := "family-pc"
 var user := "guest"
 var home := "/home/guest"
 var kind := "home"            # "home" or "office": what seed.gd fills in
+var ctx := "home"             # where it stands (room_kit ctx: home, shop, sheriff, hobby)
 var seed_no := 0
 var installed := false
 
@@ -81,6 +83,9 @@ var modules: Array = []       # the cmd_*.gd instances, kept alive
 var state := {}               # anything the commands keep (procs, services...)
 var boot_msec := 0
 var _requests: PackedStringArray = []
+## The game outside the box (pc_station.gd), or null: rewards and flags kept
+## in the save. claim(id, crystals, text) -> bool, has_flag(f), set_flag(f).
+var world_hooks: Object = null
 var _sh = null
 var _rng := RandomNumberGenerator.new()
 
@@ -118,6 +123,11 @@ func install(seed_ := 0) -> void:
 		var where = "/usr/bin/" if bin_dir(name) == "" else bin_dir(name)
 		if lookup(where + name) == null:
 			mkfile(where + name, ELF + name + "\n" + _blob(name), 493, 0)
+	# Modules that need the finished disk (the package database hashes the
+	# binaries just made) get a second look at it.
+	for mod in modules:
+		if mod.has_method("post_install"):
+			mod.post_install(self)
 	cwd = home if is_dir(home) else "/"
 	env["PWD"] = cwd
 	_sh = Sh.new(self)
@@ -191,6 +201,41 @@ func request_app(key: String) -> void:
 	_requests.append(key)
 
 
+# --- The world outside (eggs.gd) ----------------------------------------------------
+
+## Pays a reward once per save (through the station); false if it was paid
+## before, or if there is no game around this machine (a test).
+func reward(id: String, crystals: int, text: String) -> bool:
+	if world_hooks != null and world_hooks.has_method("claim"):
+		return bool(world_hooks.claim(id, crystals, text))
+	return false
+
+
+## A flag kept in the save (the '83 tapes opened, say).
+func flag(f: String) -> bool:
+	if world_hooks != null and world_hooks.has_method("has_flag"):
+		return bool(world_hooks.has_flag(f))
+	return bool(state.get("flag:" + f, false))
+
+
+func set_flag(f: String) -> void:
+	state["flag:" + f] = true
+	if world_hooks != null and world_hooks.has_method("set_flag"):
+		world_hooks.set_flag(f)
+
+
+## Runs a command (already split into words) for another one (sudo), with
+## that one's input, and adds what it printed to that one's output.
+func run_as(argv: PackedStringArray, p) -> int:
+	var io = Sh.Io.new()
+	io.input = p.input
+	io.piped = p.piped
+	var st = _sh.run_argv(argv, io)
+	p.out += io.out
+	p.err += io.err
+	return st
+
+
 func scripts() -> String:
 	return ""
 
@@ -220,16 +265,26 @@ func bin_dir(name: String) -> String:
 	return str(state.get("bin_dir:" + name, ""))
 
 
-## Some bytes for a binary to look like a binary (and have a believable size).
+## Some bytes for a binary to look like a binary (and have a believable
+## size): a slice of one shared block of noise, made once.
+static var _noise := ""
+
 func _blob(name: String) -> String:
-	var r = RandomNumberGenerator.new()
-	r.seed = hash(name)
-	var n = 400 + r.randi_range(0, 2400)
-	var s := ""
-	var glyphs = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-@"
-	while s.length() < n:
-		s += glyphs[r.randi_range(0, glyphs.length() - 1)]
-	return s
+	if _noise == "":
+		var r = RandomNumberGenerator.new()
+		r.seed = 95
+		var glyphs = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-@"
+		var parts := PackedStringArray()
+		for k in 256:
+			var w := ""
+			for _c in 16:
+				w += glyphs[r.randi_range(0, glyphs.length() - 1)]
+			parts.append(w)
+		_noise = "".join(parts)
+	var h = absi(hash(name))
+	var n = 400 + h % 2400
+	var at = h % (_noise.length() - n)
+	return _noise.substr(at, n)
 
 
 func uptime_s() -> float:
@@ -277,6 +332,9 @@ func lookup(path: String, follow := true, depth := 0) -> Variant:
 		return null
 	if path == "/" or path == "":
 		return root
+	# /root is root's: only sudo (eggs.gd) gets in.
+	if path.begins_with("/root") and (path.length() == 5 or path[5] == "/") and not state.get("root", false) and installed and _sh != null:
+		return null
 	var parts = path.split("/", false)
 	var n = root
 	var walked := ""

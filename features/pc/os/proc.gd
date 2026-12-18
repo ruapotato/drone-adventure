@@ -28,6 +28,11 @@ func put(s: String) -> void:
 	out += s
 
 
+## A whole line to standard error, as is ("ls: x: not found").
+func warn(s: String) -> void:
+	err += s + "\n"
+
+
 ## An error message ("name: msg") to standard error; returns `code`.
 func fail(msg: String, code := 1) -> int:
 	err += name.get_file() + ": " + msg + "\n"

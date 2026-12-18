@@ -47,6 +47,14 @@ var jitter := 0.05
 var visibility_end := 320.0
 var kinds := {}  # Color -> K_*, set by the structure script
 var kind_override := -1  # if >= 0, used for everything added
+## Breakable furniture (features/wanted/furniture.gd): every box added while
+## `piece` > 0 carries that id (in UV2.y, see indoor_surface.gdshader), so a
+## broken piece can be hidden in the merged mesh without a rebuild. Its
+## bounds and colours are kept in piece_info. no_pieces: nothing drawn now
+## may break (one-off secrets build their own furniture).
+var piece := 0
+var piece_info := {}     # piece -> {"aabb": AABB or null, "vol": {Color: volume}}
+var no_pieces := false
 
 var _surfaces := {}  # name -> _Surf
 var _children := []
@@ -106,6 +114,10 @@ func box_xf(xf: Transform3D, size: Vector3, color: Color, collide := true, surfa
 		return
 	_add_box_mesh(xf, size, _tint(color), surface, kind_of(color))
 	if collide and body:
+		if piece > 0 and piece_info.has(piece) and piece_info[piece].has("item"):
+			# (A breakable piece's collision goes with the piece.)
+			(piece_info[piece].item.solids as Array).append([xf, size])
+			return
 		var shape = CollisionShape3D.new()
 		var b = BoxShape3D.new()
 		b.size = size
@@ -122,7 +134,9 @@ func quad(p0: Vector3, p1: Vector3, p2: Vector3, p3: Vector3, color: Color, surf
 	var nw = (p1 - p0).cross(p3 - p0).normalized()
 	var col = _tint(color)
 	var k = kind_of(color)
-	var seed = rng.randf()
+	var seed = _piece_seed(rng.randf())
+	if piece > 0:
+		_track(Transform3D.IDENTITY, Vector3.ZERO, color, [p0, p1, p2, p3])
 	# u along the most horizontal edge, v along the other.
 	var e1 = p1 - p0
 	var e3 = p3 - p0
@@ -386,6 +400,8 @@ func _add_box_mesh(xf: Transform3D, size: Vector3, color: Color, surface: String
 	var surf: _Surf = _surfaces[surface]
 	var h = size * 0.5
 	var seed = rng.randf()
+	if piece > 0:
+		_track(xf, size, color)
 	var grain = kind in GRAIN_KINDS
 	# The box's longest local axis (grain direction).
 	var long_axis = Vector3.RIGHT
@@ -429,8 +445,33 @@ func _add_box_mesh(xf: Transform3D, size: Vector3, color: Color, surface: String
 			surf.n.append(nw)
 			surf.c.append(color)
 			surf.uv.append(Vector2(c.dot(ua_l), c.dot(va_l)) + uv_off)
-			surf.uv2.append(Vector2(kind, seed))
+			surf.uv2.append(Vector2(kind, _piece_seed(seed)))
 			surf.t.append_array([tw.x, tw.y, tw.z, 1.0])
+
+
+## A box's per-box seed (0..1) with the current furniture piece folded in:
+## piece * 2 + 1 + seed * 0.98 (3 and up; plain boxes stay at or below 1).
+func _piece_seed(seed: float) -> float:
+	if piece <= 0:
+		return seed
+	return float(piece) * 2.0 + 1.0 + seed * 0.98
+
+
+func _track(xf: Transform3D, size: Vector3, color: Color, pts := []) -> void:
+	var inf: Dictionary = piece_info.get(piece, {})
+	if inf.is_empty():
+		inf = {"aabb": null, "vol": {}}
+		piece_info[piece] = inf
+	if pts.is_empty():
+		var h = size * 0.5
+		for sx in [-1.0, 1.0]:
+			for sy in [-1.0, 1.0]:
+				for sz in [-1.0, 1.0]:
+					pts.append(xf * Vector3(h.x * sx, h.y * sy, h.z * sz))
+	for p in pts:
+		inf.aabb = AABB(p, Vector3.ZERO) if inf.aabb == null else (inf.aabb as AABB).expand(p)
+	var v = maxf(size.x * size.y * size.z, 0.0005)
+	inf.vol[color] = float(inf.vol.get(color, 0.0)) + v
 
 
 class _Surf:

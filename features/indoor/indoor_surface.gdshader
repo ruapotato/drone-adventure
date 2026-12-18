@@ -30,15 +30,34 @@ const int K_FABRIC = 17;
 const int K_PAINTED_WOOD = 18; // trim, doors: painted, no board grooves
 
 uniform float grime = 1.0;
+// Breakable furniture (features/wanted/furniture.gd). A box drawn as part of
+// piece p has UV2.y = p * 2 + 1 + seed * 0.98 (plain boxes: just the seed,
+// 0..1). An interior with something broken draws with a copy of this
+// material, furn_on set: furn_state[p] 0 whole, 0.5 battered, 1 gone.
+uniform bool furn_on = false;
+uniform float furn_state[256];
 
 varying vec3 lp;
 varying vec3 ln;
 varying vec2 ks;
+varying float dmg;
 
 void vertex() {
 	lp = VERTEX;
 	ln = NORMAL;
-	ks = UV2;
+	float sd = UV2.y;
+	dmg = 0.0;
+	if (sd > 1.5) {
+		float pc = floor((sd - 1.0) * 0.5);
+		sd = clamp((sd - 1.0 - pc * 2.0) / 0.98, 0.0, 1.0);
+		if (furn_on) {
+			dmg = furn_state[clamp(int(pc + 0.5), 0, 255)];
+			if (dmg > 0.75) {
+				VERTEX = vec3(0.0);     // collapsed: the triangles vanish
+			}
+		}
+	}
+	ks = vec2(UV2.x, sd);
 }
 
 float hash11(float p) {
@@ -289,6 +308,17 @@ void fragment() {
 	if (!horiz || n.y < 0.0) {
 		float d = low * (0.55 + 0.45 * fbm(vec2(hc * 1.7, lp.y * 3.0) + 2.0)) * grime * exterior_grime;
 		base = mix(base, base * vec3(0.52, 0.45, 0.36), d * 0.75);
+	}
+
+	if (dmg > 0.25) {
+		// Battered furniture: darker, dusty, gouged and splintered in places.
+		vec2 sp = horiz ? lp.xz : vec2(hc, lp.y);
+		float gouge = smoothstep(0.8, 0.86, vnoise(sp * vec2(48.0, 10.0) + seed * 9.0));
+		float holes = smoothstep(0.88, 0.92, vnoise(sp * 20.0 + 3.0 + seed * 5.0));
+		base *= 0.8 - 0.12 * fbm(sp * 3.0 + seed);
+		base = mix(base, vec3(0.8, 0.72, 0.58), gouge * 0.6);
+		base = mix(base, vec3(0.08, 0.07, 0.06), holes * 0.85);
+		rough = 1.0;
 	}
 
 	ALBEDO = base;

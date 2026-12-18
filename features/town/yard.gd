@@ -36,6 +36,8 @@ const GREEN := Color("#3f7a3a")
 const SIGN_G := Color("#1f6b45")
 const ORANGE := Color("#e06a1a")
 const NET := Color("#e8e8e8")
+const NET_D := Color("#2a2c2e")
+const MAT := Color("#1d1d1d")
 const TARP := Color("#3d6d9a")
 const SOIL := Color("#5a4330")
 const CONCRETE := Color("#a6a39b")
@@ -51,7 +53,7 @@ static func kinds(b) -> void:
 	var k = {WHITE: b.K_PAINTED_WOOD, WOOD: b.K_PLANKS, WOOD_D: b.K_WOOD, CEDAR: b.K_PLANKS, STEEL: b.K_METAL,
 		STEEL_D: b.K_METAL, MAILBOX: b.K_PAINTED_METAL, RED: b.K_PAINTED_METAL, YELLOW: b.K_PAINTED_METAL,
 		BLUE: b.K_PAINTED_METAL, POOL: b.K_PLAIN, WATER: b.K_PLAIN, GREEN: b.K_PLAIN, SIGN_G: b.K_PAINTED_METAL,
-		ORANGE: b.K_PAINTED_METAL, NET: b.K_FABRIC, TARP: b.K_FABRIC, SOIL: b.K_PLAIN, CONCRETE: b.K_CONCRETE}
+		ORANGE: b.K_PAINTED_METAL, NET: b.K_FABRIC, NET_D: b.K_FABRIC, MAT: b.K_FABRIC, TARP: b.K_FABRIC, SOIL: b.K_PLAIN, CONCRETE: b.K_CONCRETE}
 	for c in CLOTHES:
 		k[c] = b.K_FABRIC
 	for kk in k:
@@ -473,22 +475,91 @@ static func _swing(x, ctx: Dictionary, gap) -> void:
 		Kit.gap_marker(x.b, g.xf, g.hw, g.hh)
 
 
+## A round backyard trampoline: black jumping mat, blue spring pad round
+## it on a steel frame ring, four W legs, and on about half of them the
+## safety net (padded poles, a top rope, a few courses of netting). (It used
+## to be two crossed black squares with twelve blue boxes standing out from
+## the rim like spokes: a dark star, not a trampoline.)
 static func _trampoline(x, ctx: Dictionary, gap) -> void:
-	var r = 1.8
-	var y = 0.85
-	for k in 12:
-		var a = k * TAU / 12.0
-		x.box(Vector3(0.95, 0.06, 0.12), Vector3(sin(a) * r, y, cos(a) * r), BLUE, Vector3(0, rad_to_deg(a) + 90.0, 0), false)
-	x.box(Vector3(r * 1.7, 0.03, r * 1.7), Vector3(0, y - 0.02, 0), Color("#1d1d1d"), Vector3(0, 0, 0), true)
-	x.box(Vector3(r * 1.7, 0.028, r * 1.7), Vector3(0, y - 0.022, 0), Color("#1d1d1d"), Vector3(0, 45, 0), false)
-	for k in 6:
-		var a = (k + 0.5) * TAU / 6.0
-		x.member(Vector3(sin(a) * r, y, cos(a) * r), Vector3(sin(a) * r * 1.05, -0.05, cos(a) * r * 1.05), 0.05, 0.05, STEEL, true)
+	var r = 1.8               # frame ring
+	var y = 0.85              # frame height
+	var n = 16
+	var step = TAU / n
+	# Frame ring (steel), padding over the springs (blue), mat (black).
+	for k in n:
+		var a0 = k * step
+		var a1 = (k + 1) * step
+		x.member(Vector3(sin(a0) * r, y - 0.04, cos(a0) * r), Vector3(sin(a1) * r, y - 0.04, cos(a1) * r), 0.05, 0.05, STEEL, false)
+		var am = (k + 0.5) * step
+		var rp = r - 0.17
+		var seg = 2.0 * (rp + 0.22) * tan(step * 0.5) * 1.02
+		x.box(Vector3(seg, 0.07, 0.44), Vector3(sin(am) * rp, y + 0.02, cos(am) * rp), BLUE, Vector3(0, rad_to_deg(am), 0), false)
+	var rm = r - 0.36
+	var c = Vector3(0, y + 0.005, 0)
+	for k in n / 2:
+		var p = []
+		for j in 3:
+			var a = (k * 2 + j) * step
+			p.append(Vector3(sin(a) * rm, y + 0.005, cos(a) * rm))
+		# Top face counter-clockwise from above, and the underside (seen from
+		# below when you fly under it).
+		x.b.quad(x.base * c, x.base * p[0], x.base * p[1], x.base * p[2], MAT)
+		x.b.quad(x.base * (c - Vector3(0, 0.01, 0)), x.base * (p[2] - Vector3(0, 0.01, 0)), x.base * (p[1] - Vector3(0, 0.01, 0)),
+			x.base * (p[0] - Vector3(0, 0.01, 0)), MAT)
+	# Collision: the mat and pad as one octagon (two crossed boxes).
+	for rot in [0.0, 45.0]:
+		_col(x, Vector3(0, y, 0), Vector3(r * 1.66, 0.12, r * 1.66), rot)
+	# Four W legs (two uprights and a ground bar each), off the axes so the
+	# way under stays open.
+	for k in 4:
+		var am = PI * 0.25 + k * PI * 0.5
+		var pts = []
+		for da in [-0.2, 0.2]:
+			var a = am + da
+			var top = Vector3(sin(a) * r, y - 0.06, cos(a) * r)
+			var foot = Vector3(sin(a) * r, 0.03, cos(a) * r)
+			x.member(foot, top, 0.045, 0.045, STEEL, false)
+			pts.append(foot)
+		x.member(pts[0], pts[1], 0.045, 0.045, STEEL, false)
+		_col(x, (pts[0] + pts[1]) * 0.5 + Vector3(0, y * 0.5, 0), Vector3(0.1, y, (pts[0] - pts[1]).length() + 0.1), rad_to_deg(am) + 90.0)
+	# The safety net on about half of them.
+	if int(absf(x.base.origin.x * 3.7 + x.base.origin.z * 5.3)) % 2 == 0:
+		var poles = 8
+		var top_y = y + 1.75
+		var rn = r - 0.05
+		var tops = []
+		for k in poles:
+			var a = (k + 0.5) * TAU / poles
+			var b = Vector3(sin(a) * rn, y, cos(a) * rn)
+			x.member(b, b + Vector3(0, top_y - y, 0), 0.07, 0.07, BLUE, false)
+			_col(x, b + Vector3(0, (top_y - y) * 0.5, 0), Vector3(0.08, top_y - y, 0.08), 0.0)
+			tops.append(b)
+		for k in poles:
+			var p0: Vector3 = tops[k]
+			var p1: Vector3 = tops[(k + 1) % poles]
+			x.member(p0 + Vector3(0, top_y - y, 0), p1 + Vector3(0, top_y - y - 0.08, 0), 0.03, 0.03, NET_D, false)
+			for hy in [0.45, 0.9, 1.3]:
+				x.member(p0 + Vector3(0, hy, 0), p1 + Vector3(0, hy, 0), 0.012, 0.012, NET_D, false)
+			for t in [0.25, 0.5, 0.75]:
+				var q = p0.lerp(p1, t)
+				x.member(q + Vector3(0, 0.08, 0), q + Vector3(0, top_y - y - 0.06, 0), 0.012, 0.012, NET_D, false)
 	if gap != null:
 		var xf = Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(0, 0.38, 0))
 		var g = {"id": gap[0], "name": gap[1], "xf": x.base * xf, "hw": 1.3, "hh": 0.33, "reward": gap[2], "group": true}
 		ctx.out.gaps.append(g)
 		Kit.gap_marker(x.b, g.xf, g.hw, g.hh)
+
+
+## An invisible collision box (yaw in degrees about its centre).
+static func _col(x, center: Vector3, size: Vector3, yaw_deg: float) -> void:
+	if x.b.body == null:
+		return
+	var cs = CollisionShape3D.new()
+	var sh = BoxShape3D.new()
+	sh.size = size
+	cs.shape = sh
+	cs.transform = x.base * Transform3D(Basis(Vector3.UP, deg_to_rad(yaw_deg)), center)
+	x.b.body.add_child(cs)
 
 
 static func _laundry(x, rng: RandomNumberGenerator) -> void:

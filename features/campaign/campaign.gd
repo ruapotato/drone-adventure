@@ -253,6 +253,12 @@ var signal_value = 1.0
 ## EXTRA_STATIC_MAX so the picture always stays readable.
 var extra_static := 0.0
 const EXTRA_STATIC_MAX = 0.85
+## The story's light "hum snow" (features/story): from the end of training
+## until the Meadow Ridge relay's booster is back on its pad, the picture
+## carries a faint snow, scanlines and the odd slip. Visual only, like
+## extra_static, and silent (no hiss): never strong enough to hurt flying.
+var hum_snow := 0.0
+const HUM_SNOW_MAX = 0.3
 var best_relay = null
 var last_relay = null
 var last_ground_relay = null   # failsafe recovery point: always on the ground
@@ -1313,7 +1319,10 @@ func _process(delta):
 		intensity = fs_timer / RESPAWN_SETTLE
 	if fs_state == 0 and not drone.is_paused():
 		intensity = maxf(intensity, clampf(extra_static, 0.0, EXTRA_STATIC_MAX))
-	hud.set_static(intensity)
+	var heard = intensity
+	if fs_state == 0 and not drone.is_paused():
+		intensity = maxf(intensity, clampf(hum_snow, 0.0, HUM_SNOW_MAX))
+	hud.set_static(intensity, heard)
 	ui_timer -= delta
 	if ui_timer > 0.0:
 		return

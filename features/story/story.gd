@@ -55,6 +55,13 @@ const LINK_PRICE := 250                   # features/shop/hobby_shop.tscn: the c
 const BEAM_STILL := 2.5
 const PARTY_RANGE := 45.0
 const CREDITS_TIME := 42.0
+## The hum snow (features/campaign hum_snow): how strong, and how fast it
+## fades in and out (per second).
+const HUM_SNOW := 0.24
+const HUM_SNOW_RATE := 0.12
+## A call held back by its step's "hold" (story_data.gd) plays anyway after
+## this long, so nothing can wait for ever.
+const HOLD_MAX := 600.0
 
 var world: Node = null
 var drone: Node = null
@@ -63,7 +70,9 @@ var disabled := false
 
 var _tick_t := 0.0
 var _start_wait := 0.0
-var _queue: Array = []        # pending calls: {"lines": Array, "then": Callable or null}
+var _queue: Array = []        # pending calls: {"lines": Array, "then": Callable or null, "hold": Dictionary, "held": seconds}
+var _hum_target := 0.0
+var _hum_was_on := false
 var _gap := 2.0
 var _end := ""                # ending phase: "", quiet, await, beam_out, beam_in, party, credits
 var _end_t := 0.0
@@ -417,11 +426,23 @@ func _toast(text: String, secs := 0.0) -> void:
 		world.message(text)
 
 
-func _say(id: String, lines: Array, then = null) -> void:
+func _say(id: String, lines: Array, then = null, hold := {}) -> void:
 	if lines.is_empty() and not (then is Callable):
 		return
 	stat_calls.append(id)
-	_queue.append({"id": id, "lines": lines, "then": then})
+	_queue.append({"id": id, "lines": lines, "then": then, "hold": hold, "held": 0.0})
+
+
+## A step's "hold" (story_data.gd): true while its call must wait.
+##   {"chain_at": {chain id: [step indices]}}  that side story is running and
+##   on one of those steps (a task in progress: do not talk over it).
+func _held(hold: Dictionary) -> bool:
+	var at = hold.get("chain_at", {})
+	for cid in at:
+		var c = _chain(str(cid))
+		if bool(c.get("started", false)) and not bool(c.get("done", false)) and int(c.get("step", 0)) in at[cid]:
+			return true
+	return false
 
 
 ## features/bosses: a radio call is playing or waiting to.
@@ -470,8 +491,20 @@ func _pump_calls(delta: float) -> void:
 	_gap -= delta
 	if _gap > 0.0:
 		return
+	# The first call that is not held back (a held one keeps its place).
+	var pick = -1
+	for i in _queue.size():
+		var c = _queue[i]
+		var hold = c.get("hold", {})
+		if hold is Dictionary and not hold.is_empty() and float(c.get("held", 0.0)) < HOLD_MAX and _held(hold):
+			c["held"] = float(c.get("held", 0.0)) + BEAT_GAP
+			continue
+		pick = i
+		break
 	_gap = BEAT_GAP
-	var call = _queue.pop_front()
+	if pick < 0:
+		return
+	var call = _queue.pop_at(pick)
 	var q = _quests()
 	print("[story] call: ", call.id)
 	if q != null:
@@ -487,6 +520,30 @@ func _pump_calls(delta: float) -> void:
 
 
 # --- The spine ----------------------------------------------------------------------
+
+# --- The hum snow ------------------------------------------------------------------
+
+## From the end of training until the relay's booster is back on its pad the
+## whoop's picture is lightly snowy: the hum filter has no clean carrier to
+## lock onto (story_data.gd). Visual only (features/campaign hum_snow).
+func _hum_snow_target() -> void:
+	var on = not _training_active() and not heart_down() and int(S().ending) == 0 \
+		and not step_passed("claw_fuse") and not bosses.gate_done("claw_fuse") \
+		and int(_inv().get("campaign_step", 0)) >= 1
+	_hum_target = HUM_SNOW if on else 0.0
+	if on:
+		_hum_was_on = true
+	elif _hum_was_on and bosses.gate_done("claw_fuse"):
+		_hum_was_on = false
+		_toast("Booster online: the hum filter locks on. Your picture is clean.", 4.0)
+
+
+func _hum_snow(delta: float) -> void:
+	var camp = world.get_node_or_null("campaign") if world != null else null
+	if camp == null or not ("hum_snow" in camp):
+		return
+	camp.hum_snow = move_toward(float(camp.hum_snow), _hum_target, HUM_SNOW_RATE * delta)
+
 
 func _act_head() -> String:
 	var a = act()
@@ -519,7 +576,7 @@ func _advance() -> void:
 		# Steps that were already done when the story got to them stay quiet,
 		# except the ones the plot hangs on.
 		if (k == 0 or st.get("key", false)) and not heart_down():
-			_say(st.id, st.get("beat", []))
+			_say(st.id, st.get("beat", []), null, st.get("hold", {}))
 	if int(s.step) >= n:
 		_begin_ending()
 	elif act() != before_act:
@@ -552,6 +609,7 @@ func _process(delta: float) -> void:
 	if drone == null or not is_instance_valid(drone):
 		return
 	_pump_calls(delta)
+	_hum_snow(delta)
 	if _end != "":
 		_run_ending(delta)
 	_update_fireworks(delta)
@@ -564,6 +622,7 @@ func _process(delta: float) -> void:
 		_register_names(q)
 	_advance()
 	_side_beats()
+	_hum_snow_target()
 	_returnees_tick()
 	if int(S().ending) == 2:
 		_post_tick()

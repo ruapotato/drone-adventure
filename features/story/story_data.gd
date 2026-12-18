@@ -3,8 +3,12 @@ extends RefCounted
 ## is in story.gd; this file is all content and meant to be read (and edited)
 ## on its own.
 ##
-## THE STORY. Something under the Umpqua Valley is humming. The hum jams
-## video links, draws odd lights at night, and people and cows go missing.
+## THE STORY. Something under the Umpqua Valley is humming. The hum drowns
+## every video link in the valley, draws odd lights at night, and people and
+## cows go missing. The pilot's whoop flies anyway: it is the only one small
+## enough to take Gus's hum filter. Its picture is a little snowy (a light
+## static, features/campaign HUM_SNOW) until the Meadow Ridge relay's booster
+## is back on its pad, which gives the filter a clean carrier to lock onto.
 ## It is a Hive Queen who took a wrong turn: she is tuning the valley's
 ## crystals into one big antenna to call her swarm for a lift home, and she
 ## thinks the cows are the local government. The Glonk (candy-city
@@ -33,6 +37,9 @@ extends RefCounted
 ##   beat      radio call when the step is completed (it sets up the next one)
 ##   key       the call is played even if the step was already done when the
 ##             story reached it
+##   hold      the call waits while this holds (story.gd _held), e.g.
+##             {"chain_at": {chain id: [step indices]}}: a side-story task in
+##             progress is not talked over (at most HOLD_MAX seconds)
 ##   gift      inventory counters handed over on completion ("gift_from": who
 ##             the toast says they are from; the Glonk if not given)
 ##   past      the journal's "story so far" sentence
@@ -69,20 +76,20 @@ const STEPS := [
 	# ------------------------------------------------------------------ Act 1: Signal
 	{"id": "first_flight", "act": 1, "title": "Get airborne", "campaign": "learn",
 		"detail": "Take off from the home pad, hover, and land again.",
-		"past": "You got a 9 cm Tiny Whoop off the pad while the whole valley's video was snow.",
+		"past": "You got a 9 cm Tiny Whoop off the pad on the only hum filter in the valley.",
 		"cond": {"campaign": 1},
-		"beat": [["gus", "(radio) You can fly! Good. Nobody else's video works. Mine's showing reruns of static."],
+		"beat": [["gus", "(radio) You can fly! Good. The filter holds. Every other drone in town is still showing static."],
 			["gus", "(radio) The relays went dark one by one. Start with Meadow Ridge. Follow the red beam."]]},
 	{"id": "meadow", "act": 1, "title": "Restore the Meadow Ridge relay", "campaign": "meadow_relay",
-		"detail": "The valley's video links are jammed. Bring the first relay back.",
+		"detail": "The hum drowns every video link but yours, and even yours is snowy. Bring the first relay back.",
 		"past": "Meadow Ridge came back on the air, and so did a hum nobody could explain.",
 		"cond": {"relay": "meadow_ridge"},
 		"beat": [["gus", "(radio) Picture's back! Mostly. There's a hum under it. Sixty cycles and... something else."],
-			["gus", "(radio) And the relay's signal booster shook loose. It's in the grass by the tower, blinking."],
+			["gus", "(radio) And the relay's booster shook loose. It's in the grass by the tower. Put it back and your snow clears."],
 			["gus", "(radio) Your whoop has a grabber claw. Change tools till you see it, fire to grab, carry it to the pad, fire to let go."]]},
 	{"id": "claw_fuse", "act": 1, "title": "Put the relay's booster back",
 		"detail": "Change tool with [weapon_next] until the corner of the screen says Grabber Claw. Press [fire] at the blinking booster to pick it up, carry it to the Meadow Ridge relay pad and press [fire] again to drop it.",
-		"past": "You carried the relay's booster back with a claw the size of a clothes peg.",
+		"past": "You carried the relay's booster back with a claw the size of a clothes peg, and the snow cleared off your picture.",
 		"cond": {"gate": "claw_fuse"},
 		"beat": [["jinx", "(radio) Cute claw work, rookie. I'm Jinx. This valley has ONE fast whoop, and it's pink."],
 			["jinx", "(radio) Gate one's by your precious relay. Two laps. Winner gets my spare pennant. So: me."]]},
@@ -107,6 +114,9 @@ const STEPS := [
 		# (key: Marv's errands are often finished before the link upgrade can
 		# be paid for, and this call is what sends the pilot to Main Street.)
 		"cond": {"chain_done": "marge_truth"}, "key": true,
+		# Not while Gus's motors, wire or test flight are in progress
+		# (playtest: this call cut into the motor hunt). story.gd _held().
+		"hold": {"chain_at": {"gus_workbench": [1, 2, 3]}},
 		# One call, from one voice (owner: "just a sheriff saying an alien has
 		# hijacked a helicopter, please go investigate"). The missing cows and
 		# townsfolk come up underground, where they are found.
@@ -242,9 +252,9 @@ const STEPS := [
 ## first holds ("after": not before this step is done).
 const SIDE_BEATS := [
 	{"id": "intro", "cond": {},
-		"lines": [["gus", "(radio) Testing. Anybody? Gus, at Umpqua Hobby & Drone. Every video link in the valley is jammed."],
-			["gus", "(radio) Something's humming on every channel. And there were lights over the alfalfa last night."],
-			["gus", "(radio) If that little whoop on the pad still flies, pilot, you're the only eyes we've got."]]},
+		"lines": [["gus", "(radio) Testing. Anybody? Gus, at Umpqua Hobby & Drone. Something's humming on every video channel."],
+			["gus", "(radio) Every drone in the valley is blind, except that little whoop on the pad. My hum filter only fits that one."],
+			["gus", "(radio) Expect a bit of snow on your picture for now. And there were lights over the alfalfa last night."]]},
 	{"id": "relays3", "cond": {"relays": 3},
 		"lines": [["june", "(radio) Three relays! I can upload again. Last night's long exposure: seven lights. In formation."]]},
 	{"id": "first_ufo", "after": "first_flight", "cond": {"ufo": true},
@@ -283,7 +293,7 @@ const SIDE_BEATS := [
 ## before the story existed): where the story stands, by act. "post": the
 ## Queen is already defeated.
 const CATCHUP := {
-	1: [["gus", "(radio) Pilot, there you are. Recap: video's jammed, a hum on every channel, lights at night."],
+	1: [["gus", "(radio) Pilot, there you are. Recap: a hum on every channel, lights at night, and only your whoop has a hum filter."],
 		["gus", "(radio) You're the only one still flying. Your objective card knows what's next."]],
 	2: [["marge", "(radio) For the record, {title}: the hum is a hive under the valley. It takes people. And cows."],
 		["marge", "(radio) Bessie, Moolan, Dale, the mayor: all down there. Your card knows where to go next."]],

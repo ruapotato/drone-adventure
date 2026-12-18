@@ -389,17 +389,22 @@ func set_signal(value: float, link: String, lost: float, fs: int, fs_target: Str
 			warn_label.text = ""
 
 
-func set_static(intensity: float):
+## heard: how loud the hiss is (0..1; -1 = the same as intensity). The
+## story's hum snow is drawn but not heard.
+func set_static(intensity: float, heard := -1.0):
 	var on = intensity > 0.01
 	if static_rect.visible != on:
 		static_rect.visible = on
 	if on:
 		static_mat.set_shader_parameter("intensity", intensity)
-	var db = -80.0 if not on else lerp(-34.0, -14.0, intensity)
+	if heard < 0.0:
+		heard = intensity
+	var loud = heard > 0.01
+	var db = -80.0 if not loud else lerp(-34.0, -14.0, heard)
 	hiss_player.volume_db = db
-	if on and not hiss_player.playing:
+	if loud and not hiss_player.playing:
 		hiss_player.play()
-	elif not on and hiss_player.playing:
+	elif not loud and hiss_player.playing:
 		hiss_player.stop()
 
 

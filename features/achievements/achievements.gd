@@ -849,7 +849,8 @@ func on_dogfight_result(res: Dictionary) -> void:
 		event("arena_online")
 		if bool(res.get("won", false)):
 			event("arena_online_win")
-	if bool(res.get("won", false)):
+	# (A ladder win below the level its reward needs counts for nothing here: arena.gd "gated".)
+	if bool(res.get("won", false)) and not bool(res.get("gated", false)):
 		event("arena_win")
 		if int(res.get("shots", 0)) >= 20 and float(res.get("acc", 0.0)) >= 40.0:
 			event("arena_sharp")

@@ -222,8 +222,34 @@ func net_path() -> String:
 	return str(BEST_NET.get(venue, GENERAL_NET))
 
 
-## The venue a level is flown in: the one picked on the board, except that the
-## hoop and the shuttle only exist in the gym.
+## Where a ladder match is flown: its own venue (arena_data.gd LEVELS).
+## Anything else goes to venue_for().
+func venue_of(l: Dictionary, index: int) -> String:
+	if index >= 0 and l.has("venue"):
+		return Data.level_venue(l)
+	return venue_for(str(l.get("format", "")))
+
+
+## The Challenges page's difficulty row: -1 (each match at its own level) or a
+## DIFFICULTY index that every ladder match is flown at instead.
+func ladder_pick() -> int:
+	return clampi(int(progress.get("ladder_level", Data.LADDER_DEFAULT)), -1, Data.DIFFICULTY.size() - 1)
+
+
+## The difficulty ladder match `l` would be flown at now.
+func ladder_level(l: Dictionary) -> int:
+	var pick = ladder_pick()
+	return pick if pick >= 0 else Data.level_default(l)
+
+
+## A win at this difficulty pays the match's reward and counts it as won.
+func pays(l: Dictionary) -> bool:
+	return ladder_level(l) >= Data.level_need(l)
+
+
+## The venue an Arcade match (or anything not on the ladder) is flown in: the
+## one picked on the Arcade page, except that the hoop and the shuttle only
+## exist in the gym.
 func venue_for(fmt: String) -> String:
 	var v = str(progress.get("venue", "gym"))
 	if fmt in Data.GYM_FORMATS or not Data.VENUES.has(v):
@@ -614,6 +640,11 @@ func act(action: String, arg = null) -> void:
 			# (arg: -1 steps back, for left on the board's selector; nothing: on to the next.)
 			progress["difficulty"] = posmod(clampi(int(progress.get("difficulty", 1)), 0, 3) + (int(arg) if arg is int else 1), 4)
 			open_board()
+		"ladder_level":
+			# The Challenges page's row: each match's own level, then Club .. Unfair (arg as above).
+			var n = Data.DIFFICULTY.size() + 1
+			progress["ladder_level"] = posmod(ladder_pick() + 1 + (int(arg) if arg is int else 1), n) - 1
+			open_board()
 		"venue":
 			var order: Array = Data.VENUE_ORDER
 			# (arg: a venue id picks that one, -1 steps back; nothing: on to the next.)
@@ -651,7 +682,9 @@ func act(action: String, arg = null) -> void:
 func unlocked(i: int) -> bool:
 	if i <= 0:
 		return true
-	return int(_rec(Data.LEVELS[i - 1].id).get("wins", 0)) > 0
+	var rec = _rec(Data.LEVELS[i - 1].id)
+	# (A win below the level the reward needs opens the next match too: it pays nothing and marks nothing as won.)
+	return int(rec.get("wins", 0)) > 0 or int(rec.get("easy_wins", 0)) > 0
 
 
 func ladder_done() -> bool:
@@ -670,8 +703,10 @@ func _rec(id: String) -> Dictionary:
 
 func open_board() -> void:
 	_clear_match()
-	# The board shows the venue that is picked (a hoop or shuttle match may have left the gym up).
-	if venue_for("") != venue:
+	# The board shows the Arcade's venue, except after a ladder match: that match's
+	# venue stays up behind the Challenges page (no rebuild between "Fly it again"
+	# and the board; the next match builds its own).
+	if level_i < 0 and venue_for("") != venue:
 		_build_venue(venue_for(""))
 	state = "board"
 	if real_seat() or (drone != null and bot_seat == ""):
@@ -700,8 +735,11 @@ func begin_exhibition(count: int, tier: int, lives := Data.EXHIBITION_LIVES) -> 
 
 func begin_custom(l: Dictionary, index: int) -> void:
 	_clear_match()
-	if venue_for(str(l.format)) != venue:
-		_build_venue(venue_for(str(l.format)))
+	var where = venue_of(l, index)
+	if where != venue:
+		_build_venue(where)
+	if index >= 0:
+		difficulty_override = ladder_level(Data.LEVELS[index])     # (before any pilot is set up: they read difficulty())
 	l = _venue_level(l)
 	level = l
 	level_i = index
@@ -773,23 +811,29 @@ func begin_custom(l: Dictionary, index: int) -> void:
 ## venue's knockout target and clock, other clocks stretch, and the pickups are
 ## the venue's set.
 func _venue_level(l: Dictionary) -> Dictionary:
+	return _venue_level_in(l, venue)
+
+
+## The same for venue `v` (the board asks before that venue is built).
+func _venue_level_in(l: Dictionary, v: String) -> Dictionary:
 	if l.has("_venue"):
 		return l              # already this venue's ("Fly it again")
+	var r: Dictionary = Data.rules(v)
 	var out = l.duplicate()
-	var allowed: Array = rules.pickups
+	var allowed: Array = r.pickups
 	var kinds = []
-	for k in (allowed if bool(rules.all_spots) else l.get("pickups", Data.ALL_PICKUPS)):
+	for k in (allowed if bool(r.all_spots) else l.get("pickups", Data.ALL_PICKUPS)):
 		if k in allowed:
 			kinds.append(k)
 	out["pickups"] = kinds if not kinds.is_empty() else allowed
-	var scale = float(rules.time_scale)
+	var scale = float(r.time_scale)
 	var was = float(l.get("time", 0.0))
-	if str(l.format) == "duel" and float(rules.duel_time) > 0.0:
-		out["target"] = int(rules.duel_target)
-		out["time"] = float(rules.duel_time)
-		var tip = "The gun runs hot: let it cool, or go and find something better." if float(rules.heat_max) > 0.0 else ("Paintballs are slow and they drop: lead your shots and aim a little high." if float(rules.pellet_gravity) > 0.0 else "")
-		out["rule"] = "Duel in %s. First to %d knockouts. %s" % [str(rules.name), int(rules.duel_target), tip]
-		scale = float(rules.duel_time) / was if was > 0.0 else scale
+	if str(l.format) == "duel" and float(r.duel_time) > 0.0:
+		out["target"] = int(r.duel_target)
+		out["time"] = float(r.duel_time)
+		var tip = "The gun runs hot: let it cool, or go and find something better." if float(r.heat_max) > 0.0 else ("Paintballs are slow and they drop: lead your shots and aim a little high." if float(r.pellet_gravity) > 0.0 else "")
+		out["rule"] = ("Duel in %s. First to %d knockouts. %s %s" % [str(r.name), int(r.duel_target), str(l.get("note", "")), tip]).strip_edges().replace("  ", " ")
+		scale = float(r.duel_time) / was if was > 0.0 else scale
 	elif scale != 1.0 and str(l.format) != "survival" and was > 0.0:
 		out["time"] = was * scale
 	else:
@@ -799,7 +843,7 @@ func _venue_level(l: Dictionary) -> Dictionary:
 		for c in l.get("stars", []):
 			stars.append([c[0], int(round(float(c[1]) * scale))] if str(c[0]) == "time" else c)
 		out["stars"] = stars
-		out["_venue"] = venue
+		out["_venue"] = v
 	return out
 
 
@@ -1304,7 +1348,17 @@ func _conclude() -> void:
 		"first": false, "star_bonus": false, "checks": [], "champion": false, "best": false,
 		"winner": winner.display if winner != null and is_instance_valid(winner) else "",
 		"venue": venue, "difficulty": difficulty(), "online": online != "", "humans": _human_count()}
-	if won and level_i >= 0:
+	var gated = won and level_i >= 0 and not pays(Data.LEVELS[level_i])
+	res["need"] = Data.level_need(level) if level_i >= 0 else -1
+	res["gated"] = gated
+	if gated:
+		# Won below the level the reward needs: no crystals, no stars, not marked as won (it does open the next match).
+		if not (progress.get("levels") is Dictionary):
+			progress["levels"] = {}
+		var erec: Dictionary = _rec(str(level.id)).duplicate()
+		erec["easy_wins"] = int(erec.get("easy_wins", 0)) + 1
+		progress["levels"][str(level.id)] = erec
+	elif won and level_i >= 0:
 		var stars = 1
 		for c in level.get("stars", []):
 			var ok = false
@@ -1332,7 +1386,7 @@ func _conclude() -> void:
 			res.reward += Data.STAR_BONUS
 		res.best = float(rec.get("best", 0.0)) <= 0.0 or clock < float(rec.get("best", 0.0))
 		rec["wins"] = int(rec.get("wins", 0)) + 1
-		rec["tier"] = maxi(int(rec.get("tier", -1)), clampi(int(progress.get("difficulty", 1)), 0, 3))
+		rec["tier"] = maxi(int(rec.get("tier", -1)), difficulty())
 		rec["stars"] = maxi(int(rec.get("stars", 0)), stars)
 		if res.best:
 			rec["best"] = snappedf(clock, 0.1)

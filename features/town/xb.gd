@@ -110,8 +110,12 @@ func gable_z(z0: float, z1: float, xc: float, x_half: float, eave_y: float, ridg
 
 
 ## Triangular gable end in the plane z = z (ridge along z... i.e. the end of
-## a gable_z roof) spanning x in xc +- x_half, built from strips.
+## a gable_z roof) spanning x in xc +- x_half. Drawn as a true triangle
+## (minus the holes); with collision, from strips (boxes) as before.
 func gable_end_z(z: float, xc: float, x_half: float, eave_y: float, ridge_y: float, t: float, color: Color, collide = null, holes := []) -> void:
+	if not _c(collide):
+		_gable_tri(false, z, xc, x_half, eave_y, ridge_y, t, color, holes)
+		return
 	var y = eave_y
 	var strip = 0.25
 	while y < ridge_y - 0.02:
@@ -124,6 +128,9 @@ func gable_end_z(z: float, xc: float, x_half: float, eave_y: float, ridge_y: flo
 
 ## Triangular gable end in the plane x = x (end of a gable_x roof).
 func gable_end_x(x: float, zc: float, z_half: float, eave_y: float, ridge_y: float, t: float, color: Color, collide = null, holes := []) -> void:
+	if not _c(collide):
+		_gable_tri(true, x, zc, z_half, eave_y, ridge_y, t, color, holes)
+		return
 	var y = eave_y
 	var strip = 0.25
 	while y < ridge_y - 0.02:
@@ -132,6 +139,68 @@ func gable_end_x(x: float, zc: float, z_half: float, eave_y: float, ridge_y: flo
 		if w > 0.04:
 			wall_z(x, zc - w, zc + w, y, yt, t, holes, color, collide)
 		y = yt
+
+
+## The gable triangle as flat faces on both sides of the wall (and the
+## reveals of its holes). The strips it used to be stepped in 25 cm stairs
+## under the roof: from below the eaves every gable end showed a saw edge
+## of sky between the wall and the roof. One face is two triangles where
+## the strips were a dozen boxes. along_x: the plane x = `plane` (the
+## triangle spans z), else z = `plane` (spans x). holes: [a0, a1, y0, y1].
+func _gable_tri(along_x: bool, plane: float, c: float, half: float, eave: float, ridge: float, t: float, color: Color, holes: Array) -> void:
+	if half <= 0.04 or ridge - eave <= 0.02:
+		return
+	var tri = PackedVector2Array([Vector2(c - half, eave), Vector2(c + half, eave), Vector2(c, ridge)])
+	var pieces = [tri]
+	for hh in holes:
+		var a0 = float(hh[0])
+		var a1 = float(hh[1])
+		var y0 = float(hh[2])
+		var y1 = float(hh[3])
+		var big = half + 2.0
+		var cuts = [
+			PackedVector2Array([Vector2(c - big, eave - 1.0), Vector2(a0, eave - 1.0), Vector2(a0, ridge + 1.0), Vector2(c - big, ridge + 1.0)]),
+			PackedVector2Array([Vector2(a1, eave - 1.0), Vector2(c + big, eave - 1.0), Vector2(c + big, ridge + 1.0), Vector2(a1, ridge + 1.0)]),
+			PackedVector2Array([Vector2(a0, eave - 1.0), Vector2(a1, eave - 1.0), Vector2(a1, y0), Vector2(a0, y0)]),
+			PackedVector2Array([Vector2(a0, y1), Vector2(a1, y1), Vector2(a1, ridge + 1.0), Vector2(a0, ridge + 1.0)])]
+		var next = []
+		for pc in pieces:
+			for ct in cuts:
+				for q in Geometry2D.intersect_polygons(pc, ct):
+					if q.size() >= 3:
+						next.append(q)
+		pieces = next
+	var P = func(q: Vector2, o: float) -> Vector3:
+		return base * (Vector3(plane + o, q.y, q.x) if along_x else Vector3(q.x, q.y, plane + o))
+	var n_out = (base.basis * (Vector3.RIGHT if along_x else Vector3.BACK)).normalized()
+	for pc in pieces:
+		for side in [1.0, -1.0]:
+			var o = side * t * 0.5
+			for k in range(1, pc.size() - 1):
+				_tri(P.call(pc[0], o), P.call(pc[k], o), P.call(pc[k + 1], o), n_out * side, color)
+	# Hole reveals (the wall's thickness round each opening).
+	for hh in holes:
+		var r = [Vector2(hh[0], hh[2]), Vector2(hh[1], hh[2]), Vector2(hh[1], hh[3]), Vector2(hh[0], hh[3])]
+		for k in 4:
+			var p0: Vector2 = r[k]
+			var p1: Vector2 = r[(k + 1) % 4]
+			var a = P.call(p0, t * 0.5)
+			var b2 = P.call(p1, t * 0.5)
+			var a2 = P.call(p0, -t * 0.5)
+			var b3 = P.call(p1, -t * 0.5)
+			var ctr = P.call((r[0] + r[2]) * 0.5, 0.0)
+			var mid = (a + b2 + a2 + b3) * 0.25
+			_tri(a, b2, b3, ctr - mid, color)
+			_tri(a, b3, a2, ctr - mid, color)
+
+
+## One triangle, wound to face `facing`.
+func _tri(p0: Vector3, p1: Vector3, p2: Vector3, facing: Vector3, color: Color) -> void:
+	if (p1 - p0).cross(p2 - p0).dot(facing) < 0.0:
+		var tmp = p1
+		p1 = p2
+		p2 = tmp
+	b.quad(p0, p1, p2, p2, color)
 
 
 func label(text: String, pos: Vector3, yaw_deg := 0.0, pixel := 0.01, color := Color(1, 1, 1)) -> Label3D:

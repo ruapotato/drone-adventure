@@ -2,7 +2,9 @@ extends RefCounted
 ## Low-poly builders for the side stories' props: set pieces (oak, trailer,
 ## crop circle, fairground, hay-bale gap, target bale, tripod), step props
 ## (rings, pads, beams, tokens, carried items, boxes) and actor bodies (corgi,
-## elk, glider, probe). Primitive meshes only, vertex-free, cached materials.
+## elk, glider, probe). Primitive meshes, vertex-free, cached materials (Marv's
+## trailer, which you can fly into, bakes its shell and inside with the
+## indoor builder instead).
 ## Every builder returns a Node3D whose origin sits on the ground.
 
 static var _mats := {}
@@ -185,26 +187,152 @@ static func rc_plane(color := Color(0.95, 0.25, 0.2)) -> Node3D:
 	return n
 
 
+## Marv's trailer: a single-wide on blocks with a real inside you can fly
+## into (open door, breakable windows), built with the indoor builder
+## (features/indoor/builder.gd: one baked mesh, box collision) and the shared
+## breakable windows (features/wanted/breakable.gd). Local frame: x across
+## (the door is on +x), z along, y = 0 on the ground, the floor at T_FLOOR_Y.
+## Inside: forty years of recording the hum. Reel-to-reels on the bench, a
+## corkboard of red string, boxes of tapes, a cot, a small table.
+const Builder = preload("res://features/indoor/builder.gd")
+const Breakable = preload("res://features/wanted/breakable.gd")
+
+const T_FLOOR_Y := 0.6
+const T_CEIL_Y := 2.96
+const T_SHELL := Color(0.86, 0.88, 0.84)
+const T_STRIPE := Color(0.2, 0.55, 0.55)
+const T_TRIM := Color(0.66, 0.68, 0.66)
+const T_UNDER := Color(0.22, 0.22, 0.22)
+const T_LINO := Color(0.56, 0.5, 0.38)
+const T_PANEL := Color(0.62, 0.47, 0.3)
+const T_CEIL := Color(0.9, 0.88, 0.8)
+const T_DOOR := Color(0.62, 0.42, 0.28)
+const T_BLOCK := Color(0.6, 0.6, 0.57)
+const T_WOOD := Color(0.5, 0.36, 0.24)
+const T_STEEL := Color(0.45, 0.47, 0.5)
+const T_OLIVE := Color(0.4, 0.45, 0.28)
+const T_PILLOW := Color(0.9, 0.88, 0.82)
+const T_PAPER := Color(0.95, 0.93, 0.85)
+const T_BOX := Color(0.72, 0.55, 0.34)
+const T_CORK := Color(0.68, 0.52, 0.33)
+const T_RED := Color(0.78, 0.12, 0.1)
+const T_BLACK := Color(0.13, 0.13, 0.14)
+const T_TAPE := Color(0.42, 0.28, 0.18)
+const T_FOIL := Color(0.8, 0.82, 0.86)
+const T_LAMP := Color(1.0, 0.9, 0.65)
+const T_VU := Color(0.55, 1.0, 0.45)
+## Window holes, [z0, z1, y0, y1], the same on both long walls.
+const T_WINDOWS := [[-1.7, -0.5, 1.55, 2.35], [1.3, 2.5, 1.55, 2.35]]
+const T_DOOR_HOLE := [-3.5, -2.5, T_FLOOR_Y, T_FLOOR_Y + 1.95]
+const T_END_WINDOW := [-0.55, 0.55, 1.6, 2.3]   # +z end, over the cot: [x0, x1, y0, y1]
+
+static var _dish_mat: StandardMaterial3D
+
+
 static func trailer() -> Node3D:
 	var n = Node3D.new()
-	var body_c = Color(0.86, 0.88, 0.84)
-	var stripe = Color(0.2, 0.55, 0.55)
-	box(n, Vector3(3.0, 2.6, 8.0), Vector3(0, 1.75, 0), body_c)
-	solid_box(n, Vector3(3.0, 2.6, 8.0), Vector3(0, 1.75, 0))
-	box(n, Vector3(3.04, 0.4, 8.04), Vector3(0, 1.4, 0), stripe)
-	box(n, Vector3(3.06, 0.7, 1.2), Vector3(0, 2.1, 2.2), Color(0.2, 0.25, 0.3), Vector3.ZERO, 0.4)
-	box(n, Vector3(3.06, 0.7, 1.2), Vector3(0, 2.1, -1.8), Color(0.2, 0.25, 0.3), Vector3.ZERO, 0.4)
-	box(n, Vector3(0.06, 1.9, 0.9), Vector3(1.52, 1.4, -3.0), Color(0.5, 0.35, 0.25))
+	var body = StaticBody3D.new()
+	body.name = "collision"
+	n.add_child(body)
+	var b = Builder.new(n, body, 1983)
+	b.visibility_end = 260.0
+	b.kinds = {
+		T_SHELL: b.K_PAINTED_METAL, T_STRIPE: b.K_PAINTED_METAL, T_TRIM: b.K_METAL, T_UNDER: b.K_METAL,
+		T_LINO: b.K_TILE, T_PANEL: b.K_WOOD, T_CEIL: b.K_PLASTER, T_DOOR: b.K_PAINTED_WOOD,
+		T_BLOCK: b.K_CONCRETE, T_WOOD: b.K_WOOD, T_STEEL: b.K_METAL, T_OLIVE: b.K_FABRIC,
+		T_PILLOW: b.K_FABRIC, T_BOX: b.K_CARDBOARD, T_CORK: b.K_CARDBOARD, T_BLACK: b.K_PAINTED_METAL,
+		T_TAPE: b.K_PLAIN, T_FOIL: b.K_METAL,
+	}
+	var f = T_FLOOR_Y
+	var top = T_CEIL_Y
+	var along = Basis(Vector3(0, 0, 1), Vector3.UP, Vector3(-1, 0, 0))   # a panel along z (as builder.wall_z)
+	# --- Shell: chassis, floor, walls with real holes, roof ------------------
+	b.cube(-1.5, 1.5, 0.35, 0.47, -4.0, 4.0, T_UNDER)
+	b.cube(-1.4, 1.4, 0.47, f, -3.9, 3.9, T_LINO)
+	var side = [T_DOOR_HOLE] + T_WINDOWS
+	b.wall_z(1.45, -4.0, 4.0, 0.47, 3.0, 0.1, side, T_SHELL)
+	b.wall_z(-1.45, -4.0, 4.0, 0.47, 3.0, 0.1, T_WINDOWS, T_SHELL)
+	b.wall_x(3.95, -1.4, 1.4, 0.47, 3.0, 0.1, [T_END_WINDOW], T_SHELL)
+	b.wall_x(-3.95, -1.4, 1.4, 0.47, 3.0, 0.1, [], T_SHELL)
+	b.cube(-1.56, 1.56, 3.0, 3.1, -4.06, 4.06, T_SHELL)
+	b.cube(-1.4, 1.4, top, 3.0, -3.9, 3.9, T_CEIL, false)
+	b.cube(-0.5, 0.5, 3.1, 3.18, -0.2, 0.6, T_TRIM, false)   # roof vent
+	# Wood panelling inside (no collision: the shell is behind it).
+	b.panel(Transform3D(along, Vector3(1.39, 0, 0)), -3.89, 3.89, f, top, 0.02, side, T_PANEL, false)
+	b.panel(Transform3D(along, Vector3(-1.39, 0, 0)), -3.89, 3.89, f, top, 0.02, T_WINDOWS, T_PANEL, false)
+	b.panel(Transform3D(Basis(), Vector3(0, 0, 3.89)), -1.38, 1.38, f, top, 0.02, [T_END_WINDOW], T_PANEL, false)
+	b.panel(Transform3D(Basis(), Vector3(0, 0, -3.89)), -1.38, 1.38, f, top, 0.02, [], T_PANEL, false)
+	# The teal stripe, round the door; window and door trim.
+	b.panel(Transform3D(along, Vector3(1.51, 0, 0)), -4.0, 4.0, 1.15, 1.45, 0.02, [T_DOOR_HOLE], T_STRIPE, false)
+	b.panel(Transform3D(along, Vector3(-1.51, 0, 0)), -4.0, 4.0, 1.15, 1.45, 0.02, [], T_STRIPE, false)
+	b.cube(-1.5, 1.5, 1.15, 1.45, 4.0, 4.02, T_STRIPE, false)
+	b.cube(-1.5, 1.5, 1.15, 1.45, -4.02, -4.0, T_STRIPE, false)
+	for sx in [1.0, -1.0]:
+		var xo = 1.5 * sx
+		for w in T_WINDOWS:
+			b.cube(xo - 0.03, xo + 0.03, w[2] - 0.06, w[2], w[0] - 0.06, w[1] + 0.06, T_TRIM, false)
+			b.cube(xo - 0.03, xo + 0.03, w[3], w[3] + 0.06, w[0] - 0.06, w[1] + 0.06, T_TRIM, false)
+			b.cube(xo - 0.03, xo + 0.03, w[2], w[3], w[0] - 0.06, w[0], T_TRIM, false)
+			b.cube(xo - 0.03, xo + 0.03, w[2], w[3], w[1], w[1] + 0.06, T_TRIM, false)
+	var dh = T_DOOR_HOLE
+	b.cube(1.5, 1.54, dh[3], dh[3] + 0.07, dh[0] - 0.07, dh[1] + 0.07, T_TRIM, false)
+	b.cube(1.5, 1.54, f, dh[3], dh[0] - 0.07, dh[0], T_TRIM, false)
+	b.cube(1.5, 1.54, f, dh[3], dh[1], dh[1] + 0.07, T_TRIM, false)
+	var ew = T_END_WINDOW
+	b.cube(ew[0] - 0.06, ew[1] + 0.06, ew[2] - 0.06, ew[2], 4.0, 4.03, T_TRIM, false)
+	b.cube(ew[0] - 0.06, ew[1] + 0.06, ew[3], ew[3] + 0.06, 4.0, 4.03, T_TRIM, false)
+	# The door, swung wide open on its hinge (the -z side of the hole).
+	var swing = Vector3(0.94, 0, -0.34)
+	var hinge = Vector3(1.52, f + 0.97, dh[0])
+	b.box(Vector3(0.95, 1.9, 0.05), hinge + swing * 0.5, T_DOOR, Vector3(0, 20, 0))
+	b.box(Vector3(0.36, 0.4, 0.02), hinge + swing * 0.5 + Vector3(0, 0.45, 0) + swing.cross(Vector3.UP) * 0.03, T_TRIM, Vector3(0, 20, 0), false)
+	# Cinder-block steps up to it.
+	b.cube(1.55, 2.0, 0.0, 0.4, -3.4, -2.6, T_BLOCK)
+	b.cube(2.0, 2.4, 0.0, 0.2, -3.4, -2.6, T_BLOCK)
+	# Fenders, the hitch and its jack.
+	for sx in [1.0, -1.0]:
+		for z in [-2.5, 2.5]:
+			b.cube(minf(1.5 * sx, 1.82 * sx), maxf(1.5 * sx, 1.82 * sx), 0.85, 0.9, z - 0.55, z + 0.55, T_TRIM, false)
+	b.beam(Vector3(0.7, 0.4, -4.0), Vector3(0.0, 0.4, -5.3), 0.1, T_UNDER)
+	b.beam(Vector3(-0.7, 0.4, -4.0), Vector3(0.0, 0.4, -5.3), 0.1, T_UNDER)
+	b.cube(-0.05, 0.05, 0.0, 0.4, -4.95, -4.85, T_STEEL)
+	b.cube(-0.15, 0.15, 0.0, 0.05, -5.05, -4.75, T_BLOCK)
+	_trailer_inside(b, f, top)
+	b.finish()
+	# Breakable windows (features/wanted): glass until shot or rammed, then a
+	# jagged hole a whoop flies through. The same panes as the town's.
+	for sx in [1.0, -1.0]:
+		var bs = Basis(Vector3.UP, PI * 0.5 * sx)   # +Z out of the wall
+		for w in T_WINDOWS:
+			Breakable.add(b, "window", Transform3D(bs, Vector3(1.45 * sx, (w[2] + w[3]) * 0.5, (w[0] + w[1]) * 0.5)),
+				{"ctx": "window", "half": Vector3((w[1] - w[0]) * 0.5, (w[3] - w[2]) * 0.5, 0.06), "visual": true, "solid": true})
+	Breakable.add(b, "window", Transform3D(Basis(), Vector3(0, (ew[2] + ew[3]) * 0.5, 3.95)),
+		{"ctx": "window", "half": Vector3((ew[1] - ew[0]) * 0.5, (ew[3] - ew[2]) * 0.5, 0.06), "visual": true, "solid": true})
+	# Marv's coffee, a bottle and a framed photo of something in the sky.
+	Breakable.add(b, "mug", Transform3D(Basis(), Vector3(-1.1, f + 0.72, -0.75)), {"color": Color("#c0453a")})
+	Breakable.add(b, "bottle", Transform3D(Basis(), Vector3(-0.95, f + 0.72, -1.35)))
+	Breakable.picture(b, Vector3(1.38, f + 1.45, 0.75), -PI * 0.5, 2)
+	# Light: a bare bulb, and warm ambient inside (the world's ambient is a
+	# blue sky: see features/indoor/indoor.gd _add_interior_probe).
+	b.light(Vector3(0, top - 0.3, -0.6), Color(1.0, 0.88, 0.66), 5.5, 0.85)
+	var probe = ReflectionProbe.new()
+	probe.name = "interior_probe"
+	probe.size = Vector3(2.8, top - f, 7.8)
+	probe.position = Vector3(0, (f + top) * 0.5, 0)
+	probe.interior = true
+	probe.update_mode = ReflectionProbe.UPDATE_ONCE
+	probe.ambient_mode = ReflectionProbe.AMBIENT_COLOR
+	probe.ambient_color = Color(1.0, 0.88, 0.72)
+	probe.ambient_color_energy = 0.55
+	probe.blend_distance = 0.1
+	probe.intensity = 0.5
+	probe.max_distance = 9.0
+	n.add_child(probe)
+	# Wheels (under the fenders, outside the walls).
 	for z in [-2.5, 2.5]:
-		cyl(n, 0.4, 0.4, 0.3, Vector3(1.4, 0.4, z), Color(0.1, 0.1, 0.1), Vector3(0, 0, 90))
-		cyl(n, 0.4, 0.4, 0.3, Vector3(-1.4, 0.4, z), Color(0.1, 0.1, 0.1), Vector3(0, 0, 90))
-	# The satellite dish (wrapped in foil, obviously) on a pole by the door.
-	var dish = Node3D.new()
-	dish.position = Vector3(2.6, 0, -0.5)
-	n.add_child(dish)
-	cyl(dish, 0.06, 0.06, 3.2, Vector3(0, 1.6, 0), Color(0.5, 0.5, 0.5))
-	cyl(dish, 0.9, 0.08, 0.35, Vector3(0, 3.3, 0.1), Color(0.88, 0.9, 0.95), Vector3(-55, 0, 0), 14, 0.15)
-	cyl(dish, 0.02, 0.02, 0.8, Vector3(0, 3.55, 0.45), Color(0.3, 0.3, 0.3), Vector3(-55, 0, 0))
+		for sx in [1.0, -1.0]:
+			cyl(n, 0.4, 0.4, 0.26, Vector3(1.65 * sx, 0.4, z), Color(0.1, 0.1, 0.1), Vector3(0, 0, 90))
+	_dish(n)
 	# Lawn chair and a hand-painted sign.
 	box(n, Vector3(0.6, 0.06, 0.6), Vector3(3.0, 0.45, 2.4), Color(0.9, 0.3, 0.3))
 	box(n, Vector3(0.6, 0.7, 0.06), Vector3(3.0, 0.8, 2.12), Color(0.9, 0.3, 0.3), Vector3(-12, 0, 0))
@@ -219,6 +347,144 @@ static func trailer() -> Node3D:
 	l.visibility_range_end = 30.0
 	n.add_child(l)
 	return n
+
+
+## The furnishings: kept along the walls so a whoop has the middle.
+static func _trailer_inside(b, f: float, top: float) -> void:
+	# Workbench across the -z end: reel-to-reels, a cassette deck, VU meters.
+	b.cube(-1.38, 0.9, f + 0.74, f + 0.79, -3.88, -3.3, T_WOOD)
+	for x in [-1.32, 0.82]:
+		b.cube(x, x + 0.06, f, f + 0.74, -3.84, -3.34, T_WOOD)
+	b.cube(-1.3, 0.84, f + 0.25, f + 0.28, -3.86, -3.34, T_WOOD, false)   # shelf
+	for x in [-1.0, -0.3]:
+		b.cube(x - 0.26, x + 0.26, f + 0.79, f + 1.09, -3.85, -3.5, T_STEEL)          # reel-to-reel
+		b.cube(x - 0.24, x + 0.24, f + 1.09, f + 1.1, -3.83, -3.52, T_BLACK, false)
+		for dx in [-0.13, 0.13]:   # its reels, standing up at the front
+			b.box(Vector3(0.2, 0.2, 0.02), Vector3(x + dx, f + 0.97, -3.49), T_TAPE, Vector3.ZERO, false)
+			b.box(Vector3(0.2, 0.2, 0.02), Vector3(x + dx, f + 0.97, -3.488), T_TAPE, Vector3(0, 0, 45), false)
+			b.box(Vector3(0.05, 0.05, 0.03), Vector3(x + dx, f + 0.97, -3.48), T_PAPER, Vector3.ZERO, false)
+	b.cube(0.3, 0.75, f + 0.79, f + 0.95, -3.8, -3.45, T_BLACK)     # cassette deck
+	b.cube(0.3, 0.75, f + 0.95, f + 1.1, -3.8, -3.45, T_STEEL)
+	b.glow(0.36, 0.52, f + 1.0, f + 1.06, -3.452, -3.44, T_VU)
+	b.glow(0.55, 0.7, f + 1.0, f + 1.06, -3.452, -3.44, Color(1.0, 0.7, 0.3))
+	b.beam(Vector3(0.1, f + 0.79, -3.6), Vector3(0.05, f + 1.25, -3.45), 0.02, T_STEEL, false)   # microphone
+	b.box(Vector3(0.06, 0.12, 0.06), Vector3(0.05, f + 1.3, -3.44), T_BLACK, Vector3(-20, 0, 0), false)
+	# Under the bench: tape boxes.
+	b.cube(-1.25, -0.75, f, f + 0.24, -3.8, -3.4, T_BOX, false)
+	b.cube(-0.6, -0.1, f, f + 0.24, -3.8, -3.4, T_BOX, false)
+	# Corkboard over the bench: papers and red string.
+	b.cube(-1.25, 0.85, f + 1.2, f + 2.0, -3.88, -3.86, T_CORK, false)
+	var pins = [Vector3(-1.05, f + 1.8, -3.85), Vector3(-0.55, f + 1.4, -3.85), Vector3(-0.1, f + 1.85, -3.85),
+		Vector3(0.35, f + 1.35, -3.85), Vector3(0.7, f + 1.75, -3.85)]
+	for k in pins.size():
+		b.box(Vector3(0.21, 0.27, 0.005), pins[k] + Vector3(0, -0.1, 0), T_PAPER, Vector3(0, 0, (k % 3 - 1) * 6.0), false)
+	for k in pins.size():
+		for j in [k + 1, k + 2]:
+			if j < pins.size():
+				b.beam(pins[k] + Vector3(0, 0, 0.01), pins[j] + Vector3(0, 0, 0.01), 0.008, T_RED, false)
+	b.label("THE HUM  1983 -", Vector3(-0.2, f + 2.1, -3.86), 0.0, 0.0035, Color(0.85, 0.15, 0.1))
+	# Stacked boxes of tapes by the -x wall.
+	b.cube(-1.38, -0.88, f, f + 0.42, -3.2, -2.6, T_BOX)
+	b.cube(-1.36, -0.9, f + 0.42, f + 0.8, -3.15, -2.65, T_BOX)
+	b.cube(-1.37, -0.92, f + 0.8, f + 1.1, -3.1, -2.7, T_BOX)
+	b.label("TAPES\n'83-'91", Vector3(-0.87, f + 0.25, -2.9), 90.0, 0.003, Color(0.15, 0.1, 0.05))
+	# A small table under the -x window, a chair, papers, a tape recorder.
+	b.cube(-1.38, -0.78, f + 0.68, f + 0.72, -1.7, -0.5, T_WOOD)
+	for z in [-1.64, -0.6]:
+		b.cube(-0.86, -0.82, f, f + 0.68, z, z + 0.04, T_WOOD)
+	b.cube(-1.38, -1.34, f, f + 0.68, -1.7, -0.5, T_WOOD, false)
+	b.cube(-1.3, -0.95, f + 0.72, f + 0.82, -1.2, -0.9, T_STEEL)      # portable recorder
+	b.box(Vector3(0.22, 0.004, 0.3), Vector3(-1.05, f + 0.723, -1.45), T_PAPER, Vector3(0, 12, 0), false)
+	b.box(Vector3(0.22, 0.004, 0.3), Vector3(-1.12, f + 0.727, -1.5), T_PAPER, Vector3(0, -20, 0), false)
+	b.cube(-0.55, -0.15, f + 0.42, f + 0.46, -1.3, -0.9, T_WOOD)        # chair
+	b.cube(-0.55, -0.51, f + 0.46, f + 0.95, -1.3, -0.9, T_WOOD)
+	for cx in [-0.53, -0.17]:
+		for cz in [-1.28, -0.92]:
+			b.cube(cx - 0.02, cx + 0.02, f, f + 0.42, cz - 0.02, cz + 0.02, T_WOOD, false)
+	# Filing cabinet between the +x windows, papers piled on top.
+	b.cube(0.95, 1.38, f, f + 1.05, -0.35, 0.15, T_STEEL)
+	for y in [0.3, 0.65, 0.95]:
+		b.cube(0.94, 0.95, f + y - 0.2, f + y, -0.3, 0.1, T_BLACK, false)
+	b.cube(1.0, 1.32, f + 1.05, f + 1.17, -0.3, 0.1, T_PAPER, false)
+	# Shelf of cassettes under the +x rear window.
+	b.cube(1.1, 1.38, f, f + 0.9, 1.3, 2.5, T_WOOD)
+	for k in 3:
+		var y = f + 0.08 + k * 0.29
+		b.cube(1.08, 1.12, y + 0.18, y + 0.2, 1.32, 2.48, T_WOOD, false)
+		for i in 9:
+			var z0 = 1.36 + i * 0.125
+			b.cube(1.09, 1.33, y, y + 0.17, z0, z0 + 0.11, T_BLACK if (i + k) % 3 else T_RED, false)
+	# The cot across the +z end, army blanket and pillow.
+	b.cube(-1.38, 0.55, f + 0.3, f + 0.42, 3.05, 3.88, T_STEEL)
+	b.cube(-1.36, 0.53, f + 0.42, f + 0.52, 3.07, 3.86, T_OLIVE)
+	b.cube(-1.3, -0.85, f + 0.52, f + 0.64, 3.15, 3.78, T_PILLOW, false)
+	for cx in [-1.34, 0.5]:
+		for cz in [3.1, 3.82]:
+			b.cube(cx - 0.02, cx + 0.02, f, f + 0.3, cz - 0.02, cz + 0.02, T_STEEL, false)
+	# Papers on the floor.
+	var rng = RandomNumberGenerator.new()
+	rng.seed = 1983
+	for k in 7:
+		var p = Vector3(rng.randf_range(-0.6, 0.8), f + 0.003 + k * 0.0005, rng.randf_range(-2.6, 2.4))
+		b.box(Vector3(0.21, 0.003, 0.29), p, T_PAPER, Vector3(0, rng.randf_range(0, 180), 0), false)
+	# The bare bulb.
+	b.glow(-0.07, 0.07, top - 0.16, top - 0.02, -0.67, -0.53, T_LAMP)
+	b.cube(-0.01, 0.01, top - 0.02, top, -0.61, -0.59, T_BLACK, false)
+
+
+## The satellite dish (wrapped in foil, obviously) on a pole by the door:
+## the bowl's hollow faces the sky, the feed horn sits in front of it on
+## three struts, and the mount is behind it on the pole.
+static func _dish(n: Node3D) -> void:
+	var dish = Node3D.new()
+	dish.name = "dish"
+	dish.position = Vector3(2.6, 0, -0.5)
+	n.add_child(dish)
+	var grey = Color(0.5, 0.5, 0.5)
+	var pole_top = Vector3(0, 3.1, 0)
+	cyl(dish, 0.06, 0.06, pole_top.y, pole_top * 0.5, grey)
+	solid_cyl(dish, 0.08, pole_top.y, pole_top * 0.5)
+	# Aimed up and away from the trailer, at the southern sky.
+	var aim = Vector3(0.55, 0.72, -0.42).normalized()
+	var head = Node3D.new()
+	head.position = pole_top + aim * 0.16
+	var x = Vector3.UP.cross(aim).normalized()
+	head.basis = Basis(x, aim, x.cross(aim))
+	dish.add_child(head)
+	rod(dish, pole_top - Vector3(0, 0.1, 0), head.position, 0.045, grey)
+	box(head, Vector3(0.26, 0.05, 0.26), Vector3.ZERO, grey)      # mounting plate behind the bowl
+	var bowl = CylinderMesh.new()
+	bowl.top_radius = 0.72
+	bowl.bottom_radius = 0.12
+	bowl.height = 0.26
+	bowl.radial_segments = 18
+	bowl.rings = 1
+	bowl.cap_top = false   # open: the hollow side faces forward, at the sky
+	if _dish_mat == null:
+		_dish_mat = StandardMaterial3D.new()
+		_dish_mat.albedo_color = T_FOIL
+		_dish_mat.metallic = 0.6
+		_dish_mat.roughness = 0.35
+		_dish_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_add(head, bowl, Vector3(0, 0.155, 0), _dish_mat)
+	var feed = Vector3(0, 0.62, 0)
+	var dark = Color(0.25, 0.25, 0.27)
+	cyl(head, 0.05, 0.07, 0.16, feed, dark)              # the feed horn, mouth to the bowl
+	box(head, Vector3(0.09, 0.1, 0.12), feed + Vector3(0, 0.12, 0), dark)
+	for k in 3:
+		var a = TAU * k / 3.0 + PI * 0.5
+		rod(head, Vector3(cos(a) * 0.68, 0.27, sin(a) * 0.68), feed + Vector3(cos(a) * 0.04, -0.02, sin(a) * 0.04), 0.014, grey)
+
+
+## A thin cylinder from a to b.
+static func rod(parent: Node3D, a: Vector3, b: Vector3, r: float, c: Color) -> MeshInstance3D:
+	var d = b - a
+	var mi = cyl(parent, r, r, d.length(), (a + b) * 0.5, c, Vector3.ZERO, 6)
+	var y = d.normalized()
+	var ref = Vector3.FORWARD if absf(y.dot(Vector3.FORWARD)) < 0.9 else Vector3.RIGHT
+	var x = y.cross(ref).normalized()
+	mi.basis = Basis(x, y, x.cross(y))
+	return mi
 
 
 static func crop_circle() -> Node3D:

@@ -66,7 +66,7 @@ func refresh() -> void:
 
 func _append(s: String) -> void:
 	# Through the shell, so the file is the only state.
-	machine.sh_on(0, 'echo "%s" >> %s' % [s.replace('"', "'"), PATH])
+	machine.sh_on(0, 'echo "%s" >> %s' % [preload("res://features/pc/os/editor.gd").esc(s), PATH])
 	refresh()
 
 

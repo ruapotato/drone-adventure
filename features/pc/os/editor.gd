@@ -47,9 +47,13 @@ func _ready() -> void:
 	if mono == null:
 		mono = preload("res://features/pc/os/uifont.gd").mono()
 	set_process(true)
-	var t: String = machine.sh_on(0, "cat " + path)
-	if t.find("cannot read") >= 0 or t.find("not found") >= 0:
+	# A file that is not there yet is a new, empty one (the original matched
+	# its machine's wording; ask the shell instead of matching error text).
+	var t: String = machine.sh_on(0, "test -f %s && cat %s" % [path, path])
+	if t.find("cannot read") >= 0 or t.find("not found") >= 0 or t.find("No such file") >= 0:
 		t = ""
+	if t.ends_with("\n"):
+		t = t.substr(0, t.length() - 1)   # the last line's newline is not another line
 	lines = t.split("\n")
 	if lines.is_empty():
 		lines = PackedStringArray([""])
@@ -66,12 +70,19 @@ func _process(dt: float) -> void:
 		queue_redraw()
 
 
+## A line made safe inside the shell's double quotes (\ $ ` " escaped), so
+## what you typed is what lands in the file: $HOME stays $HOME. (The
+## original turned " into ' and let $ expand.)
+static func esc(l: String) -> String:
+	return l.replace("\\", "\\\\").replace("$", "\\$").replace("`", "\\`").replace("\"", "\\\"")
+
+
 func _save() -> void:
 	# Rewrite the file line by line through the shell: truncate with `>` then
 	# append the rest. Slow and completely honest.
 	var first := true
 	for l in lines:
-		var safe := l.replace('"', "'")
+		var safe := esc(l)
 		machine.sh_on(0, 'echo "%s" %s %s' % [safe, ">" if first else ">>", path])
 		first = false
 	dirty = false

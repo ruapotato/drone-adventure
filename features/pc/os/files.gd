@@ -37,7 +37,7 @@ extends Control
 
 var mono: Font
 var machine: Object = null
-var path := "/"
+var path := "~"            # Drone Adventure: it opens in your home folder
 var rows: PackedStringArray = []   # raw `ls -l` lines, exactly as printed
 var items: Array = []              # those lines, parsed, in listing order
 var err := ""                      # what ls said when it could not list
@@ -62,6 +62,8 @@ func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	if mono == null:
 		mono = preload("res://features/pc/os/uifont.gd").mono()
+	if path == "~" and machine != null and "home" in machine:
+		path = str(machine.home)
 	refresh()
 
 

@@ -194,6 +194,10 @@ func _save() -> void:
 # --- Reading progress ---------------------------------------------------------------
 
 func _inv() -> Dictionary:
+	# Between worlds (quit to title, then load) other nodes can still ask the
+	# story questions after its drone is gone: answer from an empty inventory.
+	if drone == null or not is_instance_valid(drone):
+		return {}
 	return drone.inventory
 
 

@@ -2,7 +2,9 @@ extends Node
 ## The shock pulse: one press, a ball of lightning around the drone. A defensive tool for
 ## when aiming is not going well: everything within RADIUS m is hit at once.
 ##
-##   * mini UFOs and crows are stunned and knocked back (their own shock_hit);
+##   * mini UFOs: the first burst stuns one (held still, sparking and
+##     buzzing), the second destroys it (mini_ufo.gd shock_hit); crows are
+##     stunned and knocked back (their own shock_hit);
 ##   * animals scatter (hear_noise), townsfolk jump;
 ##   * breakable airsoft things (windows, pots, signs...) take one hit;
 ##   * anything else damageable takes a little damage (DAMAGE at the drone,

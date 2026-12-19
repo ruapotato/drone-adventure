@@ -421,8 +421,15 @@ func _joust(delta: float) -> void:
 		call = "JOUST! She is coming straight at you!"
 		vel = joust_dir * 15.0 * (0.25 if stun > 0.0 else 1.0)
 		jinx.global_position += vel * delta
+		# One clonk per charge: she was inside 0.9 m for several frames of a
+		# pass and hit on every one (seven or more x 14 = dead whatever the
+		# charge). After the hit she peels off and backs away for the next run.
 		if jinx.global_position.distance_to(dp) < 0.9:
 			hurt_drone(14.0, joust_dir * 5.0 + Vector3(0, 2, 0), "Clonk! Jinx: Ha! You flinched LATE!")
+			jinx.global_position += Vector3(0, 1.6, 0)
+			joust_state = 0
+			joust_t = 0.0
+			return
 		if joust_t > 4.2 or (jinx.global_position - dp).dot(joust_dir) > 12.0:
 			joust_state = 0
 			joust_t = 0.0

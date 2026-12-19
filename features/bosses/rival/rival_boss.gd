@@ -79,6 +79,8 @@ var _cell_t := 10.0
 
 func begin() -> void:
 	cfg = STAGES[stage]
+	calm_weather = true
+	_calm(true)
 	phases = cfg.modes.size()
 	bar_label = "JINX"
 	hp_max = maxf(float(cfg.hp), 1.0)

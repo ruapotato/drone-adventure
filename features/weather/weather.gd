@@ -145,6 +145,12 @@ var _rain_told := false
 var _warn_told := false
 var _forecast_pending := 3.0
 var _debug_override = null
+## Races hold the weather calm (hold_calm): owner, playtest: Jinx's first race
+## in 7 m/s wind and a downpour could not be won. Keys of who is holding.
+var _calm := {}
+const CALM_WIND := 1.2      # m/s at 40 m: a breeze
+const CALM_COVER := 0.25
+const CALM_EASE := 1.5      # seconds: clears during a race countdown
 
 
 func _ready() -> void:
@@ -351,6 +357,13 @@ func _process(delta: float) -> void:
 		precip_world = lerpf(precip_world, _debug_override.precip, 1.0 - exp(-delta / 0.3))
 		base_wind_speed = _debug_override.wind
 		base_wind_from = _debug_override.from
+	elif not _calm.is_empty():
+		var k = 1.0 - exp(-delta / CALM_EASE)
+		cloud_cover = lerpf(cloud_cover, minf(_cover_target(dh), CALM_COVER), k)
+		precip_world = lerpf(precip_world, 0.0, k)
+		if precip_world < 0.02:
+			precip_world = 0.0
+		base_wind_speed = lerpf(base_wind_speed, minf(plan.wind, CALM_WIND), k)
 	else:
 		cloud_cover = lerpf(cloud_cover, _cover_target(dh), k_cloud)
 		precip_world = lerpf(precip_world, _precip_target(dh), k_rain)
@@ -394,7 +407,8 @@ func _physics_process(delta: float) -> void:
 func world_wind() -> Vector3:
 	var n = _noise.get_noise_1d(_t * gust_frequency * 10.0) # roughly -0.7..0.7
 	gust = clampf(n * 1.5, -1.0, 1.0)
-	var speed = maxf(base_wind_speed * (1.0 + plan.get("gust", 0.3) * gust), 0.0)
+	var gusty = plan.get("gust", 0.3) * (0.3 if not _calm.is_empty() else 1.0)
+	var speed = maxf(base_wind_speed * (1.0 + gusty * gust), 0.0)
 	var from = deg_to_rad(base_wind_from + direction_wander_deg * _noise.get_noise_1d(500.0 + _t * gust_frequency * 2.5) * 1.4)
 	# "From" north means it blows toward the south (+Z).
 	return Vector3(-sin(from), 0.0, cos(from)) * speed
@@ -669,6 +683,23 @@ func wind_rel_angle() -> float:
 	var heading = atan2(fwd.x, -fwd.z)
 	var toward = atan2(wind.x, -wind.z)
 	return wrapf(toward - heading, -PI, PI)
+
+
+# --- Calm for races ---------------------------------------------------------------------
+
+## A race (Jinx, timed gates, hoop runs) holds the weather fair: no rain, a
+## breeze at most, few clouds, eased in over a couple of seconds. Every hold
+## is keyed; the day's own weather returns (at its usual pace) when the last
+## one lets go.
+func hold_calm(key: String, on: bool) -> void:
+	if on:
+		_calm[key] = true
+	else:
+		_calm.erase(key)
+
+
+func is_calm_held() -> bool:
+	return not _calm.is_empty()
 
 
 # --- Debug / test API ----------------------------------------------------------------------

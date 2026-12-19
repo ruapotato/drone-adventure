@@ -35,6 +35,8 @@ var time := 0.0
 var over := false
 var hurts := 0                # times hurt_drone() landed (features/achievements: a flawless win)
 var _projectiles: Array = []
+## Jinx's race, duel and final hold the weather fair (features/weather).
+var calm_weather := false
 
 
 func begin() -> void:
@@ -48,6 +50,17 @@ func tick(_delta: float) -> void:
 ## Where the pointer leads during the fight.
 func target() -> Vector3:
 	return global_position
+
+
+func _calm(on: bool) -> void:
+	var wx = get_tree().get_first_node_in_group("weather") if is_inside_tree() else null
+	if wx != null and wx.has_method("hold_calm"):
+		wx.hold_calm("boss_%d" % get_instance_id(), on)
+
+
+func _exit_tree() -> void:
+	if calm_weather:
+		_calm(false)
 
 
 func _physics_process(delta: float) -> void:

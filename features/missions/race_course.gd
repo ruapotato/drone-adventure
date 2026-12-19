@@ -392,6 +392,7 @@ func try_start():
 			blocked_toast_cooldown = 4.0
 		return
 	state = "racing"
+	_calm(true)
 	next_i = 0
 	race_time = 0.0
 	since_gate = 0.0
@@ -460,6 +461,7 @@ func abort(reason):
 	end_race()
 
 func end_race():
+	_calm(false)
 	get_tree().call_group("run_ghosts", "run_cancel", "race_" + str(id))
 	state = "idle"
 	near_start = false
@@ -471,3 +473,14 @@ func end_race():
 func cancel():
 	if state == "racing":
 		end_race()
+
+
+## features/weather: fair weather while racing.
+func _calm(on: bool) -> void:
+	var wx = get_tree().get_first_node_in_group("weather") if is_inside_tree() else null
+	if wx != null and wx.has_method("hold_calm"):
+		wx.hold_calm("race_%d" % get_instance_id(), on)
+
+
+func _exit_tree() -> void:
+	_calm(false)

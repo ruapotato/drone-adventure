@@ -535,6 +535,7 @@ func start_run(tr) -> void:
 	run_saved = 0.0
 	_last_tick_sec = -1
 	run_budgets = budgets_for(tr)
+	_calm(true)
 	_near_starts.erase(tr)
 	tr.set_run_look(1)
 	hud.play("start")
@@ -620,6 +621,7 @@ func fail(reason: String, quiet := false) -> void:
 
 
 func _end_run() -> void:
+	_calm(false)
 	var tr = run_trail
 	run_trail = null
 	run_budgets = []
@@ -717,3 +719,10 @@ func get_known_trails() -> Array:
 			out.append({"trail_id": t.id, "name": t.name, "difficulty": t.d,
 				"start": t.points[0], "hoops": t.points.size()})
 	return out
+
+
+## features/weather: fair weather while racing.
+func _calm(on: bool) -> void:
+	var wx = get_tree().get_first_node_in_group("weather") if is_inside_tree() else null
+	if wx != null and wx.has_method("hold_calm"):
+		wx.hold_calm("hoops", on)

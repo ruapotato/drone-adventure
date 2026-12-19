@@ -1152,6 +1152,7 @@ func _fail(msg: String) -> void:
 
 func _clear_step() -> void:
 	_claw_let_go()
+	_calm(false)
 	for c in step_root.get_children():
 		c.queue_free()
 	rt = {}
@@ -1317,6 +1318,7 @@ func _build_step(id: String, step: Dictionary) -> void:
 			pd.rotation_degrees = Vector3.ZERO
 			pd.get_node("torus").rotation_degrees = Vector3.ZERO
 		"gates":
+			_calm(true)
 			rt.i = 0
 			rt.running = false
 			rt.rings = []
@@ -2607,3 +2609,10 @@ func _bark() -> PackedFloat32Array:
 		for i in int(0.09 * RATE):
 			out.append(0.0)
 	return out
+
+
+## features/weather: fair weather while racing.
+func _calm(on: bool) -> void:
+	var wx = get_tree().get_first_node_in_group("weather") if is_inside_tree() else null
+	if wx != null and wx.has_method("hold_calm"):
+		wx.hold_calm("quest_gates", on)

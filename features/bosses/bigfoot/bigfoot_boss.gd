@@ -58,6 +58,10 @@ var annoyed := 0.0
 var pelted := 0                 # rounds that hit Harold himself (features/achievements)
 var stick: Node3D                # the fetch stick
 var _beam: MeshInstance3D
+var _stick_label: Node3D
+var _rope: MeshInstance3D       # the tether the stick hangs on while carried
+var _swing := Vector3.ZERO      # the stick's velocity on the tether
+const TETHER := 3.2             # metres below the whoop: out of the camera
 var _s_from := Vector3.ZERO
 var _s_to := Vector3.ZERO
 var swat_cd := 0.0
@@ -264,17 +268,25 @@ func tick(delta: float) -> void:
 				state = "carry"
 				st = 0.0
 				_beam.visible = false
+				_stick_label.visible = false
+				_swing = Vector3.ZERO
 				Sfx.play2d(self, "pop", -4.0, 1.3)
 				mgr.toast("Got the stick! Fly it back to Harold.", 2.5)
 		"carry":
-			call = "You have the stick: bring it back to Harold."
-			stick.global_position = dp + Vector3(0, -0.45, 0)
-			stick.rotation = Vector3(0, drone.rotation.y + PI * 0.5, 0)
-			harold.crouch = 0.0
+			call = "You have the stick: fly it back to Harold. He is waiting where he threw it."
+			_carry_stick(dp, delta)
+			# He stays put, arms out, bouncing: the pilot brings it to him.
+			# (Playtest: he walked over and took it, which felt like being
+			# attacked and robbed.)
+			harold.speed = 0.0
+			harold.crouch = 0.15 + absf(sin(st * 5.0)) * 0.15
 			harold.arm_r = 120.0
 			harold.arm_l = 120.0
-			_walk(dp, WALK, delta)           # he comes to meet you
+			var to_d = dp - hp
+			harold.rotation.y = lerp_angle(harold.rotation.y, atan2(-to_d.x, -to_d.z), 1.0 - exp(-delta * 4.0))
 			if flat < GIVE and height < 9.0:
+				_rope.visible = false
+				_stick_label.visible = true
 				fetched += 1
 				state = "cheer"
 				st = 0.0
@@ -335,7 +347,48 @@ func _make_stick() -> void:
 	_beam = cyl(stick, 0.14, 0.14, 34.0, Vector3(0, 17.0, 0), mat(Color(1.0, 0.85, 0.3), 2.5, 0.0, 0.4), Vector3.ZERO, 6)
 	var l = sign3d(stick, "THE STICK\nfly into it", Vector3(0, 2.6, 0), 0.012, Color(1.0, 0.9, 0.5), true)
 	l.no_depth_test = true
+	_stick_label = l
 	_beam.visible = false
+	_rope = MeshInstance3D.new()
+	var cm = CylinderMesh.new()
+	cm.top_radius = 0.025
+	cm.bottom_radius = 0.025
+	cm.height = 1.0
+	cm.radial_segments = 5
+	_rope.mesh = cm
+	_rope.material_override = mat(Color(0.85, 0.8, 0.6), 0.4)
+	_rope.top_level = true
+	_rope.visible = false
+	add_child(_rope)
+
+
+## Carried: the stick swings on a tether well below the whoop (the camera is
+## on the whoop, and a 2 m log right under it filled the view), held level
+## and crosswise, with a little pendulum lag.
+func _carry_stick(dp: Vector3, delta: float) -> void:
+	var anchor = dp + Vector3(0, -0.15, 0)
+	var want = anchor + Vector3(0, -TETHER, 0)
+	var p = stick.global_position
+	_swing += (want - p) * 30.0 * delta
+	_swing *= exp(-delta * 5.0)
+	p += _swing * delta
+	var off = p - anchor
+	if off.length() > TETHER:
+		p = anchor + off.normalized() * TETHER
+	stick.global_position = p
+	stick.rotation = Vector3(0, drone.rotation.y + PI * 0.5, 0)
+	var top = anchor
+	var bot = p + Vector3(0, 0.15, 0)
+	var len = top.distance_to(bot)
+	_rope.visible = len > 0.2
+	if _rope.visible:
+		var up = (top - bot) / len
+		var side = up.cross(Vector3.RIGHT)
+		if side.length() < 0.1:
+			side = up.cross(Vector3.FORWARD)
+		side = side.normalized()
+		var b = Basis(side.cross(up).normalized(), up * len, side)
+		_rope.global_transform = Transform3D(b, (top + bot) * 0.5)
 
 
 ## Thrown past the pilot, a bit further each time, never out of the arena.

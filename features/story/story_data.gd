@@ -177,7 +177,7 @@ const STEPS := [
 	# ------------------------------------------------------------------ Act 3: Sky
 	{"id": "cloud_mast", "act": 3, "title": "Restore the Cloud Mast relay", "campaign": "sky_relay",
 		"detail": "The floating relay above the valley carries your video up to the city in the sky. Hover on its pad and hold Interact.",
-		"past": "The Cloud Mast lit up, and the log-cabin portals with it.",
+		"past": "The Cloud Mast lit up, and something above the valley asked you to colour it in.",
 		"cond": {"any": [{"relay": "cloud_mast"}, {"relay": "sky_city"}]},
 		"beat": [["above", "(radio) Attention, small loud one. We observe from above. Your mast is invisible to us. Please colour it in."],
 			["above", "(radio) Three marker panels hang round it. Paint all three. Any colour. We are partial to pink."]]},

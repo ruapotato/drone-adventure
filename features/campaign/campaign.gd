@@ -810,10 +810,25 @@ func city_portal_open() -> bool:
 		return true
 	if not started:
 		return false
-	return city_linked()
+	return city_linked() and mast_painted()
+
+
+## The story asks for the Cloud Mast's markers to be painted before the cabin
+## portals wake (the Glonk's call says the fireplaces are doors "now"; owner:
+## wait till the markers are painted). No story running: no extra gate.
+func mast_painted() -> bool:
+	var bosses = get_tree().get_first_node_in_group("bosses")
+	if bosses != null and bosses.has_method("gate_done") and bosses.gate_done("paint_mast"):
+		return true
+	var story = get_tree().get_first_node_in_group("story")
+	if story == null or not story.get("started"):
+		return true
+	return story.step_passed("paint_mast") or story.heart_down()
 
 
 func city_portal_locked_message() -> String:
+	if city_linked() and not mast_painted():
+		return "The portal is cold. Whoever is watching from above cannot see the Cloud Mast yet: paint its three marker panels first."
 	return PORTAL_LOCKED_MSG
 
 

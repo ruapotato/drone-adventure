@@ -103,24 +103,28 @@ const STEPS := [
 		"past": "Uncle Marv, foil hat and all, said the lights over his alfalfa were not swamp gas.",
 		"cond": {"any": [{"chain_started": "marge_truth"}, {"chain_done": "marge_truth"}]},
 		"beat": []},
-	{"id": "link_up", "act": 1, "title": "Upgrade your video link", "campaign": "antenna",
-		"detail": "A stronger link cuts through the hum. Any VTX or antenna upgrade at Umpqua Hobby & Drone.",
-		"past": "Gus sold you a better video link and called it 'an investment in not crashing'.",
-		"cond": {"link": 1},
-		"beat": [["gus", "(radio) Hear that? No, exactly. Whatever's jamming us, you can out-shout it now."]]},
 	{"id": "first_contact", "act": 1, "title": "Find out what is landing in Marv's field",
 		"detail": "Follow Marv's story: Rings in the Alfalfa.",
 		"past": "You photographed the rings in the alfalfa and shot down a probe. Marv has not stopped saying 'I told you so'.",
-		# (key: Marv's errands are often finished before the link upgrade can
-		# be paid for, and this call is what sends the pilot to Main Street.)
-		"cond": {"chain_done": "marge_truth"}, "key": true,
-		# Not while Gus's motors, wire or test flight are in progress
-		# (playtest: this call cut into the motor hunt). story.gd _held().
+		"cond": {"chain_done": "marge_truth"},
+		# Marv's last line sends the pilot to the shop (link_up, next).
+		"beat": []},
+	# After Marv (playtest: with the upgrade first, the pointer sent the pilot
+	# to the shop in the middle of Marv's photo errand). Marv's pay covers it.
+	{"id": "link_up", "act": 1, "title": "Upgrade your video link", "campaign": "antenna",
+		"detail": "A stronger link cuts through the hum. Any VTX or antenna upgrade at Umpqua Hobby & Drone.",
+		"past": "Gus sold you a better video link and called it 'an investment in not crashing'.",
+		"cond": {"link": 1}, "key": true,
+		# The sheriff's call rides on this step (a pilot who already owns an
+		# upgrade passes it straight after Marv). Not while Gus's motors,
+		# wire or test flight are in progress (playtest: this call cut into
+		# the motor hunt). story.gd _held().
 		"hold": {"chain_at": {"gus_workbench": [1, 2, 3]}},
 		# One call, from one voice (owner: "just a sheriff saying an alien has
 		# hijacked a helicopter, please go investigate"). The missing cows and
 		# townsfolk come up underground, where they are found.
-		"beat": [["sheriff", "(radio) Sheriff Biggs. An alien probe has hijacked my helicopter. Nobody is aboard. It is circling Main Street. Pilot, please go and investigate."]]},
+		"beat": [["gus", "(radio) Hear that? No, exactly. Whatever's jamming us, you can out-shout it now."],
+			["sheriff", "(radio) Sheriff Biggs. An alien probe has hijacked my helicopter. Nobody is aboard. It is circling Main Street. Pilot, please go and investigate."]]},
 	{"id": "chopper", "act": 1, "title": "Investigate Sky Hog One over Sutherlin",
 		"detail": "An alien probe has clamped onto the sheriff's helicopter, Sky Hog One, and flown off with it: it is circling Main Street with nobody aboard, while Deputy Skids watches from the ground. Fly to Main Street and take a look. If it turns on you: shoot the probe off the searchlight, jam the net launcher, then keep it chasing until it runs out of fuel. There is nobody in it to hurt.",
 		"past": "A probe hijacked Sky Hog One. You shot it off the searchlight and ran the helicopter dry; it has been parked on Main Street ever since.",

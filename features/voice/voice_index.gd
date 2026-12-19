@@ -395,6 +395,7 @@ const LOOSE := {
 	"Lip, bowl, lip. The skateboard on the deck approves.": "narrator",
 	"Lunch delivered to the high platform. It is one squashed sandwich and nine cookies.": "narrator",
 	"Marmalade is on the roof again and will come down when Marmalade feels like it.": "narrator",
+	"Marv's biscuit tin, taped shut since 1991. Inside: one cassette, labelled 'THE ONE WHERE IT ANSWERS'. And his savings, in crystals.": "narrator",
 	"Mint, lemon, cherry: the vault combination, as written down in the Relay Hut.": "narrator",
 	"Mint, pink and lemon, all at once. The chocolate lab needs repainting.": "narrator",
 	"NO DIVING. You hover in the steam instead, which is nearly as good.": "narrator",

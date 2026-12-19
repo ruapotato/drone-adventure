@@ -432,7 +432,7 @@ const CHAINS := [
 				"lines": [["marge", "Listen. They hum. Same pitch as the crystals you pick up. Same stuff."],
 					["marge", "They're not mining this valley. I think they planted the crystals. Long, long ago."],
 					["marge", "Which makes the Umpqua a farm. And us? We're the weeds."],
-					["marge", "Go light up those caves. I want to know what's under us."]]},
+					["marge", "Spend those crystals on a stronger video link at Gus's shop. Whatever's down there, the hum hides it."]]},
 		]},
 	{"id": "marge_hive", "title": "Marv II: The Hum Below", "giver": "marge", "story": true,
 		"blurb": "What grows the crystals.",
@@ -525,8 +525,9 @@ const DAILY_SUBJECTS := [
 # Radio lines, once per save, when "cond" first holds and the "after" chain
 # is finished. A light thread between Marv's chapters.
 const BEATS := [
-	{"id": "beat_meadow", "after": "marge_truth", "cond": {"relay": "meadow_ridge"},
-		"lines": [["marge", "(radio) That relay you fixed is picking up chatter. Not human chatter. Probably."]]},
+	# (beat_meadow, "That relay you fixed is picking up chatter", is cut: the
+	# Meadow relay is always fixed long before Marv's chapter ends, so it
+	# played straight after his last line, about nothing. Playtest.)
 	{"id": "beat_cloud", "after": "marge_truth", "cond": {"relay": "cloud_mast"},
 		"lines": [["marge", "(radio) Going up to the floating city? Wave at the harvester for me. Actually, don't."]]},
 	{"id": "beat_nodes3", "after": "marge_hive", "cond": {"hive_nodes": 3},

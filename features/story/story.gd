@@ -938,7 +938,7 @@ func _detail(st: Dictionary) -> String:
 			# and where the crystals are.
 			var have = int(_inv().get("crystals", 0)) + int(_inv().get("bank", 0))
 			if have < LINK_PRICE:
-				return "%s  The Video Transmitter is the cheapest: %d crystals (you have %d). Marv's errands pay well." % [st.detail, LINK_PRICE, have]
+				return "%s  The Video Transmitter is the cheapest: %d crystals (you have %d). Side jobs around town pay, and you can hear crystals hum when you are close." % [st.detail, LINK_PRICE, have]
 		"first_node":
 			if dp.y < HiveLayout.CRUST_TOP:
 				var n = int(_inv().get("relay_beacon", 0))

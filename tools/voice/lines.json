@@ -784,11 +784,11 @@
  },
  {
   "how": "",
-  "id": "32262d9aed16",
+  "id": "f450a3aa2d02",
   "radio": false,
   "speaker": "marge",
   "src": "quests/marge_truth",
-  "text": "Go light up those caves. I want to know what's under us.",
+  "text": "Spend those crystals on a stronger video link at Gus's shop. Whatever's down there, the hum hides it.",
   "tier": 1
  },
  {
@@ -1104,15 +1104,6 @@
   "speaker": "june",
   "src": "quests/june_daily",
   "text": "Nice. That'll get at least nine likes. Same time tomorrow?",
-  "tier": 1
- },
- {
-  "how": "",
-  "id": "e39a9a32a532",
-  "radio": true,
-  "speaker": "marge",
-  "src": "quests/beats",
-  "text": "That relay you fixed is picking up chatter. Not human chatter. Probably.",
   "tier": 1
  },
  {
@@ -1444,7 +1435,7 @@
   "id": "4e170ea194e5",
   "radio": true,
   "speaker": "sheriff",
-  "src": "story/first_contact",
+  "src": "story/link_up",
   "text": "Sheriff Biggs. An alien probe has hijacked my helicopter. Nobody is aboard. It is circling Main Street. Pilot, please go and investigate.",
   "tier": 1
  },
@@ -7512,6 +7503,15 @@
   "speaker": "narrator",
   "src": "town/oneoffs",
   "text": "It got away at the door. They got well anyway.",
+  "tier": 2
+ },
+ {
+  "how": "shouting",
+  "id": "94fa90fba780",
+  "radio": false,
+  "speaker": "narrator",
+  "src": "town/oneoffs",
+  "text": "Marv's biscuit tin, taped shut since 1991. Inside: one cassette, labelled 'THE ONE WHERE IT ANSWERS'. And his savings, in crystals.",
   "tier": 2
  },
  {

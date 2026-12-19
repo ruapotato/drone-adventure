@@ -322,8 +322,8 @@ func get_max_throttle():
 
 func _unhandled_input(event):
 
-	if is_paused():
-		return
+	if is_paused() or has_meta("ui_hold"):
+		return  # ui_hold: a town computer has the controls (features/pc)
 	# Weapons: next / previous among the ones owned (D-pad right / left, R / Q,
 	# the mouse wheel), or number keys 1-8 for a slot. The list, the HUD and
 	# the weapons themselves are in features/combat (weapons.gd, gun.gd).

@@ -156,7 +156,8 @@ func _physics_process(delta: float) -> void:
 		return
 	_t += delta
 	_cooldown = maxf(_cooldown - delta, 0.0)
-	if drone.dead or drone.is_paused():
+	if drone.dead or drone.is_paused() or drone.freeze or drone.has_meta("ui_hold"):
+		# (frozen at a town computer, features/pc: no physics space to push)
 		_prev_v = drone.linear_velocity
 		_event_ticks = -1
 		return

@@ -36,12 +36,16 @@ const KEY := "journal"
 const TICK := 0.25
 const HINT_DELAY := 6.0     # after the change, so it does not talk over "New side story"
 const HINT_TEXT := "Want arrows to %s? [pause] > Journal > Track it."
+const OFFER_TEXT := "New quest: %s.  Press [track_quest] to track it, or pick it in your Journal ([pause])."
+const OFFER_TIME := 15.0    # seconds [track_quest] tracks a quest just accepted
 
 var ui = null
 var _t := 0.0
 var _snap = null            # key -> "state|step" for the hint, null until the first look
 var _hint_key := ""
 var _hint_t := 0.0
+var _offer_key := ""        # a quest just accepted: [track_quest] tracks it
+var _offer_t := 0.0
 var stat_toasts: Array = [] # (tests) every toast this node sent
 
 
@@ -233,6 +237,15 @@ func tracked_goal() -> Dictionary:
 func _process(delta: float) -> void:
 	if ui == null or not ready_now():
 		return
+	if _offer_key != "":
+		_offer_t -= delta
+		if _offer_t <= 0.0 or _offer_key == tracked():
+			_offer_key = ""
+		elif Input.is_action_just_pressed("track_quest") and not get_tree().paused:
+			var k = _offer_key
+			_offer_key = ""
+			track(k)
+			_toast("Tracking %s. The arrow leads there now; it goes back to the main story when it is done." % title_of(k), 4.0)
 	_t -= delta
 	if _t > 0.0:
 		return
@@ -293,6 +306,16 @@ func _check_hints(dt: float) -> void:
 			continue
 		if e.source == "quests" and str(e.id) == chain:
 			continue   # the main story is about this one: it has the arrows already
+		if str(e.get("state", "")) == "active" and not _snap.get(e.key, "").begins_with("active"):
+			# Just accepted (talked to the giver): offer the one-button track.
+			_offer_key = e.key
+			_offer_t = OFFER_TIME
+			_hint_key = ""
+			S().hinted.append(e.key)
+			_save()
+			_toast(OFFER_TEXT % title_of(e.key), 7.0)
+			print("[journal] offered: ", e.key)
+			continue
 		if _hint_key == "":
 			_hint_key = e.key
 			_hint_t = HINT_DELAY

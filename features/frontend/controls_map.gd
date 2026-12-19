@@ -24,6 +24,7 @@ const REBINDABLE := [
 	{"action": "weapon_next", "label": "Next weapon"},
 	{"action": "weapon_prev", "label": "Previous weapon"},
 	{"action": "pause", "label": "Pause menu"},
+	{"action": "track_quest", "label": "Track the quest just accepted"},
 ]
 
 const PAD_BUTTONS := ["A", "B", "X", "Y", "Back", "Guide", "Start", "L3", "R3", "LB", "RB",

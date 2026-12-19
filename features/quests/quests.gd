@@ -579,7 +579,7 @@ const FLAT_SITE_MAX_RELIEF := 1.5
 ## the Sinkhole or a road), and as flat as possible (least terrain relief
 ## from the generator, with a small preference for staying close), so the
 ## levelling is a small change. Null if nothing qualifies yet.
-func _flat_clear_site(xz: Vector2, half: Vector2, self_id: String = ""):
+func _flat_clear_site(xz: Vector2, half: Vector2, self_id: String = "", max_r := 260.0):
 	var space = get_world_3d().direct_space_state
 	var reach = half.length()
 	var fps = TQ.building_footprints(world).duplicate()
@@ -593,7 +593,7 @@ func _flat_clear_site(xz: Vector2, half: Vector2, self_id: String = ""):
 	holes.append(Vector2(HiveLayout.CAVE_MOUTH.x, HiveLayout.CAVE_MOUTH.z))
 	var best = null
 	var best_score = INF
-	for r in range(0, 261, 15):
+	for r in range(0, int(max_r) + 1, 15):
 		var n = 1 if r == 0 else 12
 		for k in n:
 			var a = k * TAU / n
@@ -684,7 +684,11 @@ func _place_props() -> void:
 				var roads = world.get_node_or_null("roads")
 				if roads and roads.has_method("is_ready") and not roads.is_ready():
 					continue  # wait for the road network before choosing
-				var site = _flat_clear_site(xz, CLEAR_HALF.get(str(info.kind), Vector2(4, 4)), id)
+				var site = _flat_clear_site(xz, CLEAR_HALF.get(str(info.kind), Vector2(4, 4)), id, float(info.get("search_r", 260.0)))
+				if site == null and info.has("search_r"):
+					# Nothing clear close by: anywhere is better than no set piece
+					# (a quest step waits for it to be placed).
+					site = _flat_clear_site(xz, CLEAR_HALF.get(str(info.kind), Vector2(4, 4)), id)
 				if site == null:
 					continue
 				xz = site
@@ -790,7 +794,10 @@ func _check_beats() -> void:
 	for b in Data.BEATS:
 		if b.id in S().beats:
 			continue
-		if not cs(b.after).get("started", false) and not chain_done(b.after):
+		# Beats are a thread *between* Marv's chapters: they wait until the
+		# chapter is finished, so a radio line about a relay never lands in
+		# the middle of a step and sounds like the step was done.
+		if not chain_done(b.after):
 			continue
 		if cond_met(b.cond):
 			S().beats.append(b.id)

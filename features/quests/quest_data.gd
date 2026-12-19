@@ -117,7 +117,9 @@ const PLANE_POS := Vector3(5.4, 5.8, 0.84)
 const PROPS := {
 	"oak": {"kind": "oak", "at": [72.0, 30.0]},
 	"trailer": {"kind": "trailer", "at": [106.0, 172.0], "yaw": -30.0},
-	"crop": {"kind": "crop_circle", "at": [138.0, 206.0], "flatten": true, "show_after": ["marge_truth", 1]},
+	# Marv: "It's just north-east of my trailer" (106, 172; north is -z):
+	# the site search stays within search_r of here.
+	"crop": {"kind": "crop_circle", "at": [166.0, 112.0], "flatten": true, "search_r": 75.0, "show_after": ["marge_truth", 1]},
 	"fair": {"kind": "fairground", "at": [96.0, 44.0], "flatten": true},  # level the ground: grandstand and banner floated on the slope
 	"hay_gap": {"kind": "hay_gap", "at": [50.0, 18.0], "yaw": 0.0},
 	"bale": {"kind": "target_bale", "at": [-24.0, 22.0]},
@@ -520,8 +522,8 @@ const DAILY_SUBJECTS := [
 ]
 
 # --- Story beats -----------------------------------------------------------------
-# Radio lines, once per save, when "cond" first holds and "after" chains have
-# at least started. A light thread between Marv's chapters.
+# Radio lines, once per save, when "cond" first holds and the "after" chain
+# is finished. A light thread between Marv's chapters.
 const BEATS := [
 	{"id": "beat_meadow", "after": "marge_truth", "cond": {"relay": "meadow_ridge"},
 		"lines": [["marge", "(radio) That relay you fixed is picking up chatter. Not human chatter. Probably."]]},

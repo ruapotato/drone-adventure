@@ -336,6 +336,14 @@ static func trailer() -> Node3D:
 	# Lawn chair and a hand-painted sign.
 	box(n, Vector3(0.6, 0.06, 0.6), Vector3(3.0, 0.45, 2.4), Color(0.9, 0.3, 0.3))
 	box(n, Vector3(0.6, 0.7, 0.06), Vector3(3.0, 0.8, 2.12), Color(0.9, 0.3, 0.3), Vector3(-12, 0, 0))
+	# Its aluminium frame: four legs and two armrests, and solid enough to land on.
+	for lx in [-0.27, 0.27]:
+		for lz in [-0.27, 0.27]:
+			cyl(n, 0.02, 0.02, 0.43, Vector3(3.0 + lx, 0.215, 2.4 + lz), Color(0.75, 0.76, 0.78), Vector3.ZERO, 6)
+		box(n, Vector3(0.04, 0.04, 0.6), Vector3(3.0 + lx * 1.1, 0.68, 2.4), Color(0.75, 0.76, 0.78))
+		cyl(n, 0.02, 0.02, 0.22, Vector3(3.0 + lx * 1.1, 0.57, 2.68), Color(0.75, 0.76, 0.78), Vector3.ZERO, 6)
+	solid_box(n, Vector3(0.6, 0.1, 0.6), Vector3(3.0, 0.43, 2.4))
+	solid_box(n, Vector3(0.6, 0.7, 0.08), Vector3(3.0, 0.8, 2.12), Vector3(-12, 0, 0))
 	cyl(n, 0.04, 0.04, 1.4, Vector3(4.2, 0.7, 3.6), BARK)
 	box(n, Vector3(1.4, 0.7, 0.06), Vector3(4.2, 1.5, 3.6), Color(0.95, 0.92, 0.8))
 	var l = Label3D.new()

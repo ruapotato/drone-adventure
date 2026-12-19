@@ -596,16 +596,86 @@ func rock_factor(depth: float) -> float:
 	return 1.0 - smoothstep(rock * ROCK_FADE, rock, depth)
 
 
+## Gus's relay buoy at the Sinkhole (story step "shock_gate"): until it is
+## jolted back to life, nothing carries video into the hive. Old saves that
+## are past that step (or past the Queen) count as live.
+const HiveLayoutC = preload("res://features/hive/hive_layout.gd")
+const BUOY_DEAD_DEPTH := [6.0, 30.0]   # m below the crust: picture fades to snow over this
+var _buoy_live_cache := false
+var _buoy_t := 0.0
+var _buoy_warned := false
+
+## Why a beacon cannot go down here right now, or "" (pause_screen.gd shows
+## it on the button too).
+func beacon_blocked_reason() -> String:
+	if drone == null or not is_instance_valid(drone):
+		return ""
+	var p = drone.global_position
+	if p.y < HiveLayoutC.CRUST_TOP and HiveLayoutC.cavity_sdf(p) < 4.0 and not buoy_live():
+		return "No beacon down here yet: it would relay to nothing until Gus's buoy at the Sinkhole rim is jolted with the Shock Pulse."
+	return ""
+
+
+func buoy_live() -> bool:
+	if _buoy_live_cache:
+		return true
+	var now = Time.get_ticks_msec() / 1000.0
+	if now < _buoy_t:
+		return false
+	_buoy_t = now + 1.0
+	var bosses = get_tree().get_first_node_in_group("bosses")
+	var story = get_tree().get_first_node_in_group("story")
+	var live = false
+	if bosses != null and bosses.has_method("gate_done") and bosses.gate_done("shock_gate"):
+		live = true
+	elif story != null and story.get("started") and (story.step_passed("shock_gate") or story.heart_down()):
+		live = true
+	_buoy_live_cache = live
+	return live
+
+
+## Once per dive below the crust with the buoy dead: say why the picture is
+## going and what fixes it.
+func _buoy_warning() -> void:
+	var p = drone.global_position
+	if p.y > HiveLayoutC.CRUST_TOP + 5.0:
+		_buoy_warned = false
+		return
+	if _buoy_warned or p.y > HiveLayoutC.CRUST_TOP or buoy_live() or HiveLayoutC.cavity_sdf(p) > 4.0:
+		return
+	_buoy_warned = true
+	var owns_shock = bool(drone.inventory.get("shock_pulse", false))
+	if owns_shock:
+		world.message("No video gets through this rock yet. Gus's relay buoy at the Sinkhole rim is dead: select the Shock Pulse and jolt it.")
+	else:
+		world.message("No video gets through this rock yet. Gus's relay buoy at the Sinkhole rim is dead, and it needs a jolt you don't have yet: deal with Sky Hog One over Main Street first.")
+
+
+## How far into the hive's rock p is (0 at or above the crust, or outside
+## the hive's tunnels and shafts).
+func _under_depth(p: Vector3) -> float:
+	if p.y >= HiveLayoutC.CRUST_TOP:
+		return 0.0
+	return HiveLayoutC.CRUST_TOP - p.y
+
+
 func compute_signal() -> float:
 	var p = drone.global_position
 	var mult = tier_mult()
 	var dscale = depth_scale()
 	var best = 0.0
 	best_relay = null
+	# (Only inside the hive's shafts, tunnels and halls: low ground elsewhere
+	# in the valley is not "underground".)
+	var dead_buoy = p.y < HiveLayoutC.CRUST_TOP and not buoy_live() and HiveLayoutC.cavity_sdf(p) < 4.0
 	for r in relays:
 		if not r.active:
 			continue
+		if dead_buoy and r.kind == "beacon" and r.pos.y < HiveLayoutC.CRUST_TOP:
+			continue   # beacons underground relay through the buoy
 		var q = link_quality(r, p, mult, dscale)
+		if dead_buoy:
+			q *= 1.0 - smoothstep(BUOY_DEAD_DEPTH[0], BUOY_DEAD_DEPTH[1], _under_depth(p))
 		if q > best:
 			best = q
 			best_relay = r
@@ -990,7 +1060,16 @@ func charge_crystals(n):
 ## NPCs, ducks and relay repairs.) `_from_menu` is kept for the caller.
 func try_drop_beacon(_from_menu := true):
 	var p = drone.global_position
-	if repair_tower != null or fs_state != 0 or drone.dead or drone.is_paused():
+	if drone.dead or drone.is_paused():
+		return
+	if fs_state != 0:
+		world.message("Too late for a beacon: the failsafe already has the drone. Drop one while the picture is still breaking up.")
+		return
+	if repair_tower != null:
+		world.message("Finish the relay repair first, then drop a beacon.")
+		return
+	if beacon_blocked_reason() != "":
+		world.message(beacon_blocked_reason())
 		return
 	var inv = drone.inventory
 	if int(inv["relay_beacon"]) <= 0:
@@ -1270,6 +1349,7 @@ func _physics_process(delta):
 	if not is_instance_valid(drone):
 		return
 	signal_raw = compute_signal()
+	_buoy_warning()
 	update_occlusion(delta)
 	if signal_raw >= GOOD_LINK and best_relay != null and fs_state == 0:
 		last_relay = best_relay

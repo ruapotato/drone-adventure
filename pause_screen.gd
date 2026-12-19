@@ -336,6 +336,11 @@ func _refresh_field_items() -> void:
 	var beacons = int(inv.get("relay_beacon", 0))
 	beacon_button.text = "Drop relay beacon (%d)" % beacons
 	beacon_button.disabled = beacons <= 0
+	var camp = get_node_or_null("../campaign")
+	var why = str(camp.beacon_blocked_reason()) if camp and camp.has_method("beacon_blocked_reason") else ""
+	beacon_button.tooltip_text = why
+	if why != "" and beacons > 0:
+		beacon_button.text = "Drop relay beacon (%d): buoy dead" % beacons
 	var spares = int(inv.get("spare_prop", 0))
 	var dmg = world.get_node_or_null("damage/prop_damage") if world else null
 	if dmg == null:

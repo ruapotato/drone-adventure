@@ -58,6 +58,7 @@ var _stick_dir := Vector2i.ZERO
 func _ready() -> void:
 	layer = 41
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	add_to_group("modal_ui")   # frontend.gd: mouse flying lets go of the pointer
 	_build()
 	root.visible = false
 	set_process(false)
@@ -303,6 +304,8 @@ func _escape() -> void:
 		de.pad.acts_open = false
 		de.pad.queue_redraw()
 		return
+	if de.has_method("on_escape") and de.on_escape():
+		return   # a desktop icon menu, a rename, or a window to give focus back to
 	var c = de.pad._focused()
 	if c != null:
 		de._close_win(de.pad._win_of(c))

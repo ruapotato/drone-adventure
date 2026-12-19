@@ -333,6 +333,15 @@ func update_music():
 		music_director.update(get_process_delta_time())
 
 func update_mouse(delta):
+	var fe = get_node_or_null("/root/Frontend")
+	if fe != null and fe.has_method("modal_open") and fe.modal_open():
+		# A town computer is open (features/pc): it takes every mouse event,
+		# so the idle timer below would never see the mouse move and would
+		# hide the pointer for good. Keep it on screen.
+		last_mouse_move = 0.0
+		if Input.mouse_mode != Input.MOUSE_MODE_VISIBLE:
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		return
 	if Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		return  # keyboard + mouse flying owns the pointer (features/frontend)
 	last_mouse_move += delta

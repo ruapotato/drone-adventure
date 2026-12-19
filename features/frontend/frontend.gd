@@ -373,7 +373,16 @@ func _process(delta: float) -> void:
 # =============================================================================
 
 func _flying() -> bool:
-	return in_game() and not get_tree().paused and not bool(drone.get("dead"))
+	return in_game() and not get_tree().paused and not bool(drone.get("dead")) and not modal_open()
+
+
+## True while a full-screen UI that wants the pointer is up (the town
+## computers: features/pc/pc_overlay.gd). Mouse flying lets go of the mouse.
+func modal_open() -> bool:
+	for n in get_tree().get_nodes_in_group("modal_ui"):
+		if bool(n.get("is_open")):
+			return true
+	return false
 
 
 ## Keyboard + mouse flying. Nothing here touches the flight model: the keys

@@ -1,8 +1,10 @@
 extends "res://features/replay/event_base.gd"
 ## Hive tremor: the hive shudders and a rift cracks open in the chamber you
 ## are in, a temporary shortcut to another chamber you could already reach
-## (never past a signal lock that is still shut). Both ends work until the
-## rift seals. Riding it once is what pays.
+## (never past a signal lock that is still shut). Riding it once pays at
+## once and the rift seals behind you. (It used to wait for the timer while
+## pointing back at the rift you had just left, hundreds of metres away, which
+## read as "fly back before it closes".)
 
 const HiveLayout = preload("res://features/hive/hive_layout.gd")
 const RIFT_R := 1.5
@@ -20,7 +22,7 @@ func _init() -> void:
 	announce = "Valley event: the hive shudders. A rift has cracked open close by. It will not last."
 	detail = "Fly into the glowing rift: a shortcut across the hive until it seals. Mind your video signal on the far side."
 	label = "Tremor rift"
-	win_text = "The rift sealed behind you. Fastest commute in the hive."
+	win_text = "Through! The rift sealed behind you. Fastest commute in the hive."
 	duration = 170.0
 	base_pay = 40
 	engage_radius = 40.0
@@ -95,10 +97,7 @@ func tick(delta: float) -> void:
 	for r in _spin:
 		r.rotation.z += delta * 1.5
 	_cool -= delta
-	if used > 0:
-		progress = "Ridden! Your reward comes when the rift seals. Both ends stay open until then."
-	else:
-		progress = "Rift to %s   ·   seals in %s" % [names[1], fmt_time(time_left)]
+	progress = "Rift to %s   ·   seals in %s" % [names[1], fmt_time(time_left)]
 	if _cool > 0.0:
 		return
 	for i in 2:
@@ -109,9 +108,8 @@ func tick(delta: float) -> void:
 			drone.angular_velocity = Vector3.ZERO
 			_cool = 2.5
 			used += 1
-			marker = ends[i]
-			replay.toast("Through the rift: %s.%s" % [names[1 - i], " That counts: the reward comes when the rift seals." if used == 1 else ""], 4.0)
-			break
+			succeed("Through the rift to %s! It sealed behind you. Fastest commute in the hive." % names[1 - i])
+			return
 
 
 ## The rift sealing is the end of it either way; it only pays if you rode it.

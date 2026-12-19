@@ -710,6 +710,7 @@ static func token(kind: String) -> Node3D:
 			var p = PrismMesh.new()
 			p.size = Vector3(0.18, 0.4, 0.18)
 			_add(n, p, Vector3.ZERO, mat(Color(0.35, 1.0, 0.4), 3.0))
+			n.add_to_group("hum_shards")   # features/audio/hum.gd: the crystal note
 		"part":
 			box(n, Vector3(0.4, 0.05, 0.14), Vector3.ZERO, Color(0.95, 0.25, 0.2), Vector3.ZERO, 0.5)
 			box(n, Vector3(0.12, 0.08, 0.3), Vector3(0, 0.05, 0), Color(0.95, 0.95, 0.95), Vector3.ZERO, 0.5)

@@ -169,16 +169,20 @@ func _retarget() -> void:
 	_want["deep"] = deep * 0.5
 	_deep.pitch_scale = 1.0 - 0.15 * clampf((FADE_TOP - dp.y) / (FADE_TOP - DEEP_Y), 0.0, 1.0)
 	# The nearest crystal and the nearest lost part.
-	_want["crystal"] = _track(_crystal, "crystals", CRYSTAL_RANGE, dp, 0.55)
+	# (Marv's probe shards are the same stuff and ring the same note.)
+	_want["crystal"] = _track(_crystal, ["crystals", "hum_shards"], CRYSTAL_RANGE, dp, 0.55)
 	_want["part"] = _track(_part, "drone_parts", PART_RANGE, dp, 0.5)
 
 
 ## Moves a positional voice onto the nearest live thing in `group` and returns
 ## the gain it should have (0 if there is nothing in range).
-func _track(p: AudioStreamPlayer3D, group: String, range_m: float, dp: Vector3, loud: float) -> float:
+func _track(p: AudioStreamPlayer3D, groups, range_m: float, dp: Vector3, loud: float) -> float:
 	var best: Node3D = null
 	var bd = range_m * range_m
-	for n in get_tree().get_nodes_in_group(group):
+	var nodes: Array = []
+	for g in (groups if groups is Array else [groups]):
+		nodes.append_array(get_tree().get_nodes_in_group(g))
+	for n in nodes:
 		if not (n is Node3D) or not is_instance_valid(n) or not n.visible:
 			continue
 		if n.get("collected") == true:

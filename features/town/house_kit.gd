@@ -832,12 +832,11 @@ static func _interior(x, h: Dictionary, st: Dictionary, out: Dictionary) -> void
 			_int_bungalow(x, h, st, out)
 		"farm":
 			_int_farm(x, h, st, out)
-	# The golden whoop and the crystals stay reachable: what they sit on, in
-	# or under does not break.
-	var finds = [out.secret]
-	for c in out.crystals:
-		finds.append(c[1])
-	Furniture.keep(x.b, finds)
+	# The golden whoop stays where it is: what it sits on, in or under does
+	# not break. Crystals do not need that: smashing the bookshelf a crystal
+	# sits in only makes it easier to grab (playtest: "a bookshelf I couldn't
+	# destroy").
+	Furniture.keep(x.b, [out.secret])
 
 
 ## Walls with openings. holes_*: [a0, a1, y0, y1] along the wall (x for

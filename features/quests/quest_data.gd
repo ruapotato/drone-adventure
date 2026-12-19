@@ -489,11 +489,14 @@ const CHAINS := [
 				# Quiet: "come quick" played over the Glonk's "land and hold
 				# still", the beam home to the fairground (story ENDING).
 				"done": []},
-			{"type": "talk", "npc": "marge", "title": "Marv's dish has a message", "party": true,
+			# Only reachable after the Queen, so after Pilot Day at the fair,
+			# where the swarm's message has already played (story ENDING):
+			# the small party after the big one. (It used to announce a
+			# party and repeat the message. Playtest.)
+			{"type": "talk", "npc": "marge", "title": "The after-party at Marv's", "party": true,
 				"lines": [["marge", "It's quiet. No hum. First time since 1983."],
-					["marge", "And my dish caught one last message, from way out past the moon."],
-					["marge", "It says: SORRY. WRONG VALLEY. KEEP THE ROCKS."],
-					["marge", "...Huh. Polite, for invaders. Party at my trailer! Everybody's coming."],
+					["marge", "You heard the swarm at the fair? My dish caught it too. I've played it back forty times."],
+					["marge", "The fair was for the valley. This one's just for us. And Hank. Hank brought cake."],
 					["hank", "Lorraine made a cake. It came by drone."],
 					["marge", "To {title}! Defender of the Umpqua!"]]},
 		]},

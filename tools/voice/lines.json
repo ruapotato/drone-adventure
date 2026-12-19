@@ -928,29 +928,20 @@
  },
  {
   "how": "",
-  "id": "2026c902abb9",
+  "id": "5eed4dd84069",
   "radio": false,
   "speaker": "marge",
   "src": "quests/marge_harvest",
-  "text": "And my dish caught one last message, from way out past the moon.",
+  "text": "You heard the swarm at the fair? My dish caught it too. I've played it back forty times.",
   "tier": 1
  },
  {
-  "how": "shouting",
-  "id": "a4552dd07f28",
+  "how": "",
+  "id": "b0dd07b76ec4",
   "radio": false,
   "speaker": "marge",
   "src": "quests/marge_harvest",
-  "text": "It says: SORRY. WRONG VALLEY. KEEP THE ROCKS.",
-  "tier": 1
- },
- {
-  "how": "stunned",
-  "id": "a31a2dcf95e4",
-  "radio": false,
-  "speaker": "marge",
-  "src": "quests/marge_harvest",
-  "text": "...Huh. Polite, for invaders. Party at my trailer! Everybody's coming.",
+  "text": "The fair was for the valley. This one's just for us. And Hank. Hank brought cake.",
   "tier": 1
  },
  {

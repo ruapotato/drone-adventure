@@ -13720,6 +13720,36 @@
   "why": [],
   "wps": 1.84
  },
+ "5eed4dd84069": {
+  "clean": 1.0,
+  "heard": "You heard the Swarm at the Fair? My dish caught it too. I've played it back 40 times.",
+  "heard_listen": "You heard the Swarmeth affair? My dish caught it too! I cleared it back forty times!",
+  "how": "",
+  "listen": 0.898,
+  "lost": [],
+  "lost_listen": [
+   "at",
+   "the"
+  ],
+  "low": [
+   "at"
+  ],
+  "radio": true,
+  "rate": 14.0,
+  "score": 1.0,
+  "secs": 5.08,
+  "speaker": "marge",
+  "spoken": "You heard the swarm at the fair? My dish caught it too. I've played it back forty times.",
+  "src": "quests/marge_harvest",
+  "status": "ok",
+  "syl_s": 4.76,
+  "text": "You heard the swarm at the fair? My dish caught it too. I've played it back forty times.",
+  "tier": 1,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 4.52
+ },
  "5f12eae7f764": {
   "clean": 0.965,
   "heard": "Its Queen is lost. She is tuning her crystals into an antenna to call her Swarm. Hence, Hum.",
@@ -25744,6 +25774,35 @@
   "tries_total": 1,
   "why": [],
   "wps": 3.33
+ },
+ "b0dd07b76ec4": {
+  "clean": 1.0,
+  "heard": "The fair was for the valley, this one's just for us. And Hank, Hank brought cake.",
+  "heard_listen": "The fairwoods for the valley. This one's just for us. And Hank, Hank, Mark, Hank.",
+  "how": "",
+  "listen": 0.87,
+  "lost": [],
+  "lost_listen": [
+   "was",
+   "brought",
+   "cake"
+  ],
+  "low": [],
+  "radio": true,
+  "rate": 14.0,
+  "score": 1.0,
+  "secs": 4.51,
+  "speaker": "marge",
+  "spoken": "The fair was for the valley. This one's just for us. And Hank. Hank brought cake.",
+  "src": "quests/marge_harvest",
+  "status": "ok",
+  "syl_s": 5.59,
+  "text": "The fair was for the valley. This one's just for us. And Hank. Hank brought cake.",
+  "tier": 1,
+  "tries": 2,
+  "tries_total": 2,
+  "why": [],
+  "wps": 4.66
  },
  "b1077ce06eca": {
   "clean": 1.0,

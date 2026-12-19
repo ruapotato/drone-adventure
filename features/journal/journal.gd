@@ -234,6 +234,19 @@ func tracked_goal() -> Dictionary:
 
 # --- Auto-return and hints ---------------------------------------------------------------
 
+## [track_quest] while an offer is open: track it. An input event, not a
+## per-frame poll, so a quick tap is never missed.
+func _input(event: InputEvent) -> void:
+	if _offer_key == "" or get_tree().paused or not event.is_action_pressed("track_quest", false):
+		return
+	for m in get_tree().get_nodes_in_group("modal_ui"):
+		if m.get("is_open"):
+			return     # a computer screen has the D-pad
+	var k = _offer_key
+	_offer_key = ""
+	track(k)
+	_toast("Tracking %s. The arrow leads there now; it goes back to the main story when it is done." % title_of(k), 4.0)
+
 func _process(delta: float) -> void:
 	if ui == null or not ready_now():
 		return
@@ -241,11 +254,6 @@ func _process(delta: float) -> void:
 		_offer_t -= delta
 		if _offer_t <= 0.0 or _offer_key == tracked():
 			_offer_key = ""
-		elif Input.is_action_just_pressed("track_quest") and not get_tree().paused:
-			var k = _offer_key
-			_offer_key = ""
-			track(k)
-			_toast("Tracking %s. The arrow leads there now; it goes back to the main story when it is done." % title_of(k), 4.0)
 	_t -= delta
 	if _t > 0.0:
 		return

@@ -46,6 +46,7 @@ const CandyData = preload("res://features/candy_city/candy_data.gd")
 const QuestNPC = preload("res://features/quests/quest_npc.gd")
 const PersonScene = preload("res://features/people/person.tscn")
 const Bosses = preload("res://features/bosses/bosses.gd")
+const Parts = preload("res://features/parts/parts_data.gd")
 
 const KEY := "story"
 const TIER_MAIN := 30
@@ -614,6 +615,12 @@ func _advance() -> void:
 				beat = beat.slice(0, maxi(beat.size() - lead, 0))
 				hand_on = true
 			_say(st.id, beat, null, st.get("hold", {}))
+	# features/parts: a new tier of shop parts opens with this step.
+	for t in range(Parts.TIER_STEP.size() - 1, 0, -1):
+		var ti = _step_index(Parts.TIER_STEP[t])
+		if ti > int(done_now[0]) and ti <= int(s.step) and not heart_down():
+			get_tree().create_timer(9.0).timeout.connect(_toast.bind("New parts in stock at Gus's shop: tier %d is open." % t, 5.0))
+			break
 	if int(s.step) >= n:
 		_begin_ending()
 	elif act() != before_act:

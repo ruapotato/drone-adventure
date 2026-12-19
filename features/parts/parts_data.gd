@@ -35,14 +35,17 @@ extends RefCounted
 ## thrust alone only buys climb and punch. Speed comes from tilt (props and
 ## motors) and drag (frames, props). See loadout.gd compute_stats().
 ##
-## Unlocks are tiered by "garage value": the crystals' worth of everything
-## you own from the shop (upgrades, unlocks and parts). See TIER_GARAGE.
+## Unlocks are tiered by story progress: each tier opens when the story
+## reaches the step in TIER_STEP (shop_panel shows which).
 
 const SLOTS := ["props", "motors", "battery", "frame", "shield", "cloak", "drive"]
 const SLOT_NAMES := {"props": "Props", "motors": "Motors", "battery": "Battery", "frame": "Frame", "shield": "Shield generator", "cloak": "Cloak", "drive": "Drive"}
 
-## Garage value needed to buy parts of each tier (index = tier).
-const TIER_GARAGE := [0, 0, 500, 1800, 4500]
+## Story step (features/story/story_data.gd id) that opens each tier
+## (index = tier; "" = always open). Tiers 0 and 1 are open from the start.
+const TIER_STEP := ["", "", "chopper", "rescues", "sky_relay"]
+## How the shop names those milestones to the player.
+const TIER_WHEN := ["", "", "once you investigate Sky Hog One over Sutherlin", "once you go to free the captives underground", "once you head for the city in the sky"]
 
 ## Equipping is refused below this thrust-to-weight on a full battery:
 ## the whoop could not climb out of its own prop wash.

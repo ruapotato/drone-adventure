@@ -206,8 +206,22 @@ func garage_value(loadout_node) -> int:
 	return total
 
 
-func tier_unlocked(tier: int, loadout_node) -> bool:
-	return garage_value(loadout_node) >= int(Parts.TIER_GARAGE[clampi(tier, 0, Parts.TIER_GARAGE.size() - 1)])
+## Part tiers open with the story (Parts.TIER_STEP). No story running
+## (free play, a world without one): everything is open.
+func tier_unlocked(tier: int, _loadout_node = null) -> bool:
+	var id: String = Parts.TIER_STEP[clampi(tier, 0, Parts.TIER_STEP.size() - 1)]
+	if id == "" or drone == null or not drone.is_inside_tree():
+		return true
+	var story = drone.get_tree().get_first_node_in_group("story")
+	if story == null or not story.has_method("step_reached"):
+		return true
+	return story.step_reached(id)
+
+
+## "Tier 3 parts arrive once you ..." for a locked tier.
+func tier_locked_text(tier: int) -> String:
+	tier = clampi(tier, 0, Parts.TIER_WHEN.size() - 1)
+	return "Tier %d parts arrive %s" % [tier, Parts.TIER_WHEN[tier]]
 
 
 ## Buys a part (unlock). Returns "" if bought, else why not.
@@ -218,7 +232,7 @@ func buy_part(id: String, loadout_node) -> String:
 	if loadout_node.owns(id):
 		return "Already owned"
 	if not tier_unlocked(int(p.tier), loadout_node):
-		return "Tier %d unlocks at a garage value of %d" % [p.tier, Parts.TIER_GARAGE[p.tier]]
+		return tier_locked_text(int(p.tier))
 	if not has_crystals(int(p.price)):
 		return "Need %d more crystals" % (int(p.price) - crystals_total())
 	charge(int(p.price))

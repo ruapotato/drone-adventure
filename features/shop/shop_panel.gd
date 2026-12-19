@@ -393,17 +393,15 @@ func _refresh(rebuild := true) -> void:
 		var l: Label = tab_labels[i]
 		l.label_settings.font_color = GOLD if i == tab else FAINT
 		(l.get_parent() as PanelContainer).add_theme_stylebox_override("panel", _box(ROW_SEL if i == tab else Color(0, 0, 0, 0), 6, 14, 6))
-	var gv = catalog.garage_value(loadout)
 	var next_tier = -1
-	for t in range(1, Parts.TIER_GARAGE.size()):
-		if gv < Parts.TIER_GARAGE[t]:
+	for t in range(1, Parts.TIER_STEP.size()):
+		if not catalog.tier_unlocked(t, loadout):
 			next_tier = t
 			break
-	tier_label.text = "Garage value %d" % gv
 	if next_tier > 0:
-		tier_label.text += "   ·   Tier %d parts unlock at %d" % [next_tier, Parts.TIER_GARAGE[next_tier]]
+		tier_label.text = "Parts up to tier %d   ·   %s" % [next_tier - 1, catalog.tier_locked_text(next_tier)]
 	else:
-		tier_label.text += "   ·   All parts unlocked"
+		tier_label.text = "All part tiers unlocked"
 	_collect_rows()
 	sel = clampi(sel, 0, maxi(rows.size() - 1, 0))
 	_build_list()
@@ -647,7 +645,7 @@ func _update_detail() -> void:
 				detail_action.text = "Press A / Enter to fit" if why == "" else why
 				detail_action.label_settings.font_color = GREEN if why == "" else AMBER
 			elif not catalog.tier_unlocked(int(p.tier), loadout):
-				detail_action.text = "Tier %d: unlocks at a garage value of %d" % [p.tier, Parts.TIER_GARAGE[p.tier]]
+				detail_action.text = catalog.tier_locked_text(int(p.tier))
 				detail_action.label_settings.font_color = FAINT
 			elif catalog.has_crystals(int(p.price)):
 				detail_action.text = "Press A / Enter to buy for %d" % p.price

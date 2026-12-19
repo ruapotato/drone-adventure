@@ -72,6 +72,7 @@ var last_push := Vector3.ZERO   # direction of the last knock (tests)
 var _huffs := 0
 var _huff_t := 0.0
 var _probe_t := 0.0
+var _stuck_t := 0.0
 var _sleep_t := 0.0
 var _t := 0.0
 var shot := 0
@@ -462,22 +463,43 @@ func _swat(dp: Vector3) -> void:
 
 func _move(delta: float) -> void:
 	_probe_t -= delta
+	_stuck_t -= delta
+	if _stuck_t > 0.0:
+		return            # boxed in: stand a moment rather than jitter
 	if _probe_t <= 0.0:
 		_probe_t = 0.2
-		var probe := global_position + dir * 0.8
-		# Not into the water (a bear leaving the bank may walk away from it).
-		if TQ.near_water(probe.x, probe.z, 6.0) \
-				and TQ.water_distance(probe.x, probe.z) <= TQ.water_distance(global_position.x, global_position.z):
-			dir = -dir
+		# Keep the current heading if it is clear; else the clear heading
+		# nearest to it. (It used to flip or turn ±90° per probe, and with
+		# water or a wall both ways the bear wiggled on the spot. Playtest.)
+		var picked := false
+		for a in [0.0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, PI]:
+			var d := dir.rotated(Vector3.UP, a)
+			var gy := _step_ok(d)
+			if not is_nan(gy):
+				dir = d
+				ty = gy
+				picked = true
+				break
+		if not picked:
+			_stuck_t = 2.5
+			home = global_position
+			state_t = minf(state_t, 0.1)    # forage picks a fresh target
 			return
-		var gy: float = manager.ground_y(probe, 1.5, 3.0)
-		if is_nan(gy):
-			dir = dir.rotated(Vector3.UP, 1.5)
-			return
-		ty = gy
-		if manager.blocked(global_position + Vector3(0, 0.6, 0), global_position + Vector3(0, 0.6, 0) + dir * 1.2):
-			dir = dir.rotated(Vector3.UP, [-1.6, 1.6].pick_random())
 	global_position += dir * speed * delta
+
+
+## Ground height a step along d, or NAN if that way is water, a drop or a wall.
+func _step_ok(d: Vector3) -> float:
+	var probe := global_position + d * 0.8
+	if TQ.near_water(probe.x, probe.z, 6.0) \
+			and TQ.water_distance(probe.x, probe.z) <= TQ.water_distance(global_position.x, global_position.z):
+		return NAN
+	var gy: float = manager.ground_y(probe, 1.5, 3.0)
+	if is_nan(gy):
+		return NAN
+	if manager.blocked(global_position + Vector3(0, 0.6, 0), global_position + Vector3(0, 0.6, 0) + d * 1.2):
+		return NAN
+	return gy
 
 
 # --- The fishing bear (one-off) ---------------------------------------------

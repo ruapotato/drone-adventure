@@ -27696,6 +27696,33 @@
   "why": [],
   "wps": 2.85
  },
+ "bdf161994da8": {
+  "clean": 0.99,
+  "heard": "The harvester is circling above 750 meters, day and night now. Land in the Cloud City in Whistle. Harold throws you right up to it.",
+  "heard_listen": "The harvester is circling above 750 meters day and night now. Land in the Cloud City in Winslow. Carol throws you right up to it.",
+  "how": "",
+  "listen": 0.944,
+  "lost": [],
+  "lost_listen": [
+   "whistle"
+  ],
+  "low": [],
+  "radio": true,
+  "rate": 13.0,
+  "score": 0.99,
+  "secs": 8.57,
+  "speaker": "dot",
+  "spoken": "The harvester is circling above 750 metres, day and night now. Land in the cloud city and whistle. Harold throws you right up to it.",
+  "src": "story/toss_gate",
+  "status": "ok",
+  "syl_s": 5.23,
+  "text": "The harvester is circling above 750 m, day and night now. Land in the cloud city and whistle. Harold throws you right up to it.",
+  "tier": 1,
+  "tries": 1,
+  "tries_total": 1,
+  "why": [],
+  "wps": 3.63
+ },
  "be61dbb4228d": {
   "clean": 0.975,
   "heard": "You can fly. Good. Nobody else's video works. Mind showing reruns of static.",

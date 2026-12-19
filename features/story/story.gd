@@ -333,6 +333,18 @@ func step_passed(id: String) -> bool:
 	return i >= 0 and int(S().step) > i
 
 
+## features/quests ("story" unlock condition): the story has got as far as
+## this step (it is the current one, or done). No story running (disabled, a
+## world without one) or an id that is not a step: no gate.
+func step_reached(id: String) -> bool:
+	if disabled:
+		return true
+	if not started or drone == null or not is_instance_valid(drone):
+		return false
+	var i = _step_index(id)
+	return i < 0 or int(S().step) >= i or int(S().get("ending", 0)) > 0 or heart_down()
+
+
 ## features/campaign (group "relay_locks"): may this relay be repaired yet?
 ## "" = yes; otherwise the text for the pad's prompt. Jinx holds the Cloud
 ## Mast until she has lost the duel for it (her lines say so): until then the
@@ -569,6 +581,7 @@ func _advance() -> void:
 	if done_now.is_empty():
 		return
 	s.step_id = _id_at(int(s.step))
+	var hand_on = false     # the step before had its "lead" cut: this one speaks instead
 	for k in done_now.size():
 		var st = Data.STEPS[done_now[k]]
 		print("[story] step done: ", st.id)
@@ -588,8 +601,19 @@ func _advance() -> void:
 					_toast("%s topped you up to %d x %s." % [str(st.get("gift_from", "The Glonk")), want, str(item).replace("_", " ")], 4.0)
 		# Steps that were already done when the story got to them stay quiet,
 		# except the ones the plot hangs on.
-		if (k == 0 or st.get("key", false)) and not heart_down():
-			_say(st.id, st.get("beat", []), null, st.get("hold", {}))
+		var speaks = k == 0 or st.get("key", false) or hand_on
+		hand_on = false
+		if speaks and not heart_down():
+			var beat: Array = st.get("beat", [])
+			# "lead": the last lines set up the next step. When that step is
+			# already done too (it passed in this same batch), they would send
+			# the pilot to do it again: they are cut, and the next step's own
+			# call is played instead (it says it is done, and what comes next).
+			var lead = int(st.get("lead", 0))
+			if lead > 0 and k + 1 < done_now.size():
+				beat = beat.slice(0, maxi(beat.size() - lead, 0))
+				hand_on = true
+			_say(st.id, beat, null, st.get("hold", {}))
 	if int(s.step) >= n:
 		_begin_ending()
 	elif act() != before_act:
@@ -687,9 +711,16 @@ func _campaign_ahead() -> bool:
 	var obj = _campaign_objective()
 	if obj == "" or heart_down():
 		return false
+	var st = current()
+	if st != null and str(st.get("campaign", "")) == obj:
+		return false
+	# Any LATER step that is this objective: two steps can share one ("Restore
+	# the Sky City relay" is the Cloud Mast step and the Sky City step). On
+	# the step between them (paint the markers) the campaign card said "fly
+	# into a log cabin's portal" under the story's "paint the markers".
 	for i in Data.STEPS.size():
-		if str(Data.STEPS[i].get("campaign", "")) == obj:
-			return int(S().step) < i
+		if str(Data.STEPS[i].get("campaign", "")) == obj and int(S().step) < i:
+			return true
 	return false
 
 

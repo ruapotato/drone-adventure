@@ -883,15 +883,6 @@
  },
  {
   "how": "",
-  "id": "871804a3dbef",
-  "radio": false,
-  "speaker": "marge",
-  "src": "quests/marge_hive",
-  "text": "Get that relay up in the Sky City. When the harvester comes, we'll be ready.",
-  "tier": 1
- },
- {
-  "how": "",
   "id": "d1ca12210ec0",
   "radio": false,
   "speaker": "marge",
@@ -924,24 +915,6 @@
   "speaker": "marge",
   "src": "quests/marge_harvest",
   "text": "But the hive's heart is still beating down there. It'll just call another one.",
-  "tier": 1
- },
- {
-  "how": "",
-  "id": "35db4a1753cb",
-  "radio": false,
-  "speaker": "marge",
-  "src": "quests/marge_harvest",
-  "text": "Find the Hive Queen, down past their whole city, and stop her heart. Then this valley is ours for keeps.",
-  "tier": 1
- },
- {
-  "how": "cheerful",
-  "id": "6237c01753fc",
-  "radio": true,
-  "speaker": "marge",
-  "src": "quests/marge_harvest",
-  "text": "It stopped. The hum stopped. Come quick, my dish is picking something up!",
   "tier": 1
  },
  {
@@ -1104,15 +1077,6 @@
   "speaker": "june",
   "src": "quests/june_daily",
   "text": "Nice. That'll get at least nine likes. Same time tomorrow?",
-  "tier": 1
- },
- {
-  "how": "",
-  "id": "237cd3299e4f",
-  "radio": true,
-  "speaker": "marge",
-  "src": "quests/beats",
-  "text": "Going up to the floating city? Wave at the harvester for me. Actually, don't.",
   "tier": 1
  },
  {
@@ -1684,11 +1648,11 @@
  },
  {
   "how": "",
-  "id": "26d4fd625a54",
+  "id": "bdf161994da8",
   "radio": true,
   "speaker": "dot",
   "src": "story/toss_gate",
-  "text": "The harvester flies at night, above 750 m. Land in the cloud city after dark and whistle. Harold throws you right up to it.",
+  "text": "The harvester is circling above 750 m, day and night now. Land in the cloud city and whistle. Harold throws you right up to it.",
   "tier": 1
  },
  {

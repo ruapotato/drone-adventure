@@ -407,7 +407,11 @@ const CHAINS := [
 	# ---------------------------------------------------------------- Uncle Marv (story)
 	{"id": "marge_truth", "title": "Marv I: Rings in the Alfalfa", "giver": "marge", "story": true,
 		"blurb": "Something lands in Marv's field at night.",
-		"unlock": {"campaign": 1},
+		# Opens when the story sends the pilot to Marv (after Jinx's race).
+		# Playtest: open from the start, it was often done early; then its last
+		# line sent the pilot to Gus's shop while the story was still on the
+		# relay and Jinx, and Marv's "come by my trailer" came after it all.
+		"unlock": {"story": "meet_marge"},
 		"reward": {"crystals": 150, "led": "led_probe"},
 		"steps": [
 			{"type": "talk", "npc": "marge", "title": "Talk to Uncle Marv",
@@ -449,32 +453,42 @@ const CHAINS := [
 				"max_speed": 1.5, "reward": 100,
 				"detail": "Anywhere below 99 m deep. Hover still to record.",
 				"done": [["marge", "(radio) Got it! Oh, I don't like that. There's something alive down there."]]},
-			{"type": "cond", "title": "Destroy a hive node", "cond": {"hive_nodes": 1},
-				"detail": "Find one of the glowing hive nodes in the caves and destroy it.",
+			# Two nodes, not one: the first is the main story's own step, and
+			# Marv's "come see me" played over Gus's call about the deep locks.
+			{"type": "cond", "title": "Destroy two hive nodes", "cond": {"hive_nodes": 2},
+				"detail": "Find the glowing hive nodes in the caves and destroy two of them.",
 				"done": [["marge", "(radio) The hum skipped a beat! Come see me. Bring snacks."]]},
 			{"type": "talk", "npc": "marge", "title": "Back to Marv's trailer",
 				"lines": [["marge", "I slowed your recording right down. Listen. It's a heartbeat."],
 					["marge", "The river seeps into the rock and the hive turns it into crystal. Like coral, but rude."],
-					["marge", "And every few hundred years something comes to harvest it. Look up, {title}."],
-					["marge", "Get that relay up in the Sky City. When the harvester comes, we'll be ready."]]},
+					["marge", "And every few hundred years something comes to harvest it. Look up, {title}."]]},
+				# ("Get that relay up in the Sky City" is cut: the story is still
+				# underground or on Jinx's duel by then. Playtest.)
 		]},
 	{"id": "marge_harvest", "title": "Marv III: Harvest Moon", "giver": "marge", "story": true,
 		"blurb": "The harvester, the heart, and the truth.",
-		"unlock": {"chains": ["marge_hive"], "campaign": 5, "heart": false},
+		# Opens with the story's own harvester step. On the Sky City relay it
+		# asked for a Mothership that does not fly until then (story.gd
+		# mothership_ok), five story steps early.
+		"unlock": {"chains": ["marge_hive"], "story": "harvester", "heart": false},
 		"reward": {"crystals": 600, "led": "led_foil", "title": "Defender of the Umpqua", "perk": "foil_cell"},
 		"steps": [
 			{"type": "talk", "npc": "marge", "title": "Talk to Uncle Marv",
 				"lines": [["marge", "The sky's covered. And look: the harvester. It's been up there all along."],
 					["marge", "Above 750 metres. Bring it down. For the valley. And for my dish."]]},
 			{"type": "cond", "title": "Bring down the Mothership", "cond": {"boss": true},
-				"detail": "Climb above 750 m and destroy the harvester.",
+				"detail": "Get above 750 m (land in the cloud city and whistle: Harold throws you up there) and destroy the harvester.",
 				"done": [["marge", "(radio) YOU DID IT! Forty years I've waited to say this: I TOLD YOU SO!"]]},
+			# (No "find the Hive Queen" here: the story has Jinx's last lap and
+			# the sentry gnats first, and Marv's own call after the gnats sends
+			# the pilot down.)
 			{"type": "talk", "npc": "marge", "title": "Celebrate with Marv",
-				"lines": [["marge", "But the hive's heart is still beating down there. It'll just call another one."],
-					["marge", "Find the Hive Queen, down past their whole city, and stop her heart. Then this valley is ours for keeps."]]},
+				"lines": [["marge", "But the hive's heart is still beating down there. It'll just call another one."]]},
 			{"type": "cond", "title": "Defeat the Hive Queen", "cond": {"heart": true},
 				"detail": "Descend through the alien city's signal locks to the Queen's throne, layer 4, and stop her heart.",
-				"done": [["marge", "(radio) It stopped. The hum stopped. Come quick, my dish is picking something up!"]]},
+				# Quiet: "come quick" played over the Glonk's "land and hold
+				# still", the beam home to the fairground (story ENDING).
+				"done": []},
 			{"type": "talk", "npc": "marge", "title": "Marv's dish has a message", "party": true,
 				"lines": [["marge", "It's quiet. No hum. First time since 1983."],
 					["marge", "And my dish caught one last message, from way out past the moon."],
@@ -528,8 +542,9 @@ const BEATS := [
 	# (beat_meadow, "That relay you fixed is picking up chatter", is cut: the
 	# Meadow relay is always fixed long before Marv's chapter ends, so it
 	# played straight after his last line, about nothing. Playtest.)
-	{"id": "beat_cloud", "after": "marge_truth", "cond": {"relay": "cloud_mast"},
-		"lines": [["marge", "(radio) Going up to the floating city? Wave at the harvester for me. Actually, don't."]]},
+	# (beat_cloud, "Going up to the floating city?", is cut too: it fired when
+	# the Cloud Mast came back, straight after the call asking the pilot to
+	# paint its markers first. Playtest.)
 	{"id": "beat_nodes3", "after": "marge_hive", "cond": {"hive_nodes": 3},
 		"lines": [["marge", "(radio) Three nodes down. The hum's getting nervous. So am I, honestly."]]},
 	{"id": "beat_end", "after": "marge_harvest", "cond": {"chains": ["marge_harvest"]},

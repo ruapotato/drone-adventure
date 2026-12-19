@@ -292,6 +292,13 @@ func cond_met(c: Dictionary) -> bool:
 				var r = inv.get("relays_restored", [])
 				if not (r is Array) or not (str(c[k]) in r):
 					return false
+			"story":
+				# The main story (features/story) has reached this step: Marv's
+				# chapters open when the story sends the pilot to him, so his
+				# lines never point somewhere the story is not on yet.
+				var story = get_tree().get_first_node_in_group("story")
+				if story != null and story.has_method("step_reached") and not story.step_reached(str(c[k])):
+					return false
 	return true
 
 
@@ -2526,6 +2533,8 @@ func _unlock_hint(c: Dictionary) -> String:
 	for id in u.get("chains", []):
 		if not chain_done(id):
 			return "after: " + chains[id].title
+	if u.has("story") and not cond_met({"story": u.story}):
+		return "later in the story"
 	return "later"
 
 

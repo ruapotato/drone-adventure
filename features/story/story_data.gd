@@ -37,7 +37,12 @@ extends RefCounted
 ##   beat      radio call when the step is completed (it sets up the next one)
 ##   key       the call is played even if the step was already done when the
 ##             story reached it
-##   hold      the call waits while this holds (story.gd _held), e.g.
+##   lead      how many of the beat's last lines send the pilot to the next
+##             step: cut when that step is already done as well (it passed in
+##             the same moment), and the next step's call plays instead.
+##             Playtest: "deeper locks want link score 2, I run a shop" to a
+##             pilot who already had it, with the pointer leading down.
+##   hold     the call waits while this holds (story.gd _held), e.g.
 ##             {"chain_at": {chain id: [step indices]}}: a side-story task in
 ##             progress is not talked over (at most HOLD_MAX seconds)
 ##   gift      inventory counters handed over on completion ("gift_from": who
@@ -143,7 +148,7 @@ const STEPS := [
 	{"id": "go_under", "act": 2, "title": "Carry your signal underground", "campaign": "caves",
 		"detail": "Dive into a hive entrance (the Sinkhole east of the pad is closest) and drop 2 relay beacons once you are below -99 m: pause and select Drop relay beacon.",
 		"past": "You followed the hum down a sinkhole and lit the dark with relay beacons.",
-		"cond": {"any": [{"campaign": 4}, {"nodes": 1}, {"rescued": 1}]},
+		"cond": {"any": [{"campaign": 4}, {"nodes": 1}, {"rescued": 1}]}, "lead": 1,
 		# The two beacons the step asks for are spent in the shaft; the first
 		# hive node is some 200 m of tunnel further in.
 		"gift": {"relay_beacon": 3}, "gift_from": "Gus",
@@ -151,7 +156,7 @@ const STEPS := [
 	{"id": "first_node", "act": 2, "title": "Destroy a hive node",
 		"detail": "The nodes make the hum that jams the valley. Find one in the Entrance Warren and shoot it.",
 		"past": "The first hive node popped, and for one second every TV in Sutherlin had a perfect picture.",
-		"cond": {"any": [{"nodes": 1}, {"rescued": 1}]},
+		"cond": {"any": [{"nodes": 1}, {"rescued": 1}]}, "lead": 1,
 		"beat": [["gus", "(radio) Those glowing doors read your video link. Deeper ones want link score 2. I run a shop."]]},
 	{"id": "deep_link", "act": 2, "title": "Tune your link for the deep locks",
 		"detail": "The signal lock to the Breeding Halls & Prisons wants a link score of 2 (VTX tier + antenna tier), or 2 relay beacons dropped beside it.",
@@ -179,19 +184,19 @@ const STEPS := [
 	{"id": "paint_mast", "act": 3, "title": "Paint the Cloud Mast's markers",
 		"detail": "Somebody above the valley cannot see the Cloud Mast. Select the Paintball Launcher (change tool with [weapon_next]) and hold [fire] to paint the three white marker panels floating round it.",
 		"past": "You painted the Cloud Mast so loudly that it could be seen from orbit, which was the idea.",
-		"cond": {"gate": "paint_mast"},
+		"cond": {"gate": "paint_mast"}, "lead": 2,
 		"beat": [["above", "(radio) Markers visible. Splendid. Come up: the fireplaces of your log cabins are doors now."],
 			["above", "(radio) Bring the claw. Something heavy is brewing up here, and there may be a grapple in it for you."]]},
 	{"id": "sky_relay", "act": 3, "title": "Reach the city in the sky", "campaign": "sky_relay",
 		"detail": "Fly into a log cabin's portal, then restore the Sky City relay on Peppermint Point, at the west end of the city.",
 		"past": "You flew up a chimney and came out in a city made of dessert.",
-		"cond": {"relay": "sky_city"},
+		"cond": {"relay": "sky_city"}, "lead": 1,
 		"beat": [["blip", "(radio) Attention, small loud one. This is Research Station Sucrose. We are the Glonk."],
 			["blip", "(radio) We do not invade. We take notes on those who do. Come to Sprinkle Square."]]},
 	{"id": "meet_glonk", "act": 3, "title": "Meet Dr. Blip in Sprinkle Square", "key": true,
 		"detail": "The Glonk have been studying the hive for 212 days. They know why it is here.",
 		"past": "Dr. Blip explained it: the Hive Queen is lost, homesick, and using the valley's crystals as a phone.",
-		"cond": {"any": [{"near_glonk": true}, {"jobs": 1}]},
+		"cond": {"any": [{"near_glonk": true}, {"jobs": 1}]}, "lead": 1,
 		"beat": [["blip", "(radio) Its Queen is lost. She is tuning your crystals into an antenna to call her swarm. Hence: hum."],
 			["blip", "(radio) The transmitter is the jewel in her chest. Our scan data can soften her throne lock."],
 			["blip", "(radio) But the thesis is three research jobs short. Help my staff: the cyan ! around the station."]]},
@@ -225,7 +230,10 @@ const STEPS := [
 		"detail": "Land anywhere outdoors and hold Interact to blow the Squatch Whistle. Harold does the rest. A throw carries you about 340 m up: from the ground to the height of the cloud city, and from the cloud city to above 750 m.",
 		"past": "A Bigfoot threw you a third of a kilometre straight up, as a favour.",
 		"cond": {"gate": "toss_gate"},
-		"beat": [["dot", "(radio) The harvester flies at night, above 750 m. Land in the cloud city after dark and whistle. Harold throws you right up to it."]]},
+		# (Not "after dark": while it is the story step the harvester flies at
+		# any hour, story.gd mothership_now, and the card says so: the call sent
+		# the pilot to wait for a night that is not needed.)
+		"beat": [["dot", "(radio) The harvester is circling above 750 m, day and night now. Land in the cloud city and whistle. Harold throws you right up to it."]]},
 	{"id": "harvester", "act": 4, "title": "Ground the harvester", "campaign": "mothership",
 		"detail": "The Mothership is the Queen's lift home, circling above 750 m. It is usually a night flier, but while you are after it the thing is up there at any hour. Land in the cloud city and hold Interact to whistle for Harold: his throw puts you above it. Then bring it down.",
 		"past": "The harvester came down over the valley. It had been circling for 212 days looking for parking.",

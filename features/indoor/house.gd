@@ -92,6 +92,18 @@ static func build(b, foundation_depth: float, front_drop := 0.0) -> Dictionary:
 		b.cube(h[0] - 0.08, h[1] + 0.08, h[2] - 0.06, h[2], 4.75, 5.12, TRIM)
 	for h in back_holes:
 		b.cube(h[0] - 0.08, h[1] + 0.08, h[2] - 0.06, h[2], -5.12, -4.75, TRIM)
+	# Glass (features/wanted breakable panes: solid until shot or rammed).
+	# The kitchen window and the front bedroom's are pushed half open (lower
+	# sash up): ways in besides the front door.
+	var open_wins = [back_holes[0], front_holes[3]]
+	for h in front_holes.slice(1):
+		_glass(b, h, Vector3(0, 0, 4.9), 0.0, h in open_wins)
+	for h in back_holes:
+		_glass(b, h, Vector3(0, 0, -4.9), PI, h in open_wins)
+	for h in left_holes:
+		_glass(b, h, Vector3(-5.9, 0, 0), -PI * 0.5, false)
+	for h in right_holes:
+		_glass(b, h, Vector3(5.9, 0, 0), PI * 0.5, false)
 	# Flower box under the living-room window
 	b.cube(1.5, 3.5, 0.6, 0.85, 5.0, 5.3, WOOD_D)
 	b.cube(1.55, 3.45, 0.85, 0.95, 5.05, 5.25, Color("#4f8a3a"), false)
@@ -306,6 +318,31 @@ static func build(b, foundation_depth: float, front_drop := 0.0) -> Dictionary:
 		"probe": AABB(Vector3(-5.85, -0.6, -4.85), Vector3(11.7, 9.3, 9.7)),
 		"sign": sign_label,
 	}
+
+
+## One pane in a wall hole [u0, u1, v0, v1]. wall: a point on the wall's
+## centre plane; yaw turns +Z to face out. Panes sit 5 cm out from the
+## centre, clear of the muntins. half_open: only the upper half is glazed
+## (the lower sash pushed up behind it), with a rail along its bottom.
+static func _glass(b, h: Array, wall: Vector3, yaw: float, half_open: bool):
+	var basis = Basis(Vector3.UP, yaw)
+	var out = basis * Vector3.BACK
+	var along = basis * Vector3.RIGHT
+	var u = (h[0] + h[1]) * 0.5
+	var v0: float = h[2]
+	if half_open:
+		v0 = (h[2] + h[3]) * 0.5
+	var c = Vector3(wall.x, (v0 + h[3]) * 0.5, wall.z) + out * 0.05
+	if absf(out.z) > 0.5:
+		c.x = u
+	else:
+		c.z = u
+	var half = Vector3((h[1] - h[0]) * 0.5, (h[3] - v0) * 0.5, 0.06)
+	Breakable.add(b, "window", Transform3D(basis, c), {"ctx": "window", "half": half, "visual": true, "solid": true})
+	if half_open:
+		var p = c - Vector3(0, half.y, 0) - out * 0.02
+		var e = along.abs() * half.x + out.abs() * 0.035
+		b.cube(p.x - e.x, p.x + e.x, p.y - 0.035, p.y + 0.035, p.z - e.z, p.z + e.z, TRIM)
 
 
 static func _muntins_x(b, z: float, x0: float, x1: float, y0: float, y1: float):

@@ -113,14 +113,14 @@ func _ready() -> void:
 # --- Availability ------------------------------------------------------------
 
 ## "" if fast travel is allowed now, else the reason.
-func blocked_reason() -> String:
+func blocked_reason(ignore_cooldown := false) -> String:
 	if world == null or drone == null or not is_instance_valid(drone):
 		return "No drone."
 	if drone.get("tutorial_mode"):
 		return "Not in flight school."
 	if not _travel.is_empty():
 		return "Already travelling."
-	if cooldown_left > 0.0:
+	if cooldown_left > 0.0 and not ignore_cooldown:
 		return "Autopilot cooling down: %d s." % ceili(cooldown_left)
 	var wanted = get_tree().get_first_node_in_group("wanted")
 	if wanted and wanted.has_method("get_status") and int(wanted.get_status().get("stars", 0)) > 0:
@@ -324,6 +324,19 @@ func travel_to(i: int) -> void:
 	_travel = {"phase": "out", "t": 0.0, "dest": d, "target": d.pos, "wait": 0.0}
 
 
+## Autopilot to the home pad, then call `then` (Replay training starts the
+## course there). Ignores the cooldown; "" if under way, else why not.
+func travel_home(then := Callable()) -> String:
+	var why = blocked_reason(true)
+	if why != "":
+		return why
+	for d in destinations():
+		if d.id == "home":
+			_travel = {"phase": "out", "t": 0.0, "dest": d, "target": d.pos, "wait": 0.0, "then": then, "quiet": true}
+			return ""
+	return "No home pad."
+
+
 func _process(delta: float) -> void:
 	if cooldown_left > 0.0 and not get_tree().paused:
 		cooldown_left = maxf(0.0, cooldown_left - delta)
@@ -359,9 +372,12 @@ func _process(delta: float) -> void:
 				_fade.color.a = 0.0
 				cooldown_left = COOLDOWN
 				var ui = get_tree().get_first_node_in_group("ui_hud")
-				if ui and ui.has_method("toast"):
+				if ui and ui.has_method("toast") and not _travel.get("quiet", false):
 					ui.toast("Autopilot: arrived at %s." % _travel.dest.name, 3.0)
+				var then: Callable = _travel.get("then", Callable())
 				_travel = {}
+				if then.is_valid():
+					then.call()
 
 
 ## Still, level and with motors idle at p (as features/wanted's capture does).

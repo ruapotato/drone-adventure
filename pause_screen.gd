@@ -328,8 +328,18 @@ func _on_training() -> void:
 		return
 	if tr.is_active():
 		tr.skip()
-	else:
-		tr.replay()
+		return
+	# The course is laid out by the home pad: fly the drone there first.
+	if drone and world and world.get("spawn") and fast_travel \
+			and drone.global_position.distance_to(world.spawn.global_position) > 12.0:
+		var why = fast_travel.travel_home(tr.replay)
+		if why == "":
+			return
+		var ui = get_tree().get_first_node_in_group("ui_hud")
+		if ui and ui.has_method("toast"):
+			ui.toast("Training is at the home pad. %s" % why, 4.0)
+		return
+	tr.replay()
 
 func _refresh_field_items() -> void:
 	var inv = drone.inventory if drone and drone.get("inventory") is Dictionary else {}

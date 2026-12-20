@@ -126,7 +126,9 @@ func run_active_tasks(delta):
 		# The Mothership is a rare night event: roll once per night, respect
 		# the boss cooldown (it used to come back the moment you beat it).
 		active_task = ""
-		if len(ufos.get_children()) == 0 and drone.global_position.y > -50 and mothership_allowed() and randf() < MOTHERSHIP_NIGHT_CHANCE:
+		# Only ever in the sky: the pilot has to be up in its band (as for
+		# spawner.gd's sky spawn), never over the town or the fields.
+		if len(ufos.get_children()) == 0 and drone.global_position.y > 750.0 and mothership_allowed() and randf() < MOTHERSHIP_NIGHT_CHANCE:
 			print("INIT UFO")
 			var new_ufo = UFO.instantiate()
 			ufos.add_child(new_ufo)

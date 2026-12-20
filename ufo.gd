@@ -116,6 +116,13 @@ const CRYSTAL_PIECES := 5
 ## Outrun it this far for this long and it gives up and leaves.
 const LEASH := 150.0
 const LEASH_TIME := 6.0
+## It is a sky boss: it never comes below SKY_FLOOR (the 2 AM night event
+## spawns it wherever the pilot is, and it used to settle 6 m over a drone on
+## the ground). A pilot more than LOW_BAND under the floor is "below": it
+## circles overhead without attacking and leaves after LOW_PATIENCE.
+const SKY_FLOOR := 720.0
+const LOW_BAND := 60.0
+const LOW_PATIENCE := 90.0
 ## Seconds before the sky spawner may call another one (read by spawner.gd).
 const COOLDOWN_AFTER_WIN := 1440.0   # ~3 in-game days (a day is 480 s); it used to be back 5 min after a win
 const COOLDOWN_AFTER_LEAVE := 480.0  # ~1 in-game day
@@ -159,6 +166,7 @@ var hit_grace := 0.0
 var leash_t := 0.0
 var clearance_t := 0.0
 var ground_floor_y := -INF
+var low_t := 0.0
 var ping_cooldown := 0.0
 var flash_decay := 10.0
 
@@ -227,8 +235,12 @@ func _ready():
 	fwd = fwd.normalized()
 	orbit_angle = atan2(fwd.z, fwd.x)
 	global_position = drone.global_position + fwd * ORBIT_RADIUS + Vector3(0, INTRO_HEIGHT, 0)
+	global_position.y = maxf(global_position.y, SKY_FLOOR + INTRO_HEIGHT)
 	_set_bar(life, BOSS_LIFE)
-	_message("WARNING: mothership overhead! Its hull is armoured - shoot the 3 glowing pods.")
+	if _low():
+		_message("WARNING: mothership overhead! It is circling up at %d m: climb to fight it before it moves on." % int(SKY_FLOOR))
+	else:
+		_message("WARNING: mothership overhead! Its hull is armoured - shoot the 3 glowing pods.")
 	_play("arrive")
 	flash_light.light_color = COLOR_IDLE
 	flash_light.light_energy = 20.0
@@ -746,6 +758,17 @@ func _check_leave(delta):
 		_log("drone died, leaving")
 		_start_leaving()
 		return
+	if _low():
+		# Far below: it waits a while for the pilot to climb, then goes.
+		low_t += delta
+		var flat = Vector2(global_position.x - drone.global_position.x, global_position.z - drone.global_position.z).length()
+		if low_t > LOW_PATIENCE or flat > LEASH:
+			_log("drone stayed below, leaving")
+			# Grounding it is the story step: back soon, not a day later.
+			var story_step = world.has_method("mothership_story_step") and world.mothership_story_step()
+			_start_leaving(30.0 if story_step else COOLDOWN_AFTER_LEAVE)
+		return
+	low_t = 0.0
 	if global_position.distance_to(drone.global_position) > LEASH:
 		leash_t += delta
 		if leash_t > LEASH_TIME:
@@ -758,8 +781,12 @@ func _check_leave(delta):
 
 func _anchor() -> Vector3:
 	var p = drone.global_position + Vector3(cos(orbit_angle), 0, sin(orbit_angle)) * ORBIT_RADIUS
-	p.y = drone.global_position.y + HOVER_HEIGHT
+	p.y = maxf(drone.global_position.y + HOVER_HEIGHT, SKY_FLOOR)
 	return p
+
+
+func _low() -> bool:
+	return drone.global_position.y < SKY_FLOOR - LOW_BAND
 
 func _steer_to(target: Vector3, max_speed: float, delta: float, response := 1.5):
 	clearance_t -= delta
@@ -832,7 +859,7 @@ func _state_idle(delta):
 	_steer_to(_anchor(), MOVE_SPEED, delta)
 	_set_ring(Color(1, 0.15, 0.05) if phase == 3 else COLOR_IDLE, 2.0)
 	# features/candy_city: no lock on a cloaked drone (meta "ufo_cloak").
-	if state_time > ATTACK_GAP[phase] and not bool(drone.get_meta("ufo_cloak", false)):
+	if state_time > ATTACK_GAP[phase] and not bool(drone.get_meta("ufo_cloak", false)) and not _low():
 		_start_attack()
 
 func _start_attack():
@@ -1169,7 +1196,7 @@ func _drop_deck():
 		deck.visible = false
 
 
-func _start_leaving():
+func _start_leaving(cooldown := COOLDOWN_AFTER_LEAVE):
 	_end_attack()
 	_drop_deck()
 	hatch_hold = 0.0
@@ -1177,7 +1204,7 @@ func _start_leaving():
 	if "boss_life" in world:
 		world.boss_max_life = null
 		world.boss_life = null
-	world.set_meta("boss_cooldown_until", Time.get_ticks_msec() / 1000.0 + COOLDOWN_AFTER_LEAVE)
+	world.set_meta("boss_cooldown_until", Time.get_ticks_msec() / 1000.0 + cooldown)
 
 func _state_leaving(delta):
 	global_position += Vector3(0, 25.0, 0) * delta

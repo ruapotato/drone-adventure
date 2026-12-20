@@ -482,9 +482,13 @@ const CHAINS := [
 			# (No "find the Hive Queen" here: the story has Jinx's last lap and
 			# the sentry gnats first, and Marv's own call after the gnats sends
 			# the pilot down.)
-			{"type": "talk", "npc": "marge", "title": "Celebrate with Marv",
+			# (Skipped once the Queen is down: still waiting here then, "her
+			# heart is still beating" would be about a dead Queen.)
+			{"type": "talk", "npc": "marge", "title": "Celebrate with Marv", "skip": {"heart": true},
 				"lines": [["marge", "But the hive's heart is still beating down there. It'll just call another one."]]},
-			{"type": "cond", "title": "Defeat the Hive Queen", "cond": {"heart": true},
+			# ("pilot_day": the after-party waits for the party at the fair,
+			# which it looks back on.)
+			{"type": "cond", "title": "Defeat the Hive Queen", "cond": {"heart": true, "pilot_day": true},
 				"detail": "Descend through the alien city's signal locks to the Queen's throne, layer 4, and stop her heart.",
 				# Quiet: "come quick" played over the Glonk's "land and hold
 				# still", the beam home to the fairground (story ENDING).
@@ -502,14 +506,29 @@ const CHAINS := [
 		]},
 	# The pilot finished the main story before Marv's own stories: one visit,
 	# and the rewards those would have paid.
+	# (After Pilot Day: the party first. "covers": the chapters it stands in
+	# for, which count as done for completion, features/replay.)
 	{"id": "marge_after", "title": "Marv: After the Hum", "giver": "marge", "story": true,
 		"blurb": "It is quiet. Marv has things to say about that.",
-		"unlock": {"chains": ["marge_truth"], "heart": true, "not_chains": ["marge_harvest"]},
+		"unlock": {"chains": ["marge_truth"], "heart": true, "pilot_day": true, "not_chains": ["marge_hive", "marge_harvest", "marge_after_hum"]},
+		"covers": ["marge_hive", "marge_harvest"],
 		"reward": {"crystals": 900, "led": "led_foil", "title": "Defender of the Umpqua", "perk": "foil_cell"},
 		"steps": [
 			{"type": "talk", "npc": "marge", "title": "Talk to Uncle Marv",
 				"lines": [["marge", "It's quiet. No hum. First time since 1983."],
 					["marge", "I had jobs lined up for you. Record the hum. Bring down the harvester. You went and did it all without me."],
+					["marge", "So take the lot. I was saving it for the end of the world, and it turns out it's just Tuesday."]]},
+		]},
+	# The same, for a pilot who did record the hum for him (Marv II) but not
+	# Marv III: his "record the hum... without me" would be wrong.
+	{"id": "marge_after_hum", "title": "Marv: After the Hum", "giver": "marge", "story": true,
+		"blurb": "It is quiet. Marv has things to say about that.",
+		"unlock": {"chains": ["marge_hive"], "heart": true, "pilot_day": true, "not_chains": ["marge_harvest", "marge_after"]},
+		"covers": ["marge_harvest"],
+		"reward": {"crystals": 900, "led": "led_foil", "title": "Defender of the Umpqua", "perk": "foil_cell"},
+		"steps": [
+			{"type": "talk", "npc": "marge", "title": "Talk to Uncle Marv",
+				"lines": [["marge", "It's quiet. No hum. First time since 1983."],
 					["marge", "So take the lot. I was saving it for the end of the world, and it turns out it's just Tuesday."]]},
 		]},
 	# ---------------------------------------------------------------- Odd jobs (repeatable)
@@ -548,7 +567,8 @@ const BEATS := [
 	# (beat_cloud, "Going up to the floating city?", is cut too: it fired when
 	# the Cloud Mast came back, straight after the call asking the pilot to
 	# paint its markers first. Playtest.)
-	{"id": "beat_nodes3", "after": "marge_hive", "cond": {"hive_nodes": 3},
+	# (Not once the Queen is gone: there is no hum left to get nervous.)
+	{"id": "beat_nodes3", "after": "marge_hive", "cond": {"hive_nodes": 3, "heart": false},
 		"lines": [["marge", "(radio) Three nodes down. The hum's getting nervous. So am I, honestly."]]},
 	{"id": "beat_end", "after": "marge_harvest", "cond": {"chains": ["marge_harvest"]},
 		"lines": [["june", "(radio) I got a photo of the party. Marv is dancing. Nobody tell him I posted it."]]},

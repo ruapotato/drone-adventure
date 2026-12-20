@@ -177,6 +177,11 @@ func _init_state() -> void:
 			s[k] = []
 	if fresh:
 		_catch_up()
+	if int(s.ending) == 2 and not s.has("boss_base"):
+		# A save from before "No Parking" wanted a kill after the ending: it
+		# was ticked off (unpaid) the moment the story ended. Open it again.
+		s["boss_base"] = mothership_kills()
+		s.post.erase("harvester")
 	if int(s.ending) == 1:
 		# Saved between the Queen's fall and the party: the beam is waiting.
 		_end = "await"
@@ -226,6 +231,11 @@ func rescued() -> Array:
 			if id in r:
 				out.append(id)
 	return out
+
+
+## Motherships brought down, ever (ufo.gd _payout counts each one).
+func mothership_kills() -> int:
+	return int(_inv().get("mothership_kills", 0))
 
 
 func jobs_done() -> int:
@@ -295,6 +305,11 @@ func _cond(c: Dictionary) -> bool:
 				ok = jobs_done() >= int(v)
 			"boss":
 				ok = bool(inv.get("campaign_boss_defeated", false))
+			"boss_again":
+				# Brought down again after the ending (the story's own kill
+				# does not count): "boss_base" is the tally when it ended.
+				var s = S() if drone != null and is_instance_valid(drone) else {}
+				ok = s.has("boss_base") and mothership_kills() > int(s.boss_base)
 			"heart":
 				ok = heart_down()
 			"beaten":
@@ -405,6 +420,7 @@ func _catch_up() -> void:
 	var lines = Data.CATCHUP.get(act(), [])
 	if i >= Data.STEPS.size():
 		s.ending = 2
+		s["boss_base"] = mothership_kills()
 		lines = Data.CATCHUP.post
 		for p in Data.POST:
 			if _cond(p.cond):
@@ -658,9 +674,21 @@ func _side_beats() -> void:
 		if not _cond(b.cond):
 			continue
 		s.beats.append(b.id)
+		if int(s.ending) == 2 and _post_ids().has(b.id):
+			# After the ending the post-game challenge of the same name makes
+			# this call (with its reward): one announcement, not two.
+			_save()
+			return
 		_say(b.id, b.lines)
 		_save()
 		return
+
+
+func _post_ids() -> Array:
+	var out = []
+	for p in Data.POST:
+		out.append(p.id)
+	return out
 
 
 func _process(delta: float) -> void:
@@ -767,6 +795,13 @@ func goal() -> Dictionary:
 			k += 1
 			if not (p.id in s.post):
 				var g = _cand(13, "POST-GAME  ·  CHALLENGE %d/%d" % [k, Data.POST.size()], p.title, p.detail, null)
+				# The harvester flies above 750 m: the way up starts at a
+				# portal cabin (the cloud city, then Harold's throw).
+				if p.id == "harvester" and drone.global_position.y < 300.0 and drone.global_position.y > HiveLayout.CRUST_TOP:
+					var t = _cabin()
+					if t is Array:
+						g.target = t[0]
+						g.label = t[1]
 				return g
 		return {}
 	var st = current()
@@ -1530,6 +1565,7 @@ func _gather() -> void:
 func _finish_ending() -> void:
 	var s = S()
 	s.ending = 2
+	s["boss_base"] = mothership_kills()
 	_end = ""
 	_credits.visible = false
 	for p in Data.POST:

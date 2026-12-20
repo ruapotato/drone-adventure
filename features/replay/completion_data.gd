@@ -173,10 +173,17 @@ static func items(inv: Dictionary, totals: Dictionary = {}) -> Array:
 		out.append(_item("meadow", "race", str(c.id) + "/gold", int(float(r.get("medal", 0))) >= 3))
 	# --- Side stories.
 	var chains = _dict(_dict(inv.get("quests")).get("chains"))
+	# A catch-up chapter ("covers": Marv's after the Queen) is not an item of
+	# its own: only one of it and the chapters it stands in for can be
+	# played, and finishing it counts those as done.
+	var covered = []
 	for ch in QuestData.CHAINS:
-		if ch.has("repeat"):
+		if ch.has("covers") and bool(_dict(chains.get(ch.id)).get("done", false)):
+			covered.append_array(ch.covers)
+	for ch in QuestData.CHAINS:
+		if ch.has("repeat") or ch.has("covers"):
 			continue
-		out.append(_item("meadow", "quest", str(ch.id), bool(_dict(chains.get(ch.id)).get("done", false))))
+		out.append(_item("meadow", "quest", str(ch.id), bool(_dict(chains.get(ch.id)).get("done", false)) or ch.id in covered))
 	# --- Points of interest.
 	var poi = _dict(inv.get("poi"))
 	var pdisc = _arr(poi.get("discovered"))

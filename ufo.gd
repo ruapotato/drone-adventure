@@ -1164,6 +1164,10 @@ func _state_dying(delta):
 
 func _payout():
 	payout_done = true
+	# Every kill, counted (features/story: the post-game "No Parking" wants
+	# one after the ending; campaign_boss_defeated only records the first).
+	if drone != null and is_instance_valid(drone) and "inventory" in drone:
+		drone.inventory["mothership_kills"] = int(drone.inventory.get("mothership_kills", 0)) + 1
 	_play("die")
 	expload_effect.emitting = true
 	flash_light.light_color = Color(1, 0.9, 0.6)

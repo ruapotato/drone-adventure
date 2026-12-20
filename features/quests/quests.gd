@@ -299,6 +299,13 @@ func cond_met(c: Dictionary) -> bool:
 				var story = get_tree().get_first_node_in_group("story")
 				if story != null and story.has_method("step_reached") and not story.step_reached(str(c[k])):
 					return false
+			"pilot_day":
+				# The story's ending is over (the party at the fair and the
+				# credits): lines that look back on Pilot Day wait for it.
+				var story = get_tree().get_first_node_in_group("story")
+				var done = story == null or not story.get("started") or int(story.S().get("ending", 0)) >= 2
+				if done != bool(c[k]):
+					return false
 	return true
 
 
@@ -791,7 +798,11 @@ func _check_conds() -> void:
 		if not chain_active(id):
 			continue
 		var step = current_step(id)
-		if step != null and step.type == "cond" and cond_met(step.cond):
+		if step == null:
+			continue
+		# "skip": a step whose moment has passed (Marv's "the heart is still
+		# beating" once the Queen is gone) is passed over without its lines.
+		if step.type == "cond" and cond_met(step.cond) or step.has("skip") and cond_met(step.skip) and not is_talking():
 			complete_step(id, int(cs(id).step))
 
 

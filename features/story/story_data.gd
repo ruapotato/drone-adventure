@@ -401,8 +401,9 @@ const POST := [
 	{"id": "thesis", "title": "Honorary Glonk, First Class", "reward": 300, "cond": {"jobs": 5},
 		"detail": "Finish all five Glonk research jobs in the Candy City.",
 		"lines": [["blip", "(radio) All five studies complete. You are now an Honorary Glonk, first class. The hat is edible."]]},
-	{"id": "harvester", "title": "No Parking", "reward": 200, "cond": {"boss": true},
-		"detail": "The harvester still circles above 750 m at night, waiting for a Queen who is not coming. Bring it down.",
+	# "boss_again": a kill after the ending (the story's own one does not count).
+	{"id": "harvester", "title": "No Parking", "reward": 200, "cond": {"boss_again": true},
+		"detail": "Another harvester still circles above 750 m at night, waiting for a Queen who is not coming. It never comes lower: land in the cloud city, whistle for Harold to throw you up, and bring it down.",
 		"lines": [["dot", "(radio) The harvester is down. I have logged it as 'parked'. My shift is finally quiet."]]},
 	{"id": "valley_lit", "title": "Every Light in the Valley", "reward": 500, "cond": {"all_relays": true},
 		"detail": "Restore every relay, from the canyon Narrows to Windy Summit. Clean video, coast to canyon.",

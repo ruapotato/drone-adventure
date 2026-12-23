@@ -30,6 +30,7 @@ const DEFAULTS := {
 	"display": {"window_mode": 1, "vsync": false, "fps_limit": 0, "pause_on_focus_loss": true},
 	"graphics": {"preset": 2, "render_scale": 0.0, "shadows": -1, "grass": -1,
 		"view_distance": -1, "fov": 75.0},
+	"view": {"third_person": false},          # features/view/chase_view.gd
 	"audio": {"master": 1.0, "music": 0.8, "sfx": 0.9, "ambience": 1.0, "ui": 0.9,
 		"voice": 1.0, "voices_on": true, "subtitles": true},   # spoken dialogue: features/voice
 	"flight": {"acro": false, "throttle_zero_centered": true, "sensitivity": 0.0,

@@ -37,12 +37,14 @@ var exclude: Array[RID] = []
 ## true (camera-centred) path over the first few metres.
 var muzzle_offset := Vector3.ZERO
 const CONVERGE_DIST := 6.0
+const CONVERGE_OUTSIDE := 12.0
 const TRACER_LEN := 3.5
 ## Called on a hit with (body, point, killed).
 var on_hit: Callable
 
 var travelled := 0.0
 var true_pos := Vector3.ZERO
+var _fired_at := Vector3.ZERO
 var done := false
 var tracer: MeshInstance3D
 var head: MeshInstance3D
@@ -87,6 +89,7 @@ func _ready():
 	_init_shared()
 	top_level = true
 	true_pos = global_position
+	_fired_at = true_pos
 	var mat = _mat_add if add_mode else _mat_normal
 	tracer = MeshInstance3D.new()
 	tracer.mesh = _tracer_mesh
@@ -123,16 +126,17 @@ func _physics_process(delta):
 		queue_free()
 
 func _place_visuals():
-	var k = clamp(1.0 - travelled / CONVERGE_DIST, 0.0, 1.0)
-	var p = true_pos + muzzle_offset * k
+	var outside = _from_outside()
+	var p = true_pos + _visual_offset(travelled, outside)
 	global_position = p
 	var dir = velocity.normalized()
 	if dir.length() < 0.5:
 		return
 	# Keep the tail (and the glowing head) out of the lens for the first
 	# half metre, or it smears across the whole FPV view.
-	head.visible = travelled > 0.8
-	var length = min(TRACER_LEN, travelled - 0.6)
+	# (Seen from outside, it starts at the drone itself.)
+	head.visible = travelled > (0.05 if outside else 0.8)
+	var length = min(TRACER_LEN, travelled if outside else travelled - 0.6)
 	if length < 0.05:
 		tracer.visible = false
 		return
@@ -151,8 +155,41 @@ func _place_visuals():
 	if cam:
 		w = clamp(cam.global_position.distance_to(p) / 6.0, 1.0, 12.0)
 		if not add_mode:
-			head.scale = Vector3.ONE * w
+			# (Beside the drone itself the full-size glow would be as big as the drone.)
+			head.scale = Vector3.ONE * w * (clampf(travelled / 8.0, 0.25, 1.0) if outside else 1.0)
+	if outside:
+		# The tail end keeps to the drone longer than the head does.
+		var tail = true_pos - dir * length + _visual_offset(travelled - length, true)
+		up = (tail - p) / length
+		tracer.global_transform = Transform3D(Basis(side * w, up * length, fwd * w), (p + tail) * 0.5)
+		return
 	tracer.global_transform = Transform3D(Basis(side * w, up * length, fwd * w), p - dir * length * 0.5)
+
+## How far off its true path a round is drawn, `dist` metres out: at the muzzle
+## to begin with, on the true path from CONVERGE_DIST
+## (from outside: CONVERGE_OUTSIDE) on. A round does not carry
+## the drone's sideways speed, so seen from outside (where the drone is in the
+## picture) the muzzle is wherever the drone has got to since.
+func _visual_offset(dist: float, outside: bool) -> Vector3:
+	var off = muzzle_offset
+	if outside:
+		off += drone.get_global_transform_interpolated().origin - _fired_at
+		var far = clampf(dist / CONVERGE_OUTSIDE, 0.0, 1.0)
+		return off * (1.0 - far * far)
+	return off * clampf(1.0 - dist / CONVERGE_DIST, 0.0, 1.0)
+
+func _process(_delta):
+	# Between physics ticks, only while it is still tied to the drone on screen.
+	if not done and travelled < CONVERGE_OUTSIDE + TRACER_LEN and _from_outside():
+		_place_visuals()
+
+## Is the player watching this round from outside the drone that fired it
+## (third-person view)?
+func _from_outside() -> bool:
+	if not is_inside_tree() or not is_instance_valid(drone):
+		return false
+	var cam = get_viewport().get_camera_3d()
+	return cam != null and cam != drone.get("camera")
 
 func _query_ray(from: Vector3, to: Vector3) -> Dictionary:
 	var q = PhysicsRayQueryParameters3D.create(from, to, RAY_MASK, exclude)

@@ -23,6 +23,7 @@ const REBINDABLE := [
 	{"action": "interact", "label": "Interact / repair"},
 	{"action": "weapon_next", "label": "Next weapon"},
 	{"action": "weapon_prev", "label": "Previous weapon"},
+	{"action": "view_mode", "label": "FPV / third-person view"},
 	{"action": "pause", "label": "Pause menu"},
 	{"action": "track_quest", "label": "Track the quest just accepted"},
 ]

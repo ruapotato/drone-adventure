@@ -218,7 +218,8 @@ func _process(_delta: float) -> void:
 	if not firing or not is_instance_valid(camera):
 		return
 	var cb = camera.global_transform.basis.orthonormalized()
-	var a = camera.global_position + cb * MUZZLE - cb.z * 0.25
+	# (Clear of the lens in FPV; from the drone itself in third person.)
+	var a = camera.global_position + cb * MUZZLE - cb.z * (0.03 if drone.view != null and drone.view.active() else 0.25)
 	var b = end_point
 	if not end_hit:
 		b = camera.global_position - cb.z * RANGE

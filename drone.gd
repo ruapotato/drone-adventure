@@ -69,6 +69,7 @@ var last_velocity = Vector3(0,0,0)
 var tutorial_mode = false
 
 var cam_inti_rot
+var view               # features/view/chase_view.gd: the third-person camera
 var cam_pitch_add = 0.0
 var skeleton
 var control_lock_yaw = false
@@ -229,6 +230,9 @@ func _ready():
 	gun.name = "gun"
 	add_child(gun)
 	gun.setup(self)
+	view = preload("res://features/view/chase_view.gd").new()
+	add_child(view)
+	view.setup(self)
 
 
 
@@ -327,6 +331,8 @@ func _unhandled_input(event):
 	# Weapons: next / previous among the ones owned (D-pad right / left, R / Q,
 	# the mouse wheel), or number keys 1-8 for a slot. The list, the HUD and
 	# the weapons themselves are in features/combat (weapons.gd, gun.gd).
+	if event.is_action_pressed("view_mode"):
+		view.toggle()
 	if event.is_action_pressed("weapon_next"):
 		gun.cycle_weapon(1)
 	elif event.is_action_pressed("weapon_prev"):

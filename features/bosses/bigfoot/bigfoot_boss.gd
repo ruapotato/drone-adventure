@@ -326,7 +326,7 @@ func tick(delta: float) -> void:
 					state = "wind"
 		"sit":
 			harold.speed = 0.0
-			harold.arm_r = 150.0 if fmod(st, 5.0) < 1.2 else 0.0      # scratching at it
+			harold.arm_r = 205.0 if fmod(st, 5.0) < 1.2 else 0.0      # over the shoulder, scratching at it
 			thorn.global_position = harold.back() if not thorn.held else thorn.global_position
 			if thorn.held and thorn.global_position.distance_to(harold.back()) > 3.2:
 				_thorn_out("pulled")

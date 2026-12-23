@@ -7,7 +7,7 @@ extends Node3D
 const Base = preload("res://features/bosses/boss_base.gd")
 
 var speed := 0.0              # m/s, drives the walk cycle
-var arm_l := 0.0              # degrees: 0 hanging, 180 straight up
+var arm_l := 0.0              # degrees: 0 hanging, 90 out in front, 180 straight up
 var arm_r := 0.0
 var sit := false
 var crouch := 0.0             # 0..1
@@ -69,10 +69,11 @@ func _process(delta: float) -> void:
 	_sit = lerpf(_sit, 1.0 if sit else 0.0, k * 0.6)
 	var walk = clampf(speed / 6.0, 0.0, 1.0)
 	var sw = sin(_t) * 32.0 * walk
-	_legs[0].rotation_degrees.x = lerpf(sw, -88.0, _sit)
-	_legs[1].rotation_degrees.x = lerpf(-sw, -88.0, _sit)
-	_arms[0].rotation_degrees.x = -_al + (-sw * 0.8 if _al < 20.0 else 0.0)
-	_arms[1].rotation_degrees.x = -_ar + (sw * 0.8 if _ar < 20.0 else 0.0)
+	_legs[0].rotation_degrees.x = lerpf(sw, 88.0, _sit)
+	_legs[1].rotation_degrees.x = lerpf(-sw, 88.0, _sit)
+	# (He faces -Z: a positive turn swings a hanging limb forward.)
+	_arms[0].rotation_degrees.x = _al + (-sw * 0.8 if _al < 20.0 else 0.0)
+	_arms[1].rotation_degrees.x = _ar + (sw * 0.8 if _ar < 20.0 else 0.0)
 	_hips.position.y = lerpf(1.9 - crouch * 0.6 + absf(sin(_t)) * 0.08 * walk, 0.45, _sit)
 	_torso.rotation_degrees.x = lerpf(-8.0 * walk - crouch * 25.0, 6.0, _sit)
 	_jaw.position.y = 0.12 - (absf(sin(_t * 3.0)) * 0.06 if chew else 0.0)

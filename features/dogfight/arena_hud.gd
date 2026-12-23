@@ -194,7 +194,7 @@ func _draw_hud() -> void:
 		py -= 44.0 * k
 		# ... and by the crosshair, only as much as matters: its ring takes the heat's colour as the gun
 		# gets hot, and turns red (with a word, briefly) while the gun is locked.
-		var c = size * 0.5
+		var c = a.drone.gun.hit_marker.centre() if is_instance_valid(a.drone) and a.drone.gun != null else size * 0.5
 		if locked:
 			view.draw_arc(c, 13.0 * k, 0.0, TAU, 32, Color(1.0, 0.25, 0.17, blink), maxf(2.0, 2.5 * k), true)
 			# The ring closes again as the gun cools toward the mark where it comes back.

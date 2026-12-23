@@ -85,6 +85,7 @@ func setup(d):
 
 	hit_marker = HitMarker.new()
 	add_child(hit_marker)
+	hit_marker.drone = drone
 
 	beam = LaserBeam.new()
 	beam.name = "laser_beam"
@@ -365,6 +366,7 @@ func _on_round_hit(body, point: Vector3, target: bool, killed: bool):
 	hits += 1
 	get_tree().call_group("achievements", "on_round_hit", body, point, killed)
 	var sp = null
-	if is_instance_valid(camera) and not camera.is_position_behind(point):
-		sp = camera.unproject_position(point)
+	var eye = get_viewport().get_camera_3d()       # (third person: not the drone's own camera)
+	if eye != null and not eye.is_position_behind(point):
+		sp = eye.unproject_position(point)
 	hit_marker.show_hit(killed, sp)

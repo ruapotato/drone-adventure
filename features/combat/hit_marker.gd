@@ -13,6 +13,8 @@ var kill := false
 var at := Vector2.ZERO
 var draw_node: Control
 var snd: AudioStreamPlayer
+var drone
+var _was := Vector2.INF        # where the crosshair was last drawn
 ## Set by the gun each tick (gun or land gun selected, alive, not paused).
 var crosshair := false:
 	set(v):
@@ -44,14 +46,23 @@ func show_hit(was_kill: bool, screen_pos = null):
 	snd.play()
 	draw_node.queue_redraw()
 
+## Where the shot goes on this screen: the middle in FPV, the drone's own line
+## of fire in third person.
+func centre() -> Vector2:
+	var c = draw_node.get_viewport_rect().size * 0.5
+	return drone.view.aim_point(c) if is_instance_valid(drone) and drone.view != null else c
+
 func _process(delta):
+	if crosshair and centre().distance_squared_to(_was) > 0.25:
+		draw_node.queue_redraw()
 	if t > 0.0:
 		t -= delta
 		draw_node.queue_redraw()
 
 func _draw_marker():
 	if crosshair:
-		var c = draw_node.get_viewport_rect().size * 0.5
+		var c = centre()
+		_was = c
 		var k = draw_node.get_viewport_rect().size.y / 1080.0
 		draw_node.draw_circle(c, 2.5 * k + 1.0, Color(0, 0, 0, 0.45))
 		draw_node.draw_circle(c, 2.0 * k, Color(1, 1, 1, 0.85))

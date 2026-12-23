@@ -287,6 +287,10 @@ func _build_graphics() -> void:
 	var fov = _slider(60, 110, 1, func(): return float(_g("graphics", "fov")),
 		func(v): _s("graphics", "fov", v), func(v): return "%d°" % int(v))
 	_row(P, "FPV camera field of view", fov[0], "Vertical field of view of the drone's FPV camera. Real whoop cameras are very wide; 75° is the default.", fov[1])
+	_row(P, "View", _selector(["FPV (default)", "Third person"],
+		func(): return 1 if bool(_g("view", "third_person")) else 0,
+		func(i): _s("view", "third_person", i == 1)),
+		"FPV is the drone's own camera. Third person follows just behind it; the crosshair still shows where the drone is pointing. Switch while flying with V or (Y).")
 	_section(P, "Display")
 	_row(P, "Window mode", _selector(fe.WINDOW_MODES,
 		func(): return int(_g("display", "window_mode")),

@@ -1,9 +1,7 @@
 api_name,display_name,description,hidden,category,trigger,stat,goal,icon_hint
 HIP_SHOT_1,"Hip Shot","Hit 25 targets without aim mode.",0,"Shooting",stat,HIP_HITS,25,holster
-HIP_SHOT_2,"From the Hip","Hit 150 targets without aim mode.",0,"Shooting",stat,HIP_HITS,150,holster_silver
 HIP_SHOT_3,"Spray and Pray, Ph.D.","Hit 500 targets without aim mode. Aiming is for people with time.",0,"Shooting",stat,HIP_HITS,500,holster_gold
 SHARPSHOOTER_1,"Sharpshooter","Hit 25 targets in aim mode.",0,"Shooting",stat,AIM_HITS,25,crosshair
-SHARPSHOOTER_2,"Steady Thumbs","Hit 150 targets in aim mode.",0,"Shooting",stat,AIM_HITS,150,crosshair_silver
 SHARPSHOOTER_3,"Dead-Eye Whoop","Hit 500 targets in aim mode.",0,"Shooting",stat,AIM_HITS,500,crosshair_gold
 LONG_SHOT,"Long Shot","Hit a target from more than 40 metres away.",0,"Shooting",event:long_shot,,,scope
 UFO_KILL_1,"Close Encounter","Shoot down a UFO.",0,"Shooting",stat,UFO_KILLS,1,ufo_smoke
@@ -16,7 +14,6 @@ CLAW_LEAD,"Walkies","Lead an animal 150 metres on the line.",0,"Tools",event:cla
 CLAW_COW,"Classic Abduction","Lift a cow with the Anti-Grav Grapple. The UFOs make it look easy.",1,"Tools",event:claw_cow,,,cow_bubble
 PAINT_25,"Abstract Expressionist","Paint 25 different things.",0,"Tools",stat,PAINTED,25,paint_splats
 PAINT_BOSS,"Hold Still, It's Art","Land a paintball on a boss in the middle of a showdown.",0,"Tools",event:paint_boss,,,paint_boss
-SHOCK_FIRST,"Static Cling","Fire the Shock Pulse.",0,"Tools",event:shock_pulse,,,shock_ring
 SHOCK_TRIPLE,"Group Discount","Stun three things with one Shock Pulse.",0,"Tools",event:shock_triple,,,shock_three
 DARTS_FIRST,"Fire and Forget","Hit something with a Homing Dart. You did not even aim.",0,"Tools",event:dart_hit,,,dart_trail
 DISTANCE_1KM,"The First Kilometre","Fly one kilometre. On a 9 cm drone, that is a road trip.",0,"Flying",stat,DISTANCE_M,1000,odometer
@@ -72,7 +69,6 @@ MET_HAT_MAN,"Hold On to Your Hat","Watch the hat man lose his hat. Again.",1,"To
 TOWN_ODDITY_1,"Well, That's Odd","Find a Sutherlin oddity.",0,"Town",stat,TOWN_ODDITIES,1,magnifier
 TOWN_ODDITY_100,"Nosy Neighbour","Find 100 Sutherlin oddities.",0,"Town",stat,TOWN_ODDITIES,100,binoculars
 TOWN_ODDITY_ALL,"Keeping Sutherlin Weird","Find all 217 Sutherlin oddities.",0,"Town",stat,TOWN_ODDITIES,217,town_key
-RADIO_TOWER,"Sutherlin Calling","Restore the Sutherlin Radio Tower.",0,"Town",event:radio_tower,,,radio_tower
 TOWER_TOP,"Best View in Town","Reach the top deck of the Sutherlin Radio Tower.",0,"Town",event:tower_top,,,tower_deck
 VEHICLE_RIDE,"Hitchhiker","Land on a moving vehicle and ride along.",0,"Town",event:vehicle_ride,,,pickup_roof
 TURKEY_MOB,"Gobbled Up","Get mobbed by a flock of turkeys. You did start it.",1,"Animals",event:turkey_mob,,,turkey_angry
@@ -99,8 +95,6 @@ ARENA_VENUES,"Away Games","Win a match in the Gym, in Creaky Manor and in the Gl
 ARENA_CHAMPION,"Name on the Trophy","Win all eight ladder matches and become club champion.",0,"Dogfight Arena",event:arena_champion,,,trophy
 ARENA_ALL_STARS,"Full Sky","Earn every star on the ladder.",0,"Dogfight Arena",stat,ARENA_STARS,24,star_field
 ARENA_UNFAIR,"Life Isn't","Win a ladder match on Unfair.",0,"Dogfight Arena",event:arena_unfair,,,scales_tipped
-ARENA_ONLINE,"Plus One","Finish an online dogfight with at least one other pilot.",0,"Dogfight Arena",event:arena_online,,,two_whoops
-ARENA_ONLINE_WIN,"Lobby Legend","Win an online free-for-all against at least one other pilot.",0,"Dogfight Arena",event:arena_online_win,,,crown_wifi
 TRAINING_DONE,"Wings","Complete flight training, or test out of it.",0,"Training",event:training_done,,,wings
 CRYSTAL_TONGUE,"Rude Rock","Miss a crystal so often that it sticks its tongue out at you.",1,"Silly",event:crystal_tongue,,,crystal_tongue
 DROWN_10,"Not Waterproof","Drown in the river 10 times.",0,"Silly",stat,DROWNINGS,10,snorkel

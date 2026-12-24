@@ -84,6 +84,7 @@ func _ready() -> void:
 	_build_sfx()
 	get_tree().node_added.connect(_on_node_added)
 	get_viewport().gui_focus_changed.connect(_on_focus_changed)
+	add_child(load("res://features/dogfight/netplay/invites.gd").new())   # Steam, and invites to a friend's match
 
 
 # =============================================================================

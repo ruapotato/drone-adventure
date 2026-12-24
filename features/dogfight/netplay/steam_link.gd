@@ -24,10 +24,9 @@ var lobby_id := 0
 var busy := ""                # "", "hosting", "joining", "searching"
 var _public := false
 var _host_after_search := false
+var _busy_t := 0.0
 
-## An invite accepted (or "Join game" picked) before there was an arena to join from:
-## dogfight.gd reads this, flies the player in and joins.
-static var pending_lobby := 0
+const ANSWER_WAIT := 20.0     # seconds Steam gets to answer before we say so
 
 
 func _ready() -> void:
@@ -56,7 +55,13 @@ func persona() -> String:
 
 ## The lobby menu pauses the game, and with it the achievements bridge that
 ## normally pumps Steam's callbacks: pump them here while this is in use.
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_busy_t = _busy_t + delta if busy != "" else 0.0
+	if _busy_t > ANSWER_WAIT:
+		print("[net] no answer from Steam while ", busy)
+		leave()
+		failed.emit("Steam did not answer. Try again.")
+		return
 	if S != null and (busy != "" or lobby_id != 0) and S.has_method("run_callbacks"):
 		S.call("run_callbacks")
 
@@ -146,11 +151,13 @@ func _on_joined(id: int, _permissions: int, _locked: bool, response: int) -> voi
 	if busy != "joining":
 		return      # (the host hears this for its own lobby too)
 	busy = ""
+	print("[net] lobby answer: ", response)
 	if response != 1:
 		failed.emit("That game is full or has gone.")
 		return
 	var peer = ClassDB.instantiate("SteamMultiplayerPeer")
 	var err = peer.call("connect_to_lobby", id)
+	print("[net] connecting to the host: ", err)
 	if err != OK:
 		S.call("leaveLobby", id)
 		failed.emit("Could not reach that game.")

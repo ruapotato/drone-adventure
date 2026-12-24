@@ -32,6 +32,7 @@ const BEACON_TAG := "drone-adventure-arena"
 const MAX_PLAYERS := 4
 const SNAP_HZ := 20.0
 const STATE_HZ := 30.0
+const HELLO_WAIT := 30.0      # seconds a guest waits for the host's first answer
 const NODE_NAME := "ArenaNet"
 ## A colour per seat (none of them the gold a player sees their own whoop in).
 const COLORS := [Color(0.35, 0.85, 1.0), Color(1.0, 0.45, 0.8), Color(0.55, 1.0, 0.5), Color(1.0, 0.5, 0.25)]
@@ -57,6 +58,7 @@ var stat_snaps := 0
 var stat_states := 0
 
 var _snap_t := 0.0
+var _hello_t := 0.0
 var _state_t := 0.0
 var _beacon: PacketPeerUDP = null
 var _beacon_t := 0.0
@@ -206,6 +208,7 @@ func close(reason := "") -> void:
 
 func _on_connected() -> void:
 	status = "Joining…"
+	print("[net] connected, saying hello")
 	c_hello.rpc_id(1, PROTO, my_name)
 	lobby_changed.emit()
 
@@ -262,6 +265,7 @@ func c_hello(proto: int, p_name: String) -> void:
 				multiplayer.multiplayer_peer.disconnect_peer(id))
 		return
 	players[id] = {"name": clean_name(p_name), "slot": _free_slot()}
+	print("[net] a guest joined, ", players.size(), " in the lobby")
 	_send_lobby()
 
 
@@ -491,6 +495,11 @@ func stop_listening() -> void:
 
 
 func _process(delta: float) -> void:
+	# A guest the host never answered (no route to it, or it went away).
+	_hello_t = _hello_t + delta if active and not is_host and players.is_empty() else 0.0
+	if _hello_t > HELLO_WAIT:
+		print("[net] no answer from the host (", status, ")")
+		close("Could not reach that game.")
 	# A match with other people in it cannot stop for one of them: the pause screen opens, the game goes on.
 	if playing and arena != null and is_instance_valid(arena) and arena.online != "" and get_tree().paused and not arena.menu.visible:
 		get_tree().paused = false

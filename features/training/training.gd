@@ -90,6 +90,7 @@ var targets_needed := 4
 var exam_left := 0.0
 var _goal := {}
 var _started := false
+var held := false             # in the dogfight arena: see hold()
 var _wait := 0.0
 var _acc := 0.0             # hover / aim seconds
 var _yaw_prev := 0.0
@@ -158,6 +159,15 @@ func choose(what: String) -> void:
 			start_exam()
 		_:
 			skip()
+
+
+## The lessons stand still while the player is in the dogfight arena.
+func hold(on: bool) -> void:
+	held = on
+	_last_pos = null
+	_ctl_t = 0.0
+	if on and ui and ui.has_method("set_prompt"):
+		ui.set_prompt("training", "")
 
 
 func replay() -> void:
@@ -409,7 +419,13 @@ func _hold_distractions() -> void:
 # =============================================================================
 
 func _physics_process(delta: float) -> void:
+	if held:
+		return
 	if not _started:
+		# A friend's invite comes first; the welcome waits (netplay/invites.gd).
+		var inv = get_node_or_null("/root/Frontend/invites")
+		if inv != null and inv.pending != 0:
+			return
 		_try_begin(delta)
 		return
 	if mode == "" or not is_instance_valid(drone):

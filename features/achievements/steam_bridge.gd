@@ -22,6 +22,7 @@ extends Node
 ## Tests hand setup() a fake object with the same method names.
 
 const Data = preload("res://features/achievements/achievements_data.gd")
+const Invites = preload("res://features/dogfight/netplay/invites.gd")
 const STAT_FLUSH := 20.0
 
 var manager: Node = null
@@ -73,6 +74,8 @@ func setup(mgr: Node, fake: Object = null) -> void:
 ## steamInitEx() returns {"status": 0 = OK, "verbal"}; the old steamInit()
 ## {"status": 1 = OK}; some builds return a plain bool.
 func _init_steam() -> bool:
+	if steam == find_steam():
+		return Invites.start_steam()     # (once for the whole run, at startup)
 	if steam.has_method("isSteamRunning") and not steam.call("isSteamRunning"):
 		return false
 	var ok = true

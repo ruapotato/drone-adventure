@@ -103,6 +103,17 @@ func _ready() -> void:
 	_banner.add_child(_banner_sub)
 
 	_compass.visible = false
+	get_viewport().size_changed.connect(_fit_screen)
+	_fit_screen()
+
+
+## Laid out for 1920x1080: kept bottom centre on any other screen shape.
+func _fit_screen() -> void:
+	var vs = get_viewport().get_visible_rect().size
+	var off = Vector2((vs.x - 1920.0) * 0.5, vs.y - 1080.0)
+	_compass.position = Vector2(960 - 210, 990) + off
+	_progress_label.position = Vector2(960 - 210, 962) + off
+	_banner.position = Vector2(0, 800) + off
 
 
 func _make_label(font_size: int, color: Color) -> Label:

@@ -73,11 +73,13 @@ static func ensure(from: Node) -> void:
 	host.add_child.call_deferred(n)
 
 
+var _warm: Array = []
+
+
 func _ready() -> void:
 	_pending = false
-	for path in WARM:
-		if ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
-			ResourceLoader.load_threaded_request(path, "", true)
+	for path in WARM:          # already loaded with the world (startup_screen.gd): kept, so sitting down is instant
+		_warm.append(load(path))
 	add_to_group("pc_station")
 	world = get_parent()
 
@@ -191,7 +193,7 @@ func machine_for(s: Node, i: int) -> Object:
 	return m
 
 
-## A warmed script (waits for the worker if it is still compiling it).
+## A warmed script.
 func _script(path: String) -> Script:
 	if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
 		var r = ResourceLoader.load_threaded_get(path)

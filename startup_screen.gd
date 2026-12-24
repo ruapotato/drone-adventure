@@ -2,7 +2,7 @@ extends Node
 ## Game session host. The title menu (main_menu.gd) makes one of these the
 ## current scene with begin_game(slot) or begin_tutorial(). It:
 ##  1. shows the loading screen (features/frontend/loading_screen.gd),
-##  2. loads world.tscn (or tutorial_mode.tscn) on a background thread,
+##  2. loads world.tscn (or tutorial_mode.tscn), a few pieces a frame,
 ##  3. adds it as its child with world.game_index = slot (drone.gd reads the
 ##     save from user://savegame_<slot>.json),
 ##  4. keeps the loading screen up, with the drone frozen on its pad, until
@@ -14,6 +14,7 @@ extends Node
 
 const LoadingScreen = preload("res://features/frontend/loading_screen.gd")
 const SaveSlots = preload("res://features/frontend/save_slots.gd")
+const PcStation = preload("res://features/pc/pc_station.gd")
 
 const WORLD_SCENE := "res://world.tscn"
 const TUTORIAL_SCENE := "res://tutorial_mode.tscn"
@@ -21,6 +22,7 @@ const TRAINING_SCENE := "res://features/training/training.tscn"
 ## Ground readiness: VoxelEngine work below this many tasks for QUIET_TIME s,
 ## terrain under the probe points, then SETTLE_TIME s more. Never longer than
 ## MAX_WAIT s, never shorter than MIN_SHOW s.
+const LOAD_SLICE_MS := 25
 const QUIET_TASKS := 6
 const QUIET_TIME := 1.0
 const SETTLE_TIME := 1.2
@@ -38,6 +40,10 @@ var new_game = null            # the world node (old name)
 var loading
 var _phase := "idle"           # loading -> instancing -> ground -> playing
 var _scene_path := ""
+var _parts: Array = []        # every file to load, in order
+var _seen := {}
+var _at := 0
+var _held: Array = []
 var _t := 0.0
 var _quiet_t := 0.0
 var _settle_t := 0.0
@@ -83,15 +89,50 @@ func _ready() -> void:
 	_t = 0.0
 
 
-## Starts the background load a few frames after the title scene is gone, so
-## nothing it shared with the world (scripts, terrain resources) is being
-## freed while the loader thread is using it.
+## Loads the scene and everything it is made of here, on the main thread, a few
+## pieces a frame so the loading screen stays alive. (It used to be one
+## load_threaded_request(). On a slow first run that could stop for good: a
+## second engine thread compiling a script waited for a file the loader had,
+## while the loader waited for the script lock. One thread cannot do that, and
+## it is quicker as well.)
 func _start_load() -> void:
-	# No sub-threads: with them, the imported .glb scenes (crystal_1_import
-	# and friends) fail to parse under Vulkan and the load never finishes.
-	ResourceLoader.load_threaded_request(_scene_path, "PackedScene", false)
+	print("startup_screen: loading ", _scene_path)
+	_parts = []
+	_seen = {}
+	_plan(_scene_path)
+	if not tutorial:
+		for p in [TRAINING_SCENE] + PcStation.WARM:
+			_plan(p)
+	_at = 0
 	_phase = "loading"
 	_t = 0.0
+
+
+## Everything `path` needs, then itself, into _parts (each once). Scripts bring
+## their own preloads along.
+func _plan(path: String) -> void:
+	if _seen.has(path) or not ResourceLoader.exists(path):
+		return
+	_seen[path] = true
+	if not path.get_extension() in ["gd", "gdshader"]:
+		for d in ResourceLoader.get_dependencies(path):
+			# "path", or "uid://...::type::path"
+			var bits = d.split("::")
+			var q = bits[0]
+			if q.begins_with("uid://"):
+				var id = ResourceUID.text_to_id(q)
+				q = ResourceUID.get_id_path(id) if ResourceUID.has_id(id) else bits[bits.size() - 1]
+			_plan(q)
+	_parts.append(path)
+
+
+## True once everything is in memory (_held keeps it there until the world is built).
+func _load_some() -> bool:
+	var t0 = Time.get_ticks_msec()
+	while _at < _parts.size() and Time.get_ticks_msec() - t0 < LOAD_SLICE_MS:
+		_held.append(load(_parts[_at]))
+		_at += 1
+	return _at >= _parts.size()
 
 
 func _process(delta: float) -> void:
@@ -102,12 +143,11 @@ func _process(delta: float) -> void:
 			if _frames >= 3:
 				_start_load()
 		"loading":
-			var prog = []
-			var st = ResourceLoader.load_threaded_get_status(_scene_path, prog)
-			if st == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-				loading.set_status("Loading the valley", 0.05 + 0.45 * (prog[0] if prog.size() else 0.0))
-			elif st == ResourceLoader.THREAD_LOAD_LOADED:
+			if not _load_some():
+				loading.set_status("Loading the valley", 0.05 + 0.45 * float(_at) / _parts.size())
+			elif load(_scene_path) is PackedScene:
 				timings["load"] = _t
+				print("startup_screen: %d files loaded in %.1f s" % [_parts.size(), _t])
 				loading.set_status("Building the world", 0.5)
 				_phase = "instancing"
 				_t = 0.0
@@ -123,7 +163,7 @@ func _process(delta: float) -> void:
 
 
 func _instance_world() -> void:
-	var packed: PackedScene = ResourceLoader.load_threaded_get(_scene_path)
+	var packed: PackedScene = load(_scene_path)
 	new_game = packed.instantiate()
 	if not tutorial:
 		new_game.game_index = slot
@@ -135,6 +175,7 @@ func _instance_world() -> void:
 	if not tutorial and new_game.get_node_or_null("training") == null and ResourceLoader.exists(TRAINING_SCENE):
 		new_game.add_child(load(TRAINING_SCENE).instantiate())
 	add_child(new_game)
+	_held.clear()
 	timings["instance"] = _t
 	_t = 0.0
 	var d = new_game.get_node_or_null("drone")

@@ -21,6 +21,8 @@ var world
 var added_counter = 0.0
 var system_messages_counter = 0.0
 
+var _laid_out := {}
+
 # Called when the node enters the scene tree for the first time.
 var chase_cam_frame = 0
 
@@ -37,7 +39,24 @@ func _ready():
 	chase_vp.mesh_lod_threshold = 8.0
 	chase_vp.positional_shadow_atlas_size = 0
 	chase_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+	for n in [$stats, $overhead_message, system_messages]:           # top left
+		_laid_out[n] = [n.position, Vector2(1, 1)]
+	_laid_out[target_label] = [target_label.position, Vector2(0.5, 0.5)]   # the middle
+	_laid_out[boss_bar] = [boss_bar.position, Vector2(0.5, 1)]       # top centre
+	_laid_out[message_box] = [message_box.position, Vector2(0.5, 0)] # bottom centre
+	get_viewport().size_changed.connect(_fit_screen)
+	_fit_screen()
 
+
+
+## The read-outs were laid out for the bottom right corner of a 1920x1080
+## canvas; on any other screen shape the canvas is wider or taller, so they move
+## with that corner (and the few that belong elsewhere stay there).
+func _fit_screen() -> void:
+	var extra = get_viewport_rect().size - Vector2(1920, 1080)
+	position = extra
+	for n in _laid_out:                # node -> [where it was laid out, how much of the move to undo]
+		n.position = _laid_out[n][0] - extra * _laid_out[n][1]
 
 
 func get_drone():

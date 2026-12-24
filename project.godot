@@ -34,6 +34,7 @@ window/size/viewport_width=1920
 window/size/viewport_height=1080
 window/size/mode=3
 window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
 window/vsync/vsync_mode=0
 
 [input]
@@ -217,8 +218,8 @@ kb_roll_right={
 
 [physics]
 
-jolt_physics_3d/simulation/penetration_slop=0.002
 3d/physics_engine="Jolt Physics"
+jolt_physics_3d/simulation/penetration_slop=0.002
 common/physics_interpolation=true
 
 [rendering]

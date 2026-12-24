@@ -711,6 +711,21 @@ func start_game(slot: int) -> void:
 	_start_session(slot)
 
 
+## A friend's invite (features/dogfight/netplay/invites.gd): straight into the
+## latest save, or a first one for somebody new.
+func join_invite() -> void:
+	if _starting:
+		return
+	var s = SaveSlots.latest_slot()
+	if s <= 0 or SaveSlots.summary(s).get("corrupt", false):
+		s = SaveSlots.first_empty_slot()
+		if s <= 0:
+			return
+		SaveSlots.create(s, "Tiny Drone")
+	_training_request = ""
+	start_game(s)
+
+
 func _start_session(slot: int) -> void:
 	if _starting:
 		return

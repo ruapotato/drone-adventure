@@ -61,8 +61,6 @@ var _ret := {}
 var _fade_layer: CanvasLayer = null
 var _fade: ColorRect = null
 var _relay = null
-var _join_lobby := 0              # a Steam lobby to join (an invite accepted, "Join game" in the friends list, or the launch line)
-var _join_t := 0.0
 
 
 func _ready() -> void:
@@ -72,45 +70,6 @@ func _ready() -> void:
 	world = get_parent()
 	while world != null and world.name != "world":
 		world = world.get_parent()
-	_listen_for_invites()
-
-
-## Steam (if it is there): an invite accepted while the game is running arrives
-## as a signal; one accepted before it was started arrives on the launch line
-## as "+connect_lobby <id>". Either way the player is taken into the arena and
-## joined as soon as they are free to go (_join_pending).
-func _listen_for_invites() -> void:
-	if Engine.has_singleton("Steam"):
-		var st = Engine.get_singleton("Steam")
-		if st.has_signal("join_requested"):
-			st.connect("join_requested", func(lobby, _friend = 0): _want_lobby(int(lobby)))
-	var args = OS.get_cmdline_args() + OS.get_cmdline_user_args()
-	for i in args.size() - 1:
-		if str(args[i]) == "+connect_lobby" and str(args[i + 1]).is_valid_int():
-			_want_lobby(int(args[i + 1]))
-
-
-func _want_lobby(id: int) -> void:
-	if id != 0:
-		_join_lobby = id
-		_join_t = 0.0
-
-
-func _join_pending(delta: float) -> void:
-	_join_t += delta
-	if _join_t > 90.0:
-		_join_lobby = 0           # never got free: let it go
-		return
-	if mode == "outside":
-		if blocked_reason() == "":
-			try_enter(true)
-		elif _msg_cd <= 0.0:
-			_msg_cd = 6.0
-			_toast("Invite waiting: " + blocked_reason())
-	elif mode == "inside" and arena != null and is_instance_valid(arena) and arena.state == "board":
-		var id = _join_lobby
-		_join_lobby = 0
-		arena.online_join_steam(id)
 
 
 func state() -> Dictionary:
@@ -150,8 +109,6 @@ func _physics_process(delta: float) -> void:
 		_install_pause_button()
 		return
 	_msg_cd = maxf(0.0, _msg_cd - delta)
-	if _join_lobby != 0:
-		_join_pending(delta)
 	match mode:
 		"outside":
 			_outside(delta)
@@ -425,10 +382,19 @@ func _training() -> bool:
 	return tr != null and tr.has_method("is_active") and tr.is_active()
 
 
+## Lessons stand still while the player is in the arena (an invite can take a
+## new pilot there before or during flight training).
+func _hold_training(on: bool) -> void:
+	var tr = get_tree().get_first_node_in_group("training")
+	if tr != null and tr.has_method("hold"):
+		tr.hold(on)
+
+
 ## "" if the arena can be entered now, else why not. Only passing
 ## situations (a chase, a fight, a job in hand, a lesson): never the story,
 ## the gear, the crystals or the hour.
-func blocked_reason() -> String:
+## (invited: on the way to a friend's match, netplay/invites.gd: lessons wait.)
+func blocked_reason(invited := false) -> String:
 	if drone == null or not is_instance_valid(drone) or mode != "outside":
 		return "Not now."
 	if bool(drone.get("dead")):
@@ -447,7 +413,7 @@ func blocked_reason() -> String:
 			return "Drop what you are carrying first."
 		if ui.get("activities") is Dictionary and not ui.activities.is_empty():
 			return "Finish what you are doing first."
-	if _training():
+	if _training() and not invited:
 		return "Finish flight training first."
 	var story = get_tree().get_first_node_in_group("story")
 	if story != null and story.get("bosses") != null and story.bosses.get("fight") != null:
@@ -457,10 +423,10 @@ func blocked_reason() -> String:
 	return ""
 
 
-func try_enter(from_menu := false, dr = null) -> bool:
+func try_enter(from_menu := false, dr = null, invited := false) -> bool:
 	if mode != "outside" or drone == null:
 		return false
-	var why = blocked_reason()
+	var why = blocked_reason(invited)
 	if why != "":
 		if _msg_cd <= 0.0:
 			_msg_cd = 3.0
@@ -514,6 +480,7 @@ func _enter(from_menu: bool, dr = null) -> void:
 ## Everything of the player's that the arena holds still or switches off,
 ## remembered so leave() can put it back.
 func _borrow() -> void:
+	_hold_training(true)
 	_ret["power"] = drone.power_cell
 	_ret["extra"] = drone.extra_power_cell
 	_ret["using"] = drone.inventory.get("using", "gun")
@@ -640,6 +607,7 @@ func leave() -> void:
 	var props = _ret.get("props")
 	_ret = {}
 	mode = "outside"
+	_hold_training(false)
 	if props != null and is_instance_valid(props):
 		# The player's own props count again once the drone has settled.
 		_props_back(props)
@@ -658,6 +626,7 @@ func abandon() -> void:
 	var props = _ret.get("props")
 	_ret = {}
 	mode = "outside"
+	_hold_training(false)
 	if props != null and is_instance_valid(props):
 		_props_back(props)
 	print("[dogfight] abandoned")

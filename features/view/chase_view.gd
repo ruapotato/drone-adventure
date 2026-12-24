@@ -16,6 +16,9 @@ const TILT_KEPT := 0.55       # share of the FPV camera's upward tilt this one k
 const FOLLOW := 16.0          # how fast it swings round behind a turn (1/s)
 const RADIUS := 0.07          # kept clear of walls and the ground
 const AIM_FAR := 60.0
+## The whoop's body, battery and gun: hidden from the FPV camera, so its
+## cull_mask can't be copied as it is.
+const BODY_LAYER: int = preload("res://features/parts/drone_look.gd").BODY_LAYER
 
 var drone
 var cam: Camera3D
@@ -87,7 +90,7 @@ func _process(delta: float) -> void:
 	cam.fov = fpv.fov
 	cam.near = fpv.near
 	cam.far = fpv.far
-	cam.cull_mask = fpv.cull_mask
+	cam.cull_mask = fpv.cull_mask | BODY_LAYER
 	cam.attributes = fpv.attributes
 	cam.environment = fpv.environment
 	var xf: Transform3D = drone.get_global_transform_interpolated()

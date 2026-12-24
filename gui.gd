@@ -166,8 +166,10 @@ func _process(delta):
 	camera.global_position = drone.back_cam_mount.get_global_transform_interpolated().origin
 	camera.look_at(drone.get_global_transform_interpolated().origin)
 	# In third person the corner shows the FPV feed instead.
-	if drone.view != null and drone.view.active():
+	var fpv_feed = drone.view != null and drone.view.active()
+	if fpv_feed:
 		camera.global_transform = drone.camera.get_global_transform_interpolated()
+	camera.set_cull_mask_value(20, not fpv_feed)   # drone_look.gd BODY_LAYER: not in the pilot's own view
 	update_added_label(delta)
 	update_speed_label()
 	update_fps()
